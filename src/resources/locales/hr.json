@@ -1,35 +1,35 @@
 {
     "accessibility": {
-        "annotationNote": "",
+        "annotationNote": "Anotacija",
         "bookMenu": "Izbornik",
-        "bookmarkNote": "",
-        "cancelDownload": "",
+        "bookmarkNote": "Knjižna oznaka",
+        "cancelDownload": "Otkaži preuzimanje: {{- title}}",
         "closeDialog": "Zatvori",
-        "closeNotification": "",
-        "copyNotificationInstruction": "",
-        "decreaseSetting": "",
-        "downloadProgress": "",
-        "downloadProgressUnknown": "",
-        "editTag": "",
-        "favoriteCatalog": "",
-        "increaseSetting": "",
-        "leftSlideButton": "Povuci popis ulijevo",
-        "loading": "",
+        "closeNotification": "Zatvori obavijest",
+        "copyNotificationInstruction": "Kopiraj obavijest",
+        "decreaseSetting": "Smanji {{- setting}}",
+        "downloadProgress": "Napredak preuzimanja: {{- title}}",
+        "downloadProgressUnknown": "Napredak preuzimanja nije poznat.",
+        "editTag": "Uredi oznaku: {{- tag}}",
+        "favoriteCatalog": "Omiljeni katalog: {{- title}}",
+        "increaseSetting": "Povećaj {{- setting}}",
+        "leftSlideButton": "Povuci ulijevo",
+        "loading": "Učitavanje…",
         "mainContent": "glavni sadržaj",
-        "notificationCopied": "",
-        "notificationCopyFailed": "",
-        "printPage": "",
-        "publicationDetails": "",
-        "resetSetting": "",
-        "rightSlideButton": "Povuci popis udesno",
-        "searching": "",
+        "notificationCopied": "Kopirano u međuspremnik:",
+        "notificationCopyFailed": "Obavijest se ne može kopirati",
+        "printPage": "Stranica {{page}}",
+        "publicationDetails": "{{- field}}: {{- title}}",
+        "resetSetting": "Vrati na početne postavke {{- setting}}",
+        "rightSlideButton": "Povuci udesno",
+        "searching": "Pretraživanje…",
         "skipLink": "Preskoči do sadržaja",
         "toolbar": "alatna traka"
     },
     "apiapp": {
-        "documentation": "",
-        "howItWorks": "",
-        "informations": "",
+        "documentation": "Dokumentacija o Thorium čitaču",
+        "howItWorks": "Kako to funkcionira?",
+        "informations": "U Francuskoj mnoge javne knjižnice nude strojno čitljiv katalog (slično OPDS-u, ali ne i identično), omogućujući korisnicima preuzimanje digitalnih publikacija sa svoje osobne police s knjigama. Integriranje ove tehnologije u Thorium Reader omogućuje vam izravno preuzimanje e-knjige ili audioknjige u Thorium Reader za trenutno čitanje.\nKako povezati svoj račun francuske javne knjižnice s Thorium Readerom? Jednostavno je. Unesite francuski grad ('Pariz') ili dio naziva knjižnice u polje za pretraživanje i pritisnite gumb Traži. Pojavit će se popis javnih knjižnica koje odgovaraju vašoj pretrazi. Odaberite knjižnicu i pritisnite Dodaj. U ažuriranom popisu kataloga odaberite ovu knjižnicu: prikazuje se obrazac za autentifikaciju. Unesite svoje korisničko ime/adresu e-pošte i lozinku te pritisnite Prijava. Sada možete vidjeti sadržaj svoje osobne police s knjigama, s koje možete preuzeti i čitati e-knjige i audioknjige koje ste prethodno posudili.",
         "noLibraryFound": "Knjižnica nije pronađena ({{- name}})"
     },
     "app": {
@@ -37,14 +37,14 @@
             "copy": "Kopiraj",
             "cut": "Izreži",
             "paste": "Zalijepi",
-            "print": "",
+            "print": "Ispis",
             "redo": "Ponovi",
             "selectAll": "Označi sve",
             "title": "Uredi",
             "undo": "Poništi"
         },
         "hide": "Sakrij {{- appName}}",
-        "quit": "Ugasi {{- appName}}",
+        "quit": "Izađi {{- appName}}",
         "session": {
             "exit": {
                 "askBox": {
@@ -52,33 +52,33 @@
                         "no": "Ne",
                         "yes": "Da"
                     },
-                    "help": "",
-                    "message": "Želite li spremiti sesiju ?",
-                    "title": "Spremi sesiju"
+                    "help": "Aktiviraj ovo ako želiš da se prozori za čitanje, koji su bili otvoreni u trenutku zatvaranja aplikacije, automatski ponovno otvore pri sljedećem pokretanju.",
+                    "message": "Spremanje i vraćanje sesije čitanja",
+                    "title": "Spremi sesiju?"
                 }
             }
         },
         "update": {
-            "message": "",
-            "title": "",
-            "whatsnew": ""
+            "message": "Dostupna je nova verzija, kliknite za više informacija.",
+            "title": "{{- appName}} ažuriranje softvera.",
+            "whatsnew": "Instalirana je nova verzija, kliknite za više informacija"
         },
         "window": {
             "showLibrary": "Prikaži knjižnicu / policu",
-            "trayHint": "",
-            "trayTooltip": ""
+            "trayHint": "{{- appName}} još uvijek radi u području obavijesti. Klikni ikonu u području obavijesti za prikaz knjižnice.",
+            "trayTooltip": "{{- appName}} klikni za prikaz ili skrivanje knjižnice"
         }
     },
     "catalog": {
-        "AddToFavorites": "",
+        "AddToFavorites": "Dodaj u omiljene",
         "about": {
             "title": "O {{- appName}}"
         },
         "addBookToLib": "Uvezi",
         "addTags": "Dodaj oznaku",
         "addTagsButton": "Dodaj",
-        "allBooks": "Sve knjige",
-        "bookInfo": "O ovoj knjizi",
+        "allBooks": "Sva izdanja",
+        "bookInfo": "O ovom izdanju",
         "column": {
             "ascending": "uzlazno",
             "descending": "silazno",
@@ -86,52 +86,52 @@
         },
         "customization": {
             "fallback": {
-                "description": "",
-                "publications": "",
-                "screen": "",
-                "title": ""
+                "description": "Nema opisa profila",
+                "publications": "Izdanja profila",
+                "screen": "Bez naslova",
+                "title": "Naziv profila"
             }
         },
         "delete": "Izbriši",
         "deleteBook": "Izbriši",
         "deleteTag": "Izbriši oznaku",
         "description": "Opis",
-        "downloaded": "",
-        "emptyTagList": "Nemate označenu e-knjigu.",
+        "downloaded": "Preuzeto",
+        "emptyTagList": "Nema označenih izdanja.",
         "entry": {
             "continueReading": "Nastavi čitati",
             "lastAdditions": "Nedavno dodano"
         },
-        "export": "Izvezi",
-        "exportAnnotation": "",
+        "export": "Spremi kao",
+        "exportAnnotation": "Izvoz bilješki",
         "format": "Formatiraj",
-        "importAnnotation": "",
+        "importAnnotation": "Uvoz bilješki",
         "lang": "Jezik",
         "lastRead": "Zadnje čitano",
-        "logout": "",
-        "missing": "",
-        "missingUnavailableDescription": "",
-        "moreInfo": "Detalji građe",
+        "logout": "Odjava",
+        "missing": "Datoteke koje nedostaju",
+        "missingUnavailableDescription": "Izdanje se ne može otvoriti jer pohranjene datoteke nisu dostupne. Ponovno je uvezi ili idi na Postavke, zatim na Pohranu za dodavanje ili promijenu dodatne pohrane.",
+        "moreInfo": "Detalji izdanja",
         "myBooks": "Moje knjige",
-        "noPublicationHelpL1": "Ispusti građu ovdje",
+        "noPublicationHelpL1": "Povuci datoteke ovdje",
         "noPublicationHelpL2": "ili koristi \"{{- importTitle }}\" gumb iznad.",
         "noPublicationHelpL3": "Dokumenti zaštićeni LCP-om su podržani.",
         "noPublicationHelpL4": "Podržane ekstenzije:",
         "numberOfPages": "Broj stranica",
         "opds": {
             "auth": {
-                "alternativeLogin": "",
+                "alternativeLogin": "Drugi način prijave",
                 "cancel": "Poništi",
-                "external": "",
-                "externalBrowserInstructions": "",
-                "fallback": "",
-                "login": "Prijavi se",
-                "openExternalBrowser": "",
-                "password": "",
-                "register": "",
-                "retry": "",
-                "unauthorized": "",
-                "username": ""
+                "external": "Stranica za prijavu otvorit će se web-pregledniku, molimo slijedi upute. Nakon prijave, web-preglednik će te vratiti u ovu aplikaciju.",
+                "externalBrowserInstructions": "Ako se web-preglednik ne otvori automatski, klikni na sljedeću poveznicu.",
+                "fallback": "U slučaju poteškoća s prijavom putem zadanog web-preglednika, pokušaj ponovno koristeći alternativni postupak unutar same aplikacije.",
+                "login": "Prijava",
+                "openExternalBrowser": "Otvori vanjski preglednik",
+                "password": "Zaporka",
+                "register": "Registriraj se",
+                "retry": "Pokušaj ponovo",
+                "unauthorized": "Neovlašteno",
+                "username": "Korisničko ime / Adresa e-pošte"
             },
             "info": {
                 "availableSince": "Od {{- date}}",
@@ -152,69 +152,69 @@
                 "state": "Status"
             }
         },
-        "openFolder": "",
+        "openFolder": "Otvoreni direktorij",
         "publisher": "Izdavač",
         "readBook": "Čitaj",
         "released": "Datum izdavanja",
-        "removeFromFavorites": "",
-        "selectTableHeaders": "",
+        "removeFromFavorites": "Ukloni iz omiljenih",
+        "selectTableHeaders": "Odaberi stupce za prikaz",
         "sort": "Sortiraj po",
-        "tag": "",
+        "tag": "Oznaka",
         "tags": "Oznake",
         "update": "Uredi",
         "userProfile": {
-            "available": "",
-            "edit": "",
-            "holds": "",
-            "loading": "",
-            "loans": "",
-            "title": "",
-            "unavailable": ""
+            "available": "Dostupno: {{count}}",
+            "edit": "Uredi profil",
+            "holds": "Rezervacije",
+            "loading": "Učitavanje računa…",
+            "loans": "Posudbe",
+            "title": "Račun",
+            "unavailable": "Podaci o profilu nisu dostupni."
         }
     },
     "dialog": {
         "annotations": {
-            "descAuthor": "",
+            "descAuthor": "{{- author}}",
             "descCreator": "",
-            "descList_one": "",
             "descList_few": "",
+            "descList_one": "",
             "descList_other": "",
-            "descNewer_one": "",
-            "descNewer_few": "",
-            "descNewer_other": "",
-            "descOlder_one": "",
-            "descOlder_few": "",
-            "descOlder_other": "",
-            "descTitle": "",
-            "importAll": "",
-            "importWithoutConflict": "",
-            "origin": "",
-            "title": ""
+            "descNewer_few": "Sukob(i) {{- count}} novije bilješke",
+            "descNewer_one": "Sukob(i) {{- count}} novija bilješka",
+            "descNewer_other": "Sukob(i) {{- count}} novije bilješke",
+            "descOlder_few": "Sukob(i) {{- count}} starije bilješke",
+            "descOlder_one": "Sukob(i) {{- count}} starija bilješka",
+            "descOlder_other": "Sukob(i) {{- count}} starije bilješke",
+            "descTitle": "Naslov anotacija: ",
+            "importAll": "Uvezi sve bilješke",
+            "importWithoutConflict": "Uvoz samo bilješki bez sukoba",
+            "origin": "Izvorno izdanje: {{- title}} {{- author}}",
+            "title": "Uvezi bilješke?"
         },
         "cancel": "Poništi",
         "customization": {
             "splashscreen": {
-                "dontShow": "",
-                "fallbackWelcomeScreen": "",
-                "state": "",
-                "title": ""
+                "dontShow": "Ne prikazuj ponovno",
+                "fallbackWelcomeScreen": "Zaslon dobrodošlice nije ponuđen",
+                "state": "Stanje: {{- state}}",
+                "title": "Priprema i aktivacija profila prilagodbe"
             }
         },
-        "deleteAnnotations": "",
-        "deleteAnnotationsText_one": "",
-        "deleteAnnotationsText_few": "",
-        "deleteAnnotationsText_other": "",
-        "deleteBookmarks": "",
-        "deleteBookmarksText_one": "",
-        "deleteBookmarksText_few": "",
-        "deleteBookmarksText_other": "",
-        "deleteFeed": "Želiš li stvarno izbrisati ovaj katalog ?",
-        "deletePublication": "Želiš li stvarno izbrisati ovu građu ?",
-        "deletePublicationWithNotes": "",
-        "import": "Želiš li stvarno uvesti ove dokumente:",
-        "importError": "došlo je do pogreške, provjeri ekstenziju dokumenta ({{acceptedExtension}})",
-        "renew": "Želiš li ponovno posuditi ovu građu?",
-        "return": "Želiš li vratiti ovu građu?",
+        "deleteAnnotations": "Brisanje anotacija?",
+        "deleteAnnotationsText_few": "Brisanje {{- count}} bilješki?",
+        "deleteAnnotationsText_one": "Brisanje {{- count}} bilješke?",
+        "deleteAnnotationsText_other": "Brisanje {{- count}} bilješki?",
+        "deleteBookmarks": "Brisanje knjižnih oznaka?",
+        "deleteBookmarksText_few": "Brisanje {{- count}} knjižnih oznaka?",
+        "deleteBookmarksText_one": "Brisanje {{- count}} knjižne oznake?",
+        "deleteBookmarksText_other": "Brisanje {{- count}} knjižnih oznaka?",
+        "deleteFeed": "Brisanje kataloga?",
+        "deletePublication": "Brisanje izdanja?",
+        "deletePublicationWithNotes": "Upozorenje: ovo izdanje sadrži bilješke i/ili oznake; one će također biti izbrisane! (ako ih želiš zadržati, svakako izvezi bilješke prije uklanjanja izdanja)",
+        "import": "Potvrdi uvoz dokumenata:",
+        "importError": "Došlo je do pogreške, provjeri ekstenziju dokumenta ({{acceptedExtension}})",
+        "renew": "Ponovna posuba?",
+        "return": "Povrat?",
         "yes": "Da"
     },
     "error": {
@@ -225,71 +225,71 @@
         }
     },
     "header": {
-        "allBooks": "Sve knjige",
+        "allBooks": "Sva izdanja",
         "catalogs": "Katalozi",
         "downloads": "Preuzimanja",
-        "fitlerTagTitle": "",
+        "fitlerTagTitle": "Filtriraj prema oznaci",
         "gridTitle": "Prikaži u tablici",
         "home": "Izbornik police",
-        "homeTitle": "početno",
+        "homeTitle": "Početna stranica",
         "importTitle": "Uvezi građu",
         "listTitle": "Prikaži kao popis",
-        "myCatalogs": "",
-        "refreshTitle": "osvježi",
+        "myCatalogs": "Moji katalozi",
+        "refreshTitle": "Osvježi",
         "searchPlaceholder": "Pretraži",
         "searchTitle": "Započni pretraživanje",
         "settings": "Postavke",
-        "settingsLabel": "",
-        "viewMode": ""
+        "settingsLabel": "Postavke aplikacije",
+        "viewMode": "Način prikaza"
     },
     "library": {
         "filter": {
-            "addFilters": "",
-            "filterBy": "",
-            "selectOption": ""
+            "addFilters": "Dodaj filtre",
+            "filterBy": "Filtiraj prema",
+            "selectOption": "Odaberi stavku"
         },
         "lcp": {
-            "hidePassphrase": "",
-            "hint": "Podsjetnik: ",
-            "open": "",
-            "password": "Zaporka",
-            "sentence": "Ova građa treba LCP zaporku za otvaranje:",
-            "showPassphrase": "",
-            "urlHint": "Zaboravljena zaporka? Pomoć",
-            "whatIsLcp?": "",
-            "whatIsLcpInfoDetails": "",
-            "whatIsLcpInfoDetailsLink": ""
+            "hidePassphrase": "Sakrij prustupnu frazu",
+            "hint": "Podsjetnik:",
+            "open": "Otvori",
+            "password": "Pristupna fraza",
+            "sentence": "Ova građa treba LCP zaporku za otvaranje",
+            "showPassphrase": "Prikaži pristupnu frazu",
+            "urlHint": "Zaboravljena pristupna fraza? Klikni za pomoć.",
+            "whatIsLcp?": "Što je LCP?",
+            "whatIsLcpInfoDetails": "LCP je kratica za „Licensed Content Protection”.",
+            "whatIsLcpInfoDetailsLink": "Za više informacija, klikni na ovu poveznicu za web-stranicu EDRLab-a."
         },
         "sorting": {
-            "addSorting": "",
-            "author": "",
-            "language": "",
-            "readingState": "",
-            "sortBy": "",
-            "title": ""
+            "addSorting": "Dodaj sortiranje",
+            "author": "Autor",
+            "language": "Jezik",
+            "readingState": "Status čitanja",
+            "sortBy": "Sortiraj prema ",
+            "title": "Naslov"
         }
     },
     "message": {
         "annotations": {
-            "alreadyImported": "",
-            "emptyFile": "",
-            "nothing": "",
-            "success": ""
+            "alreadyImported": "Sve bilješke su već uvezene.",
+            "emptyFile": "U datoteci nema dostupnih bilješki.",
+            "nothing": "Nema bilješke spremne za uvoz, uvoz se prekida",
+            "success": "Uvoz je uspješno dovršen."
         },
         "diagnostics": {
-            "category": "",
-            "causedBy": "",
-            "downloadSource": "",
-            "error": "",
-            "httpStatus": "",
-            "invalidUrl": "",
-            "source": "",
-            "url": ""
+            "category": "Kategorija: {{- category}}",
+            "causedBy": "Uzrokovano:",
+            "downloadSource": "Izvor preuzimanja: {{- source}}",
+            "error": "Greška",
+            "httpStatus": "HTTP status: {{- status}}",
+            "invalidUrl": "[nevažeći URL]",
+            "source": "Izvor: {{- source}}",
+            "url": "URL: {{- url}}"
         },
         "download": {
-            "cancelled": "",
+            "cancelled": "Preuzimanje otkazano.",
             "errors": {
-                "failed": "",
+                "failed": "Preuzimanje nije uspjelo.",
                 "hashMismatch": "",
                 "httpGet": "",
                 "invalidFilename": "",
@@ -368,8 +368,8 @@
         "storage": {
             "recovery": {
                 "failure": "",
-                "success_one": "",
                 "success_few": "",
+                "success_one": "",
                 "success_other": ""
             },
             "removed": "",
@@ -978,8 +978,8 @@
         },
         "picker": {
             "search": {
-                "founds_one": "{{- count}} podudaranje(a)",
                 "founds_few": "{{- count}} podudaranje(a)",
+                "founds_one": "{{- count}} podudaranje(a)",
                 "founds_other": "{{- count}} podudaranje(a)",
                 "input": "tekst za pretragu",
                 "next": "Sljedeće",
@@ -1463,14 +1463,14 @@
                 "description": "",
                 "dialog": {
                     "confirm": "",
-                    "description_one": "",
                     "description_few": "",
+                    "description_one": "",
                     "description_other": "",
                     "title": ""
                 },
                 "none": "",
-                "recoverableCount_one": "",
                 "recoverableCount_few": "",
+                "recoverableCount_one": "",
                 "recoverableCount_other": "",
                 "title": ""
             }
