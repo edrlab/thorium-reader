@@ -309,7 +309,7 @@
                 "cbzNoImages": "CBZ-arkivet indeholder ikke nogen understøttede billeder.",
                 "contextMissing": "mangler",
                 "daisyConversionFailed": "Kunne ikke konvertere DAISY bogen.",
-                "manifestContext": "Ukendt bog-manifest \"@context\" på {{- url}}: {{- context}}",
+                "manifestContext": "Ukendt bog-manifest @context på {{- url}}: {{- ctx}}",
                 "manifestImportFailed": "Import af bogens manifest mislykkedes.",
                 "manifestInvalidJson": "Ugyldigt JSON i bogens manifest på {{- url}}.",
                 "manifestMissing": "Bogen mangler et manifest.",
@@ -363,8 +363,8 @@
         "storage": {
             "recovery": {
                 "failure": "Gendannelsen af bogen fejlede.",
-                "success_one": "{{- count}} bog blev gendannet.",
-                "success_other": "{{- count}} bøger blev gendannet."
+                "success_one": "{{- count}} publikation blev gendannet.",
+                "success_other": "{{- count}} publikationer blev gendannet."
             },
             "removed": "Bogmappe blev fjernet.",
             "updateFailed": "Fejl ved opdatering af bog-mappe: {{- message}}",
@@ -1446,9 +1446,9 @@
             },
             "recovery": {
                 "actions": {
-                    "check": "Tjek om der findes bøger, der kan gendannes",
-                    "checkAgain": "Tjek igen",
-                    "recover": "Gendan bøger",
+                    "check": "Søg efter publikationer der kan gendannes",
+                    "checkAgain": "Søg igen",
+                    "recover": "Gendan publikationer",
                     "recovering": "Gendanner..."
                 },
                 "available": "En eller flere bøger blev fundet på din enhed, men mangler i databasen. Gendannelse er muligt.",
@@ -1458,7 +1458,7 @@
                     "confirm": "Gendan",
                     "description_one": "Thorium fandt {{- count}} bog på enheden, der mangler i databasen. Vil du importere denne tilbage til Thorium?",
                     "description_other": "Thorium fandt {{- count}} bøger på enheden, der mangler i databasen. Vil du importere disse tilbage til Thorium?",
-                    "title": "Gendan bøger"
+                    "title": "Gendan publikationer"
                 },
                 "none": "Der blev ikke fundet nogen bøger, der kan gendannes.",
                 "recoverableCount_one": "{{- count}} bog kan gendannes med dens originale lagrings ID.",
