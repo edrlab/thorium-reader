@@ -833,77 +833,77 @@
         "revokedLcp": "Ova knjiga se ne može čitati jer je LCP licencija opozvana.",
         "seeLess": "Vidi manje",
         "seeMore": "Vidi više",
-        "timeLeft": "",
+        "timeLeft": "Preostalo vrijeme",
         "title": "Naslov",
-        "userKeyCheckInvalid": "Lozinka je netočna"
+        "userKeyCheckInvalid": "Netočna pristupna fraza."
     },
     "reader": {
         "annotations": {
-            "Color": "",
+            "Color": "Boja",
             "addNote": "",
-            "advancedMode": "",
+            "advancedMode": "Trenutačni način rada (automatsko stvaranje nakon odabira)",
             "annotationsExport": {
-                "description": "",
-                "title": ""
+                "description": "Imenuj izvezene bilješke:",
+                "title": "Naslov"
             },
-            "annotationsOptions": "",
-            "date": "",
+            "annotationsOptions": "Mogućnosti anotacija",
+            "date": "Datum izmjene",
             "error": {
                 "pdf": {
-                    "validationSelection": ""
+                    "validationSelection": "Nije moguće stvoriti PDF bilješku na temelju ovog odabira."
                 }
             },
-            "export": "",
+            "export": "Spremi bilješke kao...",
             "filter": {
-                "all": "",
-                "filterByColor": "",
-                "filterByCreator": "",
-                "filterByDrawtype": "",
-                "filterByTag": "",
-                "filterOptions": "",
-                "none": ""
+                "all": "Sve",
+                "filterByColor": "Filtriraj prema boji",
+                "filterByCreator": "Filtriraj prema autoru",
+                "filterByDrawtype": "Filtriraj prema tipu",
+                "filterByTag": "Filtriraj prema oznaci",
+                "filterOptions": "Mogućnosti filtriranja",
+                "none": "Nema"
             },
-            "hide": "",
-            "highlight": "",
-            "noSelectionToast": "",
-            "note": "",
-            "quickAnnotations": "",
-            "saveNote": "",
+            "hide": "Ne prikazuj",
+            "highlight": "Istakni",
+            "noSelectionToast": "Odaberi tekst prije stvaranja anotacije.",
+            "note": "{{- color}} Bilješka",
+            "quickAnnotations": "Brzo stvaranje (preskoči uređivač)",
+            "saveNote": "Spremi",
             "sorting": {
-                "lastcreated": "",
-                "lastmodified": "",
-                "progression": "",
-                "sortingOptions": ""
+                "lastcreated": "Posljednje stvoreno",
+                "lastmodified": "Posljednje izmijenjeno",
+                "progression": "Napredak",
+                "sortingOptions": "Mogućosti sortiranja"
             },
-            "toggleMarginMarks": "",
+            "toggleMarginMarks": "Prikaz na marginama",
             "type": {
-                "outline": "",
-                "solid": "",
-                "strikethrough": "",
-                "underline": ""
+                "outline": "Pregled",
+                "solid": "Jednobojna pozadina",
+                "strikethrough": "Precrtano",
+                "underline": "Podcrtano"
             }
         },
         "bookmarks": {
-            "index": ""
+            "index": "Knjižna oznaka {{- index}}"
         },
         "divina": {
             "mute": "isključi zvuk",
             "unmute": "uključi zvuk"
         },
         "dock": {
-            "dockDefault": "",
-            "dockLeft": "",
-            "dockRight": ""
+            "dockDefault": "Prikaži panel kao modalni skočni prozor",
+            "dockLeft": "Pričvrsti panel s lijeve strane",
+            "dockRight": "Pričvrsti panel s desne strane"
         },
         "fxl": {
-            "fit": ""
+            "fit": "Prilagodi"
         },
-        "goToContent": "",
+        "goToContent": "Idi na sadržaj",
         "imgViewer": {
-            "title": "",
-            "zoomIn": "",
-            "zoomOut": "",
-            "zoomReset": ""
+            "title": "Preglednik slika (uvećanje)",
+            "zoomIn": "Uvećaj",
+            "zoomOut": "Umanji",
+            "zoomReset": "Poništi zumiranje"
         },
         "marks": {
             "annotations": "Anotacije",
@@ -911,36 +911,36 @@
             "bookmarks": "Knjižne oznake",
             "delete": "Izbriši",
             "edit": "Uredi",
-            "goTo": "",
-            "landmarks": "Smjerokaz",
-            "saveMark": "",
+            "goTo": "Idi na stranicu",
+            "landmarks": "Smjerokazi",
+            "saveMark": "Spremi",
             "search": "Pretraži",
-            "searchResult": "",
+            "searchResult": "Pretraži [{{- searchText}}]",
             "toc": "Sadržaj"
         },
         "media-overlays": {
             "activate": "Aktiviraj čitanje naglas",
             "captions": "Naslovi poglavlja / čisti prikaz",
-            "captionsDescription": "",
-            "disableContinuousPlay": "",
-            "disableContinuousPlayDescription": "",
-            "ignoreAndUseTTS": "",
-            "ignoreAndUseTTSDescription": "",
+            "captionsDescription": "Pojednostavljeni prikaz teksta s minimalnim oblikovanjem naslova poglavlja.",
+            "disableContinuousPlay": "Onemogući kontinuiranu reprodukciju",
+            "disableContinuousPlayDescription": "Nemoj automatski reproducirati sljedeću stavku; pauziraj odmah nakon završetka reprodukcije trenutne stavke.",
+            "ignoreAndUseTTS": "Zanemari unaprijed snimljeni zvuk, koristi TTS",
+            "ignoreAndUseTTSDescription": "Zanemari EPUB Media Overlayje, umjesto toga čitaj pomoću pretvaranja teksta u govor",
             "next": "Čitaj naglas sljedeće",
             "pause": "Pauziraj čitanje naglas",
             "play": "Započni čitanje naglas",
             "previous": "Čitaj naglas prethodno",
             "skip": "Mogućnost preskakanja",
-            "skipDescription": "",
+            "skipDescription": "Preskoči / zanemari pomoćni sadržaj, kao što su prijelomi stranica, fusnote/bilješke na kraju teksta itd.",
             "speed": "Brzina čitanja naglas",
             "stop": "Prekini čitanje naglas",
             "title": "Čitanje naglas",
-            "useTTSHighlightsForMO": "",
-            "useTTSHighlightsForMODescription": ""
+            "useTTSHighlightsForMO": "Prilagođeno isticanje",
+            "useTTSHighlightsForMODescription": "Onemogući stilove autora"
         },
         "navigation": {
-            "ZenModeExit": "",
-            "ZenModeTitle": "",
+            "ZenModeExit": "Izlaz iz Zen načina rada",
+            "ZenModeTitle": "Zen način rada",
             "annotationTitle": "",
             "backHomeTitle": "natrag na policu s knjigama",
             "bookmarkTitle": "knjižna oznaka",
@@ -966,117 +966,117 @@
         },
         "notes": {
             "colors": {
-                "cyan": "",
-                "darkorange": "",
-                "darkyellow": "",
-                "green": "",
-                "orange": "",
-                "purple": "",
-                "red": "",
-                "yellow": ""
+                "cyan": "Cijan",
+                "darkorange": "Tamno narančasta",
+                "darkyellow": "Tamno žuta",
+                "green": "Zelena",
+                "orange": "Narančasta",
+                "purple": "Ljubičasta",
+                "red": "Crvena",
+                "yellow": "Žuta"
             }
         },
         "picker": {
             "search": {
-                "founds_few": "{{- count}} podudaranje(a)",
-                "founds_one": "{{- count}} podudaranje(a)",
-                "founds_other": "{{- count}} podudaranje(a)",
-                "input": "tekst za pretragu",
+                "founds_few": "{{- count}} podudaranja",
+                "founds_one": "{{- count}} podudaranje",
+                "founds_other": "{{- count}} podudaranja",
+                "input": "tekst za podudaranje",
                 "next": "Sljedeće",
                 "notFound": "bez podudaranja",
                 "previous": "Prethodno",
-                "results": "",
+                "results": "Rezultati",
                 "submit": "Traži"
             },
             "searchTitle": "Pretraga:"
         },
         "print": {
-            "descriptionLcpCount": "",
-            "descriptionLcpPrintable": "",
-            "howTo": "",
-            "lcpInfo": "",
-            "noPagesLcpLimitReached": "",
-            "noPrintablePages": "",
-            "pageHelpInfo": "",
-            "pageHelpInfo1": "",
-            "pageHelpInfo2": "",
-            "pageHelpInfo3": "",
-            "pageHelpInfo4": "",
-            "pages": "",
-            "preview": "",
-            "print": "",
-            "printablePages": "",
-            "title": ""
+            "descriptionLcpCount": "Preostalo ograničenje stranica: {{- count}}",
+            "descriptionLcpPrintable": "Prethodno ispisane stranice: {{- printable}} {{- count}}",
+            "howTo": "Kako odabrati raspon stranica za ispis",
+            "lcpInfo": "Broj stranica koje možete ispisati u ovom izdanju ograničen je na {{- count}}. Ovdje odaberi potrebne stranice.",
+            "noPagesLcpLimitReached": "Dosegnuto LCP ograničenje",
+            "noPrintablePages": "Nema stranica za ispis",
+            "pageHelpInfo": "Sintaksa odabira stranica:",
+            "pageHelpInfo1": "unesi broj stranice za upućivanje na pojedinu stranicu (npr. „6”)",
+            "pageHelpInfo2": "unesi dva broja stranica razdvojena crticom za označavanje raspona uzastopnih stranica (npr. „6-13”)",
+            "pageHelpInfo3": "koristi znak točka-zarez za razdvajanje više stranica ili raspona stranica (npr. „5;14-20;37”)",
+            "pageHelpInfo4": "izostavi prvu ili posljednju stranicu raspona za upućivanje na prvu ili posljednju stranicu publikacije (npr. „-16” je isto što i „1-16”, a „34-” je isto što i „34-100”, pod pretpostavkom da knjiga ima ukupno 100 stranica)",
+            "pages": "Stranice",
+            "preview": "Pregled",
+            "print": "Ispis",
+            "printablePages": "Stranice za ispis (ukupno)",
+            "title": "Odabir stranica za ispis"
         },
         "settings": {
             "column": {
-                "auto": "Automatski",
+                "auto": "Zadano",
                 "one": "1 stupac",
                 "title": "Stupci",
                 "two": "2 stupca"
             },
-            "customFontSelected": "",
-            "deactivateTextFormatting": "",
-            "display": "Prikaz",
+            "customFontSelected": "Odabran osobni font",
+            "deactivateTextFormatting": "Deaktiviraj oblikovanje teksta",
+            "display": "Zaslon",
             "disposition": {
-                "title": "Izgled"
+                "title": "Raspored"
             },
-            "enablePageBreakMarginIndicators": "",
+            "enablePageBreakMarginIndicators": "Prikaži prijelome stranica na margini",
             "font": "Font",
             "fontSize": "Veličina fonta",
-            "increaseFontSize": "",
-            "infoCustomFont": "",
+            "increaseFontSize": "Povećaj veličinu fonta",
+            "infoCustomFont": "Odaberi prilagođeni font iz operativnog sustava upisivanjem njegova naziva",
             "justification": "Poravnanje",
             "justify": "Obostrano poravnanje",
             "letterSpacing": "Razmak između slova",
             "lineSpacing": "Razmak između redova",
             "margin": "Margina",
-            "mathjax": "",
-            "noFootnotes": "Isključi fusnote",
-            "noRTLFlip": "",
-            "noRuby": "",
-            "noTemporaryNavTargetOutline": "",
+            "mathjax": "Omogući MathJax",
+            "noFootnotes": "Onemogući skočne fusnote",
+            "noRTLFlip": "Onemogući korisničko sučelje s prikazom zdesna nalijevo",
+            "noRuby": "Sakrij japanske ruby oznake",
+            "noTemporaryNavTargetOutline": "Onemogući vizualne pokazatelje navigacije",
             "paginated": "Paginirano",
-            "paraSpacing": "Razmak između paragrafa",
+            "paraSpacing": "Razmak između odlomaka",
             "pdfZoom": {
                 "name": {
-                    "100pct": "100 %",
-                    "150pct": "150 %",
-                    "200pct": "200 %",
-                    "300pct": "300 %",
-                    "500pct": "500 %",
-                    "50pct": "50 %",
+                    "100pct": "100%",
+                    "150pct": "150%",
+                    "200pct": "200%",
+                    "300pct": "300%",
+                    "500pct": "500%",
+                    "50pct": "50%",
                     "fit": "prilagodba stranice",
                     "width": "širina stranice"
                 },
                 "title": "Uvećanje"
             },
             "preset": {
-                "apply": "",
-                "applyDetails": "",
-                "reset": "",
-                "resetDetails": "",
-                "save": "",
-                "saveDetails": ""
+                "apply": "Primijeni",
+                "applyDetails": "Primijeni željenu konfiguraciju na trenutačno izdanje.",
+                "reset": "Ponovno postavljanje",
+                "resetDetails": "Poništi željenu konfiguraciju (zadane postavke).",
+                "save": "Spremi",
+                "saveDetails": "Ova radnja sprema trenutačnu konfiguraciju, tj. tvoje željene opcije prikaza i oblikovanja teksta. Postavke se zatim mogu primijeniti na druga izdanja klikom na gumb „primijeni” u drugim prozorima za čitanje."
             },
-            "preview": "",
-            "reduceFontSize": "",
-            "reduceMotion": "Smanji kretanje",
-            "scrolled": "Mogućnost klizanja",
+            "preview": "Pregled",
+            "reduceFontSize": "Smanji veličinu fonta",
+            "reduceMotion": "Smanji pokret",
+            "scrolled": "Mogućnost pomicanja",
             "spacing": "Razmak",
-            "spacingCustomButton": "",
-            "spreadModeEven": "",
+            "spacingCustomButton": "Mogućnost prilagođenog razmaka",
+            "spreadModeEven": "Prva stranica „parna” (zadana je vrijednost „neparna”)",
             "text": "Tekst",
             "theme": {
                 "name": {
-                    "Contrast1": "",
-                    "Contrast2": "",
-                    "Contrast3": "",
-                    "Contrast4": "",
+                    "Contrast1": "Kontrast 1",
+                    "Contrast2": "Kontrast 2",
+                    "Contrast3": "Kontrast 3",
+                    "Contrast4": "Kontrast 4",
                     "Neutral": "Neutralno",
                     "Night": "Noćno",
-                    "Paper": "",
-                    "Sepia": "Sepia"
+                    "Paper": "Papir",
+                    "Sepia": "Sepija"
                 },
                 "title": "Tema"
             },
@@ -1087,284 +1087,284 @@
             "right": "Desno"
         },
         "toc": {
-            "publicationNoToc": "ova građa nema tablicu sadržaja"
+            "publicationNoToc": "Bez sadržaja"
         },
         "tts": {
-            "activate": "Uključi Čitanje naglas",
-            "language": "",
-            "next": "Sljedeće Čitanje naglas",
-            "options": "",
-            "pause": "Pauziraj Čitanje naglas",
-            "play": "Pokreni Čitanje naglas",
-            "previous": "Prethodno Čitanje naglas",
+            "activate": "Aktiviraj čitanje naglas (TTS)",
+            "language": "Jezik čitanja naglas",
+            "next": "Sljedeće čitanje naglas",
+            "options": "Mogućnosti čitanja naglas",
+            "pause": "Pauziraj čitanje naglas",
+            "play": "Pokreni čitanje naglas",
+            "previous": "Prethodno čitanje naglas",
             "sentenceDetect": "Podijeli TTS tekst",
-            "sentenceDetectDescription": "",
-            "speed": "Brzina reprodukcije Čitanja naglas",
-            "stop": "Zaustavi Čitanje naglas",
-            "voice": "Glas Čitanja naglas"
+            "sentenceDetectDescription": "Podijeli dugačke odlomke na rečenice.",
+            "speed": "Brzina reprodukcije čitanja naglas",
+            "stop": "Zaustavi čitanje naglas",
+            "voice": "Glas čitanja naglas"
         }
     },
     "settings": {
         "annotationCreator": {
-            "creator": "",
-            "help": "",
-            "name": "",
-            "organization": "",
-            "person": "",
-            "type": ""
+            "creator": "Autor anotacija (neobavezno)",
+            "help": "Ako je navedeno, ovo će ime biti uključeno u metapodatke izvezenih bilješki.",
+            "name": "Ime",
+            "organization": "Organizacija",
+            "person": "Osoba",
+            "type": "Tip:"
         },
         "auth": {
-            "help": "",
-            "title": "",
+            "help": "Ova radnja briše sve podatke za prijavu na OPDS.",
+            "title": "Pristup katalozima izdanja",
             "wipeData": "Izbriši podatke za prijavu"
         },
         "keyboard": {
-            "advancedMenu": "Izbornik",
+            "advancedMenu": "Napredni izbornik prečaca tipkovnice",
             "cancel": "Poništi",
-            "disableTooltips": "",
-            "disclaimer": "",
-            "editUserJson": "Uredi dokument korisnika...",
-            "exportToHTML": "",
-            "keyboardShortcuts": "Prečaci na tipkovnici",
+            "disableTooltips": "Onemogući opise za prečace tipkovnice",
+            "disclaimer": "Zadane postavke aplikacije osmišljene su na temelju fizičkog rasporeda tipki na QWERTY rasporedu",
+            "editUserJson": "Uredi korisničku datoteku...",
+            "exportToHTML": "Izvezi u HTML",
+            "keyboardShortcuts": "Prečaci tipkovnice",
             "list": {
                 "AddBookmarkWithLabel": {
-                    "description": "",
-                    "name": ""
+                    "description": "Otvori dijaloški okvir za stvaranje oznake te uredi tekstualnu oznaku (bilješku), boju i oznaku (tag)",
+                    "name": "Stvori knjižnu oznaku s nazivom"
                 },
                 "AnnotationsCreate": {
-                    "description": "",
-                    "name": ""
+                    "description": "Otvori dijaloški okvir za stvaranje anootacija za odabrani tekst dokumenta te uredi tekstualnu bilješku, boju i vrstu isticanja, kao i oznaku",
+                    "name": "Stvori anotaciju"
                 },
                 "AnnotationsCreateQuick": {
-                    "description": "",
-                    "name": ""
+                    "description": "Brzo izradi anootaciju za odabrani tekst, koristeći posljednju korištenu boju i vrstu isticanja (polja za bilješku i oznaku ostat će prazna)",
+                    "name": "Stvori brzu anotaciju"
                 },
                 "AnnotationsToggleMargin": {
-                    "description": "",
-                    "name": ""
+                    "description": "Naizmjenično prikazuj vizualne oznake za anotacije i knjižne oznake, bilo na margini dokumenta ili unutar teksta",
+                    "name": "Uključi/isključi marginu napomene"
                 },
                 "AudioNext": {
-                    "description": "",
-                    "name": ""
+                    "description": "Prijeđi na sljedeći audio segment u pripovijedanju (EPUB3 Media Overlays, čitanje naglas ili audioknjiga)",
+                    "name": "Sljedeći audio segment"
                 },
                 "AudioNextAlt": {
-                    "description": "",
-                    "name": ""
+                    "description": "Prijeđi na sljedeći audio segment u pripovijedanju (EPUB3 Media Overlays, čitanje naglas ili audioknjiga). Time se preskače svaki strukturni element koji je u tom trenutku moguće preskočiti",
+                    "name": "Sljedeći audio segment (prekid)"
                 },
                 "AudioPlayPause": {
-                    "description": "",
-                    "name": ""
+                    "description": "Uključivanje/isključivanje reprodukcije trenutnog pripovijedanja (EPUB3 Media Overlays, čitanje naglas ili audioknjiga)",
+                    "name": "Reproduciraj/pauziraj zvuk"
                 },
                 "AudioPrevious": {
-                    "description": "",
-                    "name": ""
+                    "description": "Vrati se na prethodni audio segment u naraciji (EPUB3 Media Overlays, čitanje naglas ili audioknjiga)",
+                    "name": "Prethodni audio segment"
                 },
                 "AudioPreviousAlt": {
-                    "description": "",
-                    "name": ""
+                    "description": "Povratak na prethodni audio segment u naraciji (EPUB3 Media Overlays, čitanje naglas ili audioknjiga). Time se preskače svaka struktura koju je trenutno moguće zaobići",
+                    "name": "Prethodni audio segment (prekid)"
                 },
                 "AudioSpeedDecrease": {
-                    "description": "",
-                    "name": ""
+                    "description": "Smanji brzinu reprodukcije zvuka u EPUB3 Media Overlaysu ili brzinu govora pri čitanju naglas (TTS)",
+                    "name": "Smanji brzinu zvuka"
                 },
                 "AudioSpeedIncrease": {
-                    "description": "",
-                    "name": ""
+                    "description": "Povećaj brzinu reprodukcije zvuka u EPUB3 Media Overlays ili brzinu čitanja naglas (TTS)",
+                    "name": "Povećaj brzinu zvuka"
                 },
                 "AudioSpeedReset": {
-                    "description": "",
-                    "name": ""
+                    "description": "Prilagodi brzinu reprodukcije zvuka u EPUB3 Media Overlaysu ili brzinu čitanja naglas (TTS)",
+                    "name": "Poništi brzinu zvuka"
                 },
                 "AudioStop": {
-                    "description": "",
-                    "name": ""
+                    "description": "Zaustavi trenutačni zvuk (EPUB3 Media Overlays, čitanje naglas ili audioknjiga)",
+                    "name": "Zaustavi zvuk"
                 },
                 "CloseReader": {
-                    "description": "",
-                    "name": ""
+                    "description": "Zatvori prozor čitača i vrati se u knjižnicu",
+                    "name": "Zatvori čitač"
                 },
                 "FXLZoomIn": {
-                    "description": "",
-                    "name": ""
+                    "description": "Uvećaj prikaz stranice fiksiranog rasporeda – bilo jedne stranice ili dvostranice.",
+                    "name": "FXL – Uvećanje"
                 },
                 "FXLZoomOut": {
-                    "description": "",
-                    "name": ""
+                    "description": "Umanjite prikaz stranice ili dvostranice s fiksiranim rasporedom.",
+                    "name": "FXL – Smanjenje"
                 },
                 "FXLZoomReset": {
-                    "description": "",
-                    "name": ""
+                    "description": "Ponovno postavi zumiranje na stranici ili dvostranici prijeloma.",
+                    "name": "Poništi FXL Zoom"
                 },
                 "FocusMain": {
-                    "description": "",
-                    "name": ""
+                    "description": "Premjesti fokus tipkovnice na oznaku „glavni” u grafičkom korisničkom sučelju. Time se u prozoru za čitanje fokus premješta na sadržaj izdanja",
+                    "name": "Usredotoči se na glavni sadržaj"
                 },
                 "FocusMainDeep": {
-                    "description": "",
-                    "name": ""
+                    "description": "U prozoru za čitanje, ovo premješta fokus tipkovnice na sadržaj publikacije, koristeći pritom tehniku koja je pouzdanija za čitače zaslona",
+                    "name": "Intenzivna usmjerenost na glavni sadržaj"
                 },
                 "FocusReaderGotoPage": {
-                    "description": "",
-                    "name": ""
+                    "description": "Premjesti fokus tipkovnice na odjeljak „idi na stranicu” na navigacijskoj ploči prozora za čitanje",
+                    "name": "Usredotoči se na „Idi na stranicu”"
                 },
                 "FocusReaderNavigation": {
-                    "description": "",
-                    "name": ""
+                    "description": "Premjesti fokus tipkovnice na navigacijsku ploču prozora za čitanje",
+                    "name": "Fokus na navigacijsku ploču"
                 },
                 "FocusReaderNavigationAnnotations": {
-                    "description": "",
-                    "name": ""
+                    "description": "Premjesti fokus tipkovnice na odjeljak „anotacije” na navigacijskoj ploči prozora za čitanje",
+                    "name": "Usredootoči se na „Anotacije“"
                 },
                 "FocusReaderNavigationBookmarks": {
-                    "description": "",
-                    "name": ""
+                    "description": "Premjesti fokus tipkovnice na odjeljak „knjižne oznake” na navigacijskoj ploči prozora za čitanje",
+                    "name": "Usredotoči se na „Knjižne oznake“"
                 },
                 "FocusReaderNavigationSearch": {
-                    "description": "",
-                    "name": ""
+                    "description": "Premjesti fokus tipkovnice na odjeljak „pretraživanje” na navigacijskoj ploči prozora čitača",
+                    "name": "Usredotoči se na „Pretraživanje”"
                 },
                 "FocusReaderNavigationTOC": {
-                    "description": "",
-                    "name": ""
+                    "description": "Premjesti fokus tipkovnice na odjeljak „TOC” (sadržaj) na navigacijskoj ploči prozora za čitanje",
+                    "name": "Usredotoči se na „sadržaj”"
                 },
                 "FocusReaderSettings": {
-                    "description": "",
-                    "name": ""
+                    "description": "Premjesti fokus tipkovnice na ploču s postavkama prozora za čitanje (postavke prikaza itd.)",
+                    "name": "Usredotoči se na Postavke čitača"
                 },
                 "FocusSearch": {
-                    "description": "",
-                    "name": ""
+                    "description": "Premjesti fokus tipkovnice na polje za unos teksta za pretraživanje u prozoru za čitanje, ili – u prozoru knjižnice – na pretraživanje police s knjigama, odnosno aktivnog OPDS izvora",
+                    "name": "Naredba za pretraživanje"
                 },
                 "FocusToolbar": {
-                    "description": "",
-                    "name": ""
+                    "description": "Premjesti fokus tipkovnice na područje grafičkog korisničkog sučelja neposredno prije 'veze za preskakanje' (koja sama pomiče fokus na područje glavnog sadržaja knjižnice ili prozora čitača)",
+                    "name": "Fokus na Alatnu traku"
                 },
                 "NavigateNextChapter": {
-                    "description": "",
-                    "name": ""
+                    "description": "U prozoru za čitanje prijeđi na sljedeći dokument prema redoslijedu čitanja u publikaciji (npr. poglavlje u knjizi). Imaj na umu da postoji i alternativni prečac na tipkovnici, uz ovaj zadani",
+                    "name": "Idi na sljedeće poglavlje"
                 },
                 "NavigateNextChapterAlt": {
-                    "description": "",
-                    "name": ""
+                    "description": "U prozoru za čitanje prijeđi na sljedeći dokument prema redoslijedu čitanja u publikaciji (npr. poglavlje u knjizi). Ovo je alternativni prečac na tipkovnici u odnosu na onaj zadani",
+                    "name": "Idi na sljedeće poglavlje (alternativno)"
                 },
                 "NavigateNextHistory": {
-                    "description": "",
-                    "name": ""
+                    "description": "U prozoru za čitanje pomakni se jedan korak unaprijed u povijesti navigacije",
+                    "name": "Idi na sljedeću Povijest"
                 },
                 "NavigateNextLibraryPage": {
-                    "description": "",
-                    "name": ""
+                    "description": "U prozoru knjižnice prikaži sljedeću stranicu paginiranog popisa izdanja. Imaj na umu da postoji i alternativni prečac na tipkovnici, uz ovaj zadani",
+                    "name": "Idi na sljedeću stranicu knjižnice"
                 },
                 "NavigateNextLibraryPageAlt": {
-                    "description": "",
-                    "name": ""
+                    "description": "U prozoru knjižnice prikaži sljedeću stranicu paginiranog popisa izdanja. Ovo je alternativni prečac na tipkovnici u odnosu na onaj zadani",
+                    "name": "Idi na sljedeću stranicu knjižnice (alternativno)"
                 },
                 "NavigateNextOPDSPage": {
-                    "description": "",
-                    "name": ""
+                    "description": "U prozoru knjižnice za kataloge / OPDS izvore slijedi sljedeću poveznicu za paginaciju. Imaj na umu da postoji i alternativni prečac na tipkovnici, uz ovaj zadani",
+                    "name": "Idi na sljedeću OPDS stranicu"
                 },
                 "NavigateNextOPDSPageAlt": {
-                    "description": "",
-                    "name": ""
+                    "description": "U prozoru knjižnice za kataloge / OPDS izvore slijedi sljedeću poveznicu za paginaciju. Ovo je alternativni prečac na tipkovnici u odnosu na onaj zadani",
+                    "name": "Idi na sljedeću OPDS stranicu (alternativno)"
                 },
                 "NavigateNextPage": {
-                    "description": "",
-                    "name": ""
+                    "description": "U prozoru za čitanje prijeđi na sljedeću „stranicu” u publikaciji. Imaj na umu da, uz ovu zadanu tipkovničku prečicu, postoji i alternativna",
+                    "name": "Idi na sljedeću stranicu"
                 },
                 "NavigateNextPageAlt": {
-                    "description": "",
-                    "name": ""
+                    "description": "U prozoru za čitanje prijeđi na sljedeću „stranicu” u izdanju. Ovo je alternativni prečac na tipkovnici u odnosu na onaj zadani",
+                    "name": "Idi na sljedeću stranicu (alternativno)"
                 },
                 "NavigatePreviousChapter": {
-                    "description": "",
-                    "name": ""
+                    "description": "U prozoru za čitanje prijeđi na prethodni dokument prema redoslijedu čitanja u publikaciji (npr. poglavlje u knjizi). Imaj na umu da, uz ovu zadanu tipkovničku kraticu, postoji i alternativna",
+                    "name": "Idi na prethodno poglavlje"
                 },
                 "NavigatePreviousChapterAlt": {
-                    "description": "",
-                    "name": ""
+                    "description": "U prozoru za čitanje prijeđi na prethodni dokument prema redoslijedu čitanja u publikaciji (npr. poglavlje u knjizi). Ovo je alternativni prečac na tipkovnici u odnosu na onaj zadani",
+                    "name": "Idi na prethodno poglavlje (alternativno)"
                 },
                 "NavigatePreviousHistory": {
-                    "description": "",
-                    "name": ""
+                    "description": "U prozoru za čitanje vrati se jedan korak unatrag u povijesti navigacije",
+                    "name": "Idi na prethodnu Povijest"
                 },
                 "NavigatePreviousLibraryPage": {
-                    "description": "",
-                    "name": ""
+                    "description": "U prozoru knjižnice prikaži prethodnu stranicu paginiranog popisa izdanja. Imaj na umu da postoji i alternativni prečac na tipkovnici, uz ovaj zadani",
+                    "name": "Idi na prethodnu stranicu knjižnice"
                 },
                 "NavigatePreviousLibraryPageAlt": {
-                    "description": "",
-                    "name": ""
+                    "description": "U prozoru knjižnice prikaži prethodnu stranicu paginiranog popisa izdanja. Ovo je alternativni prečac na tipkovnici u odnosu na onaj zadani",
+                    "name": "Idi na prethodnu stranicu knjižnice (alternativno)"
                 },
                 "NavigatePreviousOPDSPage": {
-                    "description": "",
-                    "name": ""
+                    "description": "U prozoru knjižnice za kataloge / OPDS izvore slijedi poveznicu za prethodnu stranicu. Imaj na umu da postoji i alternativni prečac na tipkovnici, uz ovaj zadani",
+                    "name": "Idi na prethodnu OPDS stranicu"
                 },
                 "NavigatePreviousOPDSPageAlt": {
-                    "description": "",
-                    "name": ""
+                    "description": "U prozoru knjižnice za kataloge / OPDS izvore slijedi poveznicu za prethodnu stranicu. Ovo je alternativni prečac na tipkovnici u odnosu na onaj zadani",
+                    "name": "Idi na prethodnu OPDS stranicu (alternativno)"
                 },
                 "NavigatePreviousPage": {
-                    "description": "",
-                    "name": ""
+                    "description": "U prozoru za čitanje prijeđi na prethodnu „stranicu” u izdanju. Imaj na umu da, uz ovu zadanu tipkovničku prečicu, postoji i alternativna",
+                    "name": "Idi na prethodnu stranicu"
                 },
                 "NavigatePreviousPageAlt": {
-                    "description": "",
-                    "name": ""
+                    "description": "U prozoru za čitanje prijeđi na prethodnu „stranicu” u izdanju. Ovo je alternativni prečac na tipkovnici u odnosu na onaj zadani",
+                    "name": "Idi na prethodnu stranicu (alternativno)"
                 },
                 "NavigateToBegin": {
-                    "description": "",
-                    "name": ""
+                    "description": "U prozoru za čitanje idi na početak izdanja",
+                    "name": "Idi na početak"
                 },
                 "NavigateToEnd": {
-                    "description": "",
-                    "name": ""
+                    "description": "U prozoru za čitanje idi na kraj izdanja",
+                    "name": "Idi na kraj"
                 },
                 "OpenReaderInfo": {
-                    "description": "",
-                    "name": ""
+                    "description": "U prozoru za čitanje otvori dijaloški okvir s informacijama o izdanju",
+                    "name": "Prikaži podatke o izdanju"
                 },
                 "OpenReaderInfoWhereAmI": {
-                    "description": "",
-                    "name": ""
+                    "description": "U prozoru za čitanje otvori skočni dijaloški okvir koji prikazuje informacije o izdanju te usmjeri fokus tipkovnice na odjeljak koji prikazuje kontekst trenutnog mjesta čitanja",
+                    "name": "Prikaži podatke o izdanju, prikaži mjesto čitanja"
                 },
                 "Print": {
-                    "description": "",
-                    "name": ""
+                    "description": "U prozoru za čitanje otvori dijaloški okvir za ispis",
+                    "name": "Ispis"
                 },
                 "SearchNext": {
-                    "description": "",
-                    "name": ""
+                    "description": "U alatu za pretraživanje u prozoru za čitanje prijeđi na sljedeći rezultat pretraživanja. Imaj na umu da postoji i alternativni prečac na tipkovnici, uz ovaj zadani",
+                    "name": "Sljedeći rezultat pretraživanja"
                 },
                 "SearchNextAlt": {
-                    "description": "",
-                    "name": ""
+                    "description": "U alatu za pretraživanje u prozoru za čitanje prijeđi na sljedeći rezultat pretraživanja. Ovo je alternativni prečac na tipkovnici u odnosu na onaj zadani",
+                    "name": "Sljedeći rezultat pretraživanja (alternativno)"
                 },
                 "SearchPrevious": {
-                    "description": "",
-                    "name": ""
+                    "description": "U alatu za pretraživanje prozora čitača idi na prethodni rezultat pretraživanja. Imaj na umu da postoji alternativni tipkovnički prečac za ovaj zadani",
+                    "name": "Prethodni rezultat pretraživanja"
                 },
                 "SearchPreviousAlt": {
                     "description": "U alatu za pretraživanje u prozoru čitača prijeđite na prethodni rezultat pretraživanja. Ovo je alternativni tipkovni prečac zadanom prečacu",
-                    "name": ""
+                    "name": "Prethodni rezultat pretraživanja (alternativno)"
                 },
                 "SpeakReaderInfoWhereAmI": {
-                    "description": "",
-                    "name": ""
+                    "description": "U prozoru za čitanje opiši kontekst trenutačnog mjesta čitanja, koristeći tekst prilagođen čitačima zaslona",
+                    "name": "Opis mjesta čitanja (govor)"
                 },
                 "ToggleBookmark": {
-                    "description": "",
-                    "name": ""
+                    "description": "Dodaj novu oznaku ili ukloni postojeću ako je trenutačno odabrana",
+                    "name": "Uključi/isključi oznaku"
                 },
                 "ToggleReaderFullscreen": {
-                    "description": "",
-                    "name": ""
+                    "description": "U prozoru za čitanje aktiviraj sistemski prikaz preko cijelog zaslona ili vrati uobičajeni način prikaza u prozoru. Imaj na umu da se to razlikuje od „zen načina rada” (zen mode), koji pojednostavljuje korisničko sučelje",
+                    "name": "Uključi/isključi cijeli zaslon"
                 },
                 "ToggleReaderZenMode": {
-                    "description": "",
+                    "description": "U prozoru za čitanje aktiviraj ili napusti „zen način rada”, koji pojednostavljuje korisničko sučelje tijekom čitanja",
                     "name": "Uključi/isključi Zen način"
                 },
                 "ToggleScreenReaderOptimize": {
-                    "description": "U prozoru knjižnice uključite ili isključite optimiziranu podršku za čitače zaslona",
+                    "description": "U prozoru knjižnice uključi ili isključi optimiziranu podršku za čitače zaslona",
                     "name": "Uključi ili isključi optimizacije za čitače zaslona"
                 }
             },
@@ -1372,7 +1372,7 @@
             "noShortcutFound": "Nije pronađen nijedan prečac s ovom oznakom",
             "resetDefaults": "Vrati (učitaj zadano)",
             "save": "Spremi",
-            "searchPlaceholder": "Upišite naziv prečaca za pretraživanje"
+            "searchPlaceholder": "Upiši naziv prečaca za pretraživanje"
         },
         "language": {
             "languageChoice": "Izbor jezika"
@@ -1385,11 +1385,11 @@
             "export": {
                 "applyDefaultTemplate": "Učitaj zadani predložak",
                 "enableCheckbox": "Prilagodi HTML predložak",
-                "overrideHTMLTemplate": "Izvoz bilješki (anotacije i knjižna oznaka)"
+                "overrideHTMLTemplate": "Izvoz bilješki (anotacije i knjižne oznake)"
             }
         },
         "profiles": {
-            "info": "Promijenite profil kako biste prilagodili izgled aplikacije vizualnom identitetu i bojama partnerskog pružatelja usluga. Svaki profil pruža prilagođeno korisničko iskustvo.",
+            "info": "Promijeni profil kako bi se prilagodio izgled aplikacije vizualnom identitetu i bojama partnerskog pružatelja usluga. Svaki profil pruža prilagođeno korisničko iskustvo.",
             "thorium": {
                 "description": "",
                 "title": ""
