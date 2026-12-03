@@ -120,13 +120,13 @@
         "numberOfPages": "Σύνολο σελίδων",
         "opds": {
             "auth": {
-                "alternativeLogin": "",
+                "alternativeLogin": "Εναλλακτική σύνδεση",
                 "cancel": "Ακύρωση",
                 "external": "Η σελίδα σύνδεσης θα ανοίξει στον browser σας. Ακολουθήστε τις οδηγίες. Μόλις συνδεθείτε, θα επιστρέψετε σε αυτήν την εφαρμογή.",
-                "externalBrowserInstructions": "",
-                "fallback": "Σημείωση: σε περίπτωση προβλημάτων σύνδεσης με τον προεπιλεγμένο browser, δοκιμάστε ξανά με την εναλλακτική μέθοδο εντός της εφαρμογής.",
+                "externalBrowserInstructions": "Αν το πρόγραμμα περιήγησης δεν ανοίξει αυτόματα, πάτησε στον παρακάτω σύνδεσμο.",
+                "fallback": "Σε περίπτωση προβλημάτων σύνδεσης με τον προεπιλεγμένο browser, δοκίμασε ξανά με την εναλλακτική μέθοδο εντός της εφαρμογής.",
                 "login": "Σύνδεση",
-                "openExternalBrowser": "",
+                "openExternalBrowser": "Άνοιγμα σε εξωτερικό browser",
                 "password": "Κωδικός πρόσβασης",
                 "register": "Εγγραφή",
                 "retry": "Ξαναπροσπαθήστε",
@@ -230,7 +230,7 @@
         "importTitle": "Εισαγωγή δημοσίευσης",
         "listTitle": "Πίνακας",
         "myCatalogs": "Οι κατάλογοί μου",
-        "refreshTitle": "επαναφόρτωση",
+        "refreshTitle": "Επαναφόρτωση",
         "searchPlaceholder": "Αναζήτηση",
         "searchTitle": "Αναζήτηση",
         "settings": "Ρυθμίσεις",
@@ -276,89 +276,89 @@
             "causedBy": "Αιτία:",
             "downloadSource": "Λήψη πηγής: {{- source}}",
             "error": "Σφάλμα",
-            "httpStatus": "",
-            "invalidUrl": "",
-            "source": "",
-            "url": ""
+            "httpStatus": "HTTP κατάσταση: {{- status}}",
+            "invalidUrl": "[Μη έγκυρο URL]",
+            "source": "Πηγή: {{- source}}",
+            "url": "URL: {{- url}}"
         },
         "download": {
             "cancelled": "Ακύρωση λήψης.",
             "errors": {
-                "failed": "",
+                "failed": "Αποτυχία λήψης.",
                 "hashMismatch": "Αποτυχία ελέγχου ακεραιότητας του αρχείου που κατεβάστηκε: αναμενόμενος κωδικός SHA-256 {{- expected}}, βρέθηκε {{- actual}}.",
                 "httpGet": "Αποτυχία λήψης μέσω HTTP: {{- statusMessage}} ({{- statusCode}}) [{{- url}}]",
                 "invalidFilename": "Το προσωρινό όνομα του αρχείου λήψης δεν είναι έγκυρο.",
                 "invalidLink": "Ο σύνδεσμος λήψης δεν είναι έγκυρος.",
                 "invalidTempDirectory": "Ο προσωρινός φάκελος λήψης δεν είναι έγκυρος.",
                 "lengthMismatch": "Αποτυχία ελέγχου ακεραιότητας του αρχείου που κατεβάστηκε: αναμενόμενα {{- expected}} bytes, ληφθήκαν {{- actual}} bytes.",
-                "pathMissing": "",
-                "publicationLinkMissing": "",
+                "pathMissing": "Λείπει η διαδρομή του αρχείου λήψης.",
+                "publicationLinkMissing": "Η άδεια χρήσης δεν περιέχει σύνδεσμο λήψης της δημοσίευσης.",
                 "readStreamMissing": "Η ροή λήψης δεν είναι διαθέσιμη.",
-                "streamClosed": "",
+                "streamClosed": "Η λήψη διακόπηκε πριν ολοκληρωθεί.",
                 "tooManyFilenameAttempts": "Αδυναμία δημιουργίας ενός μοναδικού προσωρινού ονόματος αρχείου λήψης: {{- path}}"
             },
-            "failed": "",
-            "integrityFailed": "",
-            "saveFailed": "",
-            "startedWithTitle": ""
+            "failed": "Δεν ήταν δυνατή η λήψη από το “{{- hostname}}”. Προσπάθησε ξανά.",
+            "integrityFailed": "Το αρχείο λήψης από το “{{- hostname}}” είναι ελλιπές ή κατεστραμμένο. Δοκίμασε ξανά.",
+            "saveFailed": "Δεν ήταν δυνατή η αποθήκευση της λήψης. Έλεγξε τον διαθέσιμο αποθηκευτικό χώρο και τα δικαιώματα.",
+            "startedWithTitle": "Λήψη του {{- title}}."
         },
         "import": {
             "alreadyImport": "{{- title}} έχει ήδη εισαχθεί.",
             "errors": {
-                "acquisitionUrlMissing": "",
-                "cbzNoImages": "",
-                "contextMissing": "",
-                "daisyConversionFailed": "",
-                "manifestContext": "",
-                "manifestImportFailed": "",
-                "manifestInvalidJson": "",
-                "manifestMissing": "",
-                "manifestNotFound": "",
-                "manifestParsingFailed": "",
-                "noImportResult": "",
-                "notImported": "",
-                "profileAssetUrl": "",
-                "profileEmpty": "",
-                "profileEntryMissing": "",
-                "profileMissing": "",
-                "profileNotZip": ""
+                "acquisitionUrlMissing": "Το URL λήψης της δημοσίευσης λείπει ή είναι μη έγκυρο.",
+                "cbzNoImages": "Το αρχείο CBZ δεν περιέχει υποστηριζόμενες εικόνες.",
+                "contextMissing": "λείπει",
+                "daisyConversionFailed": "Δεν ήταν δυνατή η μετατροπή της δημοσίευσης DAISY.",
+                "manifestContext": "Μη αναγνωρισμένο @context στη δήλωση δημοσίευσης στο {{- url}}: {{- ctx}})",
+                "manifestImportFailed": "Η εισαγωγή της δήλωσης δημοσίευσης απέτυχε.",
+                "manifestInvalidJson": "Μη έγκυρο JSON στη δήλωση δημοσίευσης στο {{- url}}.",
+                "manifestMissing": "Λείπει η δήλωση δημοσίευσης.",
+                "manifestNotFound": "Δεν βρέθηκε δήλωση δημοσίευσης στο {{- url}}.",
+                "manifestParsingFailed": "Αδυναμία ανάλυσης της δήλωσης δημοσίευσης στο {{- url}}.",
+                "noImportResult": "Η εισαγωγή δεν επέστρεψε κάποια δημοσίευση.",
+                "notImported": "Δεν ήταν δυνατή η προσθήκη της δημοσίευσης στη βιβλιοθήκη.",
+                "profileAssetUrl": "Μη έγκυρη διεύθυνση URL δημοσίευσης προφίλ: {{- path}}",
+                "profileEmpty": "Το προσαρμοσμένο αρχείο ZIP προφίλ είναι κενό.",
+                "profileEntryMissing": "Δεν βρέθηκε δημοσίευση στο προσαρμοσμένο προφίλ: {{- path}}",
+                "profileMissing": "Δεν βρέθηκε προσαρμοσμένο προφίλ: {{- id}}",
+                "profileNotZip": "Το προσαρμοσμένο προφίλ δεν είναι αρχείο ZIP."
             },
-            "failed": "",
-            "invalidLicense": "",
-            "invalidPublication": "",
-            "lcpLicenseMalformed": "",
+            "failed": "Δεν ήταν δυνατή η εισαγωγή του «{{- name}}».",
+            "invalidLicense": "Δεν ήταν δυνατή η εισαγωγή του «{{- name}}». Η άδεια χρήσης της δημοσίευσης δεν είναι έγκυρη.",
+            "invalidPublication": "Δεν ήταν δυνατή η εισαγωγή του «{{- name}}». Λείπει η δήλωση δημοσίευσης.",
+            "lcpLicenseMalformed": "Μη έγκυρη μορφή άδειας χρήσης LCP.",
             "success": "Η εισαγωγή του {{- title}} έχει ολοκληρωθεί.",
-            "unsupportedFormat": ""
+            "unsupportedFormat": "Δεν ήταν δυνατή η εισαγωγή του «{{- name}}». Αυτή η μορφή αρχείου δεν υποστηρίζεται."
         },
         "notifications": {
-            "annotationImportFailed": "",
-            "annotationPublicationUnavailable": "",
-            "annotationStopPlayback": "",
-            "authenticationFailed": "",
-            "catalogLinkFailed": "",
-            "catalogUpdateFailed": "",
-            "copyLimit": "",
-            "deleteFailed": "",
-            "exportFailed": "",
-            "openFileFailed": "",
-            "openLinkFailed": "",
-            "printLimit": "",
-            "profileActivationFailed": "",
-            "profileBusy": "",
-            "profileProvisionFailed": "",
-            "profileTimeout": "",
-            "publicationUnavailable": "",
-            "readingPositionFailed": "",
-            "recoveryPartialFailure": "",
-            "renewFailed": "",
-            "returnFailed": "",
-            "storageRefreshFailed": "",
-            "tagsFailed": ""
+            "annotationImportFailed": "Αδυναμία εισαγωγής επισημάνσεων. Βεβαιωθείτε ότι το αρχείο είναι έγκυρη εξαγωγή επισημάνσεων.",
+            "annotationPublicationUnavailable": "Αδυναμία εισαγωγής επισημάνσεων επειδή η δημοσίευση δεν είναι διαθέσιμη. Δοκιμάστε να εισαγάγετε ξανά τη δημοσίευση.",
+            "annotationStopPlayback": "Διακόψτε την εκφώνηση ή την αναπαραγωγή ήχου πριν δημιουργήσετε μια επισήμανση.",
+            "authenticationFailed": "Αδυναμία σύνδεσης σε αυτόν τον κατάλογο. Ελέγξτε τη σύνδεσή σας και δοκιμάστε ξανά.",
+            "catalogLinkFailed": "Αδυναμία προσθήκης αυτού του καταλόγου. Ελέγξτε τον σύνδεσμο και τη σύνδεσή σας.",
+            "catalogUpdateFailed": "Αδυναμία ενημέρωσης αυτού του καταλόγου. Ελέγξτε τις ρυθμίσεις του και δοκιμάστε ξανά.",
+            "copyLimit": "Το όριο αντιγραφής για αυτήν τη δημοσίευση έχει εξαντληθεί.",
+            "deleteFailed": "Αδυναμία διαγραφής αυτής της δημοσίευσης. Δοκιμάστε ξανά.",
+            "exportFailed": "Αδυναμία εξαγωγής αυτής της δημοσίευσης. Ελέγξτε τον φάκελο προορισμού και τον διαθέσιμο χώρο στον δίσκο.",
+            "openFileFailed": "Αδυναμία ανοίγματος αυτού του αρχείου. Βεβαιωθείτε ότι είναι διαθέσιμο και χρησιμοποιεί υποστηριζόμενη μορφή.",
+            "openLinkFailed": "Αδυναμία ανοίγματος αυτού του συνδέσμου δημοσίευσης. Ελέγξτε τον σύνδεσμο και δοκιμάστε ξανά.",
+            "printLimit": "Το όριο εκτύπωσης για αυτήν τη δημοσίευση έχει εξαντληθεί.",
+            "profileActivationFailed": "Αδυναμία ενεργοποίησης αυτού του προφίλ. Ελέγξτε το πακέτο του προφίλ ή επικοινωνήστε με τον πάροχό του.",
+            "profileBusy": "Μια άλλη λειτουργία προφίλ βρίσκεται σε εξέλιξη. Περίμενε να ολοκληρωθεί και, στη συνέχεια, δοκίμασε ξανά.",
+            "profileProvisionFailed": "Αδυναμία εγκατάστασης αυτού του προφίλ. Έλεγξε το πακέτο του προφίλ ή επικοινώνησε με τον πάροχό του.",
+            "profileTimeout": "Έληξε το χρονικό όριο εγκατάστασης του προφίλ. Έλεγξε τη σύνδεσή σου και δοκίμασε ξανά.",
+            "publicationUnavailable": "Αυτή η δημοσίευση δεν είναι διαθέσιμη. Δοκίμασε να την εισαγάγεις ξανά.",
+            "readingPositionFailed": "Αδυναμία προσδιορισμού της θέσης ανάγνωσής σου. Δοκίμασε ξανά.",
+            "recoveryPartialFailure": "Ανακτήθηκαν {{- recovered}} δημοσιεύσεις· δεν ήταν δυνατή η ανάκτηση {{- failed}} δημοσιεύσεων.",
+            "renewFailed": "Αδυναμία ανανέωσης αυτού του δανεισμού. Δοκίμασε ξανά ή επικοινώνησε με τη βιβλιοθήκη σου.",
+            "returnFailed": "Αδυναμία επιστροφής αυτού του δανεισμού. Δοκίμασε ξανά ή επικοινώνησε με τη βιβλιοθήκη σου.",
+            "storageRefreshFailed": "Η ρύθμιση αποθήκευσης αποθηκεύτηκε, αλλά δεν ήταν δυνατή η ανανέωση της βιβλιοθήκης. Δοκίμασε να ανανεώσεις τη βιβλιοθήκη.",
+            "tagsFailed": "Αδυναμία αποθήκευσης των ετικετών της δημοσίευσης. Δοκίμασε ξανά."
         },
         "open": {
-            "failed": "",
+            "failed": "Δεν ήταν δυνατό το άνοιγμα αυτής της δημοσίευσης.",
             "folderNotFound": "Δεν εντοπίστηκε ο φάκελος δημοσιεύσεων. Εισάγετέ τον ξανά ή ρυθμίστε τον επιπλέον χώρο αποθήκευσης από τις Ρυθμίσεις > Αποθήκευση.",
-            "missingLicense": ""
+            "missingLicense": "Δεν ήταν δυνατό το άνοιγμα αυτής της δημοσίευσης. Είναι κρυπτογραφημένη, αλλά λείπει η άδεια χρήσης LCP της."
         },
         "storage": {
             "recovery": {
@@ -386,10 +386,10 @@
         "addMenu": "Προσθήκη τροφοδοσίας OPDS",
         "breadcrumbRoot": "Κατάλογοι",
         "browserMenu": {
-            "history": "",
-            "options": "",
-            "profile": "",
-            "wishlist": ""
+            "history": "Ιστορικό",
+            "options": "Επιλογές καταλόγου",
+            "profile": "Προφίλ χρήστη",
+            "wishlist": "Αγαπημένα"
         },
         "color": {
             "blue": "Μπλε",
@@ -416,7 +416,7 @@
             "goLoanBook": "Δανεισμός δημοσίευσης",
             "goRevokeLoanBook": "Ανάκληση δανεισμού",
             "goSubBook": "Εγγραφή",
-            "placeHold": "Κράτηση"
+            "placeHold": "Κάνε κράτηση"
         },
         "network": {
             "error": "Σφάλμα πρόσβασης στη ροή",
@@ -428,7 +428,7 @@
         "next": "Επόμενο",
         "previous": "Προηγούμενο",
         "registry": {
-            "empty": "Δεν βρέθηκαν κατάλογοι.",
+            "empty": "Δεν βρέθηκε κατάλογος.",
             "error": "Αδυναμία αναζήτησης στο μητρώο. Παρακαλώ δοκίμασε ξανά.",
             "loading": "Αναζήτηση σε καταλόγους…",
             "title": "Αναζήτηση καταλόγων"
@@ -622,10 +622,10 @@
         },
         "legal-considerations": {
             "legal-considerations-exempt": {
-                "compact": "",
-                "descriptive": ""
+                "compact": "Δηλώνει εξαίρεση προσβασιμότητας σε ορισμένες δικαιοδοσίες",
+                "descriptive": "Ο εκδότης δηλώνει εξαίρεση από τις απαιτήσεις προσβασιμότητας σε ορισμένες δικαιοδοσίες."
             },
-            "legal-considerations-title": ""
+            "legal-considerations-title": "Νομικά ζητήματα"
         },
         "navigation": {
             "navigation-index": {
@@ -782,7 +782,7 @@
         "certificateSignatureInvalid": "Η υπογραφή του πιστοποιητικού LCP είναι άκυρη.",
         "cover": {
             "img": "εικόνα εξωφύλλου",
-            "zoom": ""
+            "zoom": "Μεγέθυνση εικόνας εξωφύλλου"
         },
         "day": "ημέρα",
         "days": "ημέρες",
@@ -859,7 +859,7 @@
             },
             "hide": "Να μην εμφανίζεται",
             "highlight": "Επισήμανση",
-            "noSelectionToast": "Καμία επιλογή",
+            "noSelectionToast": "Επίλεξε κείμενο πριν δημιουργήσεις μια επισήμανση.",
             "note": "{{- color}} Σημείωση",
             "quickAnnotations": "Γρήγορη δημιουργία (παράκαμψη επεξεργασίας)",
             "saveNote": "Αποθήκευση",
@@ -1009,7 +1009,7 @@
                 "two": "2 στήλες"
             },
             "customFontSelected": "Έχεις επιλέξει μια προσωπική γραμματοσειρά",
-            "deactivateTextFormatting": "",
+            "deactivateTextFormatting": "Απενεργοποίηση μορφοποίησης κειμένου",
             "display": "Εμφάνιση",
             "disposition": {
                 "title": "Διάταξη"
@@ -1057,7 +1057,7 @@
             "reduceMotion": "Μείωση κίνησης",
             "scrolled": "Μετακυλίσιμο",
             "spacing": "Διαστήματα",
-            "spacingCustomButton": "",
+            "spacingCustomButton": "Προσαρμοσμένες επιλογές διαστημάτων",
             "spreadModeEven": "Οι σελίδες ανοίγουν «ζυγές» (η προεπιλογή είναι «μονές»)",
             "text": "Κείμενο",
             "theme": {
@@ -1114,7 +1114,7 @@
         "keyboard": {
             "advancedMenu": "Προηγμένο μενού συντομεύσεων πληκτρολογίου",
             "cancel": "Ακύρωση",
-            "disableTooltips": "",
+            "disableTooltips": "Απενεργοποίηση επεξηγήσεων συντομεύσεων πληκτρολογίου",
             "disclaimer": "Οι προεπιλογές της εφαρμογής σχεδιάστηκαν με βάση τη φυσική θέση των πλήκτρων σε μια διάταξη QWERTY",
             "editUserJson": "Επεξεργασία αρχείου χρήστη...",
             "exportToHTML": "Εξαγωγή σε HTML",
@@ -1480,9 +1480,9 @@
         },
         "theme": {
             "auto": "Αυτόματο",
-            "dark": "Σκοτεινό",
+            "dark": "Σκούρο",
             "description": "Η εφαρμογή του θέματος είναι συμβατό με το λειτουργικό σύστημα.",
-            "light": "Ελαφρύ",
+            "light": "Ανοιχτό",
             "title": "Εφαρμογή Θέματος"
         },
         "window": {
