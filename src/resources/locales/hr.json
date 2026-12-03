@@ -249,7 +249,7 @@
             "selectOption": "Odaberi stavku"
         },
         "lcp": {
-            "hidePassphrase": "Sakrij prustupnu frazu",
+            "hidePassphrase": "Sakrij pristupnu frazu",
             "hint": "Podsjetnik:",
             "open": "Otvori",
             "password": "Pristupna fraza",
@@ -803,16 +803,16 @@
         "lcpRightsPrint": "Ispisano stranica",
         "lcpStart": "Početak",
         "licenceLCP": "",
-        "licenseCertificateDateInvalid": "Datum potpisa licence je netočan ({{- dateTime}})",
-        "licenseOutOfDate": "Licenca je istekla",
+        "licenseCertificateDateInvalid": "Datum potpisa licence je netočan ({{- dateTime}}).",
+        "licenseOutOfDate": "LPC licencija je istekla.",
         "licenseSignatureInvalid": "Potpis licence je netočan",
         "licensed": "",
         "markAsRead": "Označi kao pročitano",
         "notStarted": "",
-        "onGoing": "",
+        "onGoing": "U tijeku",
         "progression": {
             "remoteDescription": "",
-            "remoteTitle": "",
+            "remoteTitle": "Nastavi s drugog uređaja?",
             "title": "Napredak",
             "useRemote": ""
         },
