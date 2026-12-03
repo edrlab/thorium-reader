@@ -176,14 +176,14 @@
         "annotations": {
             "descAuthor": "{{- author}}",
             "descCreator": "",
-            "descList_few": "",
             "descList_one": "",
+            "descList_few": "",
             "descList_other": "",
-            "descNewer_few": "Sukob(i) {{- count}} novije bilješke",
             "descNewer_one": "Sukob(i) {{- count}} novija bilješka",
+            "descNewer_few": "Sukob(i) {{- count}} novije bilješke",
             "descNewer_other": "Sukob(i) {{- count}} novije bilješke",
-            "descOlder_few": "Sukob(i) {{- count}} starije bilješke",
             "descOlder_one": "Sukob(i) {{- count}} starija bilješka",
+            "descOlder_few": "Sukob(i) {{- count}} starije bilješke",
             "descOlder_other": "Sukob(i) {{- count}} starije bilješke",
             "descTitle": "Naslov anotacija: ",
             "importAll": "Uvezi sve bilješke",
@@ -201,12 +201,12 @@
             }
         },
         "deleteAnnotations": "Brisanje anotacija?",
-        "deleteAnnotationsText_few": "Brisanje {{- count}} bilješki?",
         "deleteAnnotationsText_one": "Brisanje {{- count}} bilješke?",
+        "deleteAnnotationsText_few": "Brisanje {{- count}} bilješki?",
         "deleteAnnotationsText_other": "Brisanje {{- count}} bilješki?",
         "deleteBookmarks": "Brisanje knjižnih oznaka?",
-        "deleteBookmarksText_few": "Brisanje {{- count}} knjižnih oznaka?",
         "deleteBookmarksText_one": "Brisanje {{- count}} knjižne oznake?",
+        "deleteBookmarksText_few": "Brisanje {{- count}} knjižnih oznaka?",
         "deleteBookmarksText_other": "Brisanje {{- count}} knjižnih oznaka?",
         "deleteFeed": "Brisanje kataloga?",
         "deletePublication": "Brisanje izdanja?",
@@ -368,8 +368,8 @@
         "storage": {
             "recovery": {
                 "failure": "",
-                "success_few": "",
                 "success_one": "",
+                "success_few": "",
                 "success_other": ""
             },
             "removed": "",
@@ -978,8 +978,8 @@
         },
         "picker": {
             "search": {
-                "founds_few": "{{- count}} podudaranje(a)",
                 "founds_one": "{{- count}} podudaranje(a)",
+                "founds_few": "{{- count}} podudaranje(a)",
                 "founds_other": "{{- count}} podudaranje(a)",
                 "input": "tekst za pretragu",
                 "next": "Sljedeće",
@@ -1463,14 +1463,14 @@
                 "description": "",
                 "dialog": {
                     "confirm": "",
-                    "description_few": "",
                     "description_one": "",
+                    "description_few": "",
                     "description_other": "",
                     "title": ""
                 },
                 "none": "",
-                "recoverableCount_few": "",
                 "recoverableCount_one": "",
+                "recoverableCount_few": "",
                 "recoverableCount_other": "",
                 "title": ""
             }

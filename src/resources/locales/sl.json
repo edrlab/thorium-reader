@@ -319,7 +319,7 @@
                 "cbzNoImages": "Arhiv CBZ ne vsebuje nobenih podprtih slik.",
                 "contextMissing": "manjka",
                 "daisyConversionFailed": "Publikacije DAISY ni mogoče pretvoriti.",
-                "manifestContext": "Neprepoznan @context v manifestu publikacije na {{- url}}: {{- context}}",
+                "manifestContext": "Neprepoznan @context v manifestu publikacije na {{- url}}: {{- ctx}}",
                 "manifestImportFailed": "Uvoz manifesta publikacije ni uspel.",
                 "manifestInvalidJson": "Neveljaven JSON v manifestu publikacije na {{- url}}.",
                 "manifestMissing": "Manjka manifest publikacije.",

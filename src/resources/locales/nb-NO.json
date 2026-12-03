@@ -309,7 +309,7 @@
                 "cbzNoImages": "CBZ-arkivet inneholder ingen bilder i et format som støttes.",
                 "contextMissing": "mangler",
                 "daisyConversionFailed": "Kunne ikke konvertere DAISY-publikasjonen.",
-                "manifestContext": "Ukjent @context i publikasjonsmanifestet på {{- url}}: {{- context}}",
+                "manifestContext": "Ukjent @context i publikasjonsmanifestet på {{- url}}: {{- ctx}}",
                 "manifestImportFailed": "Kunne ikke importere publikasjonsmanifestet.",
                 "manifestInvalidJson": "Ugyldig JSON i publikasjonsmanifestet på {{- url}}.",
                 "manifestMissing": "Publikasjonsmanifestet mangler.",

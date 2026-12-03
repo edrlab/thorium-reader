@@ -319,7 +319,7 @@
                 "cbzNoImages": "Archiwum CBZ nie zawiera żadnych obsługiwanych obrazów.",
                 "contextMissing": "brak",
                 "daisyConversionFailed": "Nie można przekonwertować publikacji DAISY.",
-                "manifestContext": "Nierozpoznany @context manifestu publikacji w {{- url}}: {{- context}}",
+                "manifestContext": "Nierozpoznany @context manifestu publikacji w {{- url}}: {{- ctx}}",
                 "manifestImportFailed": "Import manifestu publikacji nie powiódł się.",
                 "manifestInvalidJson": "Nieprawidłowy JSON w manifeście publikacji w {{- url}}.",
                 "manifestMissing": "Brak manifestu publikacji.",
