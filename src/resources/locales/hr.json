@@ -1,8 +1,8 @@
 {
     "accessibility": {
-        "annotationNote": "Anotacija",
+        "annotationNote": "Napomena uz anotaciju",
         "bookMenu": "Izbornik",
-        "bookmarkNote": "Knjižna oznaka",
+        "bookmarkNote": "Bilješka uz knjižnu oznaku",
         "cancelDownload": "Otkaži preuzimanje: {{- title}}",
         "closeDialog": "Zatvori",
         "closeNotification": "Zatvori obavijest",
@@ -175,7 +175,7 @@
     "dialog": {
         "annotations": {
             "descAuthor": "{{- author}}",
-            "descCreator": "",
+            "descCreator": "autor",
             "descList_few": "{{- count}} bilješke {{- creator}} bit će uvezene u {{- title}} {{- author}}",
             "descList_one": "{{- count}} bilješka {{- creator}}bit će uvezena u {{- title}} {{- author}}",
             "descList_other": "{{- count}} bilješki {{- creator}} bit će uvezeno u {{- title}} {{- author}}",
@@ -205,7 +205,7 @@
         "deleteAnnotationsText_one": "Brisanje {{- count}} bilješke?",
         "deleteAnnotationsText_other": "Brisanje {{- count}} bilješki?",
         "deleteBookmarks": "Brisanje knjižnih oznaka?",
-        "deleteBookmarksText_few": "Brisanje {{- count}} knjižnih oznaka?",
+        "deleteBookmarksText_few": "Brisanje {{- count}} knjižne oznake?",
         "deleteBookmarksText_one": "Brisanje {{- count}} knjižne oznake?",
         "deleteBookmarksText_other": "Brisanje {{- count}} knjižnih oznaka?",
         "deleteFeed": "Brisanje kataloga?",
@@ -220,7 +220,7 @@
     "error": {
         "errorBox": {
             "error": "Poruka pogreške:",
-            "message": "Došlo je do pogreške u {{- filename}}",
+            "message": "Greška u {{- filename}}",
             "title": "Unutarnja {{- appName}} pogreška"
         }
     },
@@ -320,9 +320,9 @@
                 "manifestMissing": "Nedostaje manifest izdanja.",
                 "manifestNotFound": "Na {{- url}} nije pronađen manifest publikacije.",
                 "manifestParsingFailed": "Nije moguće raščlaniti manifest publikacije na {{- url}}.",
-                "noImportResult": "",
+                "noImportResult": "Uvoz nije vratio izdanje.",
                 "notImported": "Izdanje se nije moglo dodati u knjižnicu.",
-                "profileAssetUrl": "",
+                "profileAssetUrl": "Neispravan URL za objavu profila: {{- path}}",
                 "profileEmpty": "ZIP arhiva prilagođenog profila je prazna.",
                 "profileEntryMissing": "Izdanje nije pronađeno u prilagođenom profilu: {{- path}}",
                 "profileMissing": "Prilagođeni profil nije pronađen: {{- id}}",
@@ -487,8 +487,8 @@
                 "descriptive": "Uključeni su prijelomi stranica iz izvornog tiskanog izvora"
             },
             "additional-accessibility-information-ruby-annotations": {
-                "compact": "",
-                "descriptive": ""
+                "compact": "Nekoliko Ruby anotacija",
+                "descriptive": "Nekoliko Ruby anotacija"
             },
             "additional-accessibility-information-sign-language": {
                 "compact": "Znakovni jezik",
@@ -840,7 +840,7 @@
     "reader": {
         "annotations": {
             "Color": "Boja",
-            "addNote": "",
+            "addNote": "Anotiraj",
             "advancedMode": "Trenutačni način rada (automatsko stvaranje nakon odabira)",
             "annotationsExport": {
                 "description": "Imenuj izvezene bilješke:",
@@ -942,24 +942,24 @@
             "ZenModeExit": "Izlaz iz Zen načina rada",
             "ZenModeTitle": "Zen način rada",
             "annotationTitle": "Anotacija",
-            "backHomeTitle": "natrag na policu s knjigama",
-            "bookmarkTitle": "knjižna oznaka",
+            "backHomeTitle": "Zatvori ovaj prozor za čitanje (natrag na policu s knjigama)",
+            "bookmarkTitle": "Knjižna oznaka",
             "currentPage": "Trenutna stranica: {{- current}}",
             "currentPageTotal": "Trenutna stranica: {{- current}}/{{- total}}",
-            "goTo": "Idi",
+            "goTo": "Idi na",
             "goToError": "Ovaj prijelom stranice ne postoji",
             "goToPlaceHolder": "Unesi broj stranice",
             "goToTitle": "Idi na stranicu",
             "history": "Povijest navigacije",
-            "historyNext": "Idi naprijed",
-            "historyPrevious": "Idi natrag",
-            "infoTitle": "informacije",
-            "magnifyingGlassButton": "pretraži u građi",
-            "openTableOfContentsTitle": "navigacija",
+            "historyNext": "Idi naprijed u povijesti navigacije",
+            "historyPrevious": "Idi natrag u povijesti navigacije",
+            "infoTitle": "Informacije",
+            "magnifyingGlassButton": "Pretraži izdanja",
+            "openTableOfContentsTitle": "Navigacija",
             "page": "Stranica",
-            "pdfscalemode": "Širina stranice",
+            "pdfscalemode": "Prilagodi stranici ili širini",
             "print": "Ispis",
-            "printDisabled": "Zabranjeni ispis",
+            "printDisabled": "Ispis zabranjen",
             "screenNext": "Idi naprijed",
             "screenPrevious": "Idi nazad",
             "settingsTitle": "Postavke čitača"
@@ -1392,7 +1392,7 @@
             "info": "Promijeni profil kako bi se prilagodio izgled aplikacije vizualnom identitetu i bojama partnerskog pružatelja usluga. Svaki profil pruža prilagođeno korisničko iskustvo.",
             "thorium": {
                 "description": "Profil Thorium Vanilla izvorni je profil, koji je osmislio EDRLab.",
-                "title": ""
+                "title": "Thorium vanilla"
             },
             "version": "Verzija: {{- version}}"
         },
@@ -1490,7 +1490,7 @@
         "theme": {
             "auto": "Automatski",
             "dark": "Tamna",
-            "description": "Koristi postavke sustava",
+            "description": "Koristi postavke sustava.",
             "light": "Svijetla",
             "title": "Tema aplikacije"
         },
