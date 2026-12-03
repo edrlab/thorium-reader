@@ -299,7 +299,7 @@
                 "pathMissing": "Nedostaje putanja preuzete datoteke.",
                 "publicationLinkMissing": "Licencija ne sadrži poveznicu za preuzimanje izdanja.",
                 "readStreamMissing": "Preuzimanje nije dostupno.",
-                "streamClosed": "Preuzimanje sadržaja zatvoreno je prije završetka.",
+                "streamClosed": "Preuzimanje je zatvoreno prije završetka.",
                 "tooManyFilenameAttempts": "Nije moguće stvoriti jedinstveni privremeni naziv datoteke za preuzimanje: {{- path}}"
             },
             "failed": "Preuzimanje s {{- hostname}} nije uspjelo. Pokušaj ponovno.",
@@ -788,14 +788,14 @@
         "certificateSignatureInvalid": "Potpis certifikata je netočan",
         "cover": {
             "img": "slika naslovnice",
-            "zoom": ""
+            "zoom": "Povećaj naslovnu sliku"
         },
-        "day": "",
-        "days": "",
+        "day": "dan",
+        "days": "dani",
         "duration": {
             "title": "Trajanje"
         },
-        "expired": "",
+        "expired": "Posudba je istekla",
         "expiredLcp": "Ova knjiga se ne može čitati jer je LCP licenca istekla.",
         "incorrectPassphrase": "",
         "lcpNotSupported": "",
@@ -807,7 +807,7 @@
         "licenseOutOfDate": "Licenca je istekla",
         "licenseSignatureInvalid": "Potpis licence je netočan",
         "licensed": "",
-        "markAsRead": "",
+        "markAsRead": "Označi kao pročitano",
         "notStarted": "",
         "onGoing": "",
         "progression": {
