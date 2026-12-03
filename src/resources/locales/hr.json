@@ -958,11 +958,11 @@
             "openTableOfContentsTitle": "navigacija",
             "page": "Stranica",
             "pdfscalemode": "Širina stranice",
-            "print": "",
-            "printDisabled": "",
-            "screenNext": "",
-            "screenPrevious": "",
-            "settingsTitle": "postavke"
+            "print": "Ispis",
+            "printDisabled": "Zabranjeni ispis",
+            "screenNext": "Idi naprijed",
+            "screenPrevious": "Idi nazad",
+            "settingsTitle": "Postavke čitača"
         },
         "notes": {
             "colors": {
@@ -1391,7 +1391,7 @@
         "profiles": {
             "info": "Promijeni profil kako bi se prilagodio izgled aplikacije vizualnom identitetu i bojama partnerskog pružatelja usluga. Svaki profil pruža prilagođeno korisničko iskustvo.",
             "thorium": {
-                "description": "",
+                "description": "Profil Thorium Vanilla izvorni je profil, koji je osmislio EDRLab.",
                 "title": ""
             },
             "version": "Verzija: {{- version}}"
@@ -1418,8 +1418,8 @@
             },
             "beta": {
                 "availability": "Ova je značajka dostupna samo u novijim verzijama Thoriuma. Knjige iz vanjske mape neće se prikazivati u verziji Thorium 3.4 ni starijim verzijama.",
-                "integrity": "Pobrinite se da ovaj direktorij bude sigurno pohranje i dostupan. Nemojte ga brisati ni ograničavati njegove dozvole pristupa. Izbjegavajte spore ili nestabilne lokacije za pohranu, kao što su mrežni diskovi.",
-                "migration": "Thorium ne prenosi vaše knjige automatski. Ako ažurirate dodatnu pohranu, izdanja morate ručno premjestiti na novu lokaciju. Ako je uklonite, izdanja morate ručno premjestiti u izvornu pohranu.",
+                "integrity": "Pobrini se da ovaj direktorij bude sigurno pohranjen i dostupan. Nemoj ga brisati ni ograničavati njegove dozvole pristupa. Izbjegavaj spore ili nestabilne lokacije za pohranu, kao što su mrežni diskovi.",
+                "migration": "Thorium ne prenosi knjige automatski. Ako ažuriraš dodatnu pohranu, izdanja moraš ručno premjestiti na novu lokaciju. Ako je ukloniš, izdanja moraš ručno premjestiti u izvornu pohranu.",
                 "summary": "Saznajte više o ovoj značajki koja je trenutačno u beta verziji",
                 "warning": "Nemojte ručno mijenjati datoteke u ovoj mapi jer to može uzrokovati probleme s vašim knjigama ili čitačem. Zamislite ovu mapu kao sigurnu knjižnicu kojom upravlja Thorium."
             },
@@ -1436,17 +1436,17 @@
                 },
                 "edit": {
                     "confirm": "Uredi direktorij",
-                    "description": "Ažuriranje dodatne pohrane zahtijeva oprez. Thorium neće automatski premjestiti postojeća izdanja; morat ćete ih premjestiti ručno. Želite li nastaviti?",
+                    "description": "Ažuriranje dodatne pohrane zahtijeva oprez. Thorium neće automatski premjestiti postojeća izdanja; morat ćete ih premjestiti ručno. Želiš li nastaviti?",
                     "title": "Ažuriraj dodatnu pohranu"
                 },
                 "remove": {
                     "confirm": "Ukloni direktorij",
-                    "description": "Uklanjanje dodatne pohrane zahtijeva oprez. Thorium neće automatski premjestiti postojeća izdanja; morat ćete ih premjestiti ručno. Želite li nastaviti?",
+                    "description": "Uklanjanje dodatne pohrane zahtijeva oprez. Thorium neće automatski premjestiti postojeća izdanja; morat ćete ih premjestiti ručno. Želiš li nastaviti?",
                     "title": "Ukloni dodatnu pohranu"
                 }
             },
             "locations": {
-                "defaultDescription": "Publikacije kojima upravlja aplikacija pohranjuju se ovdje:",
+                "defaultDescription": "Izdanja kojima upravlja aplikacija pohranjuju se ovdje:",
                 "defaultInternal": "Pohrana sustava",
                 "externalStorage": "Vanjska pohrana",
                 "title": "Lokacije"
@@ -1460,15 +1460,15 @@
                 },
                 "available": "Jedno ili više izdanja pronađeno je na disku, ali nedostaju u bazi podataka. Moguće ih je oporaviti.",
                 "checking": "Provjeravam pohranu izdanja...",
-                "description": "Provjerite pohranu izdanja kako biste pronašli izdanja koje se mogu sigurno oporaviti.",
+                "description": "Provjeri pohranu izdanja za pronalazak izdanja koja se mogu sigurno oporaviti.",
                 "dialog": {
                     "confirm": "Oporavi",
-                    "description_few": "Thorium je pronašao {{- count}} izdanja na disku koje nedostaje u bazi podataka. Želite li ih ponovno uvesti u Thorium?",
-                    "description_one": "Thorium je pronašao {{- count}} izdanje na disku koje nedostaje u bazi podataka. Želite li ga ponovno uvesti u Thorium?",
-                    "description_other": "Thorium je pronašao {{- count}} izdanja na disku koje nedostaje u bazi podataka. Želite li ih ponovno uvesti u Thorium?",
+                    "description_few": "Thorium je pronašao {{- count}} izdanja na disku koje nedostaje u bazi podataka. Želiš li ih ponovno uvesti u Thorium?",
+                    "description_one": "Thorium je pronašao {{- count}} izdanje na disku koje nedostaje u bazi podataka. Želiš li ga ponovno uvesti u Thorium?",
+                    "description_other": "Thorium je pronašao {{- count}} izdanja na disku koje nedostaje u bazi podataka. Želiš li ih ponovno uvesti u Thorium?",
                     "title": "Oporavi izdanje"
                 },
-                "none": "",
+                "none": "Nisu pronađene publikacije koje se mogu oporaviti.",
                 "recoverableCount_few": "{{- count}} publikacije moguće je oporaviti pomoću izvornog identifikatora pohrane.",
                 "recoverableCount_one": "{{- count}} publikaciju moguće je oporaviti pomoću izvornog identifikatora pohrane.",
                 "recoverableCount_other": "{{- count}} publikacija moguće je oporaviti pomoću izvornog identifikatora pohrane.",
@@ -1508,7 +1508,7 @@
     },
     "tts": {
         "highlight": {
-            "mainColor": "",
+            "mainColor": "Glavna boja",
             "maskBlockWordOutline": "",
             "maskBlockWordSolidBackground": "",
             "maskBlockWordUnderline": "",
@@ -1518,14 +1518,14 @@
             "outlineWordOutline": "",
             "outlineWordSolidBackground": "",
             "outlineWordUnderline": "",
-            "preview": "",
+            "preview": "Pregled istaknutih stilova za TTS",
             "solidBackgroundWordOutline": "",
-            "solidBackgroundWordSolidBackground": "",
-            "solidBackgroundWordUnderline": "",
-            "style": "",
+            "solidBackgroundWordSolidBackground": "Jednobojna pozadina, jednobojna pozadina riječi",
+            "solidBackgroundWordUnderline": "Puna pozadina, podcrtavanje teksta",
+            "style": "Istaknuti stilovi TTS",
             "underlineWordOutline": "",
-            "underlineWordSolidBackground": "",
-            "underlineWordUnderline": "",
+            "underlineWordSolidBackground": "Podcrtavanje, puna pozadina riječi",
+            "underlineWordUnderline": "Podcrtavanje, podcrtavanje riječi",
             "wordColor": "Boja riječi"
         }
     }
