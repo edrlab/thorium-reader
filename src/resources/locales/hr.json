@@ -1344,7 +1344,7 @@
                     "name": ""
                 },
                 "SearchPreviousAlt": {
-                    "description": "",
+                    "description": "U alatu za pretraživanje u prozoru čitača prijeđite na prethodni rezultat pretraživanja. Ovo je alternativni tipkovni prečac zadanom prečacu",
                     "name": ""
                 },
                 "SpeakReaderInfoWhereAmI": {
@@ -1361,65 +1361,65 @@
                 },
                 "ToggleReaderZenMode": {
                     "description": "",
-                    "name": ""
+                    "name": "Uključi/isključi Zen način"
                 },
                 "ToggleScreenReaderOptimize": {
-                    "description": "",
-                    "name": ""
+                    "description": "U prozoru knjižnice uključite ili isključite optimiziranu podršku za čitače zaslona",
+                    "name": "Uključi ili isključi optimizacije za čitače zaslona"
                 }
             },
             "loadUserJson": "Učitaj iz dokumenta korisnika",
-            "noShortcutFound": "",
+            "noShortcutFound": "Nije pronađen nijedan prečac s ovom oznakom",
             "resetDefaults": "Vrati (učitaj zadano)",
             "save": "Spremi",
-            "searchPlaceholder": ""
+            "searchPlaceholder": "Upišite naziv prečaca za pretraživanje"
         },
         "language": {
             "languageChoice": "Izbor jezika"
         },
         "library": {
-            "enableAPIAPP": "",
-            "title": ""
+            "enableAPIAPP": "Aktiviraj knjižnični sustav „PNB”",
+            "title": "Pristup korisničkim računima francuskih knjižnica"
         },
         "note": {
             "export": {
-                "applyDefaultTemplate": "",
-                "enableCheckbox": "",
-                "overrideHTMLTemplate": ""
+                "applyDefaultTemplate": "Učitaj zadani predložak",
+                "enableCheckbox": "Prilagodi HTML predložak",
+                "overrideHTMLTemplate": "Izvoz bilješki (anotacije i knjižna oznaka)"
             }
         },
         "profiles": {
-            "info": "",
+            "info": "Promijenite profil kako biste prilagodili izgled aplikacije vizualnom identitetu i bojama partnerskog pružatelja usluga. Svaki profil pruža prilagođeno korisničko iskustvo.",
             "thorium": {
                 "description": "",
                 "title": ""
             },
-            "version": ""
+            "version": "Verzija: {{- version}}"
         },
         "screenReaderActivate": {
-            "help": "",
-            "invite": "",
-            "message": "",
-            "title": ""
+            "help": "Kada aplikacija prepozna prisutnost pomoćne tehnologije, korisničko sučelje bolje funkcionira s čitačima zaslona",
+            "invite": "Optimiziraj za čitač zaslona",
+            "message": "Poboljšana potpora za čitače zaslona",
+            "title": "Poboljšaj iskustvo korištenja čitača zaslona"
         },
         "session": {
-            "title": "Spremi sesiju"
+            "title": "Omogući spremanje sesije"
         },
         "sharedComputer": {
-            "lcpAutoDeleteExpiredPublications": "",
-            "lcpAutoDeleteExpiredPublicationsDescription": "",
-            "title": ""
+            "lcpAutoDeleteExpiredPublications": "Automatski ukloni istekla izdanja i povezane korisničke podatke",
+            "lcpAutoDeleteExpiredPublicationsDescription": "Omogućuje automatsko brisanje publikacija kojima je istekla posudba (uključujući osobne bilješke, oznake mjesta čitanja i druge povezane podatke itd.). Ova je značajka korisna u okruženjima sa zajedničkim računalima, poput knjižnica ili sveučilišnih prostorija.",
+            "title": "Način rada za zajednička računala"
         },
         "storage": {
             "actions": {
-                "addDirectory": "",
-                "changeDirectory": "",
-                "removeStorageDirectory": ""
+                "addDirectory": "Odaberi dodatnu pohranu",
+                "changeDirectory": "Ažuriraj dodatnu pohranu",
+                "removeStorageDirectory": "Ukloni dodatnu pohranu"
             },
             "beta": {
-                "availability": "",
-                "integrity": "",
-                "migration": "",
+                "availability": "Ova je značajka dostupna samo u novijim verzijama Thoriuma. Knjige iz vanjske mape neće se prikazivati u verziji Thorium 3.4 ni starijim verzijama.",
+                "integrity": "Pobrinite se da ovaj direktorij bude sigurno pohranje i dostupan. Nemojte ga brisati ni ograničavati njegove dozvole pristupa. Izbjegavajte spore ili nestabilne lokacije za pohranu, kao što su mrežni diskovi.",
+                "migration": "Thorium ne prenosi vaše knjige automatski. Ako ažurirate dodatnu pohranu, izdanja morate ručno premjestiti na novu lokaciju. Ako je uklonite, izdanja morate ručno premjestiti u izvornu pohranu.",
                 "summary": "",
                 "warning": ""
             },
@@ -1436,63 +1436,63 @@
                 },
                 "edit": {
                     "confirm": "",
-                    "description": "",
-                    "title": ""
+                    "description": "Ažuriranje dodatne pohrane zahtijeva oprez. Thorium neće automatski premjestiti postojeća izdanja; morat ćete ih premjestiti ručno. Želite li nastaviti?",
+                    "title": "Ažuriraj dodatnu pohranu"
                 },
                 "remove": {
-                    "confirm": "",
-                    "description": "",
-                    "title": ""
+                    "confirm": "Ukloni direktorij",
+                    "description": "Uklanjanje dodatne pohrane zahtijeva oprez. Thorium neće automatski premjestiti postojeća izdanja; morat ćete ih premjestiti ručno. Želite li nastaviti?",
+                    "title": "Ukloni dodatnu pohranu"
                 }
             },
             "locations": {
-                "defaultDescription": "",
-                "defaultInternal": "",
-                "externalStorage": "",
-                "title": ""
+                "defaultDescription": "Publikacije kojima upravlja aplikacija pohranjuju se ovdje:",
+                "defaultInternal": "Pohrana sustava",
+                "externalStorage": "Vanjska pohrana",
+                "title": "Lokacije"
             },
             "recovery": {
                 "actions": {
-                    "check": "",
-                    "checkAgain": "",
-                    "recover": "",
-                    "recovering": ""
+                    "check": "Provjeri postoje li izdanja koja je moguće oporaviti",
+                    "checkAgain": "Provjeri opet",
+                    "recover": "Oporavi izdanja",
+                    "recovering": "Oporavljam..."
                 },
-                "available": "",
-                "checking": "",
-                "description": "",
+                "available": "Jedno ili više izdanja pronađeno je na disku, ali nedostaju u bazi podataka. Moguće ih je oporaviti.",
+                "checking": "Provjeravam pohranu izdanja...",
+                "description": "Provjerite pohranu izdanja kako biste pronašli izdanja koje se mogu sigurno oporaviti.",
                 "dialog": {
-                    "confirm": "",
-                    "description_few": "",
-                    "description_one": "",
-                    "description_other": "",
-                    "title": ""
+                    "confirm": "Oporavi",
+                    "description_few": "Thorium je pronašao {{- count}} izdanja na disku koje nedostaje u bazi podataka. Želite li ih ponovno uvesti u Thorium?",
+                    "description_one": "Thorium je pronašao {{- count}} izdanje na disku koje nedostaje u bazi podataka. Želite li ga ponovno uvesti u Thorium?",
+                    "description_other": "Thorium je pronašao {{- count}} izdanja na disku koje nedostaje u bazi podataka. Želite li ih ponovno uvesti u Thorium?",
+                    "title": "Oporavi izdanje"
                 },
                 "none": "",
-                "recoverableCount_few": "",
-                "recoverableCount_one": "",
-                "recoverableCount_other": "",
-                "title": ""
+                "recoverableCount_few": "{{- count}} publikacije moguće je oporaviti pomoću izvornog identifikatora pohrane.",
+                "recoverableCount_one": "{{- count}} publikaciju moguće je oporaviti pomoću izvornog identifikatora pohrane.",
+                "recoverableCount_other": "{{- count}} publikacija moguće je oporaviti pomoću izvornog identifikatora pohrane.",
+                "title": "Oporavak"
             }
         },
         "tabs": {
-            "advanced": "",
-            "general": "",
-            "keyboardShortcuts": "",
-            "profiles": "",
-            "storage": ""
+            "advanced": "Napredno",
+            "general": "Općenito",
+            "keyboardShortcuts": "Tipkovni prečaci",
+            "profiles": "Profili",
+            "storage": "Pohrana"
         },
         "telemetry": {
-            "disableTelemetryMeasurements": "",
-            "disableTelemetryMeasurementsDescription": "",
-            "title": ""
+            "disableTelemetryMeasurements": "Onemogući slanje telemetrijskih podataka",
+            "disableTelemetryMeasurementsDescription": "Kada je ova opcija omogućena, Thorium ne šalje telemetrijske podatke.",
+            "title": "Telemetrija"
         },
         "theme": {
-            "auto": "",
-            "dark": "",
-            "description": "",
-            "light": "",
-            "title": ""
+            "auto": "Automatski",
+            "dark": "Tamna",
+            "description": "Koristi postavke sustava",
+            "light": "Svijetla",
+            "title": "Tema aplikacije"
         },
         "window": {
             "keepLibraryWindowInBackgroundOnReaderClose": "Zadrži knjižnicu u pozadini nakon zatvaranja prozora za čitanje",
