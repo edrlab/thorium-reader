@@ -298,7 +298,7 @@
                 "lengthMismatch": "Provjera integriteta preuzete datoteke nije uspjela: očekivano {{- expected}} bajtova, dobiveno {{- actual}} bajtova.",
                 "pathMissing": "Nedostaje putanja preuzete datoteke.",
                 "publicationLinkMissing": "Licencija ne sadrži poveznicu za preuzimanje izdanja.",
-                "readStreamMissing": "Preuzimanje sadržaja nije dostupno.",
+                "readStreamMissing": "Preuzimanje nije dostupno.",
                 "streamClosed": "Preuzimanje sadržaja zatvoreno je prije završetka.",
                 "tooManyFilenameAttempts": "Nije moguće stvoriti jedinstveni privremeni naziv datoteke za preuzimanje: {{- path}}"
             },
@@ -318,63 +318,63 @@
                 "manifestImportFailed": "Uvoz manifesta izdanja nije uspio.",
                 "manifestInvalidJson": "Nevažeći JSON u manifestu izdanja na{{- url}}.",
                 "manifestMissing": "Nedostaje manifest izdanja.",
-                "manifestNotFound": "",
-                "manifestParsingFailed": "",
+                "manifestNotFound": "Na {{- url}} nije pronađen manifest publikacije.",
+                "manifestParsingFailed": "Nije moguće raščlaniti manifest publikacije na {{- url}}.",
                 "noImportResult": "",
-                "notImported": "",
+                "notImported": "Izdanje se nije moglo dodati u knjižnicu.",
                 "profileAssetUrl": "",
-                "profileEmpty": "",
-                "profileEntryMissing": "",
-                "profileMissing": "",
-                "profileNotZip": ""
+                "profileEmpty": "ZIP arhiva prilagođenog profila je prazna.",
+                "profileEntryMissing": "Izdanje nije pronađeno u prilagođenom profilu: {{- path}}",
+                "profileMissing": "Prilagođeni profil nije pronađen: {{- id}}",
+                "profileNotZip": "Prilagođeni profil nije ZIP arhiva."
             },
             "failed": "Nije moguće uvesti “{{- name}}”.",
-            "invalidLicense": "Nije moguće uvesti “{{- name}}”. Licenca publikacije nije valjana.",
+            "invalidLicense": "Nije moguće uvesti “{{- name}}”. Licenca izdanja nije valjana.",
             "invalidPublication": "Nije moguće uvesti “{{- name}}”. Nedostaje manifest publikacije.",
             "lcpLicenseMalformed": "Neispravna LCP licenca.",
             "success": "Uvoz {{- title}} je završen.",
             "unsupportedFormat": "Nije moguće uvesti “{{- name}}”. Ovaj format datoteke nije podržan."
         },
         "notifications": {
-            "annotationImportFailed": "Nije moguće uvesti bilješke. Provjerite je li datoteka valjan izvoz bilješki.",
-            "annotationPublicationUnavailable": "Nije moguće uvesti bilješke jer publikacija nije dostupna. Pokušajte ponovno uvesti publikaciju.",
-            "annotationStopPlayback": "Zaustavite čitanje naglas ili reprodukciju zvuka prije izrade bilješke.",
-            "authenticationFailed": "Prijava u ovaj katalog nije moguća. Provjerite internetsku vezu i pokušajte ponovno.",
-            "catalogLinkFailed": "Nije moguće dodati ovaj katalog. Provjerite poveznicu i internetsku vezu.",
-            "catalogUpdateFailed": "Nije moguće ažurirati ovaj katalog. Provjerite postavke kataloga i pokušajte ponovno.",
-            "copyLimit": "",
-            "deleteFailed": "Nije moguće izbrisati ovu publikaciju. Pokušajte ponovno.",
-            "exportFailed": "Nije moguće izvesti publikaciju. Provjerite odredišnu mapu i raspoloživi prostor na disku.",
-            "openFileFailed": "Nije moguće otvoriti datoteku. Provjerite je li dostupna i u podržanom formatu.",
-            "openLinkFailed": "Nije moguće otvoriti poveznicu na ovu publikaciju. Provjerite poveznicu i pokušajte ponovno.",
-            "printLimit": "",
-            "profileActivationFailed": "",
-            "profileBusy": "",
-            "profileProvisionFailed": "",
-            "profileTimeout": "",
-            "publicationUnavailable": "Publikacija nije dostupna. Pokušajte je ponovno uvesti.",
-            "readingPositionFailed": "",
-            "recoveryPartialFailure": "",
-            "renewFailed": "",
-            "returnFailed": "",
-            "storageRefreshFailed": "",
-            "tagsFailed": ""
+            "annotationImportFailed": "Nije moguće uvesti anotaciju. Provjeri je li datoteka valjan izvoz anotacija.",
+            "annotationPublicationUnavailable": "Nije moguće uvesti anotaciju jer izdanje nije dostupno. Pokušaj ponovno uvesti izdanje.",
+            "annotationStopPlayback": "Zaustavi čitanje naglas ili reprodukciju zvuka prije izrade anotacije.",
+            "authenticationFailed": "Prijava u ovaj katalog nije moguća. Provjeri internetsku vezu i pokušaj ponovno.",
+            "catalogLinkFailed": "Nije moguće dodati ovaj katalog. Provjeri poveznicu i internetsku vezu.",
+            "catalogUpdateFailed": "Nije moguće ažurirati ovaj katalog. Provjeri postavke kataloga i pokušaj ponovno.",
+            "copyLimit": "Dopušteni broj primjeraka za ovo izdanje je iscrpljen.",
+            "deleteFailed": "Nije moguće izbrisati ovo izdanje. Pokušaj ponovno.",
+            "exportFailed": "Nije moguće izvesti izdanje. Provjeri odredišnu mapu i raspoloživi prostor na disku.",
+            "openFileFailed": "Nije moguće otvoriti datoteku. Provjeri je li dostupna i u podržanom formatu.",
+            "openLinkFailed": "Nije moguće otvoriti poveznicu na ovo izdanje. Provjeri poveznicu i pokušaj ponovno.",
+            "printLimit": "Dopušten ispis za ovo izdanje je iscrpljen.",
+            "profileActivationFailed": "Nije moguće aktivirati ovaj profil. Provjeri paket profila ili se obrati njegovom pružatelju.",
+            "profileBusy": "U tijeku je druga aktivnost profila. Pričekaj da završi, a zatim pokušaj ponovno.",
+            "profileProvisionFailed": "Nije moguće instalirati ovaj profil. Provjeri paket profila ili se obrati njegovom pružatelju.",
+            "profileTimeout": "Vrijeme za instalaciju profila je isteklo. Provjeri vezu i pokušaj ponovno.",
+            "publicationUnavailable": "Izdanje nije dostupno. Pokušaj ga ponovno uvesti.",
+            "readingPositionFailed": "Nije moguće odrediti poziciju čitanja. Pokušaj ponovno.",
+            "recoveryPartialFailure": "Oporavljeno je {{- recovered}} izdanja; {{- failed}} izdanja nije bilo moguće oporaviti.",
+            "renewFailed": "Ovu posudbu nije moguće produžiti. Pokušaj ponovno ili se obrati svojoj knjižnici.",
+            "returnFailed": "Ovu posudbu nije moguće vratiti. Pokušaj ponovno ili se obrati svojoj knjižnici.",
+            "storageRefreshFailed": "Postavka pohrane je spremljena, ali knjižnicu nije bilo moguće osvježiti. Pokušaj osvježiti knjižnicu.",
+            "tagsFailed": "Nije moguće spremiti oznake izdanja. Pokušaj ponovno."
         },
         "open": {
-            "failed": "Nije moguće otvoriti ovu publikaciju.",
-            "folderNotFound": "",
-            "missingLicense": "Nije moguće otvoriti ovu publikaciju. Šifrirana je, ali nedostaje LCP licenca."
+            "failed": "Nije moguće otvoriti ovo izdanje.",
+            "folderNotFound": "Direktorij izdanja nije pronađen. Ponovno ga uvezi ili konfiguriraj dodatnu pohranu u Postavke > Pohrana.",
+            "missingLicense": "Nije moguće otvoriti ovo izdanje. Šifrirano je, ali nedostaje LCP licenca."
         },
         "storage": {
             "recovery": {
-                "failure": "",
-                "success_few": "{{- count}} publikacije oporavljene.",
-                "success_one": "{{- count}} publikacija oporavljena.",
-                "success_other": "{{- count}} publikacija oporavljeno."
+                "failure": "Oporavak izdanja nije uspio.",
+                "success_few": "{{- count}} oporavljena izdanja.",
+                "success_one": "{{- count}} oporavljeno izdanje.",
+                "success_other": "{{- count}} oporavljenih izdanja."
             },
-            "removed": "Direktorij publikacije je uklonjen.",
-            "updateFailed": "Ažuriranje direktorija publikacije nije uspjelo: {{- message}}",
-            "updated": "Direktorij publikacije ažuriran."
+            "removed": "Direktorij izdanja je uklonjen.",
+            "updateFailed": "Ažuriranje direktorija izdanja nije uspjelo: {{- message}}",
+            "updated": "Direktorij izdanja ažuriran."
         },
         "wipeData": "Podaci za prijavu su izbrisani (pristupni tokeni i kolačići)"
     },
@@ -409,7 +409,7 @@
             "yellow": "Žuto"
         },
         "documentation": "Službena internetska stranica OPDS-a",
-        "empty": "Građa nije pronađena",
+        "empty": "Izdanje nije pronađeno",
         "firstPage": "Prva",
         "informations": "Zamislite svijet u kojem možete istraživati i preuzimati digitalne publikacije iz javnih knjižnica i internetskih knjižara u samo nekoliko klikova. Upravo to omogućuje format kataloga Open Publication Distribution System (OPDS). Pomoću OPDS-a možete pregledavati kataloge različitih pružatelja e-knjiga, registrirati se, posuđivati ili kupovati publikacije te pristupati vlastitoj digitalnoj polici s knjigama. Možete čak i izravno preuzeti e-knjigu ili audioknjigu u aplikaciju Thorium Reader i odmah započeti s čitanjem.\nKako pronaći OPDS katalog? Vrlo jednostavno. Potražite poveznicu (URL) koja vodi do kataloga. Kopirajte poveznicu u polje Poveznica iznad. Imajte na umu da ne postoji jedinstveno mjesto na kojem su dostupni svi aktivni OPDS katalozi. Morat ćete kontaktirati željenu knjižnicu ili internetsku knjižaru i zatražiti URL njihova OPDS kataloga. Ako ne znate odakle početi, na Wikipediji možete pronaći nekoliko popisa OPDS kataloga na različitim jezicima koji bi vam mogli biti korisni.\nPolje Naziv možete ispuniti prema vlastitom izboru. Ono omogućuje da jednostavno prepoznate katalog u aplikaciji Thorium Reader.",
         "lastPage": "Zadnja",
@@ -417,7 +417,7 @@
             "aboutBook": "O ovoj knjizi",
             "addExtract": "Uvezi izvadak",
             "cancelHold": "Otkaži rezervaciju",
-            "cancelHoldError": "Nije moguće otkazati rezervaciju. Pokušajte ponovno.",
+            "cancelHoldError": "Nije moguće otkazati rezervaciju. Pokušaj ponovno.",
             "goBuyBook": "Kupi knjigu",
             "goLoanBook": "Posudi knjigu",
             "goRevokeLoanBook": "Prekini posudbu",
@@ -427,15 +427,15 @@
         "network": {
             "error": "Greška pri otvaranju kataloga",
             "noInternet": "Nema interneta",
-            "noInternetMessage": "Provjerite mrežni kabel, modem, ruter ili wifi",
-            "reject": "Došlo je do neočekivane greške prilikom učitavanja kataloga",
-            "timeout": "Došlo je do isteka vremena mrežnog zahtjeva, probajte opet kasnije"
+            "noInternetMessage": "Provjeri mrežni kabel, modem, ruter ili wifi",
+            "reject": "Došlo je do neočekivane greške prilikom učitavanja kataloga!",
+            "timeout": "Isteklo je vrijeme čekanja, pokušaj ponovno kasnije"
         },
         "next": "Naprijed",
         "previous": "Natrag",
         "registry": {
             "empty": "Nije pronađen nijedan katalog.",
-            "error": "Nije moguće pretražiti registar. Pokušajte ponovno.",
+            "error": "Nije moguće pretražiti registar. Pokušaj ponovno.",
             "loading": "Pretraživanje kataloga…",
             "title": "Pretraži kataloge"
         },
@@ -463,66 +463,66 @@
                 "descriptive": "Zvučni opisi"
             },
             "additional-accessibility-information-braille": {
-                "compact": "",
-                "descriptive": ""
+                "compact": "Brailleovo pismo",
+                "descriptive": "Brailleovo pismo"
             },
             "additional-accessibility-information-full-ruby-annotations": {
-                "compact": "",
-                "descriptive": ""
+                "compact": "Potpune ruby anotacije",
+                "descriptive": "Potpune ruby anotacije"
             },
             "additional-accessibility-information-high-contrast-between-foreground-and-background-audio": {
-                "compact": "",
-                "descriptive": ""
+                "compact": "Veliki kontrast između zvuka u prvom planu i pozadinskog zvuka",
+                "descriptive": "Veliki kontrast između zvuka u prvom planu i pozadinskog zvuka"
             },
             "additional-accessibility-information-high-contrast-between-text-and-background": {
-                "compact": "",
-                "descriptive": ""
+                "compact": "Visok kontrast između teksta u prvom planu i pozadine",
+                "descriptive": "Visok kontrast između teksta u prvom planu i pozadine"
             },
             "additional-accessibility-information-large-print": {
-                "compact": "",
-                "descriptive": ""
+                "compact": "Veliki tisak",
+                "descriptive": "Veliki tisak"
             },
             "additional-accessibility-information-page-breaks": {
-                "compact": "",
-                "descriptive": ""
+                "compact": "Uključeni prijelomi stranica",
+                "descriptive": "Uključeni su prijelomi stranica iz izvornog tiskanog izvora"
             },
             "additional-accessibility-information-ruby-annotations": {
                 "compact": "",
                 "descriptive": ""
             },
             "additional-accessibility-information-sign-language": {
-                "compact": "",
-                "descriptive": ""
+                "compact": "Znakovni jezik",
+                "descriptive": "Znakovni jezik"
             },
             "additional-accessibility-information-tactile-graphics": {
-                "compact": "",
-                "descriptive": ""
+                "compact": "Uključena taktilna grafika",
+                "descriptive": "Taktilna grafika integrirana je kako bi se slijepim osobama olakšao pristup vizualnim elementima"
             },
             "additional-accessibility-information-tactile-objects": {
-                "compact": "",
-                "descriptive": ""
+                "compact": "Taktilni 3D objekti",
+                "descriptive": "Taktilni 3D objekti"
             },
             "additional-accessibility-information-text-to-speech-hinting": {
-                "compact": "",
-                "descriptive": ""
+                "compact": "Omogućeno je davanje natuknica putem pretvaranja teksta u govor",
+                "descriptive": "Omogućeno je davanje natuknica putem pretvaranja teksta u govor"
             },
-            "additional-accessibility-information-title": ""
+            "additional-accessibility-information-title": "Dodatne informacije o pristupačnosti"
         },
         "conformance": {
             "conformance-a": {
-                "compact": "",
-                "descriptive": ""
+                "compact": "Ovo izdanje zadovoljava minimalne standarde pristupačnosti",
+                "descriptive": "Izdanje sadrži izjavu o usklađenosti prema kojoj zadovoljava standard EPUB Accessibility i normu WCAG 2 razine A"
             },
             "conformance-aa": {
-                "compact": "",
-                "descriptive": ""
+                "compact": "Ovo izdanje zadovoljava prihvaćene standarde pristupačnosti",
+                "descriptive": "Izdanje sadrži izjavu o usklađenosti prema kojoj zadovoljava standard EPUB Accessibility i normu WCAG 2 razine AA"
             },
             "conformance-aaa": {
-                "compact": "",
-                "descriptive": ""
+                "compact": "Ovo izdanje nadmašuje prihvaćene standarde pristupačnosti",
+                "descriptive": "Izdanje sadrži izjavu o usklađenosti prema kojoj zadovoljava standard EPUB Accessibility i normu WCAG 2 razine AAA"
             },
             "conformance-certifier": {
-                "compact": ""
+                "compact": "Izdanje je ovjerio/la "
             },
             "conformance-certifier-credentials": {
                 "compact": ""
@@ -531,151 +531,151 @@
                 "compact": ""
             },
             "conformance-details-claim": {
-                "compact": "",
-                "descriptive": ""
+                "compact": "Ovo izdanje tvrdi da zadovoljava",
+                "descriptive": "Ovo izdanje tvrdi da zadovoljava"
             },
             "conformance-details-epub-accessibility-1-0": {
-                "compact": "",
-                "descriptive": ""
+                "compact": "Pristupačnost EPUB-a 1.0",
+                "descriptive": "Pristupačnost EPUB-a 1.0"
             },
             "conformance-details-epub-accessibility-1-1": {
-                "compact": "",
-                "descriptive": ""
+                "compact": "Pristupačnost EPUB-a 1.1",
+                "descriptive": "Pristupačnost EPUB-a 1.1"
             },
             "conformance-details-level-a": {
-                "compact": "",
-                "descriptive": ""
+                "compact": "Razina A",
+                "descriptive": "Razina A"
             },
             "conformance-details-level-aa": {
-                "compact": "",
-                "descriptive": ""
+                "compact": "Razina AA",
+                "descriptive": "Razina AA"
             },
             "conformance-details-level-aaa": {
-                "compact": "",
-                "descriptive": ""
+                "compact": "Razina AAA",
+                "descriptive": "Razina AAA"
             },
             "conformance-details-wcag-2-0": {
-                "compact": ""
+                "compact": "WCAG 2.0"
             },
             "conformance-details-wcag-2-1": {
-                "compact": "",
-                "descriptive": ""
+                "compact": "WCAG 2.1",
+                "descriptive": "Smjernice za pristupačnost web-sadržaja (WCAG) 2.1"
             },
             "conformance-details-wcag-2-2": {
-                "compact": "",
-                "descriptive": ""
+                "compact": "WCAG 2.2",
+                "descriptive": "Smjernice za pristupačnost web-sadržaja (WCAG) 2.2"
             },
             "conformance-no": {
-                "compact": "",
-                "descriptive": ""
+                "compact": "Nema dostupnih informacija",
+                "descriptive": "Nema dostupnih informacija"
             },
-            "conformance-title": "",
+            "conformance-title": "Usklađenost",
             "conformance-unknown-standard": {
-                "compact": "",
-                "descriptive": ""
+                "compact": "Nije moguće utvrditi usklađenost ovog izdanja s prihvaćenim standardima pristupačnosti",
+                "descriptive": "Nije moguće utvrditi usklađenost ovog izdanja s prihvaćenim standardima pristupačnosti"
             }
         },
         "hazards": {
             "hazards-flashing": {
-                "compact": "",
-                "descriptive": ""
+                "compact": "Bljeskajući sadržaj",
+                "descriptive": "Izdanje sadrži bljeskajući sadržaj koji može uzrokovati fotoosjetljive napadaje"
             },
             "hazards-flashing-none": {
-                "compact": "",
-                "descriptive": ""
+                "compact": "Nema bljeskajućeg sadržaja",
+                "descriptive": "Izdanje ne sadrži bljeskajući sadržaj"
             },
             "hazards-flashing-unknown": {
-                "compact": "",
-                "descriptive": ""
+                "compact": "Prisutnost bljeskajućeg sadržaja nije poznata",
+                "descriptive": "Prisutnost bljeskajućeg sadržaja nije poznata"
             },
             "hazards-motion": {
-                "compact": "",
-                "descriptive": ""
+                "compact": "Simulacija kretanja",
+                "descriptive": "Izdanje sadrži simulacije kretanja koje mogu uzrokovati mučninu"
             },
             "hazards-motion-none": {
-                "compact": "",
-                "descriptive": ""
+                "compact": "Bez simulacije kretanja",
+                "descriptive": "Izdanje ne sadrži simulaciju kretanja"
             },
             "hazards-motion-unknown": {
-                "compact": "",
-                "descriptive": ""
+                "compact": "Prisutnost simulacije kretanja nije poznata",
+                "descriptive": "Prisutnost simulacije kretanja nije poznata"
             },
             "hazards-no-metadata": {
-                "compact": "",
-                "descriptive": ""
+                "compact": "Nema dostupnih informacija",
+                "descriptive": "Nema dostupnih informacija"
             },
             "hazards-none": {
-                "compact": "",
-                "descriptive": ""
+                "compact": "Nema opasnosti",
+                "descriptive": "Izdanje ne sadrži opasnosti"
             },
             "hazards-sound": {
-                "compact": "",
-                "descriptive": ""
+                "compact": "Zvukovi",
+                "descriptive": "Izdanje sadrži zvukove koji mogu biti neugodni"
             },
             "hazards-sound-none": {
-                "compact": "",
-                "descriptive": ""
+                "compact": "Bez zvukova",
+                "descriptive": "Izdanje ne sadrži zvukove"
             },
             "hazards-sound-unknown": {
-                "compact": "",
-                "descriptive": ""
+                "compact": "Prisutstvo zvukova je nepoznato",
+                "descriptive": "Prisutstvo zvukova je nepoznato"
             },
-            "hazards-title": "",
+            "hazards-title": "Opasnosti",
             "hazards-unknown": {
-                "compact": "",
-                "descriptive": ""
+                "compact": "Prisutnost opasnosti je nepoznata",
+                "descriptive": "Prisutnost opasnosti je nepoznata"
             }
         },
         "legal-considerations": {
             "legal-considerations-exempt": {
-                "compact": "",
-                "descriptive": ""
+                "compact": "U nekim sudskim nadležnostima polaže pravo na izuzeće od zahtjeva za pristupačnost",
+                "descriptive": "Izdavač u nekim sudskim nadležnostima polaže pravo na izuzeće od zahtjeva za pristupačnost."
             },
-            "legal-considerations-title": ""
+            "legal-considerations-title": "Pravna razmatranja"
         },
         "navigation": {
             "navigation-index": {
-                "compact": "",
-                "descriptive": ""
+                "compact": "Kazalo",
+                "descriptive": "Kazalo s poveznicama na navedene natuknice"
             },
             "navigation-no-metadata": {
-                "compact": "",
-                "descriptive": ""
+                "compact": "Nema dostupnih informacija",
+                "descriptive": "Nema dostupnih informacija"
             },
             "navigation-page-navigation": {
-                "compact": "",
-                "descriptive": ""
+                "compact": "Idi na stranicu",
+                "descriptive": "Popis stranica za pristup stranicama iz tiskane verzije"
             },
             "navigation-structural": {
-                "compact": "",
-                "descriptive": ""
+                "compact": "Naslovi",
+                "descriptive": "Elementi kao što su naslovi, tablice itd. za strukturiranu navigaciju"
             },
-            "navigation-title": "",
+            "navigation-title": "Navigacija",
             "navigation-toc": {
-                "compact": "",
-                "descriptive": ""
+                "compact": "Sadržaj",
+                "descriptive": "Sadržaj svih poglavlja teksta putem poveznica"
             }
         },
         "rich-content": {
             "rich-content-accessible-chemistry-as-latex": {
-                "compact": "",
-                "descriptive": ""
+                "compact": "Kemijske formule u LaTeX-u",
+                "descriptive": "Kemijske formule u pristupačnom formatu (LaTeX)"
             },
             "rich-content-accessible-chemistry-as-mathml": {
-                "compact": "",
-                "descriptive": ""
+                "compact": "Kemijske formule u MathML-u",
+                "descriptive": "Kemijske formule u pristupačnom formatu (MathML)"
             },
             "rich-content-accessible-math-as-latex": {
-                "compact": "",
-                "descriptive": ""
+                "compact": "Matematika u LaTeX-u",
+                "descriptive": "Matematičke formule u pristupačnom formatu (LaTeX)"
             },
             "rich-content-accessible-math-as-mathml": {
-                "compact": "",
-                "descriptive": ""
+                "compact": "Matematika kao MathML",
+                "descriptive": "Matematičke formule u pristupačnom formatu (MathML)"
             },
             "rich-content-accessible-math-described": {
-                "compact": "",
-                "descriptive": ""
+                "compact": "Omogućeni su tekstualni matematički opisi",
+                "descriptive": "Omogućeni su tekstualni matematički opisi"
             },
             "rich-content-closed-captions": {
                 "compact": "",
