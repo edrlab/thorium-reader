@@ -178,13 +178,13 @@
             "descCreator": "",
             "descList_few": "{{- count}} bilješke {{- creator}} bit će uvezene u {{- title}} {{- author}}",
             "descList_one": "{{- count}} bilješka {{- creator}}bit će uvezena u {{- title}} {{- author}}",
-            "descList_other": "{{- count}} bilješki {{- creator}} bit će uvezene u {{- title}} {{- author}}",
+            "descList_other": "{{- count}} bilješki {{- creator}} bit će uvezeno u {{- title}} {{- author}}",
             "descNewer_few": "Sukob(i) {{- count}} novije bilješke",
             "descNewer_one": "Sukob(i) {{- count}} novija bilješka",
-            "descNewer_other": "Sukob(i) {{- count}} novije bilješke",
+            "descNewer_other": "Sukob(i) {{- count}} novijih bilješki",
             "descOlder_few": "Sukob(i) {{- count}} starije bilješke",
             "descOlder_one": "Sukob(i) {{- count}} starija bilješka",
-            "descOlder_other": "Sukob(i) {{- count}} starije bilješke",
+            "descOlder_other": "Sukob(i) {{- count}} starijih bilješki",
             "descTitle": "Naslov anotacija: ",
             "importAll": "Uvezi sve bilješke",
             "importWithoutConflict": "Uvoz samo bilješki bez sukoba",
@@ -298,8 +298,8 @@
                 "lengthMismatch": "Provjera integriteta preuzete datoteke nije uspjela: očekivano {{- expected}} bajtova, dobiveno {{- actual}} bajtova.",
                 "pathMissing": "Nedostaje putanja preuzete datoteke.",
                 "publicationLinkMissing": "Licencija ne sadrži poveznicu za preuzimanje izdanja.",
-                "readStreamMissing": "Preuzimanje streama nije dostupno.",
-                "streamClosed": "Preuzimanje streama je zatvoreno prije završetka.",
+                "readStreamMissing": "Preuzimanje sadržaja nije dostupno.",
+                "streamClosed": "Preuzimanje sadržaja zatvoreno je prije završetka.",
                 "tooManyFilenameAttempts": "Nije moguće stvoriti jedinstveni privremeni naziv datoteke za preuzimanje: {{- path}}"
             },
             "failed": "Preuzimanje s {{- hostname}} nije uspjelo. Pokušaj ponovno.",
@@ -328,31 +328,31 @@
                 "profileMissing": "",
                 "profileNotZip": ""
             },
-            "failed": "",
-            "invalidLicense": "",
-            "invalidPublication": "",
-            "lcpLicenseMalformed": "",
+            "failed": "Nije moguće uvesti “{{- name}}”.",
+            "invalidLicense": "Nije moguće uvesti “{{- name}}”. Licenca publikacije nije valjana.",
+            "invalidPublication": "Nije moguće uvesti “{{- name}}”. Nedostaje manifest publikacije.",
+            "lcpLicenseMalformed": "Neispravna LCP licenca.",
             "success": "Uvoz {{- title}} je završen.",
-            "unsupportedFormat": ""
+            "unsupportedFormat": "Nije moguće uvesti “{{- name}}”. Ovaj format datoteke nije podržan."
         },
         "notifications": {
-            "annotationImportFailed": "",
-            "annotationPublicationUnavailable": "",
-            "annotationStopPlayback": "",
-            "authenticationFailed": "",
-            "catalogLinkFailed": "",
-            "catalogUpdateFailed": "",
+            "annotationImportFailed": "Nije moguće uvesti bilješke. Provjerite je li datoteka valjan izvoz bilješki.",
+            "annotationPublicationUnavailable": "Nije moguće uvesti bilješke jer publikacija nije dostupna. Pokušajte ponovno uvesti publikaciju.",
+            "annotationStopPlayback": "Zaustavite čitanje naglas ili reprodukciju zvuka prije izrade bilješke.",
+            "authenticationFailed": "Prijava u ovaj katalog nije moguća. Provjerite internetsku vezu i pokušajte ponovno.",
+            "catalogLinkFailed": "Nije moguće dodati ovaj katalog. Provjerite poveznicu i internetsku vezu.",
+            "catalogUpdateFailed": "Nije moguće ažurirati ovaj katalog. Provjerite postavke kataloga i pokušajte ponovno.",
             "copyLimit": "",
-            "deleteFailed": "",
-            "exportFailed": "",
-            "openFileFailed": "",
-            "openLinkFailed": "",
+            "deleteFailed": "Nije moguće izbrisati ovu publikaciju. Pokušajte ponovno.",
+            "exportFailed": "Nije moguće izvesti publikaciju. Provjerite odredišnu mapu i raspoloživi prostor na disku.",
+            "openFileFailed": "Nije moguće otvoriti datoteku. Provjerite je li dostupna i u podržanom formatu.",
+            "openLinkFailed": "Nije moguće otvoriti poveznicu na ovu publikaciju. Provjerite poveznicu i pokušajte ponovno.",
             "printLimit": "",
             "profileActivationFailed": "",
             "profileBusy": "",
             "profileProvisionFailed": "",
             "profileTimeout": "",
-            "publicationUnavailable": "",
+            "publicationUnavailable": "Publikacija nije dostupna. Pokušajte je ponovno uvesti.",
             "readingPositionFailed": "",
             "recoveryPartialFailure": "",
             "renewFailed": "",
@@ -361,22 +361,22 @@
             "tagsFailed": ""
         },
         "open": {
-            "failed": "",
+            "failed": "Nije moguće otvoriti ovu publikaciju.",
             "folderNotFound": "",
-            "missingLicense": ""
+            "missingLicense": "Nije moguće otvoriti ovu publikaciju. Šifrirana je, ali nedostaje LCP licenca."
         },
         "storage": {
             "recovery": {
                 "failure": "",
-                "success_few": "",
-                "success_one": "",
-                "success_other": ""
+                "success_few": "{{- count}} publikacije oporavljene.",
+                "success_one": "{{- count}} publikacija oporavljena.",
+                "success_other": "{{- count}} publikacija oporavljeno."
             },
-            "removed": "",
-            "updateFailed": "",
-            "updated": ""
+            "removed": "Direktorij publikacije je uklonjen.",
+            "updateFailed": "Ažuriranje direktorija publikacije nije uspjelo: {{- message}}",
+            "updated": "Direktorij publikacije ažuriran."
         },
-        "wipeData": ""
+        "wipeData": "Podaci za prijavu su izbrisani (pristupni tokeni i kolačići)"
     },
     "opds": {
         "addForm": {
@@ -392,37 +392,37 @@
         "addMenu": "Dodaj OPDS katalog",
         "breadcrumbRoot": "Katalozi",
         "browserMenu": {
-            "history": "",
-            "options": "",
-            "profile": "",
-            "wishlist": ""
+            "history": "Povijest",
+            "options": "Postavke kataloga",
+            "profile": "Korisnički profil",
+            "wishlist": "Lista želja"
         },
         "color": {
-            "blue": "",
-            "gray": "",
-            "green": "",
-            "orange": "",
-            "pink": "",
-            "purple": "",
-            "red": "",
-            "title": "",
-            "yellow": ""
+            "blue": "Plavo",
+            "gray": "Sivo",
+            "green": "Zeleno",
+            "orange": "Narančasto",
+            "pink": "Ružičasto",
+            "purple": "Ljubičasto",
+            "red": "Crveno",
+            "title": "Boja kataloga",
+            "yellow": "Žuto"
         },
-        "documentation": "",
+        "documentation": "Službena internetska stranica OPDS-a",
         "empty": "Građa nije pronađena",
         "firstPage": "Prva",
-        "informations": "",
+        "informations": "Zamislite svijet u kojem možete istraživati i preuzimati digitalne publikacije iz javnih knjižnica i internetskih knjižara u samo nekoliko klikova. Upravo to omogućuje format kataloga Open Publication Distribution System (OPDS). Pomoću OPDS-a možete pregledavati kataloge različitih pružatelja e-knjiga, registrirati se, posuđivati ili kupovati publikacije te pristupati vlastitoj digitalnoj polici s knjigama. Možete čak i izravno preuzeti e-knjigu ili audioknjigu u aplikaciju Thorium Reader i odmah započeti s čitanjem.\nKako pronaći OPDS katalog? Vrlo jednostavno. Potražite poveznicu (URL) koja vodi do kataloga. Kopirajte poveznicu u polje Poveznica iznad. Imajte na umu da ne postoji jedinstveno mjesto na kojem su dostupni svi aktivni OPDS katalozi. Morat ćete kontaktirati željenu knjižnicu ili internetsku knjižaru i zatražiti URL njihova OPDS kataloga. Ako ne znate odakle početi, na Wikipediji možete pronaći nekoliko popisa OPDS kataloga na različitim jezicima koji bi vam mogli biti korisni.\nPolje Naziv možete ispuniti prema vlastitom izboru. Ono omogućuje da jednostavno prepoznate katalog u aplikaciji Thorium Reader.",
         "lastPage": "Zadnja",
         "menu": {
             "aboutBook": "O ovoj knjizi",
             "addExtract": "Uvezi izvadak",
-            "cancelHold": "",
-            "cancelHoldError": "",
+            "cancelHold": "Otkaži rezervaciju",
+            "cancelHoldError": "Nije moguće otkazati rezervaciju. Pokušajte ponovno.",
             "goBuyBook": "Kupi knjigu",
             "goLoanBook": "Posudi knjigu",
             "goRevokeLoanBook": "Prekini posudbu",
             "goSubBook": "Pretplati se",
-            "placeHold": ""
+            "placeHold": "Rezerviraj"
         },
         "network": {
             "error": "Greška pri otvaranju kataloga",
@@ -434,12 +434,12 @@
         "next": "Naprijed",
         "previous": "Natrag",
         "registry": {
-            "empty": "",
-            "error": "",
-            "loading": "",
-            "title": ""
+            "empty": "Nije pronađen nijedan katalog.",
+            "error": "Nije moguće pretražiti registar. Pokušajte ponovno.",
+            "loading": "Pretraživanje kataloga…",
+            "title": "Pretraži kataloge"
         },
-        "resumeBrowsing": "",
+        "resumeBrowsing": "Nastavi pretraživanje",
         "shelf": "Polica",
         "updateForm": {
             "name": "Ime:",
@@ -447,20 +447,20 @@
             "updateButton": "Uredi",
             "url": "Poveznica:"
         },
-        "whatIsOpds": ""
+        "whatIsOpds": "Što je OPDS?"
     },
     "publ-a11y-display-guide": {
         "accessibility-summary": {
-            "accessibility-summary-title": ""
+            "accessibility-summary-title": "Sažetak pristupačnosti"
         },
         "additional-accessibility-information": {
             "additional-accessibility-information-aria": {
-                "compact": "",
-                "descriptive": ""
+                "compact": "ARIA uloge uključene",
+                "descriptive": "Sadržaj je obogaćen ARIA ulogama radi bolje organizacije i lakše navigacije"
             },
             "additional-accessibility-information-audio-descriptions": {
-                "compact": "",
-                "descriptive": ""
+                "compact": "Zvučni opisi",
+                "descriptive": "Zvučni opisi"
             },
             "additional-accessibility-information-braille": {
                 "compact": "",
