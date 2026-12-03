@@ -941,7 +941,7 @@
         "navigation": {
             "ZenModeExit": "Izlaz iz Zen načina rada",
             "ZenModeTitle": "Zen način rada",
-            "annotationTitle": "",
+            "annotationTitle": "Anotacija",
             "backHomeTitle": "natrag na policu s knjigama",
             "bookmarkTitle": "knjižna oznaka",
             "currentPage": "Trenutna stranica: {{- current}}",
@@ -950,13 +950,13 @@
             "goToError": "Ovaj prijelom stranice ne postoji",
             "goToPlaceHolder": "Unesi broj stranice",
             "goToTitle": "Idi na stranicu",
-            "history": "",
+            "history": "Povijest navigacije",
             "historyNext": "Idi naprijed",
             "historyPrevious": "Idi natrag",
             "infoTitle": "informacije",
             "magnifyingGlassButton": "pretraži u građi",
             "openTableOfContentsTitle": "navigacija",
-            "page": "",
+            "page": "Stranica",
             "pdfscalemode": "Širina stranice",
             "print": "",
             "printDisabled": "",
@@ -1360,7 +1360,7 @@
                     "name": "Uključi/isključi cijeli zaslon"
                 },
                 "ToggleReaderZenMode": {
-                    "description": "U prozoru za čitanje aktiviraj ili napusti „zen način rada”, koji pojednostavljuje korisničko sučelje tijekom čitanja",
+                    "description": "U prozoru za čitanje aktiviraj ili napusti zen način rada, koji pojednostanjuje korisničko sučelje tijekom čitanja",
                     "name": "Uključi/isključi Zen način"
                 },
                 "ToggleScreenReaderOptimize": {
@@ -1420,22 +1420,22 @@
                 "availability": "Ova je značajka dostupna samo u novijim verzijama Thoriuma. Knjige iz vanjske mape neće se prikazivati u verziji Thorium 3.4 ni starijim verzijama.",
                 "integrity": "Pobrinite se da ovaj direktorij bude sigurno pohranje i dostupan. Nemojte ga brisati ni ograničavati njegove dozvole pristupa. Izbjegavajte spore ili nestabilne lokacije za pohranu, kao što su mrežni diskovi.",
                 "migration": "Thorium ne prenosi vaše knjige automatski. Ako ažurirate dodatnu pohranu, izdanja morate ručno premjestiti na novu lokaciju. Ako je uklonite, izdanja morate ručno premjestiti u izvornu pohranu.",
-                "summary": "",
-                "warning": ""
+                "summary": "Saznajte više o ovoj značajki koja je trenutačno u beta verziji",
+                "warning": "Nemojte ručno mijenjati datoteke u ovoj mapi jer to može uzrokovati probleme s vašim knjigama ili čitačem. Zamislite ovu mapu kao sigurnu knjižnicu kojom upravlja Thorium."
             },
             "configuration": {
-                "chooseFolderDescription": "",
-                "configuredDescription": "",
-                "notConfiguredDescription": ""
+                "chooseFolderDescription": "Odaberite direktorij koji će Thorium koristiti kao dodatnu lokaciju za pohranu.",
+                "configuredDescription": "Dodatna pohrana konfigurirana je i spremna za pohranu novih izdanja.",
+                "notConfiguredDescription": "Izdanja uvezena u Thorium Reader pohranjivat će se u odabranom direktoriju. Izdanja koje su prethodno uvezena ostat će u izvornoj pohrani sustava."
             },
             "dialogs": {
                 "add": {
-                    "confirm": "",
-                    "description": "",
-                    "title": ""
+                    "confirm": "Nastavi",
+                    "description": "Ova je značajka trenutačno u beta verziji. Želite li nastaviti s konfiguracijom dodatne pohrane odabirom direktorija?",
+                    "title": "Odaberite dodatnu pohranu"
                 },
                 "edit": {
-                    "confirm": "",
+                    "confirm": "Uredi direktorij",
                     "description": "Ažuriranje dodatne pohrane zahtijeva oprez. Thorium neće automatski premjestiti postojeća izdanja; morat ćete ih premjestiti ručno. Želite li nastaviti?",
                     "title": "Ažuriraj dodatnu pohranu"
                 },
@@ -1526,7 +1526,7 @@
             "underlineWordOutline": "",
             "underlineWordSolidBackground": "",
             "underlineWordUnderline": "",
-            "wordColor": ""
+            "wordColor": "Boja riječi"
         }
     }
 }
