@@ -589,16 +589,16 @@
                 "descriptive": "Prisutnost bljeskajućeg sadržaja nije poznata"
             },
             "hazards-motion": {
-                "compact": "Simulacija kretanja",
-                "descriptive": "Izdanje sadrži simulacije kretanja koje mogu uzrokovati mučninu"
+                "compact": "Simulacija pokreta",
+                "descriptive": "Izdanje sadrži simulacije pokreta koje mogu uzrokovati mučninu"
             },
             "hazards-motion-none": {
-                "compact": "Bez simulacije kretanja",
-                "descriptive": "Izdanje ne sadrži simulaciju kretanja"
+                "compact": "Bez simulacije pokreta",
+                "descriptive": "Izdanje ne sadrži simulaciju pokreta"
             },
             "hazards-motion-unknown": {
-                "compact": "Prisutnost simulacije kretanja nije poznata",
-                "descriptive": "Prisutnost simulacije kretanja nije poznata"
+                "compact": "Prisutnost simulacije pokreta nije poznata",
+                "descriptive": "Prisutnost simulacije pokreta nije poznata"
             },
             "hazards-no-metadata": {
                 "compact": "Nema dostupnih informacija",
@@ -678,114 +678,114 @@
                 "descriptive": "Omogućeni su tekstualni matematički opisi"
             },
             "rich-content-closed-captions": {
-                "compact": "",
-                "descriptive": ""
+                "compact": "Videozapisi imaju titlove",
+                "descriptive": "Videozapisi uključeni u izdanja imaju titlove"
             },
             "rich-content-extended": {
-                "compact": "",
-                "descriptive": ""
+                "compact": "Slike bogate informacijama opisane su proširenim opisima",
+                "descriptive": "Slike bogate informacijama opisane su proširenim opisima"
             },
             "rich-content-open-captions": {
-                "compact": "",
-                "descriptive": ""
+                "compact": "Videozapisi imaju otvorene titlove",
+                "descriptive": "Videozapisi uključeni u izdanja imaju otvorene titlove"
             },
-            "rich-content-title": "",
+            "rich-content-title": "Bogat sadržaj",
             "rich-content-transcript": {
-                "compact": "",
-                "descriptive": ""
+                "compact": "Priložen(i) prijepis(i)",
+                "descriptive": "Priložen(i) prijepis(i)"
             },
             "rich-content-unknown": {
-                "compact": "",
-                "descriptive": ""
+                "compact": "Nema dostupnih informacija",
+                "descriptive": "Nema dostupnih informacija"
             }
         },
         "ways-of-reading": {
             "ways-of-reading-nonvisual-reading-alt-text": {
-                "compact": "",
-                "descriptive": ""
+                "compact": "Ima alternativni tekst",
+                "descriptive": "Sadrži alternativne tekstualne opise za slike"
             },
             "ways-of-reading-nonvisual-reading-no-metadata": {
-                "compact": "",
-                "descriptive": ""
+                "compact": "Nisu dostupne informacije o nevizualnom čitanju",
+                "descriptive": "Nisu dostupne informacije o nevizualnom čitanju"
             },
             "ways-of-reading-nonvisual-reading-none": {
-                "compact": "",
-                "descriptive": ""
+                "compact": "Nije čitljivo putem funkcije glasnog čitanja ili na dinamičkom brajičnom zaslonu",
+                "descriptive": "Sadržaj nije čitljiv kao govor ili putem dinamičkog brajičnog pisma"
             },
             "ways-of-reading-nonvisual-reading-not-fully": {
-                "compact": "",
-                "descriptive": ""
+                "compact": "Nije u potpunosti čitljivo putem funkcije glasnog čitanja ili na dinamičkom brajičnom zaslonu",
+                "descriptive": "Sav sadržaj neće biti čitljiv u obliku govora ili dinamičke brajice"
             },
             "ways-of-reading-nonvisual-reading-readable": {
-                "compact": "",
-                "descriptive": ""
+                "compact": "Čitljivo putem glasovnog čitanja ili dinamičke brajice",
+                "descriptive": "Sav sadržaj može se čitati kao govor ili putem dinamičke brajice"
             },
             "ways-of-reading-prerecorded-audio-complementary": {
-                "compact": "",
-                "descriptive": ""
+                "compact": "Unaprijed snimljeni audiozapisi",
+                "descriptive": "Unaprijed snimljeni zvučni zapisi ugrađeni su u sadržaj"
             },
             "ways-of-reading-prerecorded-audio-only": {
-                "compact": "",
-                "descriptive": ""
+                "compact": "Samo unaprijed snimljeni zvuk",
+                "descriptive": "Audioknjiga bez tekstualne inačice"
             },
             "ways-of-reading-prerecorded-audio-synchronized": {
-                "compact": "",
-                "descriptive": ""
+                "compact": "Unaprijed snimljen zvuk sinkroniziran s tekstom",
+                "descriptive": "Sav sadržaj dostupan je kao unaprijed snimljeni audiozapis sinkroniziran s tekstom"
             },
-            "ways-of-reading-title": "",
+            "ways-of-reading-title": "Načini čitanja",
             "ways-of-reading-visual-adjustments-modifiable": {
-                "compact": "",
-                "descriptive": ""
+                "compact": "Izgled se može izmijeniti",
+                "descriptive": "Izgled teksta i raspored na stranici mogu se prilagoditi ovisno o mogućnostima sustava za čitanje (vrsta i veličina fonta, razmaci između odlomaka, rečenica, riječi i slova, kao i boja pozadine i teksta)"
             },
             "ways-of-reading-visual-adjustments-unknown": {
-                "compact": "",
-                "descriptive": ""
+                "compact": "Nisu dostupne informacije o mogućnosti izmjene izgleda",
+                "descriptive": "Nisu dostupne informacije o mogućnosti izmjene izgleda"
             },
             "ways-of-reading-visual-adjustments-unmodifiable": {
-                "compact": "",
-                "descriptive": ""
+                "compact": "Izgled se ne može mijenjati",
+                "descriptive": "Tekst i prijelom stranice ne mogu se mijenjati jer je doživljaj čitanja blizak tiskanom izdanju, no sustavi za čitanje ipak mogu omogućiti opcije zumiranja"
             }
         }
     },
     "publication": {
         "accessibility": {
             "accessModeSufficient": {
-                "textual": "Podržava TTS"
+                "textual": "Sav sadržaj može se čitati kao govor ili putem dinamičke brajice"
             },
             "accessibilityFeature": {
-                "alternativeText": "Sadrži alternativni tekst",
-                "displayTransformability": "Prilagodljivi tekst i izgled",
+                "alternativeText": "Sadrži zamjenski tekst na slikama",
+                "displayTransformability": "Izgled teksta i raspored na stranici mogu se mijenjati",
                 "longDescription": "Potpuno opisani grafički izvori",
-                "printPageNumbers": "Referenca na broj stranice tiskane knjige",
+                "printPageNumbers": "Sadrži popis stranica za prelazak na stranice iz tiskane verzije",
                 "readingOrder": "Sadrži redoslijed čitanja",
                 "synchronizedAudioText": "Sinkronizirani zvuk i tekst",
                 "tableOfContents": "Sadrži tablicu sadržaja"
             },
             "accessibilityHazard": {
                 "flashing": "Bljeskanje",
-                "motionSimulation": "Simuliranje pokreta",
+                "motionSimulation": "Simulacija pokreta",
                 "name": "Opasnost:",
                 "noFlashing": "Bez bljeskanja",
-                "noMotionSimulation": "Bez simuliranja pokreta",
+                "noMotionSimulation": "Bez simulacije pokreta",
                 "noSound": "Bez zvuka",
                 "none": "Nijedno",
                 "sound": "Zvuk",
                 "unknown": "Nepoznato"
             },
-            "certifierReport": "Izvješće ovjeritelja",
+            "certifierReport": "Izvješće ovjeritelja:",
             "conformsTo": "U skladu s:",
             "moreInformation": "Više informacija",
             "name": "Pristupačnost",
             "noA11y": "Nema dostupnih informacija o pristupačnosti"
         },
-        "actions": "",
+        "actions": "Radnje",
         "audio": {
-            "tracks": "Zvučni zapis"
+            "tracks": "Zvučni zapisi"
         },
         "author": "Autor",
-        "cancelledLcp": "Ova knjiga se ne može čitati jer je LCP licenca poništena.",
-        "certificateRevoked": "Certifikat je poništen",
-        "certificateSignatureInvalid": "Potpis certifikata je netočan",
+        "cancelledLcp": "LCP licencija izdanja je poništena.",
+        "certificateRevoked": "Opozvan LCP certifikat.",
+        "certificateSignatureInvalid": "Neispravan potpis LCP certifikata.",
         "cover": {
             "img": "slika naslovnice",
             "zoom": "Povećaj naslovnu sliku"
@@ -796,41 +796,41 @@
             "title": "Trajanje"
         },
         "expired": "Posudba je istekla",
-        "expiredLcp": "Ova knjiga se ne može čitati jer je LCP licenca istekla.",
-        "incorrectPassphrase": "",
-        "lcpNotSupported": "",
-        "lcpRightsCopy": "Kopirano znakova",
-        "lcpRightsPrint": "Ispisano stranica",
+        "expiredLcp": "LCP licencija izdanja je istekla.",
+        "incorrectPassphrase": "Nijedna pohranjena pristupna fraza ne odgovara publikaciji ili je unesena pristupna fraza pogrešna.",
+        "lcpNotSupported": "UPOZORENJE: ovo je predizdanje čitača Thorium Desktop koje ne podržava LCP licencije namijenjene za produkcijsku uporabu, već omogućuje isključivo dešifriranje prema LCP „osnovnom profilu” (basic profile) bez provjere valjanosti certifikata.",
+        "lcpRightsCopy": "Kopirani znakovi",
+        "lcpRightsPrint": "Ispisane stranice",
         "lcpStart": "Početak",
-        "licenceLCP": "",
-        "licenseCertificateDateInvalid": "Datum potpisa licence je netočan ({{- dateTime}}).",
-        "licenseOutOfDate": "LPC licencija je istekla.",
-        "licenseSignatureInvalid": "Potpis licence je netočan",
-        "licensed": "",
+        "licenceLCP": "Licencija (LCP)",
+        "licenseCertificateDateInvalid": "Certifikat LCP pružatelja istekao je prije datuma izdavanja licence {{- dateTime}}.",
+        "licenseOutOfDate": "Zastarjela LPC licencija.",
+        "licenseSignatureInvalid": "Neispravan potpis LCP licencije.",
+        "licensed": "Licencirano",
         "markAsRead": "Označi kao pročitano",
-        "notStarted": "",
+        "notStarted": "Nije započeto",
         "onGoing": "U tijeku",
         "progression": {
-            "remoteDescription": "",
+            "remoteDescription": "Dostupno je novije mjesto čitanja s uređaja {{- device}} na {{- progression}}%.",
             "remoteTitle": "Nastavi s drugog uređaja?",
             "title": "Napredak",
-            "useRemote": ""
+            "useRemote": "Idi na poziciju"
         },
-        "read": "",
-        "remainingTime": "",
+        "read": "Završeno",
+        "remainingTime": "Posudba (preostalo vrijeme)",
         "remoteProgression": {
-            "checking": "",
-            "disabled": "",
-            "empty": "",
-            "position": "",
-            "ready": "",
-            "title": "",
-            "unavailable": ""
+            "checking": "Omogućeno i provjeravanje usluge...",
+            "disabled": "Nije omogućeno za ovo izdanje.",
+            "empty": "Nema spremljenog udaljenog napretka.",
+            "position": "Udaljeni napredak: {{percent}}% ({{device}}).",
+            "ready": "Omogućeno i spremno.",
+            "title": "Sinkronizacija napretka čitanja:",
+            "unavailable": "Omogućeno, ali usluga nije dostupna."
         },
         "renewButton": "Obnovi",
         "returnButton": "Vrati",
-        "returnedLcp": "Ova knjiga se ne može čitati jer je LCP licenca vraćena.",
-        "revokedLcp": "Ova knjiga se ne može čitati jer je LCP licenca poništena.",
+        "returnedLcp": "Ova knjiga se ne može čitati jer je LCP licencija vraćena.",
+        "revokedLcp": "Ova knjiga se ne može čitati jer je LCP licencija opozvana.",
         "seeLess": "Vidi manje",
         "seeMore": "Vidi više",
         "timeLeft": "",
