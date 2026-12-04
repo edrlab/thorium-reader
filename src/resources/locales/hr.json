@@ -112,10 +112,10 @@
         "missing": "Datoteke koje nedostaju",
         "missingUnavailableDescription": "Izdanje se ne može otvoriti jer pohranjene datoteke nisu dostupne. Ponovno je uvezi ili idi na Postavke, zatim na Pohranu za dodavanje ili promijenu dodatne pohrane.",
         "moreInfo": "Detalji izdanja",
-        "myBooks": "Moje knjige",
+        "myBooks": "Moja izdanja",
         "noPublicationHelpL1": "Povuci datoteke ovdje",
         "noPublicationHelpL2": "ili koristi \"{{- importTitle }}\" gumb iznad.",
-        "noPublicationHelpL3": "Dokumenti zaštićeni LCP-om su podržani.",
+        "noPublicationHelpL3": "Izdanja zaštićena LCP-om su podržana.",
         "noPublicationHelpL4": "Podržane ekstenzije:",
         "numberOfPages": "Broj stranica",
         "opds": {
