@@ -228,7 +228,7 @@
         "allBooks": "Sva izdanja",
         "catalogs": "Katalozi",
         "downloads": "Preuzimanja",
-        "fitlerTagTitle": "Filtriraj prema oznaci",
+        "fitlerTagTitle": "Filter prema oznaci",
         "gridTitle": "Prikaži u tablici",
         "home": "Izbornik police",
         "homeTitle": "Početna stranica",
@@ -743,7 +743,7 @@
             },
             "ways-of-reading-visual-adjustments-unmodifiable": {
                 "compact": "Izgled se ne može mijenjati",
-                "descriptive": "Tekst i prijelom stranice ne mogu se mijenjati jer je doživljaj čitanja blizak tiskanom izdanju, no sustavi za čitanje ipak mogu omogućiti opcije zumiranja"
+                "descriptive": "Tekst i prijelom stranice ne mogu se mijenjati jer je doživljaj čitanja blizak tiskanom izdanju, no sustavi za čitanje ipak mogu omogućiti zumiranje"
             }
         }
     },
@@ -891,9 +891,9 @@
             "unmute": "uključi zvuk"
         },
         "dock": {
-            "dockDefault": "Prikaži panel kao modalni skočni prozor",
-            "dockLeft": "Pričvrsti panel s lijeve strane",
-            "dockRight": "Pričvrsti panel s desne strane"
+            "dockDefault": "Prikaži ploču kao modalni skočni prozor",
+            "dockLeft": "Pričvrsti ploču s lijeve strane",
+            "dockRight": "Pričvrsti ploču s desne strane"
         },
         "fxl": {
             "fit": "Prilagodi"
@@ -1057,7 +1057,7 @@
                 "reset": "Poništavanje",
                 "resetDetails": "Poništi željenu konfiguraciju (zadane postavke).",
                 "save": "Spremi",
-                "saveDetails": "Ova radnja sprema trenutačnu konfiguraciju, tj. tvoje željene opcije prikaza i oblikovanja teksta. Postavke se zatim mogu primijeniti na druga izdanja klikom na gumb „primijeni” u drugim prozorima za čitanje."
+                "saveDetails": "Ova radnja sprema trenutačnu konfiguraciju, tj. tvoje željene mogućnosti prikaza i oblikovanja teksta. Postavke se zatim mogu primijeniti na druga izdanja klikom na gumb „primijeni” u drugim prozorima za čitanje."
             },
             "preview": "Pregled",
             "reduceFontSize": "Smanji veličinu fonta",
@@ -1094,7 +1094,7 @@
             "language": "Jezik čitanja naglas",
             "next": "Sljedeće čitanje naglas",
             "options": "Mogućnosti čitanja naglas",
-            "pause": "Pauziraj čitanje naglas",
+            "pause": "Pauziraj TTS",
             "play": "Pokreni čitanje naglas",
             "previous": "Prethodno čitanje naglas",
             "sentenceDetect": "Podijeli TTS tekst",
@@ -1128,7 +1128,7 @@
             "keyboardShortcuts": "Prečaci tipkovnice",
             "list": {
                 "AddBookmarkWithLabel": {
-                    "description": "Otvori dijaloški okvir za stvaranje oznake te uredi tekstualnu oznaku (bilješku), boju i oznaku (tag)",
+                    "description": "Otvori dijaloški okvir za stvaranje oznake te uredi tekstualnu oznaku (bilješku), boju i oznaku",
                     "name": "Stvori knjižnu oznaku s nazivom"
                 },
                 "AnnotationsCreate": {
@@ -1407,7 +1407,7 @@
         },
         "sharedComputer": {
             "lcpAutoDeleteExpiredPublications": "Automatski ukloni istekla izdanja i povezane korisničke podatke",
-            "lcpAutoDeleteExpiredPublicationsDescription": "Omogućuje automatsko brisanje izdanja kojima je istekla posudba (uključujući osobne bilješke, oznake mjesta čitanja i druge povezane podatke itd.). Ova je značajka korisna u okruženjima sa zajedničkim računalima, poput knjižnica ili sveučilišnih prostorija.",
+            "lcpAutoDeleteExpiredPublicationsDescription": "Omogućuje automatsko brisanje izdanja kojima je istekla posudba (uključujući osobne anotacije, oznake mjesta čitanja i druge povezane podatke itd.). Ova je značajka korisna u okruženjima sa zajedničkim računalima, poput knjižnica ili sveučilišnih prostorija.",
             "title": "Način rada za zajednička računala"
         },
         "storage": {
@@ -1437,7 +1437,7 @@
                 "edit": {
                     "confirm": "Uredi direktorij",
                     "description": "Ažuriranje dodatne pohrane zahtijeva oprez. Thorium neće automatski premjestiti postojeća izdanja; morat ćete ih premjestiti ručno. Želiš li nastaviti?",
-                    "title": "Ažuriraj dodatnu pohranu"
+                    "title": "Ažuriraj ovu dodatnu pohranu"
                 },
                 "remove": {
                     "confirm": "Ukloni direktorij",
