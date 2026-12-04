@@ -11,6 +11,8 @@ import StreamZip from "node-stream-zip";
 
 import { IStreamAndLength, IZip, IZipEntryMetadata, Zip } from "./zip";
 
+import { PassThrough, setDefaultHighWaterMark } from "stream";
+
 // import { bufferToStream } from "../stream/BufferUtils";
 
 const debug = debug_("r2:utils#zip/zip1");
@@ -21,9 +23,13 @@ export class Zip1 extends Zip {
 
         return new Promise<IZip>((resolve, reject) => {
 
+            setDefaultHighWaterMark(false, 4 * 1024 * 1024);
+
+            console.log("PERF_TROUBLE-- ZIP " + filePath);
             const zip = new StreamZip({
                 file: filePath,
                 storeEntries: true,
+                chunkSize: 1024 * 1024,
             });
 
             // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -140,12 +146,20 @@ export class Zip1 extends Zip {
 
                 const entry = this.zip.entries()[entryPath];
 
+
+                console.log("PERF_TROUBLE-- ZIP PassThrough ");
+                const passtream = new PassThrough({
+                  readableHighWaterMark: 1024 * 1024,
+                  writableHighWaterMark: 1024 * 1024,
+                });
+                stream.pipe(passtream);
+
                 const streamAndLength: IStreamAndLength = {
                     length: entry.size,
                     reset: async () => {
                         return this.entryStreamPromise(entryPath);
                     },
-                    stream,
+                    stream: passtream,
                 };
                 resolve(streamAndLength);
             });

@@ -5,8 +5,8 @@
 // that can be found in the LICENSE file exposed on Github (readium) in the project repository.
 // ==LICENSE-END==
 
-import * as crypto from "node:crypto";
 import debug_ from "debug";
+import * as crypto from "node:crypto";
 import * as zlib from "node:zlib";
 
 import { Encrypted } from "@r2-lcp-js/models/metadata-encrypted";
@@ -141,6 +141,8 @@ class CryptoStream extends Transform { // Readable
     private bufferAccuLength: number;
     private iv: Buffer | undefined;
 
+    private totalDecrypt: number;
+
     constructor(
         lcp: LCP,
         linkHref: string,
@@ -166,6 +168,8 @@ class CryptoStream extends Transform { // Readable
         this.bufferAccu = [];
         this.bufferAccuLength = 0;
         this.iv = undefined;
+
+        this.totalDecrypt = 0;
     }
 
     public _flush(callback: () => void): void {
@@ -233,6 +237,9 @@ class CryptoStream extends Transform { // Readable
 
                 this.lcp.decrypt(buff /*, this.linkHref, isCompressionDeflate */).then((res) => {
                     let nativelyDecryptedBuffer = res.buffer;
+                    this.totalDecrypt += nativelyDecryptedBuffer.length;
+                    console.log(`PERF_TROUBLE-- DECRYPT: ${buff.length} => ${nativelyDecryptedBuffer.length} [${this.totalDecrypt}] (${this.writableHighWaterMark} / ${this.readableHighWaterMark})`);
+
                     if (streamRemainder <= 0) {
                         const padding = nativelyDecryptedBuffer[nativelyDecryptedBuffer.length - 1];
                         // debug("END padding: " + padding);

@@ -10,13 +10,25 @@ import { Transform } from "node:stream";
 
 const debug = debug_("r2:utils#stream/RangeStream");
 
+import { performance } from "node:perf_hooks";
+
 export class RangeStream extends Transform {
     private bytesReceived: number;
     private finished: boolean;
     private isClosed: boolean;
 
+    private _perfStart: number;
+
     constructor(readonly streamBegin: number, readonly streamEnd: number, readonly streamLength: number) {
-        super();
+        super({
+            // highWaterMark: streamLength > (2 * 1024 * 1024) ? (1024 * 1024) : 65536,
+            readableHighWaterMark: streamLength > (2 * 1024 * 1024) ? (1024 * 1024) : 65536,
+            writableHighWaterMark: streamLength > (2 * 1024 * 1024) ? (1024 * 1024) : 65536,
+        });
+        console.log(`PERF_TROUBLE-- RANGE STREAM watermark: ${this.readableHighWaterMark} / ${this.writableHighWaterMark} (${streamBegin} - ${streamEnd} / ${streamLength})`);
+
+        this._perfStart = performance.now();
+
         this.bytesReceived = 0;
         this.finished = false;
         this.isClosed = false;
@@ -48,6 +60,8 @@ export class RangeStream extends Transform {
             }
         } else {
             if (this.bytesReceived > this.streamBegin) {
+                const _perfEnd = performance.now();
+                console.log(`PERF_TROUBLE-- RANGE STREAM perf: ${(_perfEnd - this._perfStart).toFixed(3)} ms (BEGIN: ${this.streamBegin} END: ${this.streamEnd} LENGTH: ${this.streamLength})`);
 
                 let chunkBegin = 0;
                 let chunkEnd = chunk.length - 1;
