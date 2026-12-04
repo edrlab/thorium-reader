@@ -29,7 +29,7 @@
     "apiapp": {
         "documentation": "Dokumentacija o Thorium čitaču",
         "howItWorks": "Kako to funkcionira?",
-        "informations": "U Francuskoj mnoge javne knjižnice nude strojno čitljiv katalog (slično OPDS-u, ali ne i identično), omogućujući korisnicima preuzimanje digitalnih publikacija sa svoje osobne police s knjigama. Integriranje ove tehnologije u Thorium Reader omogućuje vam izravno preuzimanje e-knjige ili audioknjige u Thorium Reader za trenutno čitanje.\nKako povezati svoj račun francuske javne knjižnice s Thorium Readerom? Jednostavno je. Unesite francuski grad ('Pariz') ili dio naziva knjižnice u polje za pretraživanje i pritisnite gumb Traži. Pojavit će se popis javnih knjižnica koje odgovaraju vašoj pretrazi. Odaberite knjižnicu i pritisnite Dodaj. U ažuriranom popisu kataloga odaberite ovu knjižnicu: prikazuje se obrazac za autentifikaciju. Unesite svoje korisničko ime/adresu e-pošte i lozinku te pritisnite Prijava. Sada možete vidjeti sadržaj svoje osobne police s knjigama, s koje možete preuzeti i čitati e-knjige i audioknjige koje ste prethodno posudili.",
+        "informations": "U Francuskoj mnoge javne knjižnice nude strojno čitljiv katalog (slično OPDS-u, ali ne i identično), omogućujući korisnicima preuzimanje digitalnih izdanja sa svoje osobne police s knjigama. Integriranje ove tehnologije u Thorium Reader omogućuje vam izravno preuzimanje e-knjige ili audioknjige u Thorium Reader za trenutno čitanje.\nKako povezati svoj račun francuske javne knjižnice s Thorium Readerom? Jednostavno je. Unesite francuski grad ('Pariz') ili dio naziva knjižnice u polje za pretraživanje i pritisnite gumb Traži. Pojavit će se popis javnih knjižnica koje odgovaraju vašoj pretrazi. Odaberite knjižnicu i pritisnite Dodaj. U ažuriranom popisu kataloga odaberite ovu knjižnicu: prikazuje se obrazac za autentifikaciju. Unesite svoje korisničko ime/adresu e-pošte i lozinku te pritisnite Prijava. Sada možete vidjeti sadržaj svoje osobne police s knjigama, s koje možete preuzeti i čitati e-knjige i audioknjige koje ste prethodno posudili.",
         "noLibraryFound": "Knjižnica nije pronađena ({{- name}})"
     },
     "app": {
@@ -210,7 +210,7 @@
         "deleteBookmarksText_other": "Brisanje {{- count}} knjižnih oznaka?",
         "deleteFeed": "Brisanje kataloga?",
         "deletePublication": "Brisanje izdanja?",
-        "deletePublicationWithNotes": "Upozorenje: ovo izdanje sadrži bilješke i/ili oznake; one će također biti izbrisane! (ako ih želiš zadržati, svakako izvezi bilješke prije uklanjanja izdanja)",
+        "deletePublicationWithNotes": "Upozorenje: ovo izdanje sadrži anotacije i/ili oznake; one će također biti izbrisane! (ako ih želiš zadržati, svakako izvezi bilješke prije uklanjanja izdanja)",
         "import": "Potvrdi uvoz dokumenata:",
         "importError": "Došlo je do pogreške, provjeri ekstenziju dokumenta ({{acceptedExtension}})",
         "renew": "Ponovna posuba?",
@@ -314,12 +314,12 @@
                 "cbzNoImages": "CBZ arhiva ne sadrži nijednu podržanu sliku.",
                 "contextMissing": "nedostaje",
                 "daisyConversionFailed": "Pretvaranje DAISY izdanja nije moguće.",
-                "manifestContext": "Neprepoznati @context u manifestu publikacije na {{- url}}: {{- ctx}}",
+                "manifestContext": "Neprepoznati @context u manifestu izdanja na {{- url}}: {{- ctx}}",
                 "manifestImportFailed": "Uvoz manifesta izdanja nije uspio.",
                 "manifestInvalidJson": "Nevažeći JSON u manifestu izdanja na{{- url}}.",
                 "manifestMissing": "Nedostaje manifest izdanja.",
-                "manifestNotFound": "Na {{- url}} nije pronađen manifest publikacije.",
-                "manifestParsingFailed": "Nije moguće raščlaniti manifest publikacije na {{- url}}.",
+                "manifestNotFound": "Na {{- url}} nije pronađen manifest izdanja.",
+                "manifestParsingFailed": "Nije moguće raščlaniti manifest izdanja na {{- url}}.",
                 "noImportResult": "Uvoz nije vratio izdanje.",
                 "notImported": "Izdanje se nije moglo dodati u knjižnicu.",
                 "profileAssetUrl": "Neispravan URL za objavu profila: {{- path}}",
@@ -329,9 +329,9 @@
                 "profileNotZip": "Prilagođeni profil nije ZIP arhiva."
             },
             "failed": "Nije moguće uvesti “{{- name}}”.",
-            "invalidLicense": "Nije moguće uvesti “{{- name}}”. Licenca izdanja nije valjana.",
-            "invalidPublication": "Nije moguće uvesti “{{- name}}”. Nedostaje manifest publikacije.",
-            "lcpLicenseMalformed": "Neispravna LCP licenca.",
+            "invalidLicense": "Nije moguće uvesti “{{- name}}”. Izdanja licencija nije valjana.",
+            "invalidPublication": "Nije moguće uvesti “{{- name}}”. Nedostaje manifest izdanja.",
+            "lcpLicenseMalformed": "Neispravna LCP licencija.",
             "success": "Uvoz {{- title}} je završen.",
             "unsupportedFormat": "Nije moguće uvesti “{{- name}}”. Ovaj format datoteke nije podržan."
         },
@@ -363,7 +363,7 @@
         "open": {
             "failed": "Nije moguće otvoriti ovo izdanje.",
             "folderNotFound": "Direktorij izdanja nije pronađen. Ponovno ga uvezi ili konfiguriraj dodatnu pohranu u Postavke > Pohrana.",
-            "missingLicense": "Nije moguće otvoriti ovo izdanje. Šifrirano je, ali nedostaje LCP licenca."
+            "missingLicense": "Nije moguće otvoriti ovo izdanje. Šifrirano je, ali nedostaje LCP licencija."
         },
         "storage": {
             "recovery": {
@@ -411,7 +411,7 @@
         "documentation": "Službena internetska stranica OPDS-a",
         "empty": "Izdanje nije pronađeno",
         "firstPage": "Prva",
-        "informations": "Zamislite svijet u kojem možete istraživati i preuzimati digitalne publikacije iz javnih knjižnica i internetskih knjižara u samo nekoliko klikova. Upravo to omogućuje format kataloga Open Publication Distribution System (OPDS). Pomoću OPDS-a možete pregledavati kataloge različitih pružatelja e-knjiga, registrirati se, posuđivati ili kupovati publikacije te pristupati vlastitoj digitalnoj polici s knjigama. Možete čak i izravno preuzeti e-knjigu ili audioknjigu u aplikaciju Thorium Reader i odmah započeti s čitanjem.\nKako pronaći OPDS katalog? Vrlo jednostavno. Potražite poveznicu (URL) koja vodi do kataloga. Kopirajte poveznicu u polje Poveznica iznad. Imajte na umu da ne postoji jedinstveno mjesto na kojem su dostupni svi aktivni OPDS katalozi. Morat ćete kontaktirati željenu knjižnicu ili internetsku knjižaru i zatražiti URL njihova OPDS kataloga. Ako ne znate odakle početi, na Wikipediji možete pronaći nekoliko popisa OPDS kataloga na različitim jezicima koji bi vam mogli biti korisni.\nPolje Naziv možete ispuniti prema vlastitom izboru. Ono omogućuje da jednostavno prepoznate katalog u aplikaciji Thorium Reader.",
+        "informations": "Zamislite svijet u kojem možete istraživati i preuzimati digitalna izdanja iz javnih knjižnica i internetskih knjižara u samo nekoliko klikova. Upravo to omogućuje format kataloga Open Publication Distribution System (OPDS). Pomoću OPDS-a možete pregledavati kataloge različitih pružatelja e-knjiga, registrirati se, posuđivati ili kupovati izdanja te pristupati vlastitoj digitalnoj polici s knjigama. Možete čak i izravno preuzeti e-knjigu ili audioknjigu u aplikaciju Thorium Reader i odmah započeti s čitanjem.\nKako pronaći OPDS katalog? Vrlo jednostavno. Potražite poveznicu (URL) koja vodi do kataloga. Kopirajte poveznicu u polje Poveznica iznad. Imajte na umu da ne postoji jedinstveno mjesto na kojem su dostupni svi aktivni OPDS katalozi. Morat ćete kontaktirati željenu knjižnicu ili internetsku knjižaru i zatražiti URL njihova OPDS kataloga. Ako ne znate odakle početi, na Wikipediji možete pronaći nekoliko popisa OPDS kataloga na različitim jezicima koji bi vam mogli biti korisni.\nPolje Naziv možete ispuniti prema vlastitom izboru. Ono omogućuje da jednostavno prepoznate katalog u aplikaciji Thorium Reader.",
         "lastPage": "Zadnja",
         "menu": {
             "aboutBook": "O ovoj knjizi",
@@ -525,10 +525,10 @@
                 "compact": "Izdanje je ovjerio/la "
             },
             "conformance-certifier-credentials": {
-                "compact": ""
+                "compact": "Kvalifikacija ovjeravatelja je "
             },
             "conformance-details-certifier-report": {
-                "compact": ""
+                "compact": "Za više informacija pogledajte izvještaj ovjeravatelja"
             },
             "conformance-details-claim": {
                 "compact": "Ovo izdanje tvrdi da zadovoljava",
@@ -772,7 +772,7 @@
                 "sound": "Zvuk",
                 "unknown": "Nepoznato"
             },
-            "certifierReport": "Izvješće ovjeritelja:",
+            "certifierReport": "Izvješće ovjeravatelja:",
             "conformsTo": "U skladu s:",
             "moreInformation": "Više informacija",
             "name": "Pristupačnost",
@@ -797,13 +797,13 @@
         },
         "expired": "Posudba je istekla",
         "expiredLcp": "LCP licencija izdanja je istekla.",
-        "incorrectPassphrase": "Nijedna pohranjena pristupna fraza ne odgovara publikaciji ili je unesena pristupna fraza pogrešna.",
+        "incorrectPassphrase": "Nijedna pohranjena pristupna fraza ne odgovara izdanju ili je unesena pristupna fraza pogrešna.",
         "lcpNotSupported": "UPOZORENJE: ovo je predizdanje čitača Thorium Desktop koje ne podržava LCP licencije namijenjene za produkcijsku uporabu, već omogućuje isključivo dešifriranje prema LCP „osnovnom profilu” (basic profile) bez provjere valjanosti certifikata.",
         "lcpRightsCopy": "Kopirani znakovi",
         "lcpRightsPrint": "Ispisane stranice",
         "lcpStart": "Početak",
         "licenceLCP": "Licencija (LCP)",
-        "licenseCertificateDateInvalid": "Certifikat LCP pružatelja istekao je prije datuma izdavanja licence {{- dateTime}}.",
+        "licenseCertificateDateInvalid": "Certifikat LCP pružatelja istekao je prije datuma izdavanja licencije {{- dateTime}}.",
         "licenseOutOfDate": "Zastarjela LPC licencija.",
         "licenseSignatureInvalid": "Neispravan potpis LCP licencije.",
         "licensed": "Licencirano",
@@ -850,7 +850,7 @@
             "date": "Datum izmjene",
             "error": {
                 "pdf": {
-                    "validationSelection": "Nije moguće stvoriti PDF bilješku na temelju ovog odabira."
+                    "validationSelection": "Nije moguće stvoriti PDF anotaciju na temelju ovog odabira."
                 }
             },
             "export": "Spremi bilješke kao...",
@@ -877,8 +877,8 @@
             },
             "toggleMarginMarks": "Prikaz na marginama",
             "type": {
-                "outline": "Pregled",
-                "solid": "Jednobojna pozadina",
+                "outline": "Nacrt",
+                "solid": "Puna pozadina",
                 "strikethrough": "Precrtano",
                 "underline": "Podcrtano"
             }
@@ -1001,7 +1001,7 @@
             "pageHelpInfo1": "unesi broj stranice za upućivanje na pojedinu stranicu (npr. „6”)",
             "pageHelpInfo2": "unesi dva broja stranica razdvojena crticom za označavanje raspona uzastopnih stranica (npr. „6-13”)",
             "pageHelpInfo3": "koristi znak točka-zarez za razdvajanje više stranica ili raspona stranica (npr. „5;14-20;37”)",
-            "pageHelpInfo4": "izostavi prvu ili posljednju stranicu raspona za upućivanje na prvu ili posljednju stranicu publikacije (npr. „-16” je isto što i „1-16”, a „34-” je isto što i „34-100”, pod pretpostavkom da knjiga ima ukupno 100 stranica)",
+            "pageHelpInfo4": "izostavi prvu ili posljednju stranicu raspona za upućivanje na prvu ili posljednju stranicu izdanja (npr. „-16” je isto što i „1-16”, a „34-” je isto što i „34-100”, pod pretpostavkom da knjiga ima ukupno 100 stranica)",
             "pages": "Stranice",
             "preview": "Pregled",
             "print": "Ispis",
@@ -1054,7 +1054,7 @@
             "preset": {
                 "apply": "Primijeni",
                 "applyDetails": "Primijeni željenu konfiguraciju na trenutačno izdanje.",
-                "reset": "Ponovno postavljanje",
+                "reset": "Poništavanje",
                 "resetDetails": "Poništi željenu konfiguraciju (zadane postavke).",
                 "save": "Spremi",
                 "saveDetails": "Ova radnja sprema trenutačnu konfiguraciju, tj. tvoje željene opcije prikaza i oblikovanja teksta. Postavke se zatim mogu primijeniti na druga izdanja klikom na gumb „primijeni” u drugim prozorima za čitanje."
@@ -1136,12 +1136,12 @@
                     "name": "Stvori anotaciju"
                 },
                 "AnnotationsCreateQuick": {
-                    "description": "Brzo izradi anootaciju za odabrani tekst, koristeći posljednju korištenu boju i vrstu isticanja (polja za bilješku i oznaku ostat će prazna)",
+                    "description": "Brzo izradi anotaciju za odabrani tekst, koristeći posljednju korištenu boju i vrstu isticanja (polja za bilješku i oznaku ostat će prazna)",
                     "name": "Stvori brzu anotaciju"
                 },
                 "AnnotationsToggleMargin": {
                     "description": "Naizmjenično prikazuj vizualne oznake za anotacije i knjižne oznake, bilo na margini dokumenta ili unutar teksta",
-                    "name": "Uključi/isključi marginu napomene"
+                    "name": "Uključi/isključi marginu anotacije"
                 },
                 "AudioNext": {
                     "description": "Prijeđi na sljedeći audio segment u pripovijedanju (EPUB3 Media Overlays, čitanje naglas ili audioknjiga)",
@@ -1172,7 +1172,7 @@
                     "name": "Povećaj brzinu zvuka"
                 },
                 "AudioSpeedReset": {
-                    "description": "Prilagodi brzinu reprodukcije zvuka u EPUB3 Media Overlaysu ili brzinu čitanja naglas (TTS)",
+                    "description": "Poništi brzinu reprodukcije zvuka u EPUB3 Media Overlaysu ili brzinu čitanja naglas (TTS)",
                     "name": "Poništi brzinu zvuka"
                 },
                 "AudioStop": {
@@ -1192,7 +1192,7 @@
                     "name": "FXL – Smanjenje"
                 },
                 "FXLZoomReset": {
-                    "description": "Ponovno postavi zumiranje na stranici ili dvostranici prijeloma.",
+                    "description": "Poništi zumiranje na stranici ili dvostranici prijeloma.",
                     "name": "Poništi FXL Zoom"
                 },
                 "FocusMain": {
@@ -1200,7 +1200,7 @@
                     "name": "Usredotoči se na glavni sadržaj"
                 },
                 "FocusMainDeep": {
-                    "description": "U prozoru za čitanje, ovo premješta fokus tipkovnice na sadržaj publikacije, koristeći pritom tehniku koja je pouzdanija za čitače zaslona",
+                    "description": "U prozoru za čitanje, ovo premješta fokus tipkovnice na sadržaj izdanja, koristeći pritom tehniku koja je pouzdanija za čitače zaslona",
                     "name": "Intenzivna usmjerenost na glavni sadržaj"
                 },
                 "FocusReaderGotoPage": {
@@ -1213,7 +1213,7 @@
                 },
                 "FocusReaderNavigationAnnotations": {
                     "description": "Premjesti fokus tipkovnice na odjeljak „anotacije” na navigacijskoj ploči prozora za čitanje",
-                    "name": "Usredootoči se na „Anotacije“"
+                    "name": "Usredotoči se na „Anotacije“"
                 },
                 "FocusReaderNavigationBookmarks": {
                     "description": "Premjesti fokus tipkovnice na odjeljak „knjižne oznake” na navigacijskoj ploči prozora za čitanje",
@@ -1240,11 +1240,11 @@
                     "name": "Fokus na Alatnu traku"
                 },
                 "NavigateNextChapter": {
-                    "description": "U prozoru za čitanje prijeđi na sljedeći dokument prema redoslijedu čitanja u publikaciji (npr. poglavlje u knjizi). Imaj na umu da postoji i alternativni prečac na tipkovnici, uz ovaj zadani",
+                    "description": "U prozoru za čitanje prijeđi na sljedeći dokument prema redoslijedu čitanja u izdanju (npr. poglavlje u knjizi). Imaj na umu da postoji i alternativni prečac na tipkovnici, uz ovaj zadani",
                     "name": "Idi na sljedeće poglavlje"
                 },
                 "NavigateNextChapterAlt": {
-                    "description": "U prozoru za čitanje prijeđi na sljedeći dokument prema redoslijedu čitanja u publikaciji (npr. poglavlje u knjizi). Ovo je alternativni prečac na tipkovnici u odnosu na onaj zadani",
+                    "description": "U prozoru za čitanje prijeđi na sljedeći dokument prema redoslijedu čitanja u izdanju (npr. poglavlje u knjizi). Ovo je alternativni prečac na tipkovnici u odnosu na onaj zadani",
                     "name": "Idi na sljedeće poglavlje (alternativno)"
                 },
                 "NavigateNextHistory": {
@@ -1268,7 +1268,7 @@
                     "name": "Idi na sljedeću OPDS stranicu (alternativno)"
                 },
                 "NavigateNextPage": {
-                    "description": "U prozoru za čitanje prijeđi na sljedeću „stranicu” u publikaciji. Imaj na umu da, uz ovu zadanu tipkovničku prečicu, postoji i alternativna",
+                    "description": "U prozoru za čitanje prijeđi na sljedeću „stranicu” u izdanju. Imaj na umu da, uz ovu zadanu tipkovničku prečicu, postoji i alternativna",
                     "name": "Idi na sljedeću stranicu"
                 },
                 "NavigateNextPageAlt": {
@@ -1276,11 +1276,11 @@
                     "name": "Idi na sljedeću stranicu (alternativno)"
                 },
                 "NavigatePreviousChapter": {
-                    "description": "U prozoru za čitanje prijeđi na prethodni dokument prema redoslijedu čitanja u publikaciji (npr. poglavlje u knjizi). Imaj na umu da, uz ovu zadanu tipkovničku kraticu, postoji i alternativna",
+                    "description": "U prozoru za čitanje prijeđi na prethodni dokument prema redoslijedu čitanja u izdanju (npr. poglavlje u knjizi). Imaj na umu da, uz ovu zadanu tipkovničku kraticu, postoji i alternativna",
                     "name": "Idi na prethodno poglavlje"
                 },
                 "NavigatePreviousChapterAlt": {
-                    "description": "U prozoru za čitanje prijeđi na prethodni dokument prema redoslijedu čitanja u publikaciji (npr. poglavlje u knjizi). Ovo je alternativni prečac na tipkovnici u odnosu na onaj zadani",
+                    "description": "U prozoru za čitanje prijeđi na prethodni dokument prema redoslijedu čitanja u izdanju (npr. poglavlje u knjizi). Ovo je alternativni prečac na tipkovnici u odnosu na onaj zadani",
                     "name": "Idi na prethodno poglavlje (alternativno)"
                 },
                 "NavigatePreviousHistory": {
@@ -1370,7 +1370,7 @@
             },
             "loadUserJson": "Učitaj iz dokumenta korisnika",
             "noShortcutFound": "Nije pronađen nijedan prečac s ovom oznakom",
-            "resetDefaults": "Vrati (učitaj zadano)",
+            "resetDefaults": "Poništi (učitaj zadano)",
             "save": "Spremi",
             "searchPlaceholder": "Upiši naziv prečaca za pretraživanje"
         },
@@ -1407,7 +1407,7 @@
         },
         "sharedComputer": {
             "lcpAutoDeleteExpiredPublications": "Automatski ukloni istekla izdanja i povezane korisničke podatke",
-            "lcpAutoDeleteExpiredPublicationsDescription": "Omogućuje automatsko brisanje publikacija kojima je istekla posudba (uključujući osobne bilješke, oznake mjesta čitanja i druge povezane podatke itd.). Ova je značajka korisna u okruženjima sa zajedničkim računalima, poput knjižnica ili sveučilišnih prostorija.",
+            "lcpAutoDeleteExpiredPublicationsDescription": "Omogućuje automatsko brisanje izdanja kojima je istekla posudba (uključujući osobne bilješke, oznake mjesta čitanja i druge povezane podatke itd.). Ova je značajka korisna u okruženjima sa zajedničkim računalima, poput knjižnica ili sveučilišnih prostorija.",
             "title": "Način rada za zajednička računala"
         },
         "storage": {
@@ -1468,10 +1468,10 @@
                     "description_other": "Thorium je pronašao {{- count}} izdanja na disku koje nedostaje u bazi podataka. Želiš li ih ponovno uvesti u Thorium?",
                     "title": "Oporavi izdanje"
                 },
-                "none": "Nisu pronađene publikacije koje se mogu oporaviti.",
-                "recoverableCount_few": "{{- count}} publikacije moguće je oporaviti pomoću izvornog identifikatora pohrane.",
-                "recoverableCount_one": "{{- count}} publikaciju moguće je oporaviti pomoću izvornog identifikatora pohrane.",
-                "recoverableCount_other": "{{- count}} publikacija moguće je oporaviti pomoću izvornog identifikatora pohrane.",
+                "none": "Nisu pronađena izdanja koje se mogu oporaviti.",
+                "recoverableCount_few": "{{- count}} izdanja moguće je oporaviti pomoću izvornog identifikatora pohrane.",
+                "recoverableCount_one": "{{- count}} izdanje moguće je oporaviti pomoću izvornog identifikatora pohrane.",
+                "recoverableCount_other": "{{- count}} izdanja moguće je oporaviti pomoću izvornog identifikatora pohrane.",
                 "title": "Oporavak"
             }
         },
@@ -1501,31 +1501,31 @@
             "keepLibraryWindowInBackgroundOnReaderOpenDescription": "Kada je omogućeno, otvaranje prozora za čitanje minimizira prozor knjižnice.",
             "minimizeLibraryToTray": "Minimiziraj knjižnicu u područje obavijesti",
             "minimizeLibraryToTrayDescription": "Kada je omogućeno, minimiziranje prozora knjižnice ostavlja Thorium pokrenutim u području obavijesti sustava Windows.",
-            "oneReaderWindowPerPublication": "Koristi jedan prozor za čitanje po publikaciji",
-            "oneReaderWindowPerPublicationDescription": "Kada je omogućeno, otvaranje već otvorene publikacije fokusira njezin prozor za čitanje umjesto otvaranja novog.",
+            "oneReaderWindowPerPublication": "Koristi jedan prozor za čitanje po izdanju",
+            "oneReaderWindowPerPublicationDescription": "Kada je omogućeno, otvaranje već otvorena izdanja fokusira njezin prozor za čitanje umjesto otvaranja novog.",
             "title": "Ponašanje prozora"
         }
     },
     "tts": {
         "highlight": {
             "mainColor": "Glavna boja",
-            "maskBlockWordOutline": "",
-            "maskBlockWordSolidBackground": "",
-            "maskBlockWordUnderline": "",
-            "maskWordOutline": "",
-            "maskWordSolidBackground": "",
-            "maskWordUnderline": "",
-            "outlineWordOutline": "",
-            "outlineWordSolidBackground": "",
-            "outlineWordUnderline": "",
+            "maskBlockWordOutline": "Prikrivanje teksta, Obrub riječi",
+            "maskBlockWordSolidBackground": "Prikrivanje teksta, Puna pozadina riječi",
+            "maskBlockWordUnderline": "Prikrivanje teksta, Podcrtavanje riječi",
+            "maskWordOutline": "Maska, Obrub riječi",
+            "maskWordSolidBackground": "Maska, Puna pozadina riječi",
+            "maskWordUnderline": "Maska, Podcrtavanje riječi",
+            "outlineWordOutline": "Obrub, Obrub riječi",
+            "outlineWordSolidBackground": "Obrub, Puna pozadina riječi",
+            "outlineWordUnderline": "Obrub, Podcrtavanje riječi",
             "preview": "Pregled istaknutih stilova za TTS",
-            "solidBackgroundWordOutline": "",
-            "solidBackgroundWordSolidBackground": "Jednobojna pozadina, jednobojna pozadina riječi",
-            "solidBackgroundWordUnderline": "Puna pozadina, podcrtavanje teksta",
+            "solidBackgroundWordOutline": "Puna pozadina, Obrub riječi",
+            "solidBackgroundWordSolidBackground": "Puna pozadina, Puna pozadina riječi",
+            "solidBackgroundWordUnderline": "Puna pozadina, Podcrtavanje riječi",
             "style": "Istaknuti stilovi TTS",
-            "underlineWordOutline": "",
-            "underlineWordSolidBackground": "Podcrtavanje, puna pozadina riječi",
-            "underlineWordUnderline": "Podcrtavanje, podcrtavanje riječi",
+            "underlineWordOutline": "Podcrtavanje, Obrub riječi",
+            "underlineWordSolidBackground": "Podcrtavanje, Puna pozadina riječi",
+            "underlineWordUnderline": "Podcrtavanje, Podcrtavanje riječi",
             "wordColor": "Boja riječi"
         }
     }
