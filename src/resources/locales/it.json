@@ -330,10 +330,10 @@
             },
             "failed": "Impossibile importare “{{- name}}”.",
             "invalidLicense": "Impossibile importare “{{- name}}”. La licenza della pubblicazione non è valida.",
-            "invalidPublication": "",
-            "lcpLicenseMalformed": "",
+            "invalidPublication": "Impossibile importare “{{- name}}”. Il manifesto della pubblicazione è mancante.",
+            "lcpLicenseMalformed": "Licenza LCP non corretta.",
             "success": "L'importazione di {{- title}} è terminata.",
-            "unsupportedFormat": ""
+            "unsupportedFormat": "Impossibile importare “{{- name}}”. Questo formato di file non è supportato."
         },
         "notifications": {
             "annotationImportFailed": "Impossibile importare le annotazioni. Controlla che sia possibile esportare il file.",
@@ -361,9 +361,9 @@
             "tagsFailed": "Impossibile salvare le tag delle pubblicazioni. Riprova."
         },
         "open": {
-            "failed": "",
+            "failed": "Impossiible aprire questa pubblicazione.",
             "folderNotFound": "La cartella della pubblicazione non si trova. Reimportala o configura uno spazio d'archiviazione aggiuntivo in Impostazioni > Spazio d'archiviazione.",
-            "missingLicense": ""
+            "missingLicense": "Impossibile aprire questa pubblicazione. È crittografato, ma manca la sua licenza LCP."
         },
         "storage": {
             "recovery": {
