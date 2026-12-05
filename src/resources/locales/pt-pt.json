@@ -176,14 +176,14 @@
         "annotations": {
             "descAuthor": "por {{- author}}",
             "descCreator": "criado por",
-            "descList_one": "{{- count}} anotação de {{- creator}} será associada a {{- title}} {{- author}}",
             "descList_many": "",
+            "descList_one": "{{- count}} anotação de {{- creator}} será associada a {{- title}} {{- author}}",
             "descList_other": "{{- count}} anotações de {{- creator}} serão associadas a {{- title}} {{- author}}",
-            "descNewer_one": "Conflito: {{- count}} anotação mais recente",
             "descNewer_many": "",
+            "descNewer_one": "Conflito: {{- count}} anotação mais recente",
             "descNewer_other": "Conflitos: {{- count}} anotações mais recentes",
-            "descOlder_one": "Conflito: {{- count}} anotação mais antiga",
             "descOlder_many": "",
+            "descOlder_one": "Conflito: {{- count}} anotação mais antiga",
             "descOlder_other": "Conflitos: {{- count}} anotações mais antigas",
             "descTitle": "Título das anotações: ",
             "importAll": "Importar todas as anotações",
@@ -197,16 +197,16 @@
                 "dontShow": "Não voltar a exibir",
                 "fallbackWelcomeScreen": "Ecrã de boas-vindas não fornecido",
                 "state": "Estado: {{- state}}",
-                "title": "A provisionar e a ativar o perfil de personalização"
+                "title": "Preparação e ativação do perfil de personalização"
             }
         },
         "deleteAnnotations": "Eliminar anotações?",
-        "deleteAnnotationsText_one": "Quer mesmo eliminar {{- count}} anotação?",
         "deleteAnnotationsText_many": "",
+        "deleteAnnotationsText_one": "Quer mesmo eliminar {{- count}} anotação?",
         "deleteAnnotationsText_other": "Quer mesmo eliminar {{- count}} anotações?",
         "deleteBookmarks": "Eliminar marcadores?",
-        "deleteBookmarksText_one": "Tem a certeza que quer eliminar {{- count}} marcador?",
         "deleteBookmarksText_many": "",
+        "deleteBookmarksText_one": "Tem a certeza que quer eliminar {{- count}} marcador?",
         "deleteBookmarksText_other": "Tem a certeza que quer eliminar {{- count}} marcadores?",
         "deleteFeed": "Eliminar catálogo?",
         "deletePublication": "Eliminar documento?",
@@ -368,8 +368,8 @@
         "storage": {
             "recovery": {
                 "failure": "",
-                "success_one": "",
                 "success_many": "",
+                "success_one": "",
                 "success_other": ""
             },
             "removed": "Pasta do documento removida.",
@@ -511,11 +511,11 @@
         "conformance": {
             "conformance-a": {
                 "compact": "Esta publicação cumpre os padrões mínimos de acessibilidade",
-                "descriptive": "A publicação inclui uma declaração de conformidade que indica cumprir as normas EPUB Accessibility e WCAG 2 Nível A"
+                "descriptive": "A publicação inclui uma declaração de conformidade que indica cumprir as normas de acessibilidade EPUB e WCAG 2 Nível A"
             },
             "conformance-aa": {
                 "compact": "Esta publicação cumpre os padrões de acessibilidade aceites",
-                "descriptive": "O documento inclui uma declaração de conformidade que indica cumprir as normas EPUB Accessibility e WCAG 2 Nível AA"
+                "descriptive": "O documento inclui uma declaração de conformidade que indica cumprir as normas Acessibilidade EPUBy e WCAG 2 Nível AA"
             },
             "conformance-aaa": {
                 "compact": "Esta publicação excede os padrões de acessibilidade aceites",
@@ -578,7 +578,7 @@
         "hazards": {
             "hazards-flashing": {
                 "compact": "Conteúdo com luzes intermitentes",
-                "descriptive": "O documento contém conteúdo intermitente que pode provocar crises fotossensíveis"
+                "descriptive": "O documento contém conteúdo intermitente que pode provocar convulsões fotossensíveis"
             },
             "hazards-flashing-none": {
                 "compact": "Sem conteúdo intermitente",
@@ -687,7 +687,7 @@
             },
             "rich-content-open-captions": {
                 "compact": "Vídeos com legendas abertas",
-                "descriptive": "Vídeos incluídos nos documentos com legendas abertas"
+                "descriptive": "Vídeos incluídos nas publicações contêm legendas abertas"
             },
             "rich-content-title": "Conteúdo enriquecido",
             "rich-content-transcript": {
@@ -722,7 +722,7 @@
             },
             "ways-of-reading-prerecorded-audio-complementary": {
                 "compact": "Clipes de áudio pré-gravados",
-                "descriptive": "Clipes de áudio pré-gravados estão integrados no conteúdo"
+                "descriptive": "Clipes de áudio pré-gravados estão incorporados no conteúdo"
             },
             "ways-of-reading-prerecorded-audio-only": {
                 "compact": "Apenas áudio pré-gravado",
@@ -865,7 +865,7 @@
             },
             "hide": "Não exibir",
             "highlight": "Realçar",
-            "noSelectionToast": "Nenhuma seleção",
+            "noSelectionToast": "Selecione texto antes de criar uma anotação.",
             "note": "Anotação {{- color}}",
             "quickAnnotations": "Criação rápida (saltar editor)",
             "saveNote": "Guardar",
@@ -978,8 +978,8 @@
         },
         "picker": {
             "search": {
-                "founds_one": "{{- count}} correspondência",
                 "founds_many": "",
+                "founds_one": "{{- count}} correspondência",
                 "founds_other": "{{- count}} correspondências",
                 "input": "texto a encontrar",
                 "next": "Seguinte",
@@ -1463,14 +1463,14 @@
                 "description": "",
                 "dialog": {
                     "confirm": "",
-                    "description_one": "",
                     "description_many": "",
+                    "description_one": "",
                     "description_other": "",
                     "title": ""
                 },
                 "none": "",
-                "recoverableCount_one": "",
                 "recoverableCount_many": "",
+                "recoverableCount_one": "",
                 "recoverableCount_other": "",
                 "title": ""
             }
