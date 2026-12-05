@@ -297,10 +297,10 @@
                 "streamClosed": "Allalaadimise sisuvoog katkes enne lõppu.",
                 "tooManyFilenameAttempts": "Ei suuda luua ajutist failinime allalaaditavale sisule: {{- path}}"
             },
-            "failed": "",
-            "integrityFailed": "",
-            "saveFailed": "",
-            "startedWithTitle": ""
+            "failed": "Allalaadimine „{{- hostname}}“ aadressilt ei õnnestunud. Palun proovi uuesti.",
+            "integrityFailed": "Allalaadimine „{{- hostname}}“ aadressilt on poolik või vigane. Palun proovi uuesti.",
+            "saveFailed": "Allalaaditu salvestamine ei õnnestunud. Kontrolli andmeruumi olekut ja õigusi.",
+            "startedWithTitle": "„{{- title}}“ on allalaadimisel."
         },
         "import": {
             "alreadyImport": "„{{- title}}“ on juba imporditud.",
