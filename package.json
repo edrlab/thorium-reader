@@ -249,6 +249,7 @@
     "afterSign": "scripts/notarize.js",
     "afterPack": "scripts/afterPack.js",
     "dmg": {
+      "icon": "resources/icon.icns",
       "sign": true,
       "contents": [
         {
@@ -396,6 +397,7 @@
       "artifactName": "${productName}-${version}-${arch}.${ext}"
     },
     "mac": {
+      "icon": "resources/Thorium.icon",
       "category": "public.app-category.developer-tools",
       "target": "dmg",
       "type": "distribution",
