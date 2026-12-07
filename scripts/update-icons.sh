@@ -13,11 +13,12 @@ usage() {
 Usage:
   scripts/update-icons.sh [--resources-dir <dir>] <source-icon>
 
-Regenerates every application icon under resources/ from one large source image.
+Regenerates the PNG, ICO, and ICNS icons under resources/ from one large source image.
 The source should be square and transparent if needed. A 2048x2048 PNG is
 recommended. ImageMagick is configured to downscale only, never upscale.
 The macOS ICNS is generated from a 1024x1024 transparent canvas with the icon
 artwork constrained to 824x824, following Apple's recommended icon grid.
+Update resources/Thorium.icon separately in Icon Composer for macOS app packaging.
 
 Requires:
   - ImageMagick available as "magick", or as "convert" + "identify"

@@ -1,0 +1,19 @@
+{
+  "fill": {
+    "solid": "srgb:0.36863,0.54902,0.95686,1.00000"
+  },
+  "groups": [
+    {
+      "layers": [
+        {
+          "glass": false,
+          "image-name": "Thorium.png",
+          "name": "Thorium"
+        }
+      ]
+    }
+  ],
+  "supported-platforms": {
+    "squares": ["macOS"]
+  }
+}
