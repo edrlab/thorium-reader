@@ -176,14 +176,14 @@
         "annotations": {
             "descAuthor": "{{- author}}",
             "descCreator": "autor",
-            "descList_few": "{{- count}} bilješke {{- creator}} bit će uvezene u {{- title}} {{- author}}",
             "descList_one": "{{- count}} bilješka {{- creator}}bit će uvezena u {{- title}} {{- author}}",
+            "descList_few": "{{- count}} bilješke {{- creator}} bit će uvezene u {{- title}} {{- author}}",
             "descList_other": "{{- count}} bilješki {{- creator}} bit će uvezeno u {{- title}} {{- author}}",
-            "descNewer_few": "Sukob(i) {{- count}} novije bilješke",
             "descNewer_one": "Sukob(i) {{- count}} novija bilješka",
+            "descNewer_few": "Sukob(i) {{- count}} novije bilješke",
             "descNewer_other": "Sukob(i) {{- count}} novijih bilješki",
-            "descOlder_few": "Sukob(i) {{- count}} starije bilješke",
             "descOlder_one": "Sukob(i) {{- count}} starija bilješka",
+            "descOlder_few": "Sukob(i) {{- count}} starije bilješke",
             "descOlder_other": "Sukob(i) {{- count}} starijih bilješki",
             "descTitle": "Naslov anotacija: ",
             "importAll": "Uvezi sve bilješke",
@@ -201,12 +201,12 @@
             }
         },
         "deleteAnnotations": "Brisanje anotacija?",
-        "deleteAnnotationsText_few": "Brisanje {{- count}} bilješki?",
         "deleteAnnotationsText_one": "Brisanje {{- count}} bilješke?",
+        "deleteAnnotationsText_few": "Brisanje {{- count}} bilješki?",
         "deleteAnnotationsText_other": "Brisanje {{- count}} bilješki?",
         "deleteBookmarks": "Brisanje knjižnih oznaka?",
-        "deleteBookmarksText_few": "Brisanje {{- count}} knjižne oznake?",
         "deleteBookmarksText_one": "Brisanje {{- count}} knjižne oznake?",
+        "deleteBookmarksText_few": "Brisanje {{- count}} knjižne oznake?",
         "deleteBookmarksText_other": "Brisanje {{- count}} knjižnih oznaka?",
         "deleteFeed": "Brisanje kataloga?",
         "deletePublication": "Brisanje izdanja?",
@@ -368,8 +368,8 @@
         "storage": {
             "recovery": {
                 "failure": "Oporavak izdanja nije uspio.",
-                "success_few": "{{- count}} oporavljena izdanja.",
                 "success_one": "{{- count}} oporavljeno izdanje.",
+                "success_few": "{{- count}} oporavljena izdanja.",
                 "success_other": "{{- count}} oporavljenih izdanja."
             },
             "removed": "Direktorij izdanja je uklonjen.",
@@ -978,8 +978,8 @@
         },
         "picker": {
             "search": {
-                "founds_few": "{{- count}} podudaranja",
                 "founds_one": "{{- count}} podudaranje",
+                "founds_few": "{{- count}} podudaranja",
                 "founds_other": "{{- count}} podudaranja",
                 "input": "tekst za podudaranje",
                 "next": "Sljedeće",
@@ -1463,14 +1463,14 @@
                 "description": "Provjeri pohranu izdanja za pronalazak izdanja koja se mogu sigurno oporaviti.",
                 "dialog": {
                     "confirm": "Oporavi",
-                    "description_few": "Thorium je pronašao {{- count}} izdanja na disku koje nedostaje u bazi podataka. Želiš li ih ponovno uvesti u Thorium?",
                     "description_one": "Thorium je pronašao {{- count}} izdanje na disku koje nedostaje u bazi podataka. Želiš li ga ponovno uvesti u Thorium?",
+                    "description_few": "Thorium je pronašao {{- count}} izdanja na disku koje nedostaje u bazi podataka. Želiš li ih ponovno uvesti u Thorium?",
                     "description_other": "Thorium je pronašao {{- count}} izdanja na disku koje nedostaje u bazi podataka. Želiš li ih ponovno uvesti u Thorium?",
                     "title": "Oporavi izdanje"
                 },
                 "none": "Nisu pronađena izdanja koje se mogu oporaviti.",
-                "recoverableCount_few": "{{- count}} izdanja moguće je oporaviti pomoću izvornog identifikatora pohrane.",
                 "recoverableCount_one": "{{- count}} izdanje moguće je oporaviti pomoću izvornog identifikatora pohrane.",
+                "recoverableCount_few": "{{- count}} izdanja moguće je oporaviti pomoću izvornog identifikatora pohrane.",
                 "recoverableCount_other": "{{- count}} izdanja moguće je oporaviti pomoću izvornog identifikatora pohrane.",
                 "title": "Oporavak"
             }
