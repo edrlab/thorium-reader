@@ -1,6 +1,6 @@
 {
     "accessibility": {
-        "annotationNote": "Anteckningsanteckning",
+        "annotationNote": "Anteckning",
         "bookMenu": "Meny",
         "bookmarkNote": "Bokmärkesanteckning",
         "cancelDownload": "Avbryt nedladdning: {{- title}}",
@@ -11,7 +11,7 @@
         "downloadProgress": "Nedladdningsförlopp: {{- title}}",
         "downloadProgressUnknown": "Kan inte avgöra nedladdningsförloppet.",
         "editTag": "Redigera etikett: {{- tag}}",
-        "favoriteCatalog": "Favorit katalog: {{- title}}",
+        "favoriteCatalog": "Favoritkatalog: {{- title}}",
         "increaseSetting": "Öka {{- setting}}",
         "leftSlideButton": "Gå till vänster",
         "loading": "Laddar…",
@@ -337,7 +337,7 @@
             "authenticationFailed": "Kunde inte logga in till den här katalogen. Kontrollera din uppkoppling och försök igen.",
             "catalogLinkFailed": "Kunde inte lägga till den här katalogen. Kontrollera länken och din uppkoppling.",
             "catalogUpdateFailed": "Kunde inte uppdatera den här katalogen. Kontrollera inställningarna för den och försök igen.",
-            "copyLimit": "Den här boken får inte kopieras fler gånger.",
+            "copyLimit": "Texten i den här boken får inte kopieras fler gånger.",
             "deleteFailed": "Kunde inte ta bort den här boken. Försök igen.",
             "exportFailed": "Kunde inte exportera den här boken. Kontrollera destinationen och tillgängligt diskutrymme.",
             "openFileFailed": "Kunde inte öppna den här filen. Kontrollera att den är tillgänglig och att den använder ett format som stöds.",
@@ -622,10 +622,10 @@
         },
         "legal-considerations": {
             "legal-considerations-exempt": {
-                "compact": "Hävdar ett tillgänglighetsundantag i vissa jurisdiktioner",
-                "descriptive": "Utgivaren gör anspråk på undantag från tillgänglighetskraven i vissa jurisdiktioner."
+                "compact": "Åberopar ett undantag från vissa lagstadgade tillgänglighetskrav",
+                "descriptive": "Utgivaren åberopar ett undantag från vissa lagstadgade tillgänglighetskrav."
             },
-            "legal-considerations-title": "Juridiska överväganden"
+            "legal-considerations-title": "Juridiska aspekter"
         },
         "navigation": {
             "navigation-index": {
