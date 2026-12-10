@@ -21,7 +21,7 @@
         "printPage": "Sivu {{page}}",
         "publicationDetails": "{{- field}}: {{- title}}",
         "resetSetting": "Nollaa {{- setting}}",
-        "rightSlideButton": "Siirry oikealle",
+        "rightSlideButton": "Liu'uta oikealle",
         "searching": "Etsitään…",
         "skipLink": "Hyppää sisältöön",
         "toolbar": "työkalurivi"
@@ -116,12 +116,12 @@
         "noPublicationHelpL1": "Pudota tiedostot tähän",
         "noPublicationHelpL2": "tai käytä \"{{- importTitle }}\"-painiketta yllä.",
         "noPublicationHelpL3": "LCP-suojattuja tiedostoja tuetaan.",
-        "noPublicationHelpL4": "Tuetut tiedostot:",
+        "noPublicationHelpL4": "Tuetut laajennukset:",
         "numberOfPages": "Sivumäärä",
         "opds": {
             "auth": {
                 "alternativeLogin": "Vaihtoehtoinen kirjautumistapa",
-                "cancel": "Peru",
+                "cancel": "Peruuta",
                 "external": "Kirjautumissivu aukeaa verkkoselaimessa, seuraa sivun ohjeita. Kun olet kirjautunut sisään, verkkoselain palauttaa sinut tähän sovellukseen.",
                 "externalBrowserInstructions": "Jos verkkoselain ei avaudu automaattisesti, klikkaa seuraavaa linkkiä.",
                 "fallback": "Jos kirjautuminen selaimen kautta ei toimi, yritä kirjautua vaihtoehtoisella tavalla sovelluksen sisällä.",
@@ -143,8 +143,8 @@
                     "unknown": "Tuntematon"
                 },
                 "availableUntil": "{{- date}} asti",
-                "copyAvalaible": "Saatavilla oleva määrä",
-                "copyTotal": "Kopioiden määrä",
+                "copyAvalaible": "Saatavilla",
+                "copyTotal": "Kopioita",
                 "holdPosition": "Varauksesi tila",
                 "holdTotal": "Varattuna",
                 "numberOfItems": "Kappalemäärä",
@@ -153,12 +153,12 @@
             }
         },
         "openFolder": "Avaa hakemisto",
-        "publisher": "Julkaisija",
+        "publisher": "Kustantaja",
         "readBook": "Lue",
         "released": "Julkaistu",
         "removeFromFavorites": "Poista suosikeista",
         "selectTableHeaders": "Valitse näytettävät sarakkeet",
-        "sort": "Lajittele",
+        "sort": "Luokittele",
         "tag": "Tunniste",
         "tags": "Tunnisteet",
         "update": "Muokkaa",
@@ -174,10 +174,10 @@
     },
     "dialog": {
         "annotations": {
-            "descAuthor": "{{- author}}",
+            "descAuthor": "kirjoittanut '{{- author}}'",
             "descCreator": "tekijältä",
-            "descList_one": "Tuodaan {{- count}} muistiinpano {{- creator}} julkaisuun {{- author}}: {{- title}}",
-            "descList_other": "Tuodaan {{- count}} muistiinpanoa {{- creator}} julkaisuun {{- author}}: {{- title}}",
+            "descList_one": "Tuodaan {{- count}} muistiinpano {{- creator}}lta julkaisuun {{- author}}: {{- title}}",
+            "descList_other": "Tuodaan {{- count}} muistiinpanoa {{- creator}}lta julkaisuun {{- author}}: {{- title}}",
             "descNewer_one": "Ristiriita: {{- count}} uudempi muistiinpano",
             "descNewer_other": "Ristiriita: {{- count}} uudempaa muistiinpanoa",
             "descOlder_one": "Ristiriita: {{- count}} vanhempi muistiinpano",
@@ -188,7 +188,7 @@
             "origin": "Alkuperäinen julkaisu: {{- author}}, {{- title}}",
             "title": "Tuodaanko muistiinpanot?"
         },
-        "cancel": "Peru",
+        "cancel": "Peruuta",
         "customization": {
             "splashscreen": {
                 "dontShow": "Älä näytä uudestaan",
@@ -203,13 +203,13 @@
         "deleteBookmarks": "Poistetaanko kirjanmerkit?",
         "deleteBookmarksText_one": "Haluatko varmasti poistaa {{- count}} kirjanmerkin?",
         "deleteBookmarksText_other": "Haluatko varmasti poistaa {{- count}} kirjanmerkkiä?",
-        "deleteFeed": "Haluatko poistaa tämän luettelon?",
-        "deletePublication": "Haluatko poistaa tämän julkaisun?",
+        "deleteFeed": "Poistetaanko luettelo?",
+        "deletePublication": "Poistetaanko julkaisu?",
         "deletePublicationWithNotes": "Varoitus: tämä julkaisu sisältää muistiinpanoja ja/tai kirjanmerkkejä, myös ne poistetaan! (Jos haluat säilyttää ne, muista viedä muistiinpanot talteen ennen kuin poistat julkaisun)",
-        "import": "Haluatko tuoda nämä tiedostot:",
-        "importError": "Virhe havaittiin. Varmista tiedostopääte ({{acceptedExtension}})",
-        "renew": "Haluatko uusia tämän lainan?",
-        "return": "Haluatko palauttaa tämän lainan?",
+        "import": "Vahvista tuonti:",
+        "importError": "Tapahtui virhe, varmista tiedostopääte ({{acceptedExtension}})",
+        "renew": "Uusitaanko laina?",
+        "return": "Palautetaanko laina?",
         "yes": "Kyllä"
     },
     "error": {
@@ -220,15 +220,15 @@
         }
     },
     "header": {
-        "allBooks": "Kaikki kirjat",
+        "allBooks": "Kaikki julkaisut",
         "catalogs": "Luettelot",
         "downloads": "Lataukset",
-        "fitlerTagTitle": "Suodata tunnisteen mukaan",
-        "gridTitle": "Ruudukkonäkymä",
+        "fitlerTagTitle": "Suodata tunnisteen perusteella",
+        "gridTitle": "Ruudukko",
         "home": "Kirjahyllyn näkymä",
         "homeTitle": "Koti",
         "importTitle": "Tuo julkaisu",
-        "listTitle": "Taulukkonäkymä",
+        "listTitle": "Taulukko",
         "myCatalogs": "Omat luettelot",
         "refreshTitle": "Lataa uudestaan",
         "searchPlaceholder": "Hae",
@@ -241,7 +241,7 @@
         "filter": {
             "addFilters": "Lisää suodattimia",
             "filterBy": "Suodata",
-            "selectOption": "Valitse"
+            "selectOption": "Valitse kohde"
         },
         "lcp": {
             "hidePassphrase": "Piilota salasana",
@@ -250,10 +250,10 @@
             "password": "Salasana",
             "sentence": "Julkaisun avaamiseen tarvitaan LCP-salasana",
             "showPassphrase": "Näytä salasana",
-            "urlHint": "Unohtuiko salasana? Lisätietoja:",
+            "urlHint": "Unohtuiko salasana? Klikkaa tästä saadaksesi tukea.",
             "whatIsLcp?": "Mikä on LCP?",
             "whatIsLcpInfoDetails": "LCP (Licensed Content Protection) on sisällön suojaustapa.",
-            "whatIsLcpInfoDetailsLink": "Lisätietoja on EDRLabin sivustolla."
+            "whatIsLcpInfoDetailsLink": "Jos haluat lisätietoa, klikkaa tästä EDRLabin sivustolle."
         },
         "sorting": {
             "addSorting": "Valitse lajitteluperuste",
@@ -282,7 +282,7 @@
             "url": "URL-osoite: {{- url}}"
         },
         "download": {
-            "cancelled": "Lataus peruttu.",
+            "cancelled": "Lataus peruutettu.",
             "errors": {
                 "failed": "Lataus epäonnistui.",
                 "hashMismatch": "Ladatun tiedoston eheystarkistus epäonnistui: odotettu SHA-256-hash-arvo {{- expected}}, todellinen {{- actual}}.",
