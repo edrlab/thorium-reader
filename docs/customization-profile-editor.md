@@ -20,6 +20,7 @@ Choose a preset, then select **Add image** or **Add link**. Open an entry to edi
 | Preset | Purpose |
 | --- | --- |
 | Logo | `images` entry with `rel: "logo"`; starts with `image/svg+xml`. Change the media type if your logo uses another format. |
+| Compact logo (optional) | No preset: add an **Additional image** with `rel: "logo-compact"` and a local path. Replaces the logo when the window is 800px wide or less (collapsed 50px navigation panel). |
 | Welcome image | `images` entry with `rel: "welcome-screen"`; starts with `image/png`. |
 | Additional image / asset | Other resources, including files referenced only by HTML or CSS that must be included when packing. |
 | Welcome page | Local HTML link with `rel: "welcome-screen"` and `type: "text/html"`. Add separate entries by language. |

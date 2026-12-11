@@ -24,12 +24,37 @@
     }
   }
 
+  .appName_profile {
+    margin-left: 20px;
+    color: var(--color-appName);
+    font-size: 14px;
+    margin-bottom: 10px;
+    margin-top: 0;
+    
+    &::before {
+      content: "by Thorium"
+    }
+  }
+
   @media screen and (width <= 800px) {
     width: fit-content;
     flex: unset;
 
     .appName::before {
       content: "Th"
+    }
+
+    .appName_profile {
+      font-size: 10px;
+
+      &::before {
+        content: "by Th"
+      }
+    }
+
+    .logo {
+      max-width: 50px;
+      margin: 0 auto;
     }
 
     ul {
