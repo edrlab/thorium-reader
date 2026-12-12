@@ -307,7 +307,7 @@
                 "streamClosed": "",
                 "tooManyFilenameAttempts": "Nepavyko sukurti unikalaus laikino atsiuntimo failo pavadinimo: {{- path}}"
             },
-            "failed": "",
+            "failed": "Nepavyko atsisiųsti iš „{{- hostname}}“. Bandykite dar kartą.",
             "integrityFailed": "",
             "saveFailed": "",
             "startedWithTitle": "Atsiunčiama „{{- title}}“."
