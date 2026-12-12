@@ -335,16 +335,16 @@
             },
             "failed": "Nepavyko importuoti „{{- name}}“.",
             "invalidLicense": "Nepavyko importuoti „{{- name}}“. Leidinio licencija negalioja.",
-            "invalidPublication": "",
-            "lcpLicenseMalformed": "",
+            "invalidPublication": "Nepavyko importuoti „{{- name}}“. Trūksta leidinio manifesto.",
+            "lcpLicenseMalformed": "Netinkamai suformuota LCP licencija.",
             "success": "[{{- title}}] importas baigtas.",
-            "unsupportedFormat": ""
+            "unsupportedFormat": "Nepavyko importuoti „{{- name}}“. Šis failo formatas nepalaikomas."
         },
         "notifications": {
             "annotationImportFailed": "",
             "annotationPublicationUnavailable": "",
             "annotationStopPlayback": "",
-            "authenticationFailed": "",
+            "authenticationFailed": "Nepavyko prisijungti prie šio katalogo. Patikrinkite ryšį ir bandykite dar kartą.",
             "catalogLinkFailed": "Nepavyko pridėti šio katalogo. Patikrinkite nuorodą ir savo ryšį.",
             "catalogUpdateFailed": "Nepavyko atnaujinti šio katalogo. Patikrinkite jo nuostatas ir bandykite dar kartą.",
             "copyLimit": "",
