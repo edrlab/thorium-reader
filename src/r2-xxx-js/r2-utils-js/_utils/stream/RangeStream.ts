@@ -12,36 +12,77 @@ const debug = debug_("r2:utils#stream/RangeStream");
 
 import { performance } from "node:perf_hooks";
 
+let _id = 0;
+
 export class RangeStream extends Transform {
     private bytesReceived: number;
     private finished: boolean;
     private isClosed: boolean;
 
     private _perfStart: number;
+    private _ID: number;
 
     constructor(readonly streamBegin: number, readonly streamEnd: number, readonly streamLength: number) {
         super({
-            // highWaterMark: streamLength > (2 * 1024 * 1024) ? (1024 * 1024) : 65536,
-            readableHighWaterMark: streamLength > (2 * 1024 * 1024) ? (1024 * 1024) : 65536,
-            writableHighWaterMark: streamLength > (2 * 1024 * 1024) ? (1024 * 1024) : 65536,
+            // highWaterMark: streamLength > (1024 * 1024) ? (1024 * 1024) : 65536,
+            readableHighWaterMark: 16 * 1024, // 65536, // streamLength > (1024 * 1024) ? (1024 * 1024) : 65536,
+            writableHighWaterMark: 16 * 1024, // 65536, // streamLength > (1024 * 1024) ? (1024 * 1024) : 65536,
         });
-        console.log(`PERF_TROUBLE-- RANGE STREAM watermark: ${this.readableHighWaterMark} / ${this.writableHighWaterMark} (${streamBegin} - ${streamEnd} / ${streamLength})`);
+        this._ID = ++_id;
+        console.log(`PERF_TROUBLE-- ${this._ID} CONSTR RANGE STREAM watermark: ${this.readableHighWaterMark} / ${this.writableHighWaterMark} (${streamBegin} - ${streamEnd} (${streamEnd - streamBegin}) / ${streamLength})`);
 
         this._perfStart = performance.now();
 
         this.bytesReceived = 0;
         this.finished = false;
         this.isClosed = false;
+
+        this.on("error", (err) => {
+             // "AbortError"
+            // debug("------ RangeStream ERROR");
+            console.log(`PERF_TROUBLE-- ${this._ID} ***ERROR [${err.name}] ${streamBegin}-${streamEnd} (${streamEnd - streamBegin})/${streamLength}`);
+        });
         this.on("end", () => {
             // debug("------ RangeStream END");
+            console.log(`PERF_TROUBLE-- ${this._ID} ***END ${streamBegin}-${streamEnd} (${streamEnd - streamBegin})/${streamLength}`);
         });
         this.on("finish", () => {
             // debug("------ RangeStream FINISH");
+            console.log(`PERF_TROUBLE-- ${this._ID} ***FINISH ${streamBegin}-${streamEnd} (${streamEnd - streamBegin})/${streamLength}`);
         });
+        this.on("close", () => {
+            // debug("------ RangeStream CLOSE");
+            console.log(`PERF_TROUBLE-- ${this._ID} ***CLOSE ${streamBegin}-${streamEnd} (${streamEnd - streamBegin})/${streamLength}`);
+        });
+        this.on("drain", () => {
+            // debug("------ RangeStream DRAIN");
+            console.log(`PERF_TROUBLE-- ${this._ID} ***DRAIN ${streamBegin}-${streamEnd} (${streamEnd - streamBegin})/${streamLength}`);
+        });
+        this.on("pause", () => {
+            // debug("------ RangeStream PAUSE");
+            console.log(`PERF_TROUBLE-- ${this._ID} ***PAUSE ${streamBegin}-${streamEnd} (${streamEnd - streamBegin})/${streamLength}`);
+        });
+        this.on("resume", () => {
+            // debug("------ RangeStream RESUME");
+            console.log(`PERF_TROUBLE-- ${this._ID} ***RESUME ${streamBegin}-${streamEnd} (${streamEnd - streamBegin})/${streamLength}`);
+        });
+        this.on("pipe", () => {
+            // debug("------ RangeStream PIPE");
+            console.log(`PERF_TROUBLE-- ${this._ID} ***PIPE ${streamBegin}-${streamEnd} (${streamEnd - streamBegin})/${streamLength}`);
+        });
+        this.on("unpipe", () => {
+            // debug("------ RangeStream UNPIPE");
+            console.log(`PERF_TROUBLE-- ${this._ID} ***UNPIPE ${streamBegin}-${streamEnd} (${streamEnd - streamBegin})/${streamLength}`);
+        });
+        // this.on("readable", () => {
+        //     // debug("------ RangeStream READABLE");
+        //     console.log(`PERF_TROUBLE-- ${this._ID} ***READABLE ${streamBegin}-${streamEnd} (${streamEnd - streamBegin})/${streamLength}`);
+        // });
     }
 
     public _flush(callback: () => void): void {
         // debug("FLUSH");
+        console.log(`PERF_TROUBLE-- ${this._ID} ***FLUSH ${this.streamBegin}-${this.streamEnd} (${this.streamEnd - this.streamBegin})/${this.streamLength}`);
         callback();
     }
 
@@ -51,17 +92,17 @@ export class RangeStream extends Transform {
 
         if (this.finished) {
             if (!this.isClosed) {
-                debug("???? CLOSING...");
+                debug("RangeStream _transform ???? CLOSING...");
                 this.isClosed = true;
                 this.push(null);
             } else {
-                debug("???? STILL PIPE CALLING _transform ??!");
+                debug("RangeStream _transform ???? STILL PIPE CALLING _transform ??!");
                 this.end();
             }
         } else {
             if (this.bytesReceived > this.streamBegin) {
                 const _perfEnd = performance.now();
-                console.log(`PERF_TROUBLE-- RANGE STREAM perf: ${(_perfEnd - this._perfStart).toFixed(3)} ms (BEGIN: ${this.streamBegin} END: ${this.streamEnd} LENGTH: ${this.streamLength})`);
+                console.log(`PERF_TROUBLE-- ${this._ID} REACHED RANGE STREAM perf: ${(_perfEnd - this._perfStart).toFixed(3)} ms (BEGIN: ${this.streamBegin} END: ${this.streamEnd} LENGTH: ${this.streamLength}) chunk.length ${chunk.length} bytesReceived ${this.bytesReceived}`);
 
                 let chunkBegin = 0;
                 let chunkEnd = chunk.length - 1;
@@ -80,11 +121,13 @@ export class RangeStream extends Transform {
 
                 if (this.finished) {
                     // debug("FINISHING...");
+                    console.log(`PERF_TROUBLE-- ${this._ID} FINISHING`);
                     this.isClosed = true;
                     this.push(null);
                     this.end();
                 }
             } else {
+                // console.log(`PERF_TROUBLE-- ${this._ID} SKIP chunk.length ${chunk.length} bytesReceived ${this.bytesReceived}`);
                 // NOOP
                 // no call to this.push(), we skip the entire current chunk buffer
             }

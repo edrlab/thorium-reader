@@ -5,7 +5,7 @@
 // that can be found in the LICENSE file exposed on Github (readium) in the project repository.
 // ==LICENSE-END==
 
-import { Readable } from "node:stream";
+import { PassThrough, Readable } from "node:stream";
 import { ReadableStream } from "node:stream/web";
 
 import debug_ from "debug";
@@ -68,7 +68,7 @@ import { clearSessions, initPermissions, initProtocols } from "readium-desktop/m
 const debug = debug_("readium-desktop:main#streamerNoHttp");
 debug("_");
 
-const USE_NEW_PROTOCOL_HANDLER = false;
+const USE_NEW_PROTOCOL_HANDLER = true;
 
 // !!!!!!
 /// BE CAREFUL DEBUG HAS BEED DISABLED IN package.json
@@ -343,10 +343,34 @@ const streamProtocolHandlerTunnel_NEW = async (req: GlobalRequest): Promise<Glob
             // eslint-disable-next-line @typescript-eslint/ban-ts-comment
             // @ ts-expect-error TS 2345
             // resolve(new global.Response(res.data as NodeJS.ReadableStream, {
-            resolve(new Response(nodeStreamToWeb(res.data as NodeJS.ReadStream) as BodyInit, {
+
+            const resData = res.data as NodeJS.ReadStream;
+            const resp = new Response(nodeStreamToWeb(resData) as BodyInit, {
                 status: res.statusCode,
                 headers: resHeaders,
-            }));
+            });
+            const onAbort = () => {
+                console.log("PERF_TROUBLE-- onAbort");
+                try {
+                    resData.emit("will-abort-because-destroy");
+                    if (!resData.destroyed) resData.destroy();
+                } catch (err) {
+                    debug(err);
+                }
+            };
+            if (req.signal.aborted) {
+                console.log("PERF_TROUBLE-- req.signal.aborted");
+                onAbort();
+            } else {
+                req.signal.addEventListener("abort", onAbort, { once: true });
+            }
+            resData.on("close", () => {
+                console.log("PERF_TROUBLE-- close ==> !!onAbort");
+                req.signal.removeEventListener("abort", onAbort);
+            });
+            // import { addAbortSignal } from 'node:stream';
+            // addAbortSignal(signal, resData);
+            resolve(resp);
         },
         );
     });
@@ -405,10 +429,34 @@ const streamProtocolHandler_NEW = async (req: GlobalRequest): Promise<GlobalResp
             // eslint-disable-next-line @typescript-eslint/ban-ts-comment
             // @ ts-expect-error TS 2345
             // resolve(new Response(res.data as NodeJS.ReadableStream, {
-            resolve(new Response(nodeStreamToWeb(res.data as NodeJS.ReadStream) as BodyInit, {
+
+            const resData = res.data as NodeJS.ReadStream;
+            const resp = new Response(nodeStreamToWeb(resData) as BodyInit, {
                 status: res.statusCode,
                 headers: resHeaders,
-            }));
+            });
+            const onAbort = () => {
+                console.log("PERF_TROUBLE-- onAbort");
+                try {
+                    resData.emit("will-abort-because-destroy");
+                    if (!resData.destroyed) resData.destroy();
+                } catch (err) {
+                    debug(err);
+                }
+            };
+            if (req.signal.aborted) {
+                console.log("PERF_TROUBLE-- req.signal.aborted");
+                onAbort();
+            } else {
+                req.signal.addEventListener("abort", onAbort, { once: true });
+            }
+            resData.on("close", () => {
+                console.log("PERF_TROUBLE-- close ==> !!onAbort");
+                req.signal.removeEventListener("abort", onAbort);
+            });
+            // import { addAbortSignal } from 'node:stream';
+            // addAbortSignal(signal, resData);
+            resolve(resp);
         },
         ).then((_v) => { /* noop */ }).catch((err) => {
             debug(err);
@@ -548,18 +596,18 @@ const streamProtocolHandler = async (
         const id = Buffer.from(decodeURIComponent(idEncoded), "base64").toString();
 
         const pathInZipEncoded_ = Buffer.from(decodeURIComponent(pathInZipEncoded), "base64").toString();
-        debug("streamProtocolHandler pathInZipEncoded_", pathInZipEncoded_);
+        debug("isCustomProfileZipAssets-- streamProtocolHandler pathInZipEncoded_", pathInZipEncoded_);
 
         // const pathInZip = path.resolve("/", pathInZipEncoded_.replace(/\\/g, "/").trim()).substr(1).replace(/^:\//, ""); // remove initial assumed slash, then removes Windows drive letter...hacky! (absolute path C:/..)
         const pathInZip = path.posix.normalize(pathInZipEncoded_.replace(/\\/g, "/")).trim().replace(/^\/+/, ""); // remove one or more '/' prefix(es)
-        debug("streamProtocolHandler pathInZip", pathInZip);
+        debug("isCustomProfileZipAssets-- streamProtocolHandler pathInZip", pathInZip);
 
         const state = diMainGet("store").getState();
         const profile = state.customization.provision.find((profile) => profile.id === id);
 
         if (!profile) {
             const err = "PROFILE ID " + uPathname + " ; " + id;
-            debug(err);
+            debug("isCustomProfileZipAssets-- ", err);
             const buff = Buffer.from("<html><body><p>Internal Server Error</p><p>" + err + "</p></body></html>");
             headers["Content-Length"] = buff.length.toString();
             const obj = {
@@ -574,11 +622,11 @@ const streamProtocolHandler = async (
 
         const fileName = profile.fileName;
         const fileAbsolutePath = path.resolve(customizationWellKnownFolder, fileName);
-        debug("profileFilePath", fileAbsolutePath);
+        debug("isCustomProfileZipAssets-- profileFilePath", fileAbsolutePath);
 
         if (!pathInZip) {
             const err = "PATH IN ZIP?? " + uPathname;
-            debug(err);
+            debug("isCustomProfileZipAssets-- ", err);
             const buff = Buffer.from("<html><body><p>Internal Server Error</p><p>" + err + "</p></body></html>");
             headers["Content-Length"] = buff.length.toString();
             const obj = {
@@ -596,7 +644,7 @@ const streamProtocolHandler = async (
         try {
             zip = await zipLoadPromise(fileAbsolutePath);
         } catch (err) {
-            debug(err);
+            debug("isCustomProfileZipAssets-- ", err);
             // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors
             // return Promise.reject(err);
             zip = undefined;
@@ -610,7 +658,7 @@ const streamProtocolHandler = async (
 
         if (!zip) {
             const err = "No publication zip!";
-            debug(err);
+            debug("isCustomProfileZipAssets-- ", err);
             const buff = Buffer.from("<html><body><p>Internal Server Error</p><p>" + err + "</p></body></html>");
             headers["Content-Length"] = buff.length.toString();
             const obj = {
@@ -626,7 +674,7 @@ const streamProtocolHandler = async (
         const hasEnt = await zipHasEntry(zip, pathInZip, undefined);
         if (!hasEnt) {
             const err = "Asset not in zip! " + pathInZip;
-            debug(err);
+            debug("isCustomProfileZipAssets-- ", err);
             const buff = Buffer.from("<html><body><p>Internal Server Error</p><p>" + err + "</p></body></html>");
             headers["Content-Length"] = buff.length.toString();
             const obj = {
@@ -646,13 +694,13 @@ const streamProtocolHandler = async (
         // if (link && link.TypeLink) {
         //     mediaType = link.TypeLink;
         // }
-        debug("streamProtocolHandler mediaType", mediaType);
+        debug("isCustomProfileZipAssets-- streamProtocolHandler mediaType", mediaType);
 
         const isEncrypted = false;
         const headersRange = req.headers.Range || req.headers.range;
 
         const isPartialByteRangeRequest = ((req.headers && headersRange) ? true : false);
-        debug("streamProtocolHandler isPartialByteRangeRequest", isPartialByteRangeRequest);
+        debug("isCustomProfileZipAssets-- streamProtocolHandler isPartialByteRangeRequest", isPartialByteRangeRequest);
 
         // if (isEncrypted && isPartialByteRangeRequest) {
         //     const err = "Encrypted video/audio not supported (HTTP 206 partial request byte range)";
@@ -665,7 +713,7 @@ const streamProtocolHandler = async (
         let partialByteBegin = 0; // inclusive boundaries
         let partialByteEnd = -1;
         if (isPartialByteRangeRequest) {
-            debug("streamProtocolHandler isPartialByteRangeRequest", headersRange);
+            debug("isCustomProfileZipAssets-- streamProtocolHandler isPartialByteRangeRequest", headersRange);
 
             const ranges = parseRangeHeader(headersRange);
             // debug(ranges);
@@ -673,7 +721,7 @@ const streamProtocolHandler = async (
             if (ranges && ranges.length) {
                 if (ranges.length > 1) {
                     const err = "Too many HTTP ranges: " + headersRange;
-                    debug(err);
+                    debug("isCustomProfileZipAssets-- ", err);
                     const buff =
                         Buffer.from("<html><body><p>Internal Server Error</p><p>" + err + "</p></body></html>");
                     headers["Content-Length"] = buff.length.toString();
@@ -695,7 +743,7 @@ const streamProtocolHandler = async (
                 }
             }
 
-            debug("streamProtocolHandler isPartialByteRangeRequest", `${pathInZip} >> ${partialByteBegin}-${partialByteEnd}`);
+            debug("isCustomProfileZipAssets-- streamProtocolHandler isPartialByteRangeRequest", `${pathInZip} >> ${partialByteBegin}-${partialByteEnd}`);
         }
         let zipStream_: IStreamAndLength;
         try {
@@ -705,7 +753,7 @@ const streamProtocolHandler = async (
                 zipStream_ = await zip.entryStreamPromise(pathInZip);
             }
         } catch (err) {
-            debug(err);
+            debug("isCustomProfileZipAssets-- ", err);
             const buff = Buffer.from("<html><body><p>Internal Server Error</p><p>" + err + "</p></body></html>");
             headers["Content-Length"] = buff.length.toString();
             const obj = {
@@ -723,7 +771,7 @@ const streamProtocolHandler = async (
 
         // decodeURIComponent already done
         const sessionInfo = u.searchParams.get(URL_PARAM_SESSION_INFO) || undefined;
-        debug("streamProtocolHandler sessionInfo", sessionInfo);
+        debug("isCustomProfileZipAssets-- streamProtocolHandler sessionInfo", sessionInfo);
 
         // if (doTransform && link) {
 
@@ -803,17 +851,17 @@ const streamProtocolHandler = async (
             // res.setHeader("Transfer-Encoding", "chunked");
             headers["Content-Length"] = `${partialByteLength}`;
             const rangeHeader = `bytes ${partialByteBegin}-${partialByteEnd}/${zipStream_.length}`;
-            debug("streamProtocolHandler +++> " + rangeHeader + " (( " + partialByteLength);
+            debug("isCustomProfileZipAssets-- streamProtocolHandler +++> " + rangeHeader + " (( " + partialByteLength);
             headers["Content-Range"] = rangeHeader;
             statusCode = 206;
         } else {
             headers["Content-Length"] = `${zipStream_.length}`;
-            debug("streamProtocolHandler ---> " + zipStream_.length);
+            debug("isCustomProfileZipAssets-- streamProtocolHandler ---> " + zipStream_.length);
             statusCode = 200;
         }
 
         if (isHead) {
-            debug("streamProtocolHandler HEAD RESPONSE HEADERS: ", headers);
+            debug("isCustomProfileZipAssets-- streamProtocolHandler HEAD RESPONSE HEADERS: ", headers);
             const obj = {
                 // NodeJS.ReadableStream
                 // data: null,
@@ -823,7 +871,7 @@ const streamProtocolHandler = async (
             callback(obj);
             return;
         } else {
-            debug("streamProtocolHandler GET RESPONSE HEADERS: ", headers);
+            debug("isCustomProfileZipAssets-- streamProtocolHandler GET RESPONSE HEADERS: ", headers);
             const obj = {
                 // NodeJS.ReadableStream
                 data: zipStream_.stream,
@@ -1542,9 +1590,63 @@ const streamProtocolHandler = async (
             return;
         } else {
             debug("streamProtocolHandler GET RESPONSE HEADERS: ", headers);
+
+            console.log("PERF_TROUBLE-- HTTP PassThrough");
+            const passtream = new PassThrough({
+                readableHighWaterMark: 16 * 1024,
+                writableHighWaterMark: 16 * 1024,
+            });
+            passtream.on("error", (err) => {
+                // "AbortError"
+                // debug("------ RangeStream ERROR");
+                console.log(`PERF_TROUBLE-- HTTP PASSTRU ***ERROR [${err.name}] ${partialByteBegin}-${partialByteEnd}/${zipStream_.length}`);
+            });
+            passtream.on("end", () => {
+                // debug("------ RangeStream END");
+                console.log(`PERF_TROUBLE-- HTTP PASSTRU ***END ${partialByteBegin}-${partialByteEnd}/${zipStream_.length}`);
+            });
+            passtream.on("finish", () => {
+                // debug("------ RangeStream FINISH");
+                console.log(`PERF_TROUBLE-- HTTP PASSTRU ***FINISH ${partialByteBegin}-${partialByteEnd}/${zipStream_.length}`);
+            });
+            passtream.on("close", () => {
+                // debug("------ RangeStream CLOSE");
+                console.log(`PERF_TROUBLE-- HTTP PASSTRU ***CLOSE ${partialByteBegin}-${partialByteEnd}/${zipStream_.length}`);
+            });
+            passtream.on("drain", () => {
+                // debug("------ RangeStream DRAIN");
+                console.log(`PERF_TROUBLE-- HTTP PASSTRU ***DRAIN ${partialByteBegin}-${partialByteEnd}/${zipStream_.length}`);
+            });
+            passtream.on("pause", () => {
+                // debug("------ RangeStream PAUSE");
+                console.log(`PERF_TROUBLE-- HTTP PASSTRU ***PAUSE ${partialByteBegin}-${partialByteEnd}/${zipStream_.length}`);
+            });
+            passtream.on("resume", () => {
+                // debug("------ RangeStream RESUME");
+                console.log(`PERF_TROUBLE-- HTTP PASSTRU ***RESUME ${partialByteBegin}-${partialByteEnd}/${zipStream_.length}`);
+            });
+            passtream.on("pipe", () => {
+                // debug("------ RangeStream PIPE");
+                console.log(`PERF_TROUBLE-- HTTP PASSTRU ***PIPE ${partialByteBegin}-${partialByteEnd}/${zipStream_.length}`);
+            });
+            passtream.on("unpipe", () => {
+                // debug("------ RangeStream UNPIPE");
+                console.log(`PERF_TROUBLE-- HTTP PASSTRU ***UNPIPE ${partialByteBegin}-${partialByteEnd}/${zipStream_.length}`);
+            });
+            // passtream.on("readable", () => {
+            //     // debug("------ RangeStream READABLE");
+            //     console.log(`PERF_TROUBLE-- HTTP PASSTRU ***READABLE ${partialByteBegin}-${partialByteEnd}/${zipStream_.length}`);
+            // });
+            passtream.on("will-abort-because-destroy", () => {
+                // debug("------ RangeStream UNPIPE");
+                console.log(`PERF_TROUBLE-- HTTP PASSTRU ***will-abort-because-destroy ${partialByteBegin}-${partialByteEnd}/${zipStream_.length}`);
+            });
+
+            zipStream_.stream.pipe(passtream);
+
             const obj = {
                 // NodeJS.ReadableStream
-                data: zipStream_.stream,
+                data: passtream, // zipStream_.stream,
                 headers,
                 statusCode,
             } satisfies Electron.ProtocolResponse;
@@ -1710,7 +1812,7 @@ const transformerIFrames: TTransformFunction = async (
     const patchElementSrc = (el: Element) => {
         const src = el.getAttribute("src");
         if (!src || src[0] === "/" ||
-            /^http[s]?:\/\//.test(src) || /^data:\/\//.test(src)) {
+            /^http[s]?:\/\//.test(src) || src.startsWith('data://')) {
             return;
         }
         let src_ = src;
