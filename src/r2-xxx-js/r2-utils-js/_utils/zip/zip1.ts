@@ -23,9 +23,9 @@ export class Zip1 extends Zip {
 
         return new Promise<IZip>((resolve, reject) => {
 
-            setDefaultHighWaterMark(false, 16 * 1024); // 65536
+            setDefaultHighWaterMark(false, 16 * 16 * 1024); // 65536
 
-            console.log("PERF_TROUBLE-- ZIP " + filePath);
+            // console.log("PERF_TROUBLE-- ZIP " + filePath);
             const zip = new StreamZip({
                 file: filePath,
                 storeEntries: true,
