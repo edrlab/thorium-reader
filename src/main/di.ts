@@ -23,9 +23,6 @@ import { initStore } from "readium-desktop/main/redux/store/memory";
 import { DeviceIdManager } from "readium-desktop/main/services/device";
 import { LcpManager } from "readium-desktop/main/services/lcp";
 import { PublicationStorage } from "readium-desktop/main/storage/publication-storage";
-import {
-    _APP_NAME,
-} from "readium-desktop/preprocessor-directives";
 import { type Store } from "redux";
 import { SagaMiddleware } from "redux-saga";
 
@@ -48,7 +45,6 @@ import { getFileSize } from "readium-desktop/utils/fs";
 const debug = debug_("readium-desktop:main:di");
 
 export const CONFIGREPOSITORY_REDUX_PERSISTENCE = "CONFIGREPOSITORY_REDUX_PERSISTENCE";
-const capitalizedAppName = _APP_NAME.charAt(0).toUpperCase() + _APP_NAME.substring(1);
 
 export let __ulimit_file: number;
 try {
@@ -345,11 +341,7 @@ container.bind<PublicationData>(diSymbolTable["publication-data"]).toConstantVal
 // Bind services
 // container.bind<Server>(diSymbolTable.streamer).toConstantValue(streamer);
 
-// TODO: just like user-agent ("readium-desktop" to "thorium-desktop"),
-// should "Thorium" evolve to "Thorium Desktop"?
-// see package.json build.productName which is currently "Thorium"
-// see _APP_NAME and __TH__APP_NAME__
-const deviceIdManager = new DeviceIdManager(capitalizedAppName);
+const deviceIdManager = new DeviceIdManager("ThoriumDesktop");
 container.bind<DeviceIdManager>(diSymbolTable["device-id-manager"]).toConstantValue(
     deviceIdManager,
 );

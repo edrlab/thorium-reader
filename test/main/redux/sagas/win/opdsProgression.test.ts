@@ -17,7 +17,7 @@ jest.mock("typed-redux-saga/macro", () => jest.requireActual("typed-redux-saga")
 jest.mock("readium-desktop/main/db/sqlite/note", () => ({}));
 jest.mock("readium-desktop/main/tools/error", () => ({ error: jest.fn() }));
 jest.mock("readium-desktop/main/di", () => ({
-    diMainGet: () => ({ getDeviceID: async () => "device", getDeviceNAME: async () => "Thorium" }),
+    diMainGet: () => ({ getDeviceID: async () => "device", getDeviceNAME: async () => "ThoriumDesktop" }),
 }));
 jest.mock("readium-desktop/main/services/opdsProgression", () => ({
     getOpdsProgression: jest.fn(),
