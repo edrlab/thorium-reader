@@ -323,7 +323,7 @@
                 "profileMissing": "Mukautettua profiilia ei löytynyt: {{- id}}",
                 "profileNotZip": "Mukautettu profiili ei ole ZIP-arkisto."
             },
-            "failed": "Julkaisua “{{- name}}” ei voitu tuoda.",
+            "failed": "Julkaisua \"{{- name}}\" ei voitu tuoda.",
             "invalidLicense": "Julkaisua ”{{- name}}” ei voitu tuoda. Julkaisun lisenssi ei ole voimassa.",
             "invalidPublication": "Julkaisua ”{{- name}}” ei voitu tuoda. Julkaisuluettelo puuttuu.",
             "lcpLicenseMalformed": "LCP-lisenssin muoto on virheellinen.",

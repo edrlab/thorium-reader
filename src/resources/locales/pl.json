@@ -176,17 +176,17 @@
         "annotations": {
             "descAuthor": "przez '{{- author}}'",
             "descCreator": "stworzony przez",
-            "descList_one": "{{- count}} notatka {{- creator}} zostaną zaimportowane do '{{- title}}' {{- author}}",
             "descList_few": "{{- count}} notatki {{- creator}} zostaną zaimportowane do '{{- title}}' {{- author}}",
             "descList_many": "{{- count}} notatek {{- creator}} zostaną zaimportowane do '{{- title}}' {{- author}}",
+            "descList_one": "{{- count}} notatka {{- creator}} zostaną zaimportowane do '{{- title}}' {{- author}}",
             "descList_other": "",
-            "descNewer_one": "Konflikt(y): {{- count}} nowsza notatka",
             "descNewer_few": "Konflikt(y): {{- count}} nowsze notatki",
             "descNewer_many": "Konflikt(y): {{- count}} nowszych notatek",
+            "descNewer_one": "Konflikt(y): {{- count}} nowsza notatka",
             "descNewer_other": "",
-            "descOlder_one": "Konflikt(y): {{- count}} starsza notatka",
             "descOlder_few": "Konflikt(y): {{- count}} starsze notatki",
             "descOlder_many": "Konflikt(y): {{- count}} starszych notatek",
+            "descOlder_one": "Konflikt(y): {{- count}} starsza notatka",
             "descOlder_other": "",
             "descTitle": "Tytuł adnotacji: ",
             "importAll": "Importuj wszystkie notatki",
@@ -204,14 +204,14 @@
             }
         },
         "deleteAnnotations": "Usunąć adnotacje?",
-        "deleteAnnotationsText_one": "Czy na pewno chcesz usunąć {{- count}} notatkę?",
         "deleteAnnotationsText_few": "Czy na pewno chcesz usunąć {{- count}} notatki?",
         "deleteAnnotationsText_many": "Czy na pewno chcesz usunąć {{- count}} notatek?",
+        "deleteAnnotationsText_one": "Czy na pewno chcesz usunąć {{- count}} notatkę?",
         "deleteAnnotationsText_other": "",
         "deleteBookmarks": "Usunąć zakładki?",
-        "deleteBookmarksText_one": "Czy na pewno chcesz usunąć {{- count}} zakładkę?",
         "deleteBookmarksText_few": "Czy na pewno chcesz usunąć {{- count}} zakładki?",
         "deleteBookmarksText_many": "Czy na pewno chcesz usunąć {{- count}} zakładek?",
+        "deleteBookmarksText_one": "Czy na pewno chcesz usunąć {{- count}} zakładkę?",
         "deleteBookmarksText_other": "",
         "deleteFeed": "Usunąć katalog?",
         "deletePublication": "Usunąć publikację?",
@@ -315,7 +315,7 @@
         "import": {
             "alreadyImport": "[{{- title}}] został już zaimportowany.",
             "errors": {
-                "acquisitionUrlMissing": "Adres URL do pobrania publikacji jest brakujący lub nieprawidłowy.",
+                "acquisitionUrlMissing": "Adres URL do pobrania publikacji jest nieprawidłowy lub nie istnieje.",
                 "cbzNoImages": "Archiwum CBZ nie zawiera żadnych obsługiwanych obrazów.",
                 "contextMissing": "brak",
                 "daisyConversionFailed": "Nie można przekonwertować publikacji DAISY.",
@@ -362,7 +362,7 @@
             "recoveryPartialFailure": "Odzyskane publikacje: {{- recovered}}; nie udało się odzyskać: {{- failed}}.",
             "renewFailed": "Nie można odnowić tego wypożyczenia. Spróbuj ponownie lub skontaktuj się ze swoją biblioteką.",
             "returnFailed": "Nie można zwrócić tego wypożyczenia. Spróbuj ponownie lub skontaktuj się ze swoją biblioteką.",
-            "storageRefreshFailed": "Ustawienie przestrzeni dyskowej zostało zapisane, ale nie udało się odświeżyć biblioteki. Spróbuj odświeżyć bibliotekę.",
+            "storageRefreshFailed": "Ustawienie przestrzeni dyskowej zostało zapisane, ale nie udało się odświeżyć biblioteki. Spróbuj odświeżyć bibliotekę ponownie.",
             "tagsFailed": "Nie można zapisać etykiet publikacji. Spróbuj ponownie."
         },
         "open": {
@@ -373,9 +373,9 @@
         "storage": {
             "recovery": {
                 "failure": "Odzyskiwanie publikacji nie powiodło się.",
-                "success_one": "Odzyskane publikacje: {{- count}}.",
-                "success_few": "",
-                "success_many": "",
+                "success_few": "Zostały odzyskane {{- count}} publikacje",
+                "success_many": "Zostało odzyskanych {{- count}} publikacji",
+                "success_one": "Została odzyskana {{- count}} publikacja",
                 "success_other": ""
             },
             "removed": "Katalog publikacji został usunięty.",
@@ -442,8 +442,8 @@
         "registry": {
             "empty": "Nie znaleziono żadnego katalogu.",
             "error": "Nie można przeszukać rejestru. Spróbuj ponownie.",
-            "loading": "Wyszukiwanie katalogów…",
-            "title": "Szukaj katalogów"
+            "loading": "Przeszukiwanie katalogów…",
+            "title": "Szukaj w katalogach"
         },
         "resumeBrowsing": "Wznów przeglądanie",
         "shelf": "Półka",
@@ -984,9 +984,9 @@
         },
         "picker": {
             "search": {
-                "founds_one": "{{- count}} dopasowanie",
                 "founds_few": "{{- count}} dopasowania",
                 "founds_many": "{{- count}} dopasowań",
+                "founds_one": "{{- count}} dopasowanie",
                 "founds_other": "",
                 "input": "tekst do wyszukania",
                 "next": "Następny",
@@ -1470,16 +1470,16 @@
                 "description": "Sprawdź przestrzeń dyskową publikacji, aby znaleźć publikacje, które można bezpiecznie odzyskać.",
                 "dialog": {
                     "confirm": "Odzyskaj",
-                    "description_one": "Thorium znalazł na dysku publikacje ({{- count}}), których brakuje w bazie danych. Czy chcesz zaimportować je z powrotem do programu Thorium?",
-                    "description_few": "",
-                    "description_many": "",
+                    "description_few": "Thorium znalazł na dysku {{- count}} publikacje , których brakuje w bazie danych. Czy chcesz zaimportować je z powrotem do programu Thorium?",
+                    "description_many": "Thorium znalazł na dysku {{- count}} publikacji , których brakuje w bazie danych. Czy chcesz zaimportować je z powrotem do programu Thorium?",
+                    "description_one": "Thorium znalazł na dysku {{- count}} publikację , której brakuje w bazie danych. Czy chcesz zaimportować ją z powrotem do programu Thorium?",
                     "description_other": "",
                     "title": "Odzyskaj publikacje"
                 },
                 "none": "Nie znaleziono publikacji do odzyskania.",
-                "recoverableCount_one": "Publikacje, które można odzyskać z oryginalnym identyfikatorem przestrzeni dyskowej: {{- count}}.",
-                "recoverableCount_few": "",
-                "recoverableCount_many": "",
+                "recoverableCount_few": "{{- count}} publikacje mogą zostać odzyskane z oryginalnym identyfikatorem przestrzeni dyskowej.",
+                "recoverableCount_many": "{{- count}} publikacji może zostać odzyskane z oryginalnym identyfikatorem przestrzeni dyskowej.",
+                "recoverableCount_one": "{{- count}} publikacja może zostać odzyskana z oryginalnym identyfikatorem przestrzeni dyskowej.",
                 "recoverableCount_other": "",
                 "title": "Odzyskiwanie"
             }
