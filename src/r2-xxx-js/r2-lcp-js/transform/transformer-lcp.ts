@@ -162,8 +162,8 @@ class CryptoStream extends Transform { // Readable
 
         super({
             // highWaterMark: streamLength > (1024 * 1024) ? (1024 * 1024) : 65536,
-            readableHighWaterMark: 16 * 16 * 1024, // 65536, // (partialByteEnd <= 0 || ((partialByteEnd - partialByteBegin) > (1024 * 1024))) ? (1024 * 1024) : 65536,
-            writableHighWaterMark: 16 * 16 * 1024, // 65536, // (partialByteEnd <= 0 || ((partialByteEnd - partialByteBegin) > (1024 * 1024))) ? (1024 * 1024) : 65536,
+            // readableHighWaterMark: 16 * 16 * 1024, // 65536, // (partialByteEnd <= 0 || ((partialByteEnd - partialByteBegin) > (1024 * 1024))) ? (1024 * 1024) : 65536,
+            // writableHighWaterMark: 16 * 16 * 1024, // 65536, // (partialByteEnd <= 0 || ((partialByteEnd - partialByteBegin) > (1024 * 1024))) ? (1024 * 1024) : 65536,
         });
 
         this.lcp = lcp;
@@ -432,7 +432,16 @@ export async function transformStream(
 
                     const TWO_AES_BLOCK_SIZE = 2 * AES_BLOCK_SIZE;
 
-                    const rangePadding = new RangeStream(stream.length - TWO_AES_BLOCK_SIZE, stream.length - 1, stream.length);
+                    const rangePadding = new RangeStream(stream.length - TWO_AES_BLOCK_SIZE, stream.length - 1, stream.length, () => {
+                        // stream.stream.unpipe(rangePadding);
+                        // if (typeof (stream.stream as any).destroy === "function") {
+                        //     stream.stream.once("error", (err) => {
+                        //         console.log(err);
+                        //     });
+                        //     (stream.stream as any).destroy();
+                        // }
+                        // see stream.reset() below, will be garbage-collected
+                    });
                     stream.stream.pipe(rangePadding);
 
                     try {
@@ -807,7 +816,15 @@ export async function transformStream(
         linkPropertiesEncrypted.OriginalLength : plainTextSize;
 
     if (isPartialByteRangeRequest) {
-        const rangeStream = new RangeStream(partialByteBegin, partialByteEnd, l);
+        const rangeStream = new RangeStream(partialByteBegin, partialByteEnd, l, () => {
+            destStream.unpipe(rangeStream);
+            if (typeof (destStream as any).destroy === "function") {
+                destStream.once("error", (err) => {
+                    console.log(err);
+                });
+                (destStream as any).destroy();
+            }
+        });
         destStream.pipe(rangeStream);
         destStream = rangeStream;
         // l = partialByteLength;

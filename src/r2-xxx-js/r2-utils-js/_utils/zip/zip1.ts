@@ -11,7 +11,7 @@ import StreamZip from "node-stream-zip";
 
 import { IStreamAndLength, IZip, IZipEntryMetadata, Zip } from "./zip";
 
-import { setDefaultHighWaterMark } from "node:stream";
+// import { setDefaultHighWaterMark } from "node:stream";
 
 // import { bufferToStream } from "../stream/BufferUtils";
 
@@ -23,7 +23,7 @@ export class Zip1 extends Zip {
 
         return new Promise<IZip>((resolve, reject) => {
 
-            setDefaultHighWaterMark(false, 16 * 16 * 1024); // 65536
+            // setDefaultHighWaterMark(false, 16 * 16 * 1024); // 65536
 
             // console.log("PERF_TROUBLE-- ZIP " + filePath);
             const zip = new StreamZip({

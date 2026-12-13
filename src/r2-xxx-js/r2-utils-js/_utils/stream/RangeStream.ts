@@ -16,15 +16,16 @@ export class RangeStream extends Transform {
     private bytesReceived: number;
     private finished: boolean;
     private isClosed: boolean;
+    private doneCallback: undefined | (() => void);
 
     // private _perfStart: number;
     // public _ID: number;
 
-    constructor(readonly streamBegin: number, readonly streamEnd: number, readonly streamLength: number) {
+    constructor(readonly streamBegin: number, readonly streamEnd: number, readonly streamLength: number, doneCallback?: () => void) {
         super({
             // highWaterMark: streamLength > (1024 * 1024) ? (1024 * 1024) : 65536,
-            readableHighWaterMark: 16 * 16 * 1024, // 65536, // streamLength > (1024 * 1024) ? (1024 * 1024) : 65536,
-            writableHighWaterMark: 16 * 16 * 1024, // 65536, // streamLength > (1024 * 1024) ? (1024 * 1024) : 65536,
+            // readableHighWaterMark: 16 * 16 * 1024, // 65536, // streamLength > (1024 * 1024) ? (1024 * 1024) : 65536,
+            // writableHighWaterMark: 16 * 16 * 1024, // 65536, // streamLength > (1024 * 1024) ? (1024 * 1024) : 65536,
         });
         // this._ID = ++_id;
         // console.log(`PERF_TROUBLE-- ${this._ID} CONSTR RANGE STREAM watermark: ${this.readableHighWaterMark} / ${this.writableHighWaterMark} (${streamBegin} - ${streamEnd} (${streamEnd - streamBegin}) / ${streamLength})`);
@@ -34,6 +35,7 @@ export class RangeStream extends Transform {
         this.bytesReceived = 0;
         this.finished = false;
         this.isClosed = false;
+        this.doneCallback = doneCallback;
 
         this.on("error", (err) => {
              // "AbortError"
@@ -123,6 +125,9 @@ export class RangeStream extends Transform {
                     this.isClosed = true;
                     this.push(null);
                     this.end();
+                    if (this.doneCallback) {
+                        this.doneCallback();
+                    }
                 }
             } else {
                 // console.log(`PERF_TROUBLE-- ${this._ID} SKIP chunk.length ${chunk.length} bytesReceived ${this.bytesReceived}`);
