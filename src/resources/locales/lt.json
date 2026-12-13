@@ -826,7 +826,7 @@
         "remainingTime": "Paskolinta (liko dienų)",
         "remoteProgression": {
             "checking": "",
-            "disabled": "",
+            "disabled": "Neįgalinta šiam leidiniui.",
             "empty": "",
             "position": "",
             "ready": "",
