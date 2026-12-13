@@ -305,7 +305,7 @@
         "import": {
             "alreadyImport": "„{{- title}}“ on juba imporditud.",
             "errors": {
-                "acquisitionUrlMissing": "",
+                "acquisitionUrlMissing": "Väljaande allalaadimise võrguaadress on puudu või vigane.",
                 "cbzNoImages": "",
                 "contextMissing": "",
                 "daisyConversionFailed": "",
@@ -326,7 +326,7 @@
             "failed": "",
             "invalidLicense": "",
             "invalidPublication": "",
-            "lcpLicenseMalformed": "",
+            "lcpLicenseMalformed": "Vigases vormingus LCP-litsents.",
             "success": "„{{- title}}“ väljaande importimine sai kenasti tehtud.",
             "unsupportedFormat": ""
         },
