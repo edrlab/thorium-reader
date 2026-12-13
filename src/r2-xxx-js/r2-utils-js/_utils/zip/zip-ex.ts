@@ -16,6 +16,16 @@ import { IStreamAndLength, IZip, IZipEntryMetadata, Zip } from "./zip";
 
 const debug = debug_("r2:utils#zip/zip-ex");
 
+const containedPath = (rootPath: string, entryPath: string): string | undefined => {
+    try {
+        const root = fs.realpathSync(path.resolve(rootPath));
+        const full = fs.realpathSync(path.resolve(root, entryPath));
+        return full.startsWith(root + path.sep) ? full : undefined;
+    } catch {
+        return undefined;
+    }
+};
+
 // const files: string[] = await filehound.create()
 //     // .discard("node_modules")
 //     // .depth(5)
@@ -31,8 +41,12 @@ const scanDir = (rootDir: string, subRootDir: string): string[] => {
 
     let adjustedFiles = files.map((file) => {
         const filePathNormalized = fs.realpathSync(file);
+        const contained = containedPath(rootDir, filePathNormalized);
+        if (!contained) {
+            return undefined;
+        }
 
-        let relativeFilePath = filePathNormalized.replace(dirPathNormalized, "");
+        let relativeFilePath = contained.replace(dirPathNormalized, "");
         // debug(relativeFilePath);
 
         if (relativeFilePath.indexOf("/") === 0 || relativeFilePath.indexOf("\\") === 0) {
@@ -40,12 +54,19 @@ const scanDir = (rootDir: string, subRootDir: string): string[] => {
         }
 
         return relativeFilePath;
-    });
+    }).filter((f) => !!f);
 
     const folders = fs.readdirSync(subRootDir, { withFileTypes: true }).
         filter((f) => f.isDirectory()).map((f) => path.join(subRootDir, f.name));
+
     for (const folder of folders) {
-        const subFiles = scanDir(rootDir, folder);
+        const folderPathNormalized = fs.realpathSync(folder);
+        const contained = containedPath(rootDir, folderPathNormalized);
+        if (!contained) {
+            continue;
+        }
+
+        const subFiles = scanDir(rootDir, contained);
         adjustedFiles = adjustedFiles.concat(subFiles);
     }
 
@@ -60,6 +81,7 @@ export class ZipExploded extends Zip {
 
     private constructor(readonly dirPath: string) {
         super();
+        debug("constructor: ZipExploded -- " + dirPath);
     }
 
     public freeDestroy(): void {
@@ -75,8 +97,9 @@ export class ZipExploded extends Zip {
     }
 
     public hasEntry(entryPath: string): boolean {
-        return this.hasEntries()
-            && fs.existsSync(path.join(this.dirPath, entryPath));
+        const joined = path.join(this.dirPath, entryPath);
+        const contained = containedPath(this.dirPath, joined);
+        return this.hasEntries() && !!contained && fs.existsSync(contained); // could also map against cached getEntries(), but instead we check like existence
     }
 
     public async getEntries(): Promise<string[]> {
@@ -90,11 +113,17 @@ export class ZipExploded extends Zip {
     }
 
     public entryMetadata(entryPath: string): IZipEntryMetadata | undefined {
-        if (!this.hasEntry(entryPath)) {
+        // if (!this.hasEntry(entryPath)) {
+        //     return undefined;
+        // }
+
+        const joined = path.join(this.dirPath, entryPath);
+        const contained = containedPath(this.dirPath, joined);
+        if (!contained) {
             return undefined;
         }
 
-        const stats = fs.lstatSync(path.join(this.dirPath, entryPath));
+        const stats = fs.lstatSync(contained);
         if (!stats.isFile()) {
             return undefined;
         }
@@ -109,20 +138,26 @@ export class ZipExploded extends Zip {
 
         // debug(`entryStreamPromise: ${entryPath}`);
 
-        if (!this.hasEntries() || !this.hasEntry(entryPath)) {
+        // if (!this.hasEntries() || !this.hasEntry(entryPath)) {
+        //     // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors
+        //     return Promise.reject("no such path in zip exploded: " + entryPath);
+        // }
+
+        const joined = path.join(this.dirPath, entryPath);
+        const contained = containedPath(this.dirPath, joined);
+        if (!contained) {
             // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors
             return Promise.reject("no such path in zip exploded: " + entryPath);
         }
 
-        const fullPath = path.join(this.dirPath, entryPath);
-        const stats = fs.lstatSync(fullPath);
+        const stats = fs.lstatSync(contained);
 
         const streamAndLength: IStreamAndLength = {
             length: stats.size,
             reset: async () => {
                 return this.entryStreamPromise(entryPath);
             },
-            stream: fs.createReadStream(fullPath, { autoClose: false }),
+            stream: fs.createReadStream(contained, { autoClose: false }),
         };
 
         return Promise.resolve(streamAndLength);
