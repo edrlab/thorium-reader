@@ -19,6 +19,9 @@ jobs:
         with:
           node-version: '24'
           package-manager-cache: false
+      - name: Install npm 12
+        working-directory: ${{ runner.temp }}
+        run: npm install --global npm@12.2.2 --ignore-scripts
       - name: Install locked dependencies
         run: npm ci --ignore-scripts --allow-git=root
 
