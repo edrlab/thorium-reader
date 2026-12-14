@@ -149,7 +149,15 @@ export async function popupFootNote(
     // we use the webview DOM parser (not the NodeJS XML parser)
 
     // const targetElement = win.document.getElementById(url.hash.substr(1));
-    const targetElement = documant.querySelector(url.hash); // documant.getElementById(url.substring(1));
+    // getElementById instead of querySelector(url.hash): an id containing CSS-special
+    // characters (e.g. "ftn.idm226") would be parsed as id + class selector and not found
+    let fragmentId = url.hash.substring(1);
+    try {
+        fragmentId = decodeURIComponent(fragmentId);
+    } catch (_e) {
+        // malformed percent-encoding: use the fragment as is
+    }
+    const targetElement = documant.getElementById(fragmentId);
     if (!targetElement) {
         return false;
     }
