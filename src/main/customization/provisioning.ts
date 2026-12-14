@@ -43,6 +43,10 @@ try {
 // Only profiles provisioned in this process have trusted digests. Keep them out of Redux and IPC.
 const verifiedEntries = new WeakMap<ICustomizationProfileProvisioned, ReadonlyMap<string, IProfileResourceDigest>>();
 
+export function getVerifiedProfileAssetSize(profile: ICustomizationProfileProvisioned, pathInZip: string): number | undefined {
+    return verifiedEntries.get(profile)?.get(profileEntryName(pathInZip))?.size;
+}
+
 export async function readProfileAsset(profile: ICustomizationProfileProvisioned, pathInZip: string, destination?: string) {
     const name = profileEntryName(pathInZip);
     const expected = verifiedEntries.get(profile)?.get(name);

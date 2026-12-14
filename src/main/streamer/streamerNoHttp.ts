@@ -53,9 +53,9 @@ import { SESSION_PARTITION_PDFJS, SESSION_PARTITION_PDFJSEXTRACT } from "readium
 import { URL_HOST_COMMON, URL_PATH_PREFIX_CUSTOMPROFILEZIP, URL_PATH_PREFIX_MATHJAX, URL_PATH_PREFIX_PDFJS, URL_PATH_PREFIX_PUB, URL_PATH_PREFIX_PUBNOTES, URL_PATH_PREFIX_READIUMCSS, URL_PROTOCOL_FILEX, URL_PROTOCOL_PDFJSEXTRACT, URL_PROTOCOL_THORIUMHTTPS } from "readium-desktop/common/streamerProtocol";
 import { findMimeTypeWithExtension } from "readium-desktop/utils/mimeTypes";
 import { isUUIDv4 } from "readium-desktop/utils/uuid";
-import { readProfileAsset } from "../customization/provisioning";
 import { diMainGet } from "../di";
 import { getNotesFromMainWinState } from "../redux/sagas/note";
+import { profileAssetResponse } from "./profileAssetResponse";
 import { transformPublicationStream } from "./transformPublicationStream";
 
 // import { clearSessions } from "@r2-navigator-js/electron/main/sessions";
@@ -553,44 +553,7 @@ const streamProtocolHandler = async (
         const state = diMainGet("store").getState();
         const profile = state.customization.provision.find((profile) => profile.id === id);
 
-        // A new profile version can reuse the same URL.
-        headers["Cache-Control"] = "no-store";
-        headers["X-Content-Type-Options"] = "nosniff";
-        let asset: Buffer;
-        try {
-            if (profile) {
-                asset = await readProfileAsset(profile, pathInZip);
-            }
-        } catch (error) {
-            debug("Cannot read verified profile asset", error);
-        }
-        if (!asset) {
-            callback({ headers, statusCode: 404 });
-            return;
-        }
-
-        headers["Content-Type"] = mime.lookup(pathInZip) || "application/octet-stream";
-        headers["Accept-Ranges"] = "bytes";
-        const ranges = parseRangeHeader(req.headers.Range || req.headers.range);
-        if (ranges.length) {
-            const range = ranges[0];
-            const begin = range.begin < 0 ? Math.max(asset.length - range.end, 0) : range.begin;
-            const end = range.begin < 0 || range.end < 0 ? asset.length - 1 : Math.min(range.end, asset.length - 1);
-            if (ranges.length > 1 || !Number.isInteger(begin) || !Number.isInteger(end) || begin > end) {
-                headers["Content-Range"] = `bytes */${asset.length}`;
-                callback({ headers, statusCode: 416 });
-                return;
-            }
-            headers["Content-Range"] = `bytes ${begin}-${end}/${asset.length}`;
-            asset = asset.subarray(begin, end + 1);
-        }
-
-        headers["Content-Length"] = String(asset.length);
-        callback({
-            data: isHead ? undefined : bufferToStream(asset),
-            headers,
-            statusCode: ranges.length ? 206 : 200,
-        });
+        callback(await profileAssetResponse(profile, pathInZip, headers, isHead, req.headers.Range || req.headers.range));
     } else if (isNotesFromPublicationRequest) {
 
         const publicationUUID = uPathname.substr(notesFromPublicationPrefix.length);

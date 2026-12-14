@@ -4,6 +4,7 @@ import { createHash, createVerify, generateKeyPairSync } from "node:crypto";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
+import { buffer } from "node:stream/consumers";
 import { pipeline } from "node:stream/promises";
 import { crc32 } from "node:zlib";
 import * as yauzl from "yauzl";
@@ -201,16 +202,69 @@ describe("standalone customization profile CLI", () => {
         }
     });
 
-    it("keeps Thorium asset reads and publication imports bound to the provisioned archive", async () => {
-        jest.doMock("readium-desktop/common/constant", () => ({ USER_DATA_FOLDER: directory }));
+    function loadProvisioning() {
+        jest.doMock("readium-desktop/common/constant", () => ({ USER_DATA_FOLDER: root }));
         jest.doMock("readium-desktop/preprocessor-directives", () => ({ _CUSTOMIZATION_PROFILE_PUB_KEY: publicPem }));
         jest.doMock("../../../src/main/di", () => ({}));
         jest.doMock("@r2-lcp-js/serializable", () => ({}));
         jest.doMock("@r2-opds-js/opds/opds2/opds2-publication", () => ({}));
-        const { customizationPackageProvisioning, customizationWellKnownFolder, readProfileAsset } =
-            jest.requireActual<typeof import("readium-desktop/main/customization/provisioning")>(
-                "readium-desktop/main/customization/provisioning",
-            );
+        return jest.requireActual<typeof import("readium-desktop/main/customization/provisioning")>(
+            "readium-desktop/main/customization/provisioning",
+        );
+    }
+
+    it("answers HEAD from verified profile metadata without reopening the ZIP and verifies ranged GETs", async () => {
+        const { customizationPackageProvisioning, customizationWellKnownFolder } = loadProvisioning();
+        const { profileAssetResponse } = jest.requireActual<typeof import("readium-desktop/main/streamer/profileAssetResponse")>(
+            "readium-desktop/main/streamer/profileAssetResponse",
+        );
+        const fileName = "headers.thorium";
+        const archive = path.join(customizationWellKnownFolder, fileName);
+        const data = Buffer.from("<svg>café</svg>");
+        fs.writeFileSync(path.join(input, "logo.svg"), data);
+        fs.writeFileSync(path.join(input, "empty.svg"), "");
+        manifest.images = [{ href: "logo.svg" }, { href: "empty.svg" }];
+        expect(pack(archive).status).toBe(0);
+        const profile = await customizationPackageProvisioning(fileName);
+        if ("error" in profile) throw new Error(profile.message);
+
+        const open = jest.spyOn(jest.requireActual<typeof import("yauzl")>("yauzl"), "openPromise");
+        try {
+            const head = await profileAssetResponse(profile, "./logo.svg", {}, true, "bytes=0-4");
+            expect(head).toMatchObject({
+                statusCode: 200,
+                headers: {
+                    "Content-Length": String(data.length), "Content-Type": "image/svg+xml",
+                    "Accept-Ranges": "bytes", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff",
+                },
+            });
+            expect(head.data).toBeUndefined();
+            expect(head.headers).not.toHaveProperty("Content-Range");
+            await expect(profileAssetResponse(profile, "empty.svg", {}, true)).resolves.toMatchObject({
+                statusCode: 200, headers: { "Content-Length": "0" },
+            });
+            await expect(profileAssetResponse(profile, "missing.svg", {}, true)).resolves.toMatchObject({ statusCode: 404 });
+            await expect(profileAssetResponse({ ...profile }, "logo.svg", {}, true)).resolves.toMatchObject({ statusCode: 404 });
+            expect(open).not.toHaveBeenCalled();
+
+            const get = await profileAssetResponse(profile, "logo.svg", {}, false, "bytes=0-4");
+            expect(open).toHaveBeenCalledTimes(1);
+            expect(get).toMatchObject({
+                statusCode: 206, headers: { "Content-Length": "5", "Content-Range": `bytes 0-4/${data.length}` },
+            });
+            expect(await buffer(get.data as NodeJS.ReadableStream)).toEqual(data.subarray(0, 5));
+        } finally {
+            open.mockRestore();
+        }
+
+        const entries = await readEntries(archive);
+        entries.set("logo.svg", Buffer.from("<svg>cafè</svg>"));
+        await writeEntries(archive, entries);
+        await expect(profileAssetResponse(profile, "logo.svg", {}, false, "bytes=0-4")).resolves.toMatchObject({ statusCode: 404 });
+    });
+
+    it("keeps Thorium asset reads and publication imports bound to the provisioned archive", async () => {
+        const { customizationPackageProvisioning, customizationWellKnownFolder, readProfileAsset } = loadProvisioning();
         const fileName = "signed.thorium";
         const archive = path.join(customizationWellKnownFolder, fileName);
         const prefix = Buffer.alloc(128 * 1024 + 17, "profile");
