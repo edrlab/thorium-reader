@@ -16,37 +16,90 @@ import { takeSpawnLeading } from "readium-desktop/common/redux/sagas/takeSpawnLe
 import { error } from "readium-desktop/main/tools/error";
 import * as fs from "node:fs";
 import { nanoid } from "nanoid";
-import { fork as forkTyped, call as callTyped, select as selectTyped, put as putTyped, take as takeTyped, race as raceTyped, delay as delayTyped, all as allTyped } from "typed-redux-saga/macro";
+import {
+    actionChannel as actionChannelTyped, call as callTyped, select as selectTyped, put as putTyped,
+    take as takeTyped, race as raceTyped, delay as delayTyped, all as allTyped,
+} from "typed-redux-saga/macro";
 import { SagaGenerator } from "typed-redux-saga";
+import type { Action } from "redux";
 import path from "node:path";
-import { ICustomizationLockInfo, ICustomizationProfileError, ICustomizationProfileProvisioned, ICustomizationProfileProvisionedWithError } from "readium-desktop/common/redux/states/customization";
+import {
+    ICustomizationLockInfo, ICustomizationProfileProvisionedWithError,
+} from "readium-desktop/common/redux/states/customization";
+import { ProfileTimeoutError, transferProfile } from "readium-desktop/main/customization/transfer";
+import type { TProfileFileEvent } from "readium-desktop/main/customization/watcher";
 import { ToastType } from "readium-desktop/common/models/toast";
-import { net } from "electron";
 import { takeSpawnEvery } from "readium-desktop/common/redux/sagas/takeSpawnEvery";
 import { EXT_THORIUM } from "readium-desktop/common/extension";
-import constants from "node:constants";
 
 const filename_ = "readium-desktop:main:redux:sagas:customization";
 const debug = debug_(filename_);
 
-// The file watcher and the import fallback can verify the same file concurrently.
-const pendingVerifications = new Map<string, symbol>();
+const WATCHER_WAIT_MS = 10_000;
+const STAGE_IDLE_MS = 30_000;
+const STAGE_LIMIT_MS = 10 * 60_000;
 
-export function* fileProvisionning(packageFileName: string, removed = false): SagaGenerator<void> {
+// Each transfer and verification gets its own deadlines. Check the last progress
+// timestamp when the timer fires instead of scheduling a timer for every chunk.
+function* runProfileStage<T>(
+    operation: (options: { signal: AbortSignal; onProgress: () => void }) => Promise<T>,
+    controller = new AbortController(),
+): SagaGenerator<T> {
+    let lastProgress = performance.now();
+    let completed = false;
+    try {
+        const { result, stalled, expired } = yield* raceTyped({
+            result: callTyped(() => operation({
+                signal: controller.signal,
+                onProgress: () => { lastProgress = performance.now(); },
+            })),
+            stalled: callTyped(function* (): SagaGenerator<boolean> {
+                let remaining = STAGE_IDLE_MS;
+                while (remaining > 0) {
+                    yield* delayTyped(Math.ceil(remaining));
+                    remaining = STAGE_IDLE_MS - (performance.now() - lastProgress);
+                }
+                return true;
+            }),
+            expired: delayTyped(STAGE_LIMIT_MS),
+        });
+        if (stalled || expired) throw new ProfileTimeoutError("Profile operation timed out");
+        completed = true;
+        return result;
+    } finally {
+        if (!completed) controller.abort();
+    }
+}
+
+// A watcher event can replace or remove a file while the import fallback is verifying it.
+const pendingVerifications = new Map<string, AbortController>();
+
+export function* fileProvisionning(packageFileName: string, event: TProfileFileEvent = "change"): SagaGenerator<void> {
     let profile: ICustomizationProfileProvisionedWithError | undefined;
-    if (removed) {
+    const pending = pendingVerifications.get(packageFileName);
+    // A delayed initial notification can arrive after the fallback has started.
+    if (pending && event === "add") return;
+    pending?.abort();
+    if (event === "unlink") {
         pendingVerifications.delete(packageFileName);
+        if (pending) {
+            profile = { fileName: packageFileName, error: true, message: "Profile removed during verification" };
+        }
     } else {
-        const request = Symbol();
+        const request = new AbortController();
         pendingVerifications.set(packageFileName, request);
         try {
-            profile = yield* callTyped(() => customizationPackageProvisioning(packageFileName));
-            if (pendingVerifications.get(packageFileName) !== request) return;
+            profile = yield* runProfileStage((options) => customizationPackageProvisioning(packageFileName, options), request);
+        } catch (e) {
+            profile = { fileName: packageFileName, error: true, timedOut: e instanceof ProfileTimeoutError, message: String(e) };
         } finally {
             if (pendingVerifications.get(packageFileName) === request) {
                 pendingVerifications.delete(packageFileName);
+            } else {
+                profile = undefined;
             }
         }
+        if (!profile) return;
     }
 
     // Merge into the current list so updates made during verification survive.
@@ -113,414 +166,79 @@ export function* sagaCustomizationProfileProvisioning() {
     yield* deactivateUnavailableProfile();
 }
 
-let ___downloadId = 0;
-const downloadProfile = (destination: string, url: string, version?: string) => new Promise<void>((resolve, reject_) => {
-
-    ___downloadId++;
-    const debug_ = (...a: any[]) => debug(___downloadId, ...a);
-
-    debug_("[Download] Starting request...");
-    debug_(`[download] URL=${url} to DESTINATION=${destination} with version=${version}`);
-
-    const request = net.request({ method: "GET", url, redirect: "follow", headers: version ? { ["If-None-Match"]: version } : {} });
-    const fileStream = fs.createWriteStream(destination);
-
-    debug_(`[Download] Created write stream for: ${destination}`);
-
-    let rejected = false;
-    let fileStreamOpen = false;
-    let fileStreamEmpty = true;
-    let responseEnded = false;
-
-    const reject = (reason: any) => {
-        rejected = true;
-        reject_(reason);
-    };
-
-    fileStream.on("open", () => {
-        debug_(`[FileStream] File opened for writing: ${destination}`);
-        fileStreamOpen = true;
-        if (rejected) {
-            fileStream.close();
-        }
-    });
-
-    fileStream.on("finish", () => {
-        debug_("[FileStream] Writing finished successfully.");
-    });
-
-    fileStream.on("close", () => {
-        debug_("[FileStream] Stream closed.");
-        fileStreamOpen = false;
-        if (fileStreamEmpty) {
-            debug_("[FileStream] File is empty so let's remove it...");
-            try {
-                fs.unlinkSync(destination);
-            } catch (e) {
-                debug_("not removed !?", e);
-            }
-        }
-    });
-
-    fileStream.on("error", (err) => {
-        debug_(`[FileStream] Error while writing file: reject(${err})`);
-        fileStreamOpen = false;
-        if (!responseEnded) {
-            request.abort();
-        }
-        reject(err);
-    });
-
-    request.on("response", (response) => {
-        debug_(`[Download] Received response with status code: ${response.statusCode}`);
-
-        if (response.statusCode !== 200 && response.statusCode !== 304) {
-            debug_(`[Download] HTTP error: ${response.statusCode}`);
-            if (fileStreamOpen) {
-                fileStream.close();
-            }
-            debug_(`[download] reject("HTTP status ${response.statusCode}")`);
-            reject(new Error(`HTTP status ${response.statusCode}`));
-            return;
-        }
-
-        response.on("data", (chunk) => {
-            debug_(`[Download] Writing chunk of size: ${chunk.length}`);
-            if (!rejected) {
-                if (fileStreamOpen) {
-                    if (fileStreamEmpty) {
-                        fileStreamEmpty = false;
-                    }
-                    fileStream.write(chunk);
-                } else {
-                    request.abort();
-                    reject(new Error("Can not write data to a closed fileStream"));
-                }
-            }
-        });
-
-        response.on("end", () => {
-            debug_("[Download] Response ended. Ending file stream...");
-            responseEnded = true;
-            if (!rejected) {
-                if (fileStreamOpen) {
-                    fileStream.end();
-                    fileStream.close();
-                    debug_("[Download] File successfully written.");
-                }
-                debug_("[download] resolve()");
-                resolve();
-            }
-        });
-
-        response.on("error", (err) => {
-            debug_("[Download] Error during response:", err);
-            responseEnded = true;
-            if (!rejected) {
-                if (fileStreamOpen) {
-                    fileStream.end();
-                    fileStream.close();
-                }
-                debug_("[download] reject()");
-                reject(err);
-            }
-        });
-    });
-
-    request.on("error", (err) => {
-        debug_("[Download] Request error:", err);
-        if (!rejected) {
-            if (fileStreamOpen) {
-                fileStream.end();
-                fileStream.close();
-            }
-            reject(err);
-        }
-    });
-
-    request.on("abort", () => {
-        debug_("[Download] Request aborted");
-        if (!rejected) {
-            if (fileStreamOpen) {
-                fileStream.end();
-                fileStream.close();
-            }
-            debug_("[download] reject()");
-            reject("aborted");
-        }
-    });
-
-    request.on("close", () => {
-        debug_("[Download] Request closed");
-    });
-
-    request.on("finish", () => {
-        debug_("[Download] request sent");
-    });
-
-    request.end();
-    debug_("[Download] Request sent...");
-});
-
 export function* acquireProvisionsActivates(action: customizationActions.acquire.TAction) {
+    const source = action.payload.httpUrlOrFilePath;
+    if (!source) return;
+    const remote = /^https?:\/\//i.test(source);
+    if (!remote && path.extname(source) !== EXT_THORIUM) return;
 
-    const { httpUrlOrFilePath } = action.payload;
-
-    let copyDownloadAndQuit = false;
-    let lockInfo: ICustomizationLockInfo;
-    let fileName: string;
-    let packagePath: string;
-
-    if (!httpUrlOrFilePath) {
-        debug("ERROR: No FilePath or URL !!!!");
-        return ;
-    }
-
-    // isURL() excludes the file: and data: URL protocols; the compile-time TLD policy decides whether localhost / non-TLD hosts are accepted (note that ftp: is accepted)
-    if (/*isURL(httpUrlOrFilePath) && */ /^https?:\/\//.test(httpUrlOrFilePath)) {
-
-        fileName = `${nanoid(10)}_downloaded_profile.thorium`;
-        packagePath = path.join(customizationWellKnownFolder, fileName);
-
-        lockInfo = {
-            uuid: nanoid(),
-            fileName,
-            packagePath,
-            originHttpUrlOrFilePath: httpUrlOrFilePath,
-        };
-
-        const lock = yield* selectTyped((state: ICommonRootState) => state.customization.lock);
-        copyDownloadAndQuit = false;
-        if (lock.state !== "IDLE") {
-            debug("ERROR: already in profile activating phase, need a manual action to activate this profile !!!");
-
-            copyDownloadAndQuit = true;
-        } else {
-            yield* putTyped(customizationActions.lock.build("DOWNLOAD", lockInfo));
-        }
-
-        yield* forkTyped(function* () {
-
-            let error = false;
-            try {
-
-                yield* callTyped(async () => {
-
-                    await downloadProfile(packagePath, httpUrlOrFilePath);
-                });
-            } catch (e) {
-                error = true;
-                debug("Error to download the profile", e);
-            }
-
-            if (!error && !fs.existsSync(packagePath)) {
-                debug("ERROR: file doesn't exists", packagePath);
-                error = true;
-            }
-            if (!error) {
-                const filePathStat = fs.statSync(packagePath);
-                if (!filePathStat.isFile()) {
-                    debug("ERROR: file is not a file probably a directory", httpUrlOrFilePath);
-                    error = true;
-                } else {
-                    lockInfo.fileSize = filePathStat.size;
-                }
-            }
-
-            if (copyDownloadAndQuit) {
-                if (error) {
-                    // nothing
-                }
-                return;
-            } else {
-                if (error) {
-                    yield* putTyped(customizationActions.lock.build("IDLE"));
-                    return;
-                }
-                yield* putTyped(customizationActions.lock.build("PROVISIONING", lockInfo));
-            }
-        });
-
-
-    } else {
-
-        if (!fs.existsSync(httpUrlOrFilePath)) {
-            debug("ERROR: file doesn't exists", httpUrlOrFilePath);
-            return;
-        }
-        const filePath = httpUrlOrFilePath;
-        const filePathStat = fs.statSync(filePath);
-        if (!filePathStat.isFile()) {
-            debug("ERROR: file is not a file probably a directory", httpUrlOrFilePath);
-            return;
-        }
-        fileName = `${nanoid(10)}_${path.basename(filePath)}`;
-        if (path.extname(fileName) !== EXT_THORIUM) {
-            debug("ERROR: file is not a .thorium extension", fileName);
-            return;
-        }
-
-        packagePath = path.join(customizationWellKnownFolder, fileName);
-        lockInfo = {
-            uuid: nanoid(),
-            fileName,
-            packagePath,
-            fileSize: filePathStat.size,
-            originHttpUrlOrFilePath: filePath,
-        };
-
-        const lock = yield* selectTyped((state: ICommonRootState) => state.customization.lock);
-        copyDownloadAndQuit = false;
-        if (lock.state !== "IDLE") {
-            debug("ERROR: already in profile activating phase, need a manual action to activate this profile !!!");
-
-            copyDownloadAndQuit = true;
-        } else {
-            yield* putTyped(customizationActions.lock.build("COPY", lockInfo));
-        }
-
-        yield* forkTyped(function* () {
-
-            yield* delayTyped(100);
-            let error = false;
-            debug(`COPY "${filePath}" to "${packagePath}"`);
-            try {
-                yield* callTyped(() => fs.promises.copyFile(filePath, packagePath));
-                debug("COPY SUCCESS");
-            } catch (e) {
-                debug("ERROR: copy", filePath, e);
-                error = true;
-            }
-
-            if (!error && !fs.existsSync(packagePath)) {
-                debug("ERROR: file doesn't exists", packagePath);
-                error = true;
-            }
-            if (!error) {
-                const filePathStat = fs.statSync(packagePath);
-                if (!filePathStat.isFile()) {
-                    debug("ERROR: file is not a file probably a directory", httpUrlOrFilePath);
-                    error = true;
-                }
-            }
-
-            if (copyDownloadAndQuit) {
-                if (error) {
-                    // nothing
-                }
-                return;
-            } else {
-                if (error) {
-                    yield* putTyped(customizationActions.lock.build("IDLE"));
-                    return;
-                }
-
-                const lock = yield* selectTyped((state: ICommonRootState) => state.customization.lock);
-                if (lock.state === "ACTIVATING") {
-                    yield* putTyped(customizationActions.lock.build("PROVISIONING", lockInfo));
-                }
-            }
-        });
-    }
-
-    const { a: timeoutResult, b: fileNameProvisioned } = yield* raceTyped({
-        a: delayTyped(20000),
-        b: callTyped(function* (): SagaGenerator<boolean> {
-            if (copyDownloadAndQuit) {
-                return undefined;
-            }
-
-            while (1) {
-
-                debug("Waiting for provisionning action");
-                const provisioningAction = yield* takeTyped(customizationActions.provisioning.build);
-                debug("Provisionning action found", JSON.stringify(provisioningAction, null, 4));
-
-                const fileNameProvisionedFound = provisioningAction.payload.provsionedPackages.find(({ fileName: fileName_ }) => fileName_ === fileName);
-                if (fileNameProvisionedFound) {
-
-                    debug("fileNameProvisionedFound", fileNameProvisionedFound);
-
-                    const packageId = fileNameProvisionedFound.id;
-                    lockInfo.id = packageId;
-                    yield* putTyped(customizationActions.lock.build("ACTIVATING", lockInfo));
-                    yield* putTyped(customizationActions.activating.build(packageId));
-
-                    return true;
-                } else {
-
-                    debug("fileNameProvisioned NOT Found");
-
-                    const profileNotProvisioned = provisioningAction.payload.errorPackages.find(({ fileName: fileName_ }) => fileName_ === fileName);
-                    if (!profileNotProvisioned) {
-                        debug("Error not found!?");
-                        // return false;
-                        continue ;
-                    }
-
-                    // const newPackagesProvisioned = provisioningAction.payload.newPackagesProvisioned;
-                    // const packageProvisionedWithTheSameIdSortedBySemver = newPackagesProvisioned.filter(({ id }) => id && id === fileNameErrorFound.id).sort(({version: va}, {version: vb}) => semver.gt(va, vb) ? 1 : -1);
-                    const packageProvisionedWithTheSameIdSortedBySemver = provisioningAction.payload.provsionedPackages.find(
-                        ({ id }) => id && !(profileNotProvisioned as ICustomizationProfileError).error && id === (profileNotProvisioned as ICustomizationProfileProvisioned).id);
-                    if (packageProvisionedWithTheSameIdSortedBySemver) {
-                        lockInfo.id = packageProvisionedWithTheSameIdSortedBySemver.id;
-                        yield* putTyped(customizationActions.lock.build("ACTIVATING", lockInfo));
-                        yield* putTyped(customizationActions.activating.build(packageProvisionedWithTheSameIdSortedBySemver.id));
-
-                    } else {
-
-                        const message = (profileNotProvisioned as ICustomizationProfileError).error ? (profileNotProvisioned as ICustomizationProfileError).message : "not the latest version";
-
-                        debug(`ERROR: profile (${fileName}) [${message}]`);
-                        yield* putTyped(toastActions.openRequest.build(ToastType.Error, getTranslator().translate("message.notifications.profileProvisionFailed")));
-                        yield* putTyped(customizationActions.lock.build("IDLE"));
-                    }
-
-                    return true;
-                }
-            }
-
-            return false; // never returned
-        }),
-        c: callTyped(function* () {
-
-
-            // The timeout to manual import is set to 10seconds
-            // should be suficient to copy large profile package to the wellKnown folder
-            // The risk is to trigger the manual import function and bypassing chokidar too early
-            // when the disk in not atomically/fully written to the disk (wellKnown folder),
-            // and therefore corrupt the import phase and raise an import error on the profile.
-            yield* delayTyped(10000);
-
-            const isTheFileExists = yield* callTyped(async () => { try { await fs.promises.access(packagePath, constants.R_OK); return true; } catch { return false; }; });
-
-            debug(`file: ${packagePath} ${isTheFileExists ? "exists!" : "losted"} !`);
-            if (isTheFileExists && !pendingVerifications.has(fileName)) {
-                debug("start file provisionning");
-                yield* callTyped(fileProvisionning, fileName, false);
-            }
-
-            // Only the provisioning listener or the timeout should win this race.
-            yield* takeTyped(() => false);
-
-        }),
-    });
-
-    if (copyDownloadAndQuit) {
-        return ;
-    }
-
-    if (!fileNameProvisioned) {
-
-        if (timeoutResult) {
-            debug(`ERROR: fileName (${fileName}) not provisioned TIMEOUT`);
-            yield* putTyped(toastActions.openRequest.build(ToastType.Error, getTranslator().translate("message.notifications.profileTimeout")));
-        } else {
-            debug(`ERROR: cannot provisioning this profile (${fileName})`);
-            yield* putTyped(toastActions.openRequest.build(ToastType.Error, getTranslator().translate("message.notifications.profileProvisionFailed")));
-        }
-        yield* putTyped(customizationActions.lock.build("IDLE"));
+    const fileName = nanoid(10) + (remote ? "_downloaded_profile.thorium" : "_" + path.basename(source));
+    const packagePath = path.join(customizationWellKnownFolder, fileName);
+    const lockInfo: ICustomizationLockInfo = {
+        uuid: nanoid(), fileName, packagePath, originHttpUrlOrFilePath: source,
+    };
+    const lock = yield* selectTyped((state: ICommonRootState) => state.customization.lock);
+    if (lock.state !== "IDLE") {
+        // A concurrent import may install the profile, but only the lock owner activates it.
+        yield* runProfileStage((options) => transferProfile(source, packagePath, options));
         return;
+    }
+
+    const ownsLock = (state: ICommonRootState) => state.customization.lock.lockInfo.uuid === lockInfo.uuid &&
+        state.customization.lock.state !== "IDLE";
+    yield* putTyped(customizationActions.lock.build(remote ? "DOWNLOAD" : "COPY", lockInfo));
+    // Subscribe before publishing the file so even an immediate watcher result is retained.
+    const results = yield* actionChannelTyped((event: Action): event is customizationActions.provisioning.TAction => {
+        if (event.type !== customizationActions.provisioning.ID) return false;
+        const { provsionedPackages, errorPackages } = (event as customizationActions.provisioning.TAction).payload;
+        return provsionedPackages.some((entry) => entry.fileName === fileName) ||
+            errorPackages.some((entry) => entry.fileName === fileName);
+    });
+    let activating = false;
+    try {
+        const fileSize = yield* runProfileStage((options) => transferProfile(source, packagePath, options));
+        if (!(yield* selectTyped(ownsLock))) return;
+        yield* putTyped(customizationActions.lock.build("PROVISIONING", { ...lockInfo, fileSize }));
+
+        const { result, expired } = yield* raceTyped({
+            result: takeTyped(results),
+            fallback: callTyped(function* () {
+                yield* delayTyped(WATCHER_WAIT_MS);
+                yield* fileProvisionning(fileName, "add");
+                // Only a matching result or the deadline may finish the acquisition.
+                yield* takeTyped(() => false);
+            }),
+            // Bound the wait even if repeated replacements keep restarting verification.
+            expired: delayTyped(WATCHER_WAIT_MS + STAGE_LIMIT_MS),
+        });
+        if (!(yield* selectTyped(ownsLock))) return;
+        if (expired) throw new ProfileTimeoutError("Profile verification timed out");
+
+        const { provsionedPackages: profiles, errorPackages } = result.payload;
+        let installed = profiles.find((entry) => entry.fileName === fileName);
+        if (!installed) {
+            const rejected = errorPackages.find((entry) => entry.fileName === fileName);
+            if (!rejected) throw new Error("Missing provisioning result");
+            if ("error" in rejected) {
+                if (rejected.timedOut) throw new ProfileTimeoutError(rejected.message);
+                throw new Error(rejected.message);
+            }
+            // An older version of the same profile was imported. Activate the latest one.
+            installed = profiles.find((entry) => entry.id === rejected.id);
+        }
+        if (!installed) throw new Error("Profile unavailable after verification");
+
+        yield* putTyped(customizationActions.lock.build("ACTIVATING", { ...lockInfo, fileSize, id: installed.id }));
+        yield* putTyped(customizationActions.activating.build(installed.id));
+        activating = true;
+    } catch (e) {
+        debug("Profile acquisition failed", fileName, e);
+        if (!(yield* selectTyped(ownsLock))) return;
+        const key = e instanceof ProfileTimeoutError ? "message.notifications.profileTimeout" : "message.notifications.profileProvisionFailed";
+        yield* putTyped(toastActions.openRequest.build(ToastType.Error, getTranslator().translate(key)));
+    } finally {
+        results.close();
+        if (!activating && (yield* selectTyped(ownsLock))) yield* putTyped(customizationActions.lock.build("IDLE"));
     }
 }
 
@@ -552,7 +270,7 @@ function* pollSelfLinkProfileUpdate(id: string) {
 
     const fileName = `${nanoid(10)}_downloaded_profile.thorium`;
     const destination = path.join(customizationWellKnownFolder, fileName);
-    yield* callTyped(() => downloadProfile(destination, selfLinkUrl, versionISOString));
+    yield* runProfileStage((options) => transferProfile(selfLinkUrl, destination, options, versionISOString));
 }
 
 export function saga() {

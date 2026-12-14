@@ -24,6 +24,7 @@ export interface ICustomizationProfileProvisioned {
 export interface ICustomizationProfileError {
     fileName: string; // relative file from well-known folder, not an absolute file path. Allow to move well-known folder without compromise internal redux state
     error: boolean;
+    timedOut?: boolean;
     message: string;
 }
 

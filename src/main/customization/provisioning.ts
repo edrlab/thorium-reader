@@ -9,7 +9,7 @@ import { createHash } from "node:crypto";
 import { pipeline } from "node:stream/promises";
 import debug_ from "debug";
 import {
-    type IProfileResourceDigest, profileEntryName, verifyProfileArchive, withProfileArchive,
+    type IProfileResourceDigest, type IProfileVerificationOptions, profileEntryName, verifyProfileArchive, withProfileArchive,
 } from "readium-desktop/common/readium/customization/profileArchive";
 import * as path from "node:path";
 import * as fs from "node:fs";
@@ -142,12 +142,14 @@ export async function customizationPackageProvisioningFromFolder(wellKnownFolder
     return [packagesProvisionedAndLatest, packagesNotProvisionedOrOnError];
 }
 
-export async function customizationPackageProvisioning(packageFileName: string): Promise<ICustomizationProfileProvisionedWithError> {
+export async function customizationPackageProvisioning(
+    packageFileName: string, options?: IProfileVerificationOptions,
+): Promise<ICustomizationProfileProvisionedWithError> {
 
     let archive: Awaited<ReturnType<typeof verifyProfileArchive>>;
     try {
         archive = await verifyProfileArchive(
-            path.join(customizationWellKnownFolder, packageFileName), _CUSTOMIZATION_PROFILE_PUB_KEY, __TH__IS_DEV__,
+            path.join(customizationWellKnownFolder, packageFileName), _CUSTOMIZATION_PROFILE_PUB_KEY, __TH__IS_DEV__, options,
         );
     } catch (error) {
         debug("Error when provisioning this profile", packageFileName, error);

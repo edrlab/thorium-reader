@@ -20,7 +20,9 @@ import { EXT_THORIUM } from "readium-desktop/common/extension";
 
 export let __chokidarWatcherInstance: FSWatcher = undefined;
 
-export function customizationStartFileWatcherFromWellKnownFolder(wellKnownFolder: string, callback: (fileName: string, removed: boolean) => void): FSWatcher {
+export type TProfileFileEvent = "add" | "change" | "unlink";
+
+export function customizationStartFileWatcherFromWellKnownFolder(wellKnownFolder: string, callback: (fileName: string, event: TProfileFileEvent) => void): FSWatcher {
 
 /**
 * Polling is not necessary in win11, So let's disable it for the moment
@@ -89,7 +91,7 @@ export function customizationStartFileWatcherFromWellKnownFolder(wellKnownFolder
                 return;
             }
             const fileName = path.basename(absoluteFilePath);
-            callback(fileName, false);
+            callback(fileName, "add");
         })
         .on("change", (absoluteFilePath) => {
             debug(`FSWatch: File ${absoluteFilePath} has been changed`);
@@ -100,7 +102,7 @@ export function customizationStartFileWatcherFromWellKnownFolder(wellKnownFolder
                 return;
             }
             const fileName = path.basename(absoluteFilePath);
-            callback(fileName, false);
+            callback(fileName, "change");
         })
         .on("unlink", (absoluteFilePath) => {
             debug(`FSWatch: File ${absoluteFilePath} has been removed`);
@@ -110,7 +112,7 @@ export function customizationStartFileWatcherFromWellKnownFolder(wellKnownFolder
                 return;
             }
             const fileName = path.basename(absoluteFilePath);
-            callback(fileName, true);
+            callback(fileName, "unlink");
         });
 
     // More possible events.

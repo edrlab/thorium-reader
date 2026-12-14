@@ -9,7 +9,7 @@ import Ajv from "ajv";
 import addFormats from "ajv-formats";
 import { createHash, verify } from "node:crypto";
 import { posix } from "node:path";
-import type { Readable } from "node:stream";
+import { addAbortSignal } from "node:stream";
 import { buffer } from "node:stream/consumers";
 import { crc32 } from "node:zlib";
 import * as yauzl from "yauzl";
@@ -40,12 +40,20 @@ export function profileEntryName(name: string): string {
     return normalized;
 }
 
+export interface IProfileVerificationOptions {
+    onProgress?: () => void;
+    signal?: AbortSignal;
+}
+
 export async function withProfileArchive<T>(
     file: string,
     read: (zip: yauzl.ZipFile, entries: ReadonlyMap<string, yauzl.Entry>) => Promise<T>,
+    options?: IProfileVerificationOptions,
 ): Promise<T> {
+    options?.signal?.throwIfAborted();
     const zip = await yauzl.openPromise(file, { autoClose: false, strictFileNames: true });
     try {
+        options?.signal?.throwIfAborted();
         const entries = new Map<string, yauzl.Entry>();
         for await (const entry of zip.eachEntry()) {
             const name = profileEntryName(entry.fileName);
@@ -53,6 +61,8 @@ export async function withProfileArchive<T>(
                 throw new Error(`Duplicate ZIP entry: ${name}`);
             }
             entries.set(name, entry);
+            options?.onProgress?.();
+            options?.signal?.throwIfAborted();
         }
         if (entries.get("manifest.json")?.fileName !== "manifest.json") {
             throw new Error("Archive has no root manifest.json");
@@ -68,7 +78,7 @@ export interface IProfileResourceDigest {
     size: number;
 }
 
-export async function profileResourceDigest(stream: Readable, entry?: yauzl.Entry): Promise<IProfileResourceDigest> {
+export async function profileResourceDigest(stream: AsyncIterable<Buffer>, entry?: yauzl.Entry): Promise<IProfileResourceDigest> {
     const hash = createHash("sha256");
     let checksum = 0;
     let size = 0;
@@ -96,13 +106,26 @@ export function profileContentHash(resources: ReadonlyMap<string, IProfileResour
     return hash.digest("hex");
 }
 
-export async function verifyProfileArchive(file: string, publicPem: string, allowUnsigned = false) {
+export async function verifyProfileArchive(
+    file: string, publicPem: string, allowUnsigned = false, options?: IProfileVerificationOptions,
+) {
     return withProfileArchive(file, async (zip, entries) => {
+        async function* readEntry(entry: yauzl.Entry) {
+            options?.signal?.throwIfAborted();
+            const stream = await zip.openReadStreamPromise(entry);
+            if (options?.signal) addAbortSignal(options.signal, stream);
+            for await (const chunk of stream) {
+                options?.onProgress?.();
+                yield chunk as Buffer;
+            }
+            options?.signal?.throwIfAborted();
+        }
+
         const root = entries.get("manifest.json");
         if (root.uncompressedSize > 16 * 1024 * 1024) {
             throw new Error("manifest.json exceeds 16 MiB");
         }
-        const bytes = await buffer(await zip.openReadStreamPromise(root));
+        const bytes = await buffer(readEntry(root));
         if (crc32(bytes) !== root.crc32) {
             throw new Error("ZIP resource CRC32 mismatch: manifest.json");
         }
@@ -131,7 +154,7 @@ export async function verifyProfileArchive(file: string, publicPem: string, allo
         const digests = new Map<string, IProfileResourceDigest>();
         for (const [name, entry] of entries) {
             if (entry !== root) {
-                digests.set(name, await profileResourceDigest(await zip.openReadStreamPromise(entry), entry));
+                digests.set(name, await profileResourceDigest(readEntry(entry), entry));
             }
         }
         if (!unsigned && manifest.contentHash !== profileContentHash(digests)) {
@@ -140,5 +163,5 @@ export async function verifyProfileArchive(file: string, publicPem: string, allo
         // Pin the original manifest as well for subsequent reads from the archive.
         digests.set("manifest.json", { digest: createHash("sha256").update(bytes).digest(), size: bytes.length });
         return { manifest, digests };
-    });
+    }, options);
 }

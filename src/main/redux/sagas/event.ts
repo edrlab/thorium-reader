@@ -80,9 +80,9 @@ export function saga() {
             while (true) {
 
                 try {
-                    const [packageFileName, removed] = yield* takeTyped(chan);
+                    const [packageFileName, event] = yield* takeTyped(chan);
 
-                    yield* callTyped(fileProvisionning, packageFileName, removed);
+                    yield* callTyped(fileProvisionning, packageFileName, event);
                 } catch (e) {
 
                     debug("ERROR to importFromFs and to open the publication");

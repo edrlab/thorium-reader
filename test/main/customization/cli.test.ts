@@ -1,9 +1,11 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash, createVerify, generateKeyPairSync } from "node:crypto";
+import { getEventListeners } from "node:events";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
+import { Readable } from "node:stream";
 import { buffer } from "node:stream/consumers";
 import { pipeline } from "node:stream/promises";
 import { crc32 } from "node:zlib";
@@ -212,6 +214,36 @@ describe("standalone customization profile CLI", () => {
             "readium-desktop/main/customization/provisioning",
         );
     }
+
+    it("reports progress within a compressed resource and cancels a stalled ZIP stream", async () => {
+        const { customizationPackageProvisioning, customizationWellKnownFolder } = loadProvisioning();
+        const fileName = "progress.thorium";
+        fs.writeFileSync(path.join(input, "book.epub"), Buffer.alloc(1024 * 1024, "book"));
+        manifest.links = [{ href: "book.epub", properties: {} }];
+        expect(pack(path.join(customizationWellKnownFolder, fileName)).status).toBe(0);
+
+        const controller = new AbortController();
+        const { signal } = controller;
+        const onProgress = jest.fn<() => void>();
+        await expect(customizationPackageProvisioning(fileName, { signal, onProgress })).resolves.toMatchObject({
+            fileName, id: manifest.identifier,
+        });
+        // Two directory entries, the manifest and multiple chunks of the publication.
+        expect(onProgress.mock.calls.length).toBeGreaterThan(4);
+        expect(getEventListeners(signal, "abort")).toHaveLength(0);
+
+        const stalled = new Readable({ read() { controller.abort(); } });
+        const open = jest.spyOn(yauzl.ZipFile.prototype, "openReadStreamPromise").mockResolvedValueOnce(stalled);
+        try {
+            await expect(customizationPackageProvisioning(fileName, { signal })).resolves.toMatchObject({
+                error: true, message: expect.stringMatching(/abort/i),
+            });
+            expect(stalled.destroyed).toBe(true);
+            expect(getEventListeners(signal, "abort")).toHaveLength(0);
+        } finally {
+            open.mockRestore();
+        }
+    });
 
     it("answers HEAD from verified profile metadata without reopening the ZIP and verifies ranged GETs", async () => {
         const { customizationPackageProvisioning, customizationWellKnownFolder } = loadProvisioning();
