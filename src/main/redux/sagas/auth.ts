@@ -527,7 +527,7 @@ async function opdsSetAuthCredentials(
                 const requestTokenFromCredentials =
                     await (async (): Promise<[IOpdsAuthenticationToken, Error]> => {
                         // payload in function of authenticationType
-                        const payload: any = {
+                        const payload: Record<string, string> = {
                             username: data.login,
                             password: data.password,
                         };
@@ -549,7 +549,7 @@ async function opdsSetAuthCredentials(
                         const headers = new Headers();
                         headers.set("Content-Type", ContentType.FormUrlEncoded);
 
-                        const body = Object.entries(payload).reduce((pv, [k,v]) => `${pv}${pv ? "&" : pv}${k}=${v}`, "");
+                        const body = new URLSearchParams(payload).toString();
 
                         // isURL() excludes the file: and data: URL protocols; the compile-time TLD policy decides whether localhost / non-TLD hosts are accepted (note that ftp: is accepted)
                         if (!authenticateUrl || !isURL(authenticateUrl)) {
@@ -1377,22 +1377,7 @@ function parseRequestFromCustomProtocol(req: Electron.ProtocolRequest, authentic
                     // do not risk showing plaintext password in console / command line shell
                     // debug("data", data);
 
-                    const keyValue = data.split("&");
-                    const values = tryCatchSync(
-                        () => keyValue.reduce(
-                            (pv, cv) => {
-                                const splt = cv.split("=");
-                                const key = decodeURIComponent(splt[0]);
-                                const val = decodeURIComponent(splt[1]);
-                                return {
-                                    ...pv,
-                                    [key]: val,
-                                };
-                            },
-                            {},
-                        ),
-                        filename_,
-                    ) || {};
+                    const values = Object.fromEntries(new URLSearchParams(data));
                     // do not risk showing plaintext password in console / command line shell
                     // debug(values);
 

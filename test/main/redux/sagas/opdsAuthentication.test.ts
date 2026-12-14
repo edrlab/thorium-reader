@@ -53,10 +53,10 @@ describe("feed card login", () => {
         expect(dispatched).toHaveLength(1);
     });
 
-    it("prefers an explicit authenticate link over shelf", async () => {
+    it("prefers the authentication document over the bookshelf", async () => {
         const auth = "https://example.com/auth";
         get.mockResolvedValue(response("application/opds+json"));
-        transform.mockResolvedValueOnce({ links: { authenticate: [{ url: auth }], bookshelf: [{ url: shelf }] } });
+        transform.mockResolvedValueOnce({ links: { authenticationDocument: [{ url: auth }], bookshelf: [{ url: shelf }] } });
         transform.mockResolvedValueOnce({ title: "Unauthorized" });
         await runSaga({ dispatch: () => undefined }, triggerCatalogOpdsAuthentication,
             customizationActions.triggerOpdsAuth.build(home, home)).toPromise();
