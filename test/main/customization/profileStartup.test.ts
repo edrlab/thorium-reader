@@ -13,7 +13,12 @@ jest.mock("node:fs", () => ({
     readdirSync: () => ["stalled.thorium", "valid.thorium"].map((name) => ({ name, isFile: () => true })),
 }));
 jest.mock("readium-desktop/common/constant", () => ({ USER_DATA_FOLDER: "test" }));
-jest.mock("readium-desktop/common/readium/customization/profileArchive", () => ({ verifyProfileArchive: jest.fn() }));
+jest.mock("readium-desktop/common/readium/customization/profileArchive", () => ({
+    ...jest.requireActual<typeof import("readium-desktop/common/readium/customization/profileArchive")>(
+        "readium-desktop/common/readium/customization/profileArchive",
+    ),
+    verifyProfileArchive: jest.fn(),
+}));
 jest.mock("readium-desktop/preprocessor-directives", () => ({ _CUSTOMIZATION_PROFILE_PUB_KEY: "test" }));
 jest.mock("../../../src/main/di", () => ({}));
 jest.mock("@r2-lcp-js/serializable", () => ({}));

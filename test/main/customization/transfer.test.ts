@@ -46,7 +46,7 @@ describe("profile transfers", () => {
         get.mockResolvedValueOnce({ ...failure, statusCode: 304 });
         await expect(transferProfile(url, destination, options, "v1")).resolves.toBeUndefined();
         expect(get).toHaveBeenCalledWith(url, {
-            headers: { "If-None-Match": "v1" }, signal: controller.signal,
+            headers: { "If-None-Match": "v1" }, signal: controller.signal, omitSession: true,
         });
         expect(fs.readdirSync(directory)).toEqual([]);
         expect(options.onProgress).not.toHaveBeenCalled();
@@ -79,6 +79,7 @@ describe("profile transfers", () => {
         const partial = Readable.from([Buffer.from("unexpected")]);
         get.mockResolvedValueOnce({ ...success, statusCode: 206, body: partial });
         await expect(transferProfile(url, destination, options)).rejects.toThrow("HTTP 206");
+        expect(get).toHaveBeenCalledWith(url, { signal: controller.signal });
         expect(partial.destroyed).toBe(true);
         get.mockResolvedValueOnce({ ...failure, isTimeout: true });
         await expect(transferProfile(url, destination, options)).rejects.toBeInstanceOf(ProfileTimeoutError);

@@ -1,94 +1,12 @@
-import { afterAll, beforeEach, describe, expect, it, jest } from "@jest/globals";
-import { createHash, generateKeyPairSync, randomUUID, sign } from "node:crypto";
+import { describe, expect, it, jest } from "@jest/globals";
 import * as fs from "node:fs";
-import * as os from "node:os";
 import * as path from "node:path";
 import { Readable } from "node:stream";
-import { buffer } from "node:stream/consumers";
-import { applyMiddleware, combineReducers, createStore } from "redux";
-import createSagaMiddleware from "redux-saga";
-import { ZipFile } from "yazl";
-import type { ICustomizationManifest } from "readium-desktop/common/readium/customization/manifest";
-import { profileContentHash, profileSignatureAlgorithm } from "readium-desktop/common/readium/customization/profileArchive";
-import { profileContentHashAlgorithm } from "readium-desktop/common/readium/customization/profile.schema";
+import {
+    archive, deleteProfile, fileProvisionning, fixture, folder, get, id, installed, newer, original, originalPath,
+    readProfileAsset, replacement, setupProfiles, start, success, updateProfile, url,
+} from "./profileTestUtils";
 import { customizationActions } from "readium-desktop/common/redux/actions";
-import { customizationPackageActivatingReducer } from "readium-desktop/common/redux/reducers/customization/activate";
-import { customizationPackageActivatingLockReducer } from "readium-desktop/common/redux/reducers/customization/lock";
-import { customizationPackageProvisioningReducer } from "readium-desktop/common/redux/reducers/customization/provision";
-import { httpGet } from "readium-desktop/main/network/http";
-
-jest.mock("typed-redux-saga/macro", () => jest.requireActual("typed-redux-saga"));
-jest.mock("electron", () => ({}));
-jest.mock("nanoid", () => ({ nanoid: randomUUID }));
-jest.mock("readium-desktop/main/network/http", () => ({ httpGet: jest.fn() }));
-jest.mock("readium-desktop/main/redux/sagas/opdsAuthentication", () => ({}));
-jest.mock("readium-desktop/main/tools/error", () => ({}));
-jest.mock("readium-desktop/common/services/translator", () => ({}));
-jest.mock("../../../src/main/di", () => ({}));
-jest.mock("@r2-lcp-js/serializable", () => ({}));
-jest.mock("@r2-opds-js/opds/opds2/opds2-publication", () => ({}));
-
-const root = fs.mkdtempSync(path.join(os.tmpdir(), "thorium-profile-updates-"));
-const { privateKey, publicKey } = generateKeyPairSync("ec", { namedCurve: "secp521r1" });
-const key = publicKey.export({ type: "spki", format: "pem" });
-jest.doMock("readium-desktop/common/constant", () => ({ USER_DATA_FOLDER: root }));
-jest.doMock("readium-desktop/preprocessor-directives", () => ({ _CUSTOMIZATION_PROFILE_PUB_KEY: key }));
-const { customizationWellKnownFolder: folder, readProfileAsset } =
-    jest.requireActual<typeof import("readium-desktop/main/customization/provisioning")>("readium-desktop/main/customization/provisioning");
-const { sagaCustomizationProfileProvisioning, updateProfile, deleteProfile, fileProvisionning } =
-    jest.requireActual<typeof import("readium-desktop/main/redux/sagas/customization")>("readium-desktop/main/redux/sagas/customization");
-
-const fixture: ICustomizationManifest = JSON.parse(fs.readFileSync("test/customization/profile/troublion/manifest.json", "utf8"));
-const id = fixture.identifier;
-const url = "https://example.org/profile.thorium";
-const installed = "2026-01-02T12:00:00Z";
-const newer = "2026-01-03T12:00:00Z";
-const replacement = "2026-01-04T12:00:00Z";
-const original = "original.thorium";
-const originalPath = path.join(folder, original);
-const get = jest.mocked(httpGet);
-const success = { url, statusCode: 200, isSuccess: true, isFailure: false };
-
-type Defect = "different id" | "unsigned" | "bad signature" | "modified resource" | "missing logo href" | "missing logo file";
-
-function archive(modified: string, defect?: Defect) {
-    const logo = Buffer.from(modified);
-    const href = defect === "missing logo file" ? "absent.svg" : "logo.svg";
-    const manifest = {
-        ...fixture, modified,
-        identifier: defect === "different id" ? "https://example.org/another" : id,
-        links: [{ rel: "self", href: url }],
-        images: [{ rel: "logo", href: defect === "missing logo href" ? undefined : href }],
-        contentHashAlgorithm: profileContentHashAlgorithm,
-        contentHash: profileContentHash(new Map([["logo.svg", {
-            size: logo.length, digest: createHash("sha256").update(logo).digest(),
-        }]])),
-    };
-    const signature = defect === "unsigned" ? undefined : {
-        algorithm: profileSignatureAlgorithm, key,
-        value: sign("sha256", Buffer.from(JSON.stringify(manifest)), privateKey).toString("hex"),
-    };
-    if (defect === "bad signature") manifest.title = "Altered after signing";
-    const zip = new ZipFile();
-    zip.addBuffer(Buffer.from(JSON.stringify({ ...manifest, signature })), "manifest.json");
-    zip.addBuffer(defect === "modified resource" ? Buffer.from("changed") : logo, "logo.svg");
-    zip.end();
-    return buffer(zip.outputStream);
-}
-
-async function start() {
-    const middleware = createSagaMiddleware({ onError: () => undefined });
-    const store = createStore(combineReducers({
-        customization: combineReducers({
-            activate: customizationPackageActivatingReducer,
-            lock: customizationPackageActivatingLockReducer,
-            provision: customizationPackageProvisioningReducer,
-        }),
-    }), applyMiddleware(middleware));
-    store.dispatch(customizationActions.activating.build(id));
-    await middleware.run(sagaCustomizationProfileProvisioning).toPromise();
-    return { ...store, run: middleware.run };
-}
 
 async function installUpdate(switchAway = false) {
     const store = await start();
@@ -105,13 +23,7 @@ async function installUpdate(switchAway = false) {
 }
 
 describe("signed profile self-updates", () => {
-    beforeEach(async () => {
-        get.mockReset();
-        expect(path.dirname(folder)).toBe(root);
-        for (const name of fs.readdirSync(folder)) fs.unlinkSync(path.join(folder, name));
-        fs.writeFileSync(originalPath, await archive(installed));
-    });
-    afterAll(() => fs.rmSync(root, { recursive: true, force: true }));
+    setupProfiles();
 
     it.each([false, true])("installs without watcher events and survives restart (switch during transfer: %s)", async (switchAway) => {
         const store = await installUpdate(switchAway);

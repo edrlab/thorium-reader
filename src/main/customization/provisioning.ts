@@ -6,11 +6,12 @@
 // ==LICENSE-END=
 
 import { createHash } from "node:crypto";
+import { constants as osConstants } from "node:os";
 import { pipeline } from "node:stream/promises";
 import { isDeepStrictEqual } from "node:util";
 import debug_ from "debug";
 import {
-    type IProfileResourceDigest, type IProfileVerificationOptions, profileEntryName, verifyProfileArchive, withProfileArchive,
+    type IProfileResourceDigest, type IProfileVerificationOptions, profileContentHash, profileEntryName, verifyProfileArchive, withProfileArchive,
 } from "readium-desktop/common/readium/customization/profileArchive";
 import * as path from "node:path";
 import * as fs from "node:fs";
@@ -24,6 +25,7 @@ import { OPDSPublication } from "@r2-opds-js/opds/opds2/opds2-publication";
 import isURL from "readium-desktop/common/utils/isURL";
 import { EXT_THORIUM } from "readium-desktop/common/extension";
 import { USER_DATA_FOLDER } from "readium-desktop/common/constant";
+import { JsonStringifySortedKeys } from "readium-desktop/common/utils/json";
 
 // Logger
 const debug = debug_("readium-desktop:main#utils/customization/provisioning");
@@ -46,22 +48,25 @@ try {
 // Only profiles provisioned in this process have trusted digests. Keep them out of Redux and IPC.
 const verifiedArchives = new WeakMap<ICustomizationProfileProvisioned, {
     digests: ReadonlyMap<string, IProfileResourceDigest>;
-    revision: string;
+    content: string;
 }>();
+// Only a completed read can establish that a rejected file is safe to ignore during deletion.
+const fileRevisions = new WeakMap<ICustomizationProfileProvisionedWithError, string>();
 
 function fileRevision(stat: fs.BigIntStats) {
     return stat?.isFile() ? `${stat.dev}:${stat.ino}:${stat.size}:${stat.mtimeNs}` : undefined;
 }
 
-export function isProfileFileCurrent(profile: ICustomizationProfileProvisioned): boolean {
-    const revision = verifiedArchives.get(profile)?.revision;
+export function isProfileFileCurrent(profile: ICustomizationProfileProvisionedWithError): boolean {
+    const revision = fileRevisions.get(profile);
     return revision !== undefined && revision === fileRevision(fs.lstatSync(
         path.join(customizationWellKnownFolder, profile.fileName), { bigint: true, throwIfNoEntry: false },
     ));
 }
 
 export function sameVerifiedArchive(a: ICustomizationProfileProvisioned, b: ICustomizationProfileProvisioned): boolean {
-    return verifiedArchives.has(a) && isDeepStrictEqual(verifiedArchives.get(a), verifiedArchives.get(b));
+    return verifiedArchives.has(a) && fileRevisions.get(a) === fileRevisions.get(b) &&
+        isDeepStrictEqual(verifiedArchives.get(a), verifiedArchives.get(b));
 }
 
 export function getVerifiedProfileAssetSize(profile: ICustomizationProfileProvisioned, pathInZip: string): number | undefined {
@@ -118,79 +123,126 @@ export async function readProfileAsset(profile: ICustomizationProfileProvisioned
     });
 }
 
-export function customizationPackageProvisioningCheckVersion(profilesProvisionedAndLatest: ICustomizationProfileProvisioned[], packagesNotProvisionedOrOnError: ICustomizationProfileProvisionedWithError[], profile: ICustomizationProfileProvisioned): [ICustomizationProfileProvisioned[], ICustomizationProfileProvisionedWithError[]] {
-
-    const profileProvisionedWithSameId = profilesProvisionedAndLatest.filter(({id}) => id === profile.id);
-    profileProvisionedWithSameId.push(profile);
-
-    profileProvisionedWithSameId.sort(({version: va}, {version: vb}) => va - vb);
-
-    const profileLastVersion = profileProvisionedWithSameId.pop();
-
-    const provisionedProfile = profilesProvisionedAndLatest.filter(({id}) => !(id === profile.id));
-    provisionedProfile.push(profileLastVersion);
-    provisionedProfile.sort(({ id: a }, { id: b }) => a.localeCompare(b));
-
-    packagesNotProvisionedOrOnError.push(...profileProvisionedWithSameId as ICustomizationProfileProvisionedWithError[]);
-    return [provisionedProfile, packagesNotProvisionedOrOnError]; // [packagesProvisioned, packagesNotProvisionedOrOnError]
+export function compareProfileVersion(installed: ICustomizationProfileProvisioned | undefined, candidate: ICustomizationProfileProvisioned) {
+    if (!installed || candidate.version > installed.version) return "install";
+    if (candidate.version < installed.version) return "older";
+    const content = verifiedArchives.get(installed)?.content;
+    return content && content === verifiedArchives.get(candidate)?.content ? "identical" : "conflict";
 }
 
-export async function customizationPackageProvisioningFromFolder(wellKnownFolder: string): Promise<[ICustomizationProfileProvisioned[], ICustomizationProfileProvisionedWithError[]]>{
+export function selectProfileVersion(
+    profiles: ICustomizationProfileProvisioned[], candidate: ICustomizationProfileProvisioned,
+): [ICustomizationProfileProvisioned[], ICustomizationProfileProvisioned?] {
+    const installed = profiles.find(({ id }) => id === candidate.id);
+    if (compareProfileVersion(installed, candidate) !== "install") return [profiles, candidate];
+    const selected = profiles.filter(({ id }) => id !== candidate.id);
+    selected.push(candidate);
+    return [selected.sort((a, b) => a.id.localeCompare(b.id)), installed];
+}
 
-    const results = fs.readdirSync(wellKnownFolder, {withFileTypes: true});
+const abandonedTransfer = /^(?:[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}|[\w-]{21}_(?:import|update))\.part$/i;
 
-    let packagesNotProvisionedOrOnError: ICustomizationProfileProvisionedWithError[] = [];
-    let packagesProvisionedAndLatest: ICustomizationProfileProvisioned[] = [];
-    for (const dirent of results) {
-        if (dirent.isFile() && path.extname(dirent.name) === EXT_THORIUM) {
-            const packageFileName = dirent.name;
-            debug("Found => ", packageFileName);
+export type ProfileScan = [ICustomizationProfileProvisioned[], ICustomizationProfileProvisionedWithError[]];
+
+export function isProfileScanCurrent([selected, rejected]: ProfileScan): boolean {
+    // Stat alone cannot distinguish the two spellings of a case-only rename.
+    const names = new Set(fs.readdirSync(customizationWellKnownFolder, { withFileTypes: true })
+        .filter((entry) => entry.isFile() && path.extname(entry.name) === EXT_THORIUM)
+        .map((entry) => entry.name));
+    for (const profile of [...selected, ...rejected]) {
+        if (!names.delete(profile.fileName)) return false;
+        if ("error" in profile && !fileRevisions.has(profile)) continue;
+        if (!isProfileFileCurrent(profile)) return false;
+    }
+    return names.size === 0;
+}
+
+export async function customizationPackageProvisioningFromFolder(
+    wellKnownFolder: string, known?: ICustomizationProfileProvisioned[],
+): Promise<ProfileScan> {
+    // The watcher may be recovering after the profile directory itself was removed.
+    if (!fs.existsSync(wellKnownFolder)) fs.mkdirSync(wellKnownFolder);
+    const entries = fs.readdirSync(wellKnownFolder, { withFileTypes: true });
+    const byName = new Map(known?.map((profile) => [profile.fileName, profile]));
+    const rejected: ICustomizationProfileProvisionedWithError[] = [];
+    let selected: ICustomizationProfileProvisioned[] = [];
+    // Prefer the installed file on a tie. On cold start use a stable, locale-independent filename order.
+    entries.sort((a, b) => Number(byName.has(b.name)) - Number(byName.has(a.name)) ||
+        Number(a.name > b.name) - Number(a.name < b.name));
+    for (const entry of entries) {
+        if (!entry.isFile()) continue;
+        const fileName = entry.name;
+        if (!known && abandonedTransfer.test(fileName)) {
+            const file = path.join(wellKnownFolder, fileName);
+            try {
+                if (Date.now() - fs.statSync(file).mtimeMs > 24 * 60 * 60_000) fs.unlinkSync(file);
+            } catch (e) {
+                debug("Cannot remove abandoned profile transfer", fileName, e);
+            }
+        }
+        if (path.extname(fileName) !== EXT_THORIUM) continue;
+        const previous = byName.get(fileName);
+        let profile: ICustomizationProfileProvisionedWithError;
+        if (previous && isProfileFileCurrent(previous)) {
+            profile = previous;
+        } else {
             const controller = new AbortController();
             let timer: NodeJS.Timeout;
             const deadline = new Promise<ICustomizationProfileProvisionedWithError>((resolve) => {
                 timer = setTimeout(() => {
-                    resolve({ fileName: packageFileName, error: true, timedOut: true, message: "Profile verification timed out" });
+                    resolve({ fileName, error: true, timedOut: true, message: "Profile verification timed out" });
                     controller.abort();
                 }, PROFILE_STAGE_LIMIT_MS);
             });
-            const profileProvisionedOrOnError = await Promise.race([
-                customizationPackageProvisioning(packageFileName, { signal: controller.signal }),
+            profile = await Promise.race([
+                customizationPackageProvisioning(fileName, { signal: controller.signal }),
                 deadline,
             ]).finally(() => clearTimeout(timer));
-            if ("error" in profileProvisionedOrOnError) {
-                debug("ERROR: Profile not provisioned, due to error :", profileProvisionedOrOnError.message);
-                packagesNotProvisionedOrOnError.push(profileProvisionedOrOnError);
-            } else {
-
-                [packagesProvisionedAndLatest, packagesNotProvisionedOrOnError] = customizationPackageProvisioningCheckVersion(
-                    packagesProvisionedAndLatest,
-                    packagesNotProvisionedOrOnError,
-                    profileProvisionedOrOnError,
-                );
-            }
+        }
+        if ("error" in profile) {
+            rejected.push(profile);
+        } else {
+            const [next, obsolete] = selectProfileVersion(selected, profile);
+            selected = next;
+            if (obsolete) rejected.push(obsolete);
         }
     }
-
-    return [packagesProvisionedAndLatest, packagesNotProvisionedOrOnError];
+    return [selected, rejected];
 }
 
 export async function customizationPackageProvisioning(
     packageFileName: string, options?: IProfileVerificationOptions & { requireSignature?: boolean },
 ): Promise<ICustomizationProfileProvisionedWithError> {
+    let revision: string | undefined;
     try {
         const file = path.join(customizationWellKnownFolder, packageFileName);
-        const revision = fileRevision(await fs.promises.lstat(file, { bigint: true }));
+        revision = fileRevision(await fs.promises.lstat(file, { bigint: true }));
+        if (!revision) throw new Error("Expected a regular profile archive");
         const archive = await verifyProfileArchive(
             file, _CUSTOMIZATION_PROFILE_PUB_KEY,
             __TH__IS_DEV__ && !options?.requireSignature, options,
         );
         options?.signal?.throwIfAborted();
+        // A fresh ECDSA signature can cover the same manifest and resources.
+        const { signature, ...payload } = archive.manifest;
+        const hash = createHash("sha256").update(JsonStringifySortedKeys(payload));
+        if (!signature) {
+            const resources = new Map(archive.digests);
+            resources.delete("manifest.json");
+            hash.update(profileContentHash(resources));
+        }
         const profile = buildProvisionedProfile(packageFileName, archive);
-        verifiedArchives.set(profile, { revision, digests: archive.digests });
+        verifiedArchives.set(profile, { digests: archive.digests, content: hash.digest("hex") });
+        fileRevisions.set(profile, revision);
         return profile;
     } catch (error) {
         debug("Error when provisioning this profile", packageFileName, error);
-        return { fileName: packageFileName, error: true, message: String(error) };
+        const rejected = { fileName: packageFileName, error: true, message: String(error) };
+        const cause = error as NodeJS.ErrnoException;
+        if (revision && !options?.signal?.aborted && !cause?.syscall && !Object.hasOwn(osConstants.errno, cause?.code)) {
+            fileRevisions.set(rejected, revision);
+        }
+        return rejected;
     }
 }
 

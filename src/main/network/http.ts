@@ -31,7 +31,7 @@ import * as https from "node:https";
 // @__ts-expect-error TS1479 (with TypeScript tsc ==> TS2578: Unused '@ts-expect-error' directive)
 // e__slint-disable-next-line @typescript-eslint/ban-ts-comment
 // @__ts-ignore TS1479
-import { AbortError, Headers, RequestInit, Response } from "node-fetch";
+import nodeFetch, { AbortError, Headers, RequestInit, Response } from "node-fetch";
 
 import {
     IHttpGetResult, THttpGetCallback, THttpOptions, THttpResponse,
@@ -236,9 +236,12 @@ const _proxyAgentCache = new LRUCache<string, ProxyAgent>({
     dispose: (agent) => agent.destroy(),
 });
 
+// Background GETs can opt out of both the shared cookie jar and OPDS authentication.
+type THttpFetchOptions = THttpOptions & { omitSession?: boolean };
+
 async function httpFetchRawResponse(
     url: string | URL,
-    options: THttpOptions = {},
+    options: THttpFetchOptions = {},
     // redirectCounter = 0,
     locale = tryCatchSync(() => diMainGet("store").getState().i18n.locale, filename_) || "en", // en fallback if the request is done before the start of the redux store
 ): Promise<THttpResponse> {
@@ -378,7 +381,9 @@ async function httpFetchRawResponse(
 
     let response: Response;
     try {
-        response = await fetchWithCookie(url.toString(), options);
+        response = options.omitSession
+            ? await nodeFetch(url.toString(), options)
+            : await fetchWithCookie(url.toString(), options);
     } finally {
         // FIXED in https://github.com/node-fetch/timeout-signal/releases/tag/v2.0.0
         // // module-level weakmap of timeouts,
@@ -483,7 +488,7 @@ const handleCallback =
 
 async function httpFetchFormattedResponse<TData = undefined>(
     url: string | URL,
-    options?: THttpOptions,
+    options?: THttpFetchOptions,
     callback?: THttpGetCallback<TData>,
     locale?: keyof typeof availableLanguages,
 ): Promise<IHttpGetResult<TData>> {
@@ -503,6 +508,7 @@ async function httpFetchFormattedResponse<TData = undefined>(
         // handle authentication if url and response url missmatch and if an authentication token is present
         if (
             options.method === "get" &&
+            !options.omitSession &&
             responseURL.href !== urlURL.href &&
             !(urlURL.protocol === "https:" && responseURL.protocol === "http:") &&
             response.status === 401 &&
@@ -621,7 +627,7 @@ export const httpGetWithAuth =
             //     ..._arg,
             // );
 
-            if (enableAuth) {
+            if (enableAuth && !options.omitSession) {
                 // response.statusCode === 401
 
                 // enableAuth always activate on httpGet request

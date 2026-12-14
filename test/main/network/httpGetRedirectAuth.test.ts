@@ -48,7 +48,7 @@ jest.mock("node-fetch", () => {
 
     class AbortError extends Error {}
 
-    return { AbortError, Headers };
+    return { __esModule: true, default: jest.fn(), AbortError, Headers };
 });
 
 function mockDiFactory() {
@@ -86,6 +86,7 @@ import {
 import { fetchWithCookie } from "readium-desktop/main/network/fetch";
 
 const fetchWithCookieMock = jest.mocked(fetchWithCookie);
+const nodeFetchMock = jest.mocked(jest.requireMock<{ default: typeof fetchWithCookie }>("node-fetch").default);
 const url = "https://example.org/publications/1/progression";
 
 const response = (
@@ -126,6 +127,7 @@ describe("authenticated HTTP GET redirects", () => {
 
     beforeEach(async () => {
         fetchWithCookieMock.mockReset();
+        nodeFetchMock.mockReset();
         await wipeAuthenticationTokenStorage();
         await httpSetAuthenticationToken({
             accessToken: "old-access-token",
@@ -138,6 +140,38 @@ describe("authenticated HTTP GET redirects", () => {
         readFileSpy.mockRestore();
         writeFileSpy.mockRestore();
     });
+
+    it.each([url, "https://other.example.org/profile.thorium"])(
+        "keeps background GETs isolated from catalog credentials and cookies on a 401 at %s",
+        async (destination) => {
+            await httpSetAuthenticationToken({
+                accessToken: "destination-token",
+                opdsAuthenticationUrl: "https://other.example.org/authentication",
+                tokenType: "Bearer",
+            });
+            writeFileSpy.mockClear();
+            const { signal } = new AbortController();
+            nodeFetchMock.mockResolvedValueOnce(response(401, {}, destination, { "Set-Cookie": "session=updated" }));
+
+            const result = await httpGet(url, { omitSession: true, signal, headers: { "If-None-Match": '"v1"' } });
+
+            expect(result.statusCode).toBe(401);
+            expect(fetchWithCookieMock).not.toHaveBeenCalled();
+            expect(nodeFetchMock).toHaveBeenCalledTimes(1);
+            const [source, options] = nodeFetchMock.mock.calls[0];
+            expect(source).toBe(url);
+            expect(options.signal).toBe(signal);
+            const headers = options.headers as { get(name: string): string | null };
+            expect(headers.get("If-None-Match")).toBe('"v1"');
+            expect(headers.get("Authorization")).toBeNull();
+            expect(headers.get("Cookie")).toBeNull();
+            expect(writeFileSpy).not.toHaveBeenCalled();
+            await expect(getAuthenticationToken(new URL(url))).resolves.toMatchObject({ accessToken: "old-access-token" });
+            await expect(getAuthenticationToken(new URL("https://other.example.org/"))).resolves.toMatchObject({
+                accessToken: "destination-token",
+            });
+        },
+    );
 
     it("preserves original credentials when the redirected host remains unauthorized", async () => {
         const destination = "https://other.example.org/book";
