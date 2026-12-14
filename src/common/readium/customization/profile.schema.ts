@@ -20,10 +20,10 @@ export const customizationManifestJsonSchemaMinimal = {
       "format": "uri",
     },
     "created": {
-      "type": "string",
+      "$ref": "#/definitions/timestamp",
     },
     "modified": {
-      "type": "string",
+      "$ref": "#/definitions/timestamp",
     },
     "title": {
       "oneOf": [
@@ -94,6 +94,12 @@ export const customizationManifestJsonSchemaMinimal = {
     },
   },
   "definitions": {
+    "timestamp": {
+      "type": "string",
+      "format": "date-time",
+      // Require a complete offset and seconds that JavaScript Date can represent.
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:[0-5]\\d(?:\\.\\d+)?(?:Z|[+-]\\d{2}:\\d{2})$",
+    },
     "ICustomizationManifestThemeColor": {
       "$schema": "http://json-schema.org/draft-07/schema#",
       "title": "Theme color",

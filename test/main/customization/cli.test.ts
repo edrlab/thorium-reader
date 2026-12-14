@@ -388,6 +388,27 @@ describe("standalone customization profile CLI", () => {
         expect(fs.readdirSync(directory).filter((name) => name.startsWith(".thorium-profile-"))).toEqual([]);
     });
 
+    it.each([
+        ["modified", "2026-10-05T7:37:37Z"],
+        ["created", "2026-02-29T07:37:37Z"],
+        ["modified", "2026-10-05T07:37:37"],
+        ["created", "2026-10-05T07:37:37+01"],
+        ["modified", "2026-10-05T23:59:60Z"],
+    ] as const)("rejects an invalid %s timestamp before signing: %s", (field, timestamp) => {
+        manifest[field] = timestamp;
+        const result = pack();
+        expect(result.status).toBe(1);
+        expect(result.stderr).toContain("data/" + field);
+        expect(fs.existsSync(output)).toBe(false);
+    });
+
+    it("accepts fractional seconds and explicit offsets with optional modified", () => {
+        manifest.created = "2024-02-29T08:37:37.123+01:00";
+        delete manifest.modified;
+        expect(pack().status).toBe(0);
+        expect(run("verify", "--input", output, "--public-key", publicKeyFile).status).toBe(0);
+    });
+
     it("rejects unsupported manifest versions and invalid manifest JSON", () => {
         manifest.version = 2;
         const result = pack();
@@ -461,16 +482,17 @@ describe("standalone customization profile CLI", () => {
         expect(corrupt.stderr).toContain("CRC32 mismatch");
     });
 
-    it("rejects a valid legacy signature over a CRC-based contentHash", async () => {
-        const fixture = path.resolve(
-            "test/customization/profile/Thorium-University-Press_2025-12-02T7-37-37Z_prod_signed.thorium",
-        );
+    it.each([
+        ["Thorium-University-Press_2025-11-28T14-37-37Z.thorium", "contentHash"],
+        ["Thorium-University-Press_2025-12-02T7-37-37Z_prod_signed.thorium", "data/modified"],
+    ])("rejects legacy signed profile %s for its invalid %s", async (name, reason) => {
+        const fixture = path.resolve("test/customization/profile", name);
         const entries = await readEntries(fixture);
         const signed = JSON.parse(entries.get("manifest.json").toString("utf8")) as ICustomizationManifest;
         const keyFile = path.join(directory, "legacy-public.pem");
         fs.writeFileSync(keyFile, signed.signature.key);
         const result = run("verify", "--input", fixture, "--public-key", keyFile);
         expect(result.status).toBe(1);
-        expect(result.stderr).toContain("contentHash");
+        expect(result.stderr).toContain(reason);
     });
 });
