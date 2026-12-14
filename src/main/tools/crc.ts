@@ -52,7 +52,7 @@ const DEBUG_VERBOSE = false;
 
 // type TCrcFile = [string, number];
 
-export async function extractCrc32OnZip(inputZipFilePath: string, type: "profile" | "pub" = "pub") {
+export async function extractCrc32OnZip(inputZipFilePath: string) {
     // const zipEntryFileNameCrcArray: TCrcFile[] = [];
     const cryptoHash = crypto.createHash("sha1").update("|");
 
@@ -100,10 +100,7 @@ export async function extractCrc32OnZip(inputZipFilePath: string, type: "profile
                 // (see "redoHash" or more generally "__LCP_LSD_UPDATE_COUNT")
                 // which is okay because legacy / pubs imported before this change
                 // benefit from the removal of "META-INF/license.lcpl" from the calculation.
-                if (
-                    (type === "pub" && inputZipEntry.fileName !== "META-INF/license.lcpl" )
-                    || (type === "profile" && inputZipEntry.fileName !== "manifest.json")
-                ) {
+                if (inputZipEntry.fileName !== "META-INF/license.lcpl") {
                     // zipEntryFileNameCrcArray.push([inputZipEntry.fileName, inputZipEntry.crc32 || 0]);
                     cryptoHash.update((inputZipEntry.crc32 || 0).toString(16) + "|");
                 }

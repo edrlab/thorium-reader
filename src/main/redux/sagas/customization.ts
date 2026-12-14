@@ -10,7 +10,7 @@ import { getTranslator } from "readium-desktop/common/services/translator";
 import { triggerCatalogOpdsAuthentication } from "./opdsAuthentication";
 import { customizationActions, toastActions } from "readium-desktop/common/redux/actions";
 import { ICommonRootState } from "readium-desktop/common/redux/states/commonRootState";
-import { customizationPackageProvisioningManifest, customizationPackageProvisioningFromFolder, customizationWellKnownFolder, customizationPackageProvisioning, customizationPackageProvisioningCheckVersion } from "readium-desktop/main/customization/provisioning";
+import { customizationPackageProvisioningFromFolder, customizationWellKnownFolder, customizationPackageProvisioning, customizationPackageProvisioningCheckVersion } from "readium-desktop/main/customization/provisioning";
 import { tryCatch } from "readium-desktop/utils/tryCatch";
 import { takeSpawnLeading } from "readium-desktop/common/redux/sagas/takeSpawnLeading";
 import { error } from "readium-desktop/main/tools/error";
@@ -32,31 +32,25 @@ const debug = debug_(filename_);
 export function* fileProvisionning(packageFileName:string, removed = false): SagaGenerator<void> {
 
     const customizationState = yield* selectTyped((state: ICommonRootState) => state.customization);
-    let packagesProvisionedAndLatest = customizationState.provision;
+    const previous = customizationState.provision.find(({ fileName }) => fileName === packageFileName);
+    let packagesProvisionedAndLatest = customizationState.provision.filter(({ fileName }) => fileName !== packageFileName);
     let packagesNotProvisionedOrOnError: ICustomizationProfileProvisionedWithError[] = [];
 
-    if (removed) {
-        const packageFound = packagesProvisionedAndLatest.find(({ fileName }) => fileName === packageFileName);
-        if (packageFound && packageFound.id === customizationState.activate.id && packageFound.fileName === packageFileName) {
-            debug("rollback to thorium vanilla profile");
-            yield* putTyped(customizationActions.activating.build("")); // no profile
-        }
-        packagesProvisionedAndLatest = packagesProvisionedAndLatest.filter(({ fileName }) => fileName !== packageFileName);
-    } else {
-
-        debug("Found => ", packageFileName);
-        const profileProvisionedOrOnError = yield* callTyped(() => customizationPackageProvisioning(packageFileName));
-        if ((profileProvisionedOrOnError as ICustomizationProfileError).error) {
-            debug("ERROR: Profile not provisioned, due to error :", (profileProvisionedOrOnError as ICustomizationProfileError).message);
-            packagesNotProvisionedOrOnError.push((profileProvisionedOrOnError as ICustomizationProfileError));
+    if (!removed) {
+        const profile = yield* callTyped(() => customizationPackageProvisioning(packageFileName));
+        if ("error" in profile) {
+            debug("Profile verification failed", profile.message);
+            packagesNotProvisionedOrOnError.push(profile);
         } else {
-
-            [packagesProvisionedAndLatest, packagesNotProvisionedOrOnError] = yield* callTyped(() => customizationPackageProvisioningCheckVersion(
-                packagesProvisionedAndLatest,
-                packagesNotProvisionedOrOnError,
-                profileProvisionedOrOnError as ICustomizationProfileProvisioned,
-            ));
+            [packagesProvisionedAndLatest, packagesNotProvisionedOrOnError] = customizationPackageProvisioningCheckVersion(
+                packagesProvisionedAndLatest, packagesNotProvisionedOrOnError, profile,
+            );
         }
+    }
+
+    if (previous && previous.id === customizationState.activate.id &&
+        !packagesProvisionedAndLatest.some(({ id }) => id === previous.id)) {
+        yield* putTyped(customizationActions.activating.build(""));
     }
 
     debug("dispatch provisionning action with ", JSON.stringify(packagesProvisionedAndLatest)/*.slice(0, 100)+"..."*/);
@@ -70,8 +64,10 @@ export function* fileProvisionning(packageFileName:string, removed = false): Sag
 }
 
 const removePackageProfile = (packages: ICustomizationProfileProvisionedWithError[]) => {
-    debug("remove old or error packages:", JSON.stringify(packages, null, 4));
-    for (const { fileName } of packages) {
+    for (const profile of packages) {
+        // Keep rejected archives, including profiles that need to be re-signed after an upgrade.
+        if ("error" in profile) continue;
+        const { fileName } = profile;
         debug("REMOVE (unlinkSync):", fileName);
         try {
             fs.unlinkSync(path.join(customizationWellKnownFolder, fileName));
@@ -93,29 +89,12 @@ export function* sagaCustomizationProfileProvisioning() {
 
     removePackageProfile(packagesNotProvisionedOrOnError);
 
-    if (customizationState.activate.id) {
-
-        let error = false;
-        const packageFileName = packagesProvisionedAndLatest.find(({id}) => id === customizationState.activate.id)?.fileName;
-        if (!packageFileName) {
-            debug(`CRITICAL ERROR: no pointer to identifier:"${customizationState.activate.id}" found in provisioned array`);
-            error = true;
-        } else {
-            const manifest = yield* callTyped(() => tryCatch(() => customizationPackageProvisioningManifest(packageFileName), filename_));
-            if (!manifest) {
-                debug(`CRITICAL ERROR: package not signed or correct in ${packageFileName}`);
-                error = true;
-            }
-        }
-        if (error) {
-            // TODO: need to tell to the user, the action, how !?
-
-            debug("rollback to thorium vanilla profile");
-            yield* putTyped(customizationActions.activating.build("")); // no profile
-        }
+    if (customizationState.activate.id &&
+        !packagesProvisionedAndLatest.some(({ id }) => id === customizationState.activate.id)) {
+        debug("Active profile unavailable or invalid, reverting to the default profile");
+        yield* putTyped(customizationActions.activating.build(""));
     }
 }
-
 
 let ___downloadId = 0;
 const downloadProfile = (destination: string, url: string, version?: string) => new Promise<void>((resolve, reject_) => {

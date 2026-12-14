@@ -35,10 +35,7 @@ import path from "node:path";
 import { app } from "electron";
 import { findExtWithMimeType } from "readium-desktop/utils/mimeTypes";
 import { nanoid } from "nanoid";
-import { tryCatch } from "readium-desktop/utils/tryCatch";
-import { zipLoadPromise } from "@r2-utils-js/_utils/zip/zipFactory";
-import { customizationWellKnownFolder } from "readium-desktop/main/customization/provisioning";
-import * as fs from "node:fs";
+import { readProfileAsset } from "readium-desktop/main/customization/provisioning";
 import { URL_PATH_PREFIX_CUSTOMPROFILEZIP } from "readium-desktop/common/streamerProtocol";
 import { downloadOpdsCoverData, selectOpdsCoverLink } from "./opdsCover";
 import { buildOpdsPublicationDocumentPatch } from "readium-desktop/main/tools/publicationDocument";
@@ -282,9 +279,8 @@ export function* importFromLinkService(
             const route = uPathname.substr(customProfileZipAssetsPrefix.length);
             const [idEncoded, pathInZipEncoded] = route.split(/\/(.*)/s);
             const pathInZipDecoded = decodeURIComponent(pathInZipEncoded);
-            const pathInZipBase64Decoded = Buffer.from(pathInZipDecoded, "base64").toString().replace(/\\/g, "/");
+            const pathInZip = Buffer.from(pathInZipDecoded, "base64").toString();
             const id = Buffer.from(decodeURIComponent(idEncoded), "base64").toString();
-            const pathInZip = path.posix.normalize(pathInZipBase64Decoded).trim().replace(/^\/+/, ""); // remove one or more '/' prefix(es)
             debug("PathInZip=", pathInZip);
 
             const state = diMainGet("store").getState();
@@ -293,65 +289,12 @@ export function* importFromLinkService(
                 throw new Error(getTranslator().translate("message.import.errors.profileMissing", { id }));
             }
 
-            const packageProfileFilename = profile.fileName;
-
-            const packageAbsolutePath = path.join(customizationWellKnownFolder, packageProfileFilename);
-
-
-            const zip = yield* callTyped(() => tryCatch(() => zipLoadPromise(packageAbsolutePath), ""));
-            if (!zip) {
-                throw new Error(getTranslator().translate("message.import.errors.profileNotZip"));
-            }
-
-            if (!zip.hasEntries()) {
-                // throw new Error("LPF zip empty");
-                throw new Error(getTranslator().translate("message.import.errors.profileEmpty"));
-            }
-
-            if (!zip.hasEntry(pathInZip)) {
+            try {
+                yield* callTyped(() => readProfileAsset(profile, pathInZip, downloadPath));
+            } catch (error) {
+                debug("Cannot extract verified profile publication", error);
                 throw new Error(getTranslator().translate("message.import.errors.profileEntryMissing", { path: pathInZip }));
             }
-
-            const manifestStream = yield* callTyped(() => zip.entryStreamPromise(pathInZip));
-
-            yield* callTyped(() => new Promise<void>((resolve, reject) => {
-
-                const writeStream = fs.createWriteStream(downloadPath);
-
-                writeStream.on("end", () => {
-                    debug("createWebpubZip writeStream END", downloadPath);
-                });
-                writeStream.on("finish", () => {
-                    debug("createWebpubZip writeStream FINISH", downloadPath);
-                });
-                writeStream.on("close", () => {
-                    debug("createWebpubZip writeStream CLOSE", downloadPath);
-
-                    resolve();
-                });
-                writeStream.on("error", (err) => {
-                    debug("createWebpubZip writeStream ERROR", downloadPath, err);
-
-                    reject(err);
-                });
-
-                manifestStream.stream.on("end", () => {
-                    debug("createWebpubZip manifestStream.stream END", downloadPath);
-                });
-                manifestStream.stream.on("finish", () => {
-                    debug("createWebpubZip manifestStream.stream FINISH", downloadPath);
-                });
-                manifestStream.stream.on("close", () => {
-                    debug("createWebpubZip manifestStream.stream CLOSE", downloadPath);
-                });
-                manifestStream.stream.on("error", (err) => {
-                    debug("createWebpubZip manifestStream.stream ERROR", downloadPath, err);
-                });
-
-                manifestStream.stream.pipe(writeStream);
-            }));
-
-
             return downloadPath;
         }else {
             debug("Start the download", link);

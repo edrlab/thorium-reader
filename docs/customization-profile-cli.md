@@ -4,7 +4,9 @@ The standalone CLI creates signed `.thorium` profiles. It requires Node.js 24 or
 
 To create or edit `manifest.json` before packing, use the [standalone offline profile editor](customization-profile-editor.md).
 
-Both PEM key files must be passed explicitly; the CLI does not select keys automatically.
+Pass both PEM key files explicitly when packing.
+
+**Upgrading signed profiles** — Thorium and the CLI now require a SHA-256 digest of the resource names and decompressed contents. Older CRC-based signatures are rejected. Rebuild the CLI, then use the original trusted source directory and signing keys to pack and verify a new profile. Older readers that require the CRC-based format also need to be updated.
 
 ## Sign and verify
 

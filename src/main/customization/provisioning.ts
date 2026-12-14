@@ -5,27 +5,24 @@
 // that can be found in the LICENSE file exposed on Github (readium) in the project repository.
 // ==LICENSE-END=
 
-import { createVerify } from "node:crypto";
+import { createHash } from "node:crypto";
+import { buffer } from "node:stream/consumers";
+import { pipeline } from "node:stream/promises";
 import debug_ from "debug";
-import { streamToBufferPromise } from "@r2-utils-js/_utils/stream/BufferUtils";
-import { zipLoadPromise } from "@r2-utils-js/_utils/zip/zipFactory";
-import { ICustomizationManifest } from "readium-desktop/common/readium/customization/manifest";
-import { tryCatch } from "readium-desktop/utils/tryCatch";
-import { extractCrc32OnZip } from "../tools/crc";
+import {
+    type IProfileResourceDigest, profileEntryName, verifyProfileArchive, withProfileArchive,
+} from "readium-desktop/common/readium/customization/profileArchive";
 import * as path from "node:path";
 import * as fs from "node:fs";
 import { ICustomizationProfileProvisioned, ICustomizationProfileError, ICustomizationProfileProvisionedWithError } from "readium-desktop/common/redux/states/customization";
 import { _CUSTOMIZATION_PROFILE_PUB_KEY } from "readium-desktop/preprocessor-directives";
 import { URL_PROTOCOL_THORIUMHTTPS, URL_HOST_COMMON, URL_PATH_PREFIX_CUSTOMPROFILEZIP } from "readium-desktop/common/streamerProtocol";
 import { encodeURIComponent_RFC3986 } from "@r2-utils-js/_utils/http/UrlUtils";
-import Ajv from "ajv";
-import addFormats from "ajv-formats";
 import { diMainGet } from "../di";
 import { TaJsonDeserialize } from "@r2-lcp-js/serializable";
 import { OPDSPublication } from "@r2-opds-js/opds/opds2/opds2-publication";
 import isURL from "readium-desktop/common/utils/isURL";
 import { EXT_THORIUM } from "readium-desktop/common/extension";
-import { customizationManifestJsonSchemaMinimal } from "readium-desktop/common/readium/customization/profile.schema";
 import { USER_DATA_FOLDER } from "readium-desktop/common/constant";
 
 // Logger
@@ -44,93 +41,47 @@ try {
     debug("ERROR!!: Customization well-known folder not created", e);
 }
 
-export let __CUSTOMIZATION_PROFILE_MANIFEST_RUNTIME_VALIDATION_AJV_ERRORS = "";
-export function isCustomizationProfileManifest(data: any): data is ICustomizationManifest {
+// Only profiles provisioned in this process have trusted digests. Keep them out of Redux and IPC.
+const verifiedEntries = new WeakMap<ICustomizationProfileProvisioned, ReadonlyMap<string, IProfileResourceDigest>>();
 
-    const ajv = new Ajv();
-    addFormats(ajv);
-
-    const valid = ajv.validate(customizationManifestJsonSchemaMinimal, data);
-
-    __CUSTOMIZATION_PROFILE_MANIFEST_RUNTIME_VALIDATION_AJV_ERRORS = ajv.errors?.length ? JSON.stringify(ajv.errors, null, 2) : "";
-
-    return valid;
-}
-
-
-async function getManifestFromPackageFileName(packageFileName: string): Promise<ICustomizationManifest> {
-    const packageAbsolutePath = path.join(customizationWellKnownFolder, packageFileName);
-    const zip = await tryCatch(() => zipLoadPromise(packageAbsolutePath), "");
-    if (!zip) {
-        return Promise.reject("Not a ZIP package");
+export async function readProfileAsset(profile: ICustomizationProfileProvisioned, pathInZip: string, destination?: string) {
+    const name = profileEntryName(pathInZip);
+    const expected = verifiedEntries.get(profile)?.get(name);
+    if (!expected) {
+        throw new Error("Unverified profile entry");
     }
+    return withProfileArchive(path.join(customizationWellKnownFolder, profile.fileName), async (zip, entries) => {
+        const entry = entries.get(name);
+        if (!entry || entry.uncompressedSize !== expected.size) {
+            throw new Error("Missing or changed profile entry");
+        }
+        async function* checkedChunks() {
+            const stream = await zip.openReadStreamPromise(entry);
+            const hash = createHash("sha256");
+            for await (const chunk of stream) {
+                hash.update(chunk);
+                yield chunk as Buffer;
+            }
+            if (!hash.digest().equals(expected.digest)) {
+                throw new Error("Profile entry has changed since verification");
+            }
+        }
 
-    if (!zip.hasEntries()) {
-        // return Promise.reject("LPF zip empty");
-        return Promise.reject("Zip has no entries");
-    }
+        if (!destination) {
+            return buffer(checkedChunks());
+        }
 
-    if (!zip.hasEntry("manifest.json")) {
-        return Promise.reject("manifest not found");
-    }
-
-    const manifestStream = await zip.entryStreamPromise("manifest.json");
-    const manifestBuffer = await streamToBufferPromise(manifestStream.stream);
-    const manifest: ICustomizationManifest = JSON.parse(manifestBuffer.toString());
-
-    if (manifest.version !== 1) {
-        return Promise.reject("Not a valid manifestVersion");
-    }
-
-    if (!isCustomizationProfileManifest(manifest)) { // version 1
-
-        debug("Error: ", __CUSTOMIZATION_PROFILE_MANIFEST_RUNTIME_VALIDATION_AJV_ERRORS);
-        return Promise.reject("Manifest parsing error: " + __CUSTOMIZATION_PROFILE_MANIFEST_RUNTIME_VALIDATION_AJV_ERRORS);
-    }
-
-    return manifest;
-}
-
-async function checkIfProfilePackageSigned(manifest: ICustomizationManifest, packageFileName: string) {
-
-    if (__TH__IS_DEV__ && manifest.signature === undefined) {
-        return true;
-    }
-
-    if (!manifest.signature || !manifest.signature.value) {
-        return Promise.reject("no signature found");
-    }
-
-    if ((manifest.signature.key || "").trim() !== _CUSTOMIZATION_PROFILE_PUB_KEY.trim()) {
-
-        debug("manifest.signature.key", manifest.signature.key);
-        debug("PUBLIC_KEY", _CUSTOMIZATION_PROFILE_PUB_KEY);
-        return Promise.reject("manifest public key different from shipped public key");
-
-    }
-
-    const signatureValue = manifest.signature.value;
-    const signatureKey = manifest.signature.key;
-    const stringifiedManifest = JSON.stringify({...manifest, signature: undefined});
-
-    const verify = createVerify("SHA256");
-    verify.write(stringifiedManifest);
-    verify.end();
-
-    const verified = verify.verify(signatureKey, signatureValue, "hex");
-    if (!verified) {
-        return Promise.reject("manifest not verified from signature");
-    }
-
-    const packageAbsolutePath = path.join(customizationWellKnownFolder, packageFileName);
-    const contentHash = await extractCrc32OnZip(packageAbsolutePath, "profile");
-    if (manifest.contentHash !== contentHash) {
-        debug("manifest.contentHash=", manifest.contentHash);
-        debug("contentHash=", contentHash);
-        return Promise.reject("manifest contentHash missmatch");
-    }
-
-    return true;
+        // Bundled publications can be large. Only hand off the temporary file after verification.
+        const file = await fs.promises.open(destination, "wx");
+        try {
+            await pipeline(checkedChunks(), file.createWriteStream());
+        } catch (error) {
+            await file.close();
+            await fs.promises.unlink(destination);
+            throw error;
+        }
+        return undefined;
+    });
 }
 
 export function customizationPackageProvisioningCheckVersion(profilesProvisionedAndLatest: ICustomizationProfileProvisioned[], packagesNotProvisionedOrOnError: ICustomizationProfileProvisionedWithError[], profile: ICustomizationProfileProvisioned): [ICustomizationProfileProvisioned[], ICustomizationProfileProvisionedWithError[]] {
@@ -180,19 +131,16 @@ export async function customizationPackageProvisioningFromFolder(wellKnownFolder
 
 export async function customizationPackageProvisioning(packageFileName: string): Promise<ICustomizationProfileProvisionedWithError> {
 
-    let manifest: ICustomizationManifest;
-    let error = "";
+    let archive: Awaited<ReturnType<typeof verifyProfileArchive>>;
     try {
-        manifest = await customizationPackageProvisioningManifest(packageFileName);
-    } catch (e) {
-        debug("Error when provisioning this profile =>", packageFileName);
-        error = `${e}`;
+        archive = await verifyProfileArchive(
+            path.join(customizationWellKnownFolder, packageFileName), _CUSTOMIZATION_PROFILE_PUB_KEY, __TH__IS_DEV__,
+        );
+    } catch (error) {
+        debug("Error when provisioning this profile", packageFileName, error);
+        return { fileName: packageFileName, error: true, message: String(error) };
     }
-
-    if (!manifest) {
-        return { fileName: packageFileName, error: true, message: error } as ICustomizationProfileError;
-    }
-
+    const { manifest, digests } = archive;
     const logoObj = manifest.images?.find((ln) => ln?.rel === "logo");
     debug("find manifest for this profile", manifest.identifier, manifest.version, " LOGO Obj:", logoObj);
     const baseUrl = `${URL_PROTOCOL_THORIUMHTTPS}://${URL_HOST_COMMON}/${URL_PATH_PREFIX_CUSTOMPROFILEZIP}/${encodeURIComponent_RFC3986(Buffer.from(manifest.identifier).toString("base64"))}/`;
@@ -257,7 +205,7 @@ export async function customizationPackageProvisioning(packageFileName: string):
 
     }
 
-    return {
+    const profile: ICustomizationProfileProvisioned = {
         id: manifest.identifier,
         fileName: packageFileName,
         version: (new Date(manifest.modified || manifest.created)).getTime(),
@@ -267,19 +215,6 @@ export async function customizationPackageProvisioning(packageFileName: string):
         opdsPublicationView: publicationsView,
         selfLinkUrl,
     };
-}
-
-export async function customizationPackageProvisioningManifest(packageFileName: string): Promise<ICustomizationManifest> {
-
-    debug("start provisioning => ", packageFileName);
-
-    const manifest = await getManifestFromPackageFileName(packageFileName);
-    await checkIfProfilePackageSigned(manifest, packageFileName);
-
-    // TODO check ressources !?
-
-
-    debug("Read manifest.json from ", packageFileName);
-    debug(JSON.stringify(manifest, null, 4));
-    return manifest;
+    verifiedEntries.set(profile, digests);
+    return profile;
 }
