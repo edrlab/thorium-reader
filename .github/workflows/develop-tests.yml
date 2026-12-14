@@ -1,0 +1,31 @@
+name: Develop tests
+
+on:
+  push:
+    branches: [develop]
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Install locked dependencies
+        run: npm ci --ignore-scripts --allow-git=root
+
+      - name: Run Jest
+        run: npm test -- --roots=./test
+      - name: Run OPDS server and translation tests
+        run: |
+          npm run test:opds-progression-server
+          npm run test:opds-pkce-test-server
+          npm run test:i18n-scan
