@@ -29,15 +29,33 @@ import constants from "node:constants";
 const filename_ = "readium-desktop:main:redux:sagas:customization";
 const debug = debug_(filename_);
 
-export function* fileProvisionning(packageFileName:string, removed = false): SagaGenerator<void> {
+// The file watcher and the import fallback can verify the same file concurrently.
+const pendingVerifications = new Map<string, symbol>();
 
-    const customizationState = yield* selectTyped((state: ICommonRootState) => state.customization);
-    const previous = customizationState.provision.find(({ fileName }) => fileName === packageFileName);
-    let packagesProvisionedAndLatest = customizationState.provision.filter(({ fileName }) => fileName !== packageFileName);
+export function* fileProvisionning(packageFileName: string, removed = false): SagaGenerator<void> {
+    let profile: ICustomizationProfileProvisionedWithError | undefined;
+    if (removed) {
+        pendingVerifications.delete(packageFileName);
+    } else {
+        const request = Symbol();
+        pendingVerifications.set(packageFileName, request);
+        try {
+            profile = yield* callTyped(() => customizationPackageProvisioning(packageFileName));
+            if (pendingVerifications.get(packageFileName) !== request) return;
+        } finally {
+            if (pendingVerifications.get(packageFileName) === request) {
+                pendingVerifications.delete(packageFileName);
+            }
+        }
+    }
+
+    // Merge into the current list so updates made during verification survive.
+    const provision = yield* selectTyped((state: ICommonRootState) => state.customization.provision);
+    const previous = provision.find(({ fileName }) => fileName === packageFileName);
+    let packagesProvisionedAndLatest = provision.filter(({ fileName }) => fileName !== packageFileName);
     let packagesNotProvisionedOrOnError: ICustomizationProfileProvisionedWithError[] = [];
 
-    if (!removed) {
-        const profile = yield* callTyped(() => customizationPackageProvisioning(packageFileName));
+    if (profile) {
         if ("error" in profile) {
             debug("Profile verification failed", profile.message);
             packagesNotProvisionedOrOnError.push(profile);
@@ -48,13 +66,12 @@ export function* fileProvisionning(packageFileName:string, removed = false): Sag
         }
     }
 
-    if (previous && previous.id === customizationState.activate.id &&
-        !packagesProvisionedAndLatest.some(({ id }) => id === previous.id)) {
-        yield* putTyped(customizationActions.activating.build(""));
-    }
-
     debug("dispatch provisionning action with ", JSON.stringify(packagesProvisionedAndLatest)/*.slice(0, 100)+"..."*/);
     yield* putTyped(customizationActions.provisioning.build(packagesProvisionedAndLatest, packagesNotProvisionedOrOnError));
+
+    if (previous) {
+        yield* deactivateUnavailableProfile(previous.id);
+    }
 
     // TODO: how to warn user of potentially a new version of the packages id, we have to put a diff between version for a same id !
     // And mostly a technical issue, how to update the view with the update. package streamer follow a package id
@@ -78,22 +95,22 @@ const removePackageProfile = (packages: ICustomizationProfileProvisionedWithErro
 };
 
 
+function* deactivateUnavailableProfile(previousId?: string): SagaGenerator<void> {
+    const { activate, provision } = yield* selectTyped((state: ICommonRootState) => state.customization);
+    if (activate.id && (previousId === undefined || previousId === activate.id) &&
+        !provision.some(({ id }) => id === activate.id)) {
+        debug("Active profile unavailable or invalid, reverting to the default profile");
+        yield* putTyped(customizationActions.activating.build(""));
+    }
+}
+
 export function* sagaCustomizationProfileProvisioning() {
-
-    const customizationState = yield* selectTyped((state: ICommonRootState) => state.customization);
-
-    debug("INIT Customization with Persisted REDUX State :=> ", JSON.stringify(customizationState, null, 4));
-
     const [packagesProvisionedAndLatest, packagesNotProvisionedOrOnError] = yield* callTyped(() => tryCatch(() => customizationPackageProvisioningFromFolder(customizationWellKnownFolder), filename_));
     yield* putTyped(customizationActions.provisioning.build(packagesProvisionedAndLatest, packagesNotProvisionedOrOnError));
 
     removePackageProfile(packagesNotProvisionedOrOnError);
 
-    if (customizationState.activate.id &&
-        !packagesProvisionedAndLatest.some(({ id }) => id === customizationState.activate.id)) {
-        debug("Active profile unavailable or invalid, reverting to the default profile");
-        yield* putTyped(customizationActions.activating.build(""));
-    }
+    yield* deactivateUnavailableProfile();
 }
 
 let ___downloadId = 0;
@@ -478,14 +495,13 @@ export function* acquireProvisionsActivates(action: customizationActions.acquire
             const isTheFileExists = yield* callTyped(async () => { try { await fs.promises.access(packagePath, constants.R_OK); return true; } catch { return false; }; });
 
             debug(`file: ${packagePath} ${isTheFileExists ? "exists!" : "losted"} !`);
-            if (isTheFileExists) {
+            if (isTheFileExists && !pendingVerifications.has(fileName)) {
                 debug("start file provisionning");
                 yield* callTyped(fileProvisionning, fileName, false);
             }
 
-            while (1) {
-                yield* takeTyped(0); // never finished
-            }
+            // Only the provisioning listener or the timeout should win this race.
+            yield* takeTyped(() => false);
 
         }),
     });
