@@ -120,7 +120,7 @@
         "numberOfPages": "Puslapių skaičius",
         "opds": {
             "auth": {
-                "alternativeLogin": "",
+                "alternativeLogin": "Alternatyvus prisijungimas",
                 "cancel": "Nutraukti",
                 "external": "Jūsų interneto naršyklėje atsidarys prisijungimo puslapis, sekite instrukcijas. Kai prisijungsite, interneto naršyklė grąžins jus į šią programą.",
                 "externalBrowserInstructions": "Jei interneto naršyklė neatsidaro automatiškai, spustelėkite šią nuorodą.",
@@ -320,9 +320,9 @@
                 "contextMissing": "",
                 "daisyConversionFailed": "Nepavyko konvertuoti DAISY leidinio.",
                 "manifestContext": "",
-                "manifestImportFailed": "",
+                "manifestImportFailed": "Nepavyko importuoti leidinio manifesto.",
                 "manifestInvalidJson": "",
-                "manifestMissing": "",
+                "manifestMissing": "Trūksta leidinio manifesto.",
                 "manifestNotFound": "",
                 "manifestParsingFailed": "",
                 "noImportResult": "",
