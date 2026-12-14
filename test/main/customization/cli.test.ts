@@ -213,8 +213,9 @@ describe("standalone customization profile CLI", () => {
             );
         const fileName = "signed.thorium";
         const archive = path.join(customizationWellKnownFolder, fileName);
-        const data = Buffer.from("plumless");
-        const replacement = Buffer.from("buckeroo");
+        const prefix = Buffer.alloc(128 * 1024 + 17, "profile");
+        const data = Buffer.concat([prefix, Buffer.from("plumless")]);
+        const replacement = Buffer.concat([prefix, Buffer.from("buckeroo")]);
         expect(crc32(data)).toBe(crc32(replacement));
         fs.writeFileSync(path.join(input, "book.epub"), data);
         manifest.links = [{ href: "./book.epub", properties: {} }];
@@ -225,10 +226,11 @@ describe("standalone customization profile CLI", () => {
         const entries = await readEntries(archive);
         const originalManifest = entries.get("manifest.json");
         await expect(readProfileAsset(profile, "manifest.json")).resolves.toEqual(originalManifest);
-        await expect(readProfileAsset(profile, "./book.epub")).resolves.toEqual(data);
+        const asset = await readProfileAsset(profile, "./book.epub");
+        expect(asset.equals(data)).toBe(true);
         const destination = path.join(directory, "import.epub");
         await readProfileAsset(profile, "book.epub", destination);
-        expect(fs.readFileSync(destination)).toEqual(data);
+        expect(fs.readFileSync(destination).equals(data)).toBe(true);
 
         entries.set("book.epub", replacement);
         await writeEntries(archive, entries);

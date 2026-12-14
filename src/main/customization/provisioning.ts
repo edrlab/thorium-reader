@@ -6,7 +6,6 @@
 // ==LICENSE-END=
 
 import { createHash } from "node:crypto";
-import { buffer } from "node:stream/consumers";
 import { pipeline } from "node:stream/promises";
 import debug_ from "debug";
 import {
@@ -68,7 +67,17 @@ export async function readProfileAsset(profile: ICustomizationProfileProvisioned
         }
 
         if (!destination) {
-            return buffer(checkedChunks());
+            // Use the size verified during provisioning to avoid retaining chunks and copying them into a second buffer.
+            const bytes = Buffer.alloc(expected.size);
+            let offset = 0;
+            for await (const chunk of checkedChunks()) {
+                bytes.set(chunk, offset);
+                offset += chunk.length;
+            }
+            if (offset !== expected.size) {
+                throw new Error("Unexpected profile resource size");
+            }
+            return bytes;
         }
 
         // Bundled publications can be large. Only hand off the temporary file after verification.
