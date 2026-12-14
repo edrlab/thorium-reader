@@ -72,7 +72,7 @@ export class OpdsService {
     @inject(diSymbolTable["opds-feed-view-converter"])
     private readonly opdsFeedViewConverter!: OpdsFeedViewConverter;
 
-    public async opdsRequestTransformer(httpGetData: IHttpGetResult<IOpdsResultView>): Promise<IOpdsResultView | undefined> {
+    public async opdsRequestTransformer(httpGetData: IHttpGetResult<IOpdsResultView>, signal?: AbortSignal): Promise<IOpdsResultView | undefined> {
         const {
             url: _baseUrl,
             responseUrl,
@@ -95,6 +95,8 @@ export class OpdsService {
         if (contentTypeisOpds(contentType)) {
 
             const json = await httpGetData.response.json();
+            // A profile switch during the body read must not open the previous catalog's login.
+            if (signal?.aborted) return undefined;
             const result = await this.opdsRequestJsonTransformer(json, contentType, responseUrl, baseUrl);
 
             if (result) {

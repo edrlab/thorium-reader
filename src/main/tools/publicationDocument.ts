@@ -55,6 +55,7 @@ export const buildOpdsPublicationDocumentPatch = (
     opdsPublicationView: publication,
     opdsPublication: {
         url: link.url,
+        profileAssetDigest: link.profileAssetDigest,
         type: link.type,
         selfLinkUrl: publication?.selfLink?.url,
         identifier: publication?.workIdentifier,

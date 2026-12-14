@@ -5,22 +5,18 @@
 // that can be found in the LICENSE file exposed on Github (readium) in the project repository.
 // ==LICENSE-END==
 
-import { encodeURIComponent_RFC3986 } from "@r2-utils-js/_utils/http/UrlUtils";
 import DOMPurify from "dompurify";
 import * as React from "react";
 import { Navigate, useParams } from "react-router-dom";
 
 import { convertMultiLangStringToString } from "readium-desktop/common/language-string";
+import { profileAssetUrl, profileBaseUrl } from "readium-desktop/common/readium/customization/profileUrl";
+import { selectActiveProfile } from "readium-desktop/common/redux/states/customization";
 import { ILibraryRootState } from "readium-desktop/common/redux/states/renderer/libraryRootState";
-import {
-    URL_HOST_COMMON,
-    URL_PATH_PREFIX_CUSTOMPROFILEZIP,
-    URL_PROTOCOL_THORIUMHTTPS,
-} from "readium-desktop/common/streamerProtocol";
 import * as styles from "readium-desktop/renderer/assets/styles/components/profileScreen.scss";
 import { useSelector } from "readium-desktop/renderer/common/hooks/useSelector";
 import { useTranslator } from "readium-desktop/renderer/common/hooks/useTranslator";
-import { decodeProfileRouteParam, resolveProfileScreenLink } from "../../customization/route";
+import { resolveProfileScreenLink } from "../../customization/route";
 import { resolveProfileDocumentResources } from "readium-desktop/renderer/common/customization/profileResourceUrl";
 import { restoreProfileStylesToBody } from "../../customization/profileScreenHtml";
 import { profileCssIsSafeAndScoped } from "../../customization/style";
@@ -30,9 +26,8 @@ import LibraryLayout from "../layout/LibraryLayout";
 const secondaryHeader = <span style={{ display: "flex", justifyContent: "end", alignItems: "end", height: "53px", borderBottom: "1px solid var(--color-gray-250)", paddingBottom: "30px" }}><PublicationAddButton /></span>;
 
 type TProfileScreenState =
-    | { status: "loading" }
-    | { status: "ready"; html: string }
-    | { status: "error" };
+    | { status: "ready"; url: string; html: string }
+    | { status: "error"; url: string };
 
 export function prepareProfileScreenHtml(
     rawHtmlContent: string,
@@ -82,37 +77,17 @@ export function prepareProfileScreenHtml(
     return parsedDocument.body.innerHTML;
 }
 
-const CustomizationPage = () => {
+const ProfileScreen = ({ baseUrl, href, language }: { baseUrl: string; href: string; language: string }) => {
     const [__] = useTranslator();
-    const { screenId } = useParams<{ screenId: string }>();
     const contentRef = React.useRef<HTMLDivElement>(null);
-
-    const customization = useSelector((state: ILibraryRootState) => state.customization);
-    const locale = useSelector((state: ILibraryRootState) => state.i18n.locale);
-    const customizationManifest = customization.manifest;
-    const decodedHref = screenId ? decodeProfileRouteParam(screenId) : undefined;
-    const screenLink = screenId
-        ? resolveProfileScreenLink(customizationManifest, locale, screenId)
-        : undefined;
-    const title = convertMultiLangStringToString(screenLink?.title, locale) || __("catalog.customization.fallback.screen");
-    const customizationId = customizationManifest?.identifier;
-    const customizationBaseUrl = customizationId
-        ? `${URL_PROTOCOL_THORIUMHTTPS}://${URL_HOST_COMMON}/${URL_PATH_PREFIX_CUSTOMPROFILEZIP}/${encodeURIComponent_RFC3986(Buffer.from(customizationId).toString("base64"))}/`
-        : undefined;
-
-    const [screenState, setScreenState] = React.useState<TProfileScreenState>({ status: "loading" });
+    const [screen, setScreen] = React.useState<TProfileScreenState>();
+    const initialFocus = React.useRef<Element>(document.activeElement);
+    const focusedId = React.useRef<string>(undefined);
+    const url = profileAssetUrl(baseUrl, href);
 
     React.useEffect(() => {
-        if (!screenLink || !customizationBaseUrl) {
-            setScreenState({ status: "loading" });
-            return undefined;
-        }
-
         const controller = new AbortController();
-        setScreenState({ status: "loading" });
-
-        // URL is handled by Thorium's custom-profile-zip protocol.
-        const url = customizationBaseUrl + encodeURIComponent_RFC3986(Buffer.from(screenLink.href).toString("base64"));
+        // Retain the current document and scroll position until the new revision is ready.
         fetch(url, { signal: controller.signal })
             .then((response) => {
                 if (!response.ok) {
@@ -124,55 +99,68 @@ const CustomizationPage = () => {
                 if (controller.signal.aborted) {
                     return;
                 }
-                const html = rawHtmlContent && prepareProfileScreenHtml(rawHtmlContent, screenLink.href, customizationBaseUrl);
-                setScreenState(html ? { status: "ready", html } : { status: "error" });
+                const html = rawHtmlContent && prepareProfileScreenHtml(rawHtmlContent, href, baseUrl);
+                const focused = document.activeElement;
+                focusedId.current = contentRef.current?.contains(focused) ? focused.id : undefined;
+                setScreen(html ? { status: "ready", html, url } : { status: "error", url });
             })
             .catch((error) => {
                 if (controller.signal.aborted || error?.name === "AbortError") {
                     return;
                 }
                 console.error("Error loading profile screen:", error);
-                setScreenState({ status: "error" });
+                setScreen({ status: "error", url });
             });
 
         return () => controller.abort();
-    }, [customizationBaseUrl, screenLink]);
+    }, [baseUrl, href, url]);
 
-    React.useEffect(() => {
-        if (screenState.status !== "ready") {
-            return;
+    React.useLayoutEffect(() => {
+        if (screen?.status !== "ready") return;
+        const content = contentRef.current;
+        const focused = document.activeElement;
+        const focusOnEntry = initialFocus.current && (initialFocus.current === focused || focused === document.body);
+        const restoreFocus = focusedId.current !== undefined && (focused === document.body || content.contains(focused));
+        initialFocus.current = undefined;
+        if (!focusOnEntry && !restoreFocus) return;
+        const previous = focusedId.current && document.getElementById(focusedId.current);
+        const heading = content.querySelector<HTMLElement>("h1");
+        heading.tabIndex = -1;
+        if (previous && content.contains(previous)) {
+            previous.focus({ preventScroll: true });
+            if (document.activeElement === previous) return;
         }
-        const heading = contentRef.current?.querySelector<HTMLElement>("h1");
-        if (heading) {
-            heading.tabIndex = -1;
-            heading.focus({ preventScroll: true });
-        }
-    }, [screenState]);
+        heading.focus({ preventScroll: true });
+    }, [screen]);
 
-    if (!decodedHref || !customization.activate.id) {
-        return <Navigate to="/home" replace />;
-    }
-    if (customizationManifest && !screenLink) {
-        return <Navigate to="/home" replace />;
-    }
-
-    // DOMPurify.sanitize() already applied in prepareProfileScreenHtml()
-    const dangerousInnerHTML_screenStateHtml = screenState.status === "ready" ? screenState.html : "";
     return (
-        <LibraryLayout
-            page={title}
-            secondaryHeader={secondaryHeader}
-        >
-            <div
-                aria-busy={screenState.status === "loading"}
-                className={`custom-profile-screen ${styles.profile_screen}`}
-                lang={screenLink?.language || locale}
-                ref={contentRef}
-            >
-                {screenState.status === "loading" ? <div aria-hidden="true" className={styles.loading} /> : <></>}
-                {screenState.status === "error" ? <p role="alert">{__("opds.network.error")}</p> : <></>}
-                {screenState.status === "ready" ? <div dangerouslySetInnerHTML={{ __html: dangerousInnerHTML_screenStateHtml }} /> : <></>}
-            </div>
+        <div aria-busy={screen?.url !== url} className={`custom-profile-screen ${styles.profile_screen}`} lang={language} ref={contentRef}>
+            {!screen && <div aria-hidden="true" className={styles.loading} />}
+            {screen?.status === "error" && <p role="alert">{__("opds.network.error")}</p>}
+            {screen?.status === "ready" && <div dangerouslySetInnerHTML={{ __html: screen.html }} />}
+        </div>
+    );
+};
+
+const CustomizationPage = () => {
+    const [__] = useTranslator();
+    const { screenId } = useParams<{ screenId: string }>();
+    const active = useSelector(selectActiveProfile);
+    const locale = useSelector((state: ILibraryRootState) => state.i18n.locale);
+    const screenLink = screenId && resolveProfileScreenLink(active?.presentation, locale, screenId);
+    if (!screenLink || !active) {
+        return <Navigate to="/home" replace />;
+    }
+
+    const title = convertMultiLangStringToString(screenLink.title, locale) || __("catalog.customization.fallback.screen");
+    return (
+        <LibraryLayout page={title} secondaryHeader={secondaryHeader}>
+            <ProfileScreen
+                key={JSON.stringify([active.id, screenId])}
+                baseUrl={profileBaseUrl(active.id, active.revision)}
+                href={screenLink.href}
+                language={screenLink.language || locale}
+            />
         </LibraryLayout>
     );
 };

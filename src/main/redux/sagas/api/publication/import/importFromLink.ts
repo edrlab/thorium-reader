@@ -30,13 +30,16 @@ import { call as callTyped } from "typed-redux-saga/macro";
 import { downloader } from "../../../downloader";
 import { packageFromLink } from "../packager/packageLink";
 import { importFromFsService } from "./importFromFs";
+import { ImportFailure } from "./importFailure";
+import { acceptedExtensionArray } from "readium-desktop/common/extension";
 import isURL from "readium-desktop/common/utils/isURL";
+import { unlink } from "node:fs/promises";
 import path from "node:path";
 import { app } from "electron";
 import { findExtWithMimeType } from "readium-desktop/utils/mimeTypes";
 import { nanoid } from "nanoid";
-import { readProfileAsset } from "readium-desktop/main/customization/provisioning";
-import { URL_PATH_PREFIX_CUSTOMPROFILEZIP } from "readium-desktop/common/streamerProtocol";
+import { getVerifiedProfileAssetDigest, readProfileAsset, resolveProfileAsset } from "readium-desktop/main/customization/provisioning";
+import { URL_PROTOCOL_THORIUMHTTPS } from "readium-desktop/common/streamerProtocol";
 import { downloadOpdsCoverData, selectOpdsCoverLink } from "./opdsCover";
 import { buildOpdsPublicationDocumentPatch } from "readium-desktop/main/tools/publicationDocument";
 
@@ -188,6 +191,42 @@ export function* importFromLinkService(
         throw new Error(getTranslator().translate("message.import.errors.acquisitionUrlMissing"));
     }
 
+    if (url.protocol === `${URL_PROTOCOL_THORIUMHTTPS}:`) {
+        const request = resolveProfileAsset(link.url, diMainGet("store").getState().customization.provision);
+        if (!request) {
+            throw new Error(getTranslator().translate("message.import.errors.profileAssetUrl", { path: url.pathname }));
+        }
+        const { id, profile, entry } = request;
+        if (!profile) {
+            throw new Error(getTranslator().translate("message.import.errors.profileMissing", { id }));
+        }
+
+        const ext = findExtWithMimeType(parseContentType(link.type));
+        if (!ext || !acceptedExtensionArray.includes(`.${ext}`)) {
+            throw new ImportFailure("unsupportedFormat", getTranslator().translate("message.import.unsupportedFormat", { name: entry }));
+        }
+
+        const downloadPath = path.join(app.getPath("temp"), `${nanoid()}.${ext}`);
+        const extraction = readProfileAsset(profile, entry, downloadPath);
+        try {
+            try {
+                yield* callTyped(() => extraction);
+            } catch (error) {
+                debug("Cannot extract verified profile publication", error);
+                throw new Error(getTranslator().translate("message.import.errors.profileEntryMissing", { path: entry }));
+            }
+            return yield* callTyped(importLinkFromPath, downloadPath, willBeImmediatelyFollowedByOpen, {
+                ...link, profileAssetDigest: getVerifiedProfileAssetDigest(profile, entry),
+            }, pub);
+        } finally {
+            // Cancellation can precede extraction. Only a successful exclusive write gives us ownership.
+            yield* callTyped(() => extraction.then(
+                () => unlink(downloadPath).catch((error) => debug("Could not remove temporary profile book", error)),
+                (): void => undefined,
+            ));
+        }
+    }
+
     if (!link.type) {
         const hrefUrl = url.toString();
         try {
@@ -227,8 +266,6 @@ export function* importFromLinkService(
         || contentTypeArray.includes(ContentType.Divina)
         || contentTypeArray.includes(ContentType.webpub);
 
-    const isCustomizationProfilePublication = /^thoriumhttps:\/\//.test(link.url); // URL_PROTOCOL_THORIUMHTTPS
-
     debug(contentTypeArray, isHtml, isJson);
 
     if (!isLcpFile && !isEpubFile && !isAudioBookPacked && !isAudioBookPackedLcp && !isDivinaPacked && !isPdf && !isLcpPdf) {
@@ -242,61 +279,8 @@ export function* importFromLinkService(
     const downloadMayBePackageLink = function*(): SagaGenerator<string> {
 
         if (isHtml || isJson) {
-            debug("the link need to be packaged");
-
             return yield* callTyped(packageFromLink, url.toString(), isHtml, contentTypeArray.includes(ContentType.AudioBook));
-
-        } else if (isCustomizationProfilePublication) {
-            const _contentType = parseContentType(link.type);
-            const downloadPath = path.join(app.getPath("temp"), `${nanoid(5)}.${findExtWithMimeType(_contentType)}`);
-
-            const _url = link.url; // thoriumhttps://profileId/pathInZip
-
-            const u = new URL(_url);
-
-            // https://github.com/readium/r2-streamer-js/commit/e214b7e1f8133a8400baec3c6f2d7c8204da01ad
-            // At this point, route relative path is already normalised with respect to /../ and /./ dot segments,
-            // but not double slashes (which seems to be an easy mistake to make at authoring time in EPUBs),
-            // so we collapse multiple slashes into a single one.
-            let uPathname = u.pathname;
-            if (uPathname) {
-                uPathname = uPathname.replace(/\/\/+/g, "/");
-                try {
-                    uPathname = decodeURIComponent(uPathname);
-                } catch (e) {
-                    debug("u.pathname decodeURIComponent!?");
-                    debug(e);
-                }
-            }
-
-            const customProfileZipAssetsPrefix = `/${URL_PATH_PREFIX_CUSTOMPROFILEZIP}/`;
-            const isCustomProfileZipAssets = uPathname.startsWith(customProfileZipAssetsPrefix);
-            if (!isCustomProfileZipAssets) {
-                throw new Error(getTranslator().translate("message.import.errors.profileAssetUrl", { path: uPathname }));
-                // return ;
-            }
-
-            const route = uPathname.substr(customProfileZipAssetsPrefix.length);
-            const [idEncoded, pathInZipEncoded] = route.split(/\/(.*)/s);
-            const pathInZipDecoded = decodeURIComponent(pathInZipEncoded);
-            const pathInZip = Buffer.from(pathInZipDecoded, "base64").toString();
-            const id = Buffer.from(decodeURIComponent(idEncoded), "base64").toString();
-            debug("PathInZip=", pathInZip);
-
-            const state = diMainGet("store").getState();
-            const profile = state.customization.provision.find((profile) => profile.id === id);
-            if (!profile) {
-                throw new Error(getTranslator().translate("message.import.errors.profileMissing", { id }));
-            }
-
-            try {
-                yield* callTyped(() => readProfileAsset(profile, pathInZip, downloadPath));
-            } catch (error) {
-                debug("Cannot extract verified profile publication", error);
-                throw new Error(getTranslator().translate("message.import.errors.profileEntryMissing", { path: pathInZip }));
-            }
-            return downloadPath;
-        }else {
+        } else {
             debug("Start the download", link);
 
             const [downloadPath] = yield* callTyped(downloader, [{

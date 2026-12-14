@@ -1,12 +1,13 @@
 import { afterAll, beforeAll, describe, expect, it } from "@jest/globals";
 import { JSDOM } from "jsdom";
+import { profileBaseUrl } from "readium-desktop/common/readium/customization/profileUrl";
 
 const dom = new JSDOM("<!doctype html><html><body></body></html>");
 const globals = new Map<string, PropertyDescriptor | undefined>();
 let prepareWelcome: typeof import("readium-desktop/renderer/common/customization/welcomeScreenHtml").prepareProfileWelcomeScreenHtml;
-const base = "thoriumhttps://host/custom-profile-zip/profile/";
+const base = profileBaseUrl("urn:profile", "a".repeat(64));
 const screen = "welcome-screen/welcome-screen.html";
-const asset = (path: string) => base + encodeURIComponent(Buffer.from(path).toString("base64"));
+const asset = (path: string) => base + Buffer.from(path).toString("base64url");
 
 beforeAll(() => {
     for (const [key, value] of Object.entries({
@@ -68,10 +69,10 @@ describe("welcome screen package resources", () => {
     });
 
     it("uses the current profile and localized HTML path instead of the host application's document URL", () => {
-        const otherBase = "thoriumhttps://host/custom-profile-zip/other-profile/";
+        const otherBase = profileBaseUrl("urn:other-profile", "b".repeat(64));
         const html = prepareWelcome('<h1>Bienvenue</h1><img src="../../images/logo.svg">', "localized/fr/welcome.html", otherBase);
         const document = new dom.window.DOMParser().parseFromString(html, "text/html");
         expect(document.querySelector("img").getAttribute("src"))
-            .toBe(otherBase + encodeURIComponent(Buffer.from("images/logo.svg").toString("base64")));
+            .toBe(otherBase + Buffer.from("images/logo.svg").toString("base64url"));
     });
 });

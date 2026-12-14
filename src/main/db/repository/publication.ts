@@ -8,6 +8,8 @@
 import debug_ from "debug";
 import { injectable } from "inversify";
 import lunr from "lunr";
+import { posix } from "node:path";
+import { storedProfileAssetIdentity } from "readium-desktop/common/readium/customization/profileUrl";
 import { ok } from "readium-desktop/common/utils/assert";
 import { PublicationView } from "readium-desktop/common/views/publication";
 import {
@@ -30,6 +32,14 @@ lunrstemmer(lunr);
 lunrfr(lunr);
 lunrde(lunr);
 lunrmulti(lunr);
+
+function sameProfileEntry(current: string, stored: string): boolean {
+    const previous = storedProfileAssetIdentity(stored);
+    if (!previous) return false;
+    const asset = storedProfileAssetIdentity(current);
+    return !!asset && asset.id === previous.id &&
+        posix.normalize(asset.entry).normalize("NFC") === posix.normalize(previous.entry).normalize("NFC");
+}
 
 @injectable()
 export class PublicationRepository {
@@ -189,22 +199,23 @@ export class PublicationRepository {
         return pub;
     }
 
-    public findByOpdsPublication(url: string, type: string, identifier: string, selfLinkUrl: string): PublicationDocument[] {
+    public findByOpdsPublication(
+        url: string, type: string, identifier: string, selfLinkUrl: string, profileAssetDigest?: string,
+    ): PublicationDocument[] {
+        if (!url || !(identifier || selfLinkUrl)) return [];
         const pubs = this.findAll();
         ok(Array.isArray(pubs));
-        const pubsFiltered = pubs.filter((f) => {
-
-            if (!url || !(identifier || selfLinkUrl)) {
-                return false;
-            }
-
-            if (f.opdsPublication?.url === url && f.opdsPublication?.type === type
-                && ((identifier && f.opdsPublication?.identifier === identifier) || (selfLinkUrl && f.opdsPublication.selfLinkUrl === selfLinkUrl))) {
-                return true;
-            }
-            return false;
+        const sameUrl = (current: string, stored: string) =>
+            current === stored || (!!profileAssetDigest && sameProfileEntry(current, stored));
+        const matches = pubs.filter(({ opdsPublication: source }) => {
+            if (!source || source.type !== type || !sameUrl(url, source.url)) return false;
+            return (identifier && source.identifier === identifier) || (selfLinkUrl && sameUrl(selfLinkUrl, source.selfLinkUrl));
         });
-        return pubsFiltered;
+        // Fall back to the legacy identity only when there is no recorded digest for this book.
+        if (profileAssetDigest && matches.some((pub) => pub.opdsPublication.profileAssetDigest)) {
+            return matches.filter((pub) => pub.opdsPublication.profileAssetDigest === profileAssetDigest);
+        }
+        return matches;
     }
 
     public async searchByTitleAndAuthor(titleOrAuthor: string): Promise<PublicationDocument[]> {

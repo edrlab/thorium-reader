@@ -90,7 +90,6 @@ export const convertDiffableReduxState = (nextState: Partial<PersistRootState>):
             history: nextState.customization.history,
             activate: nextState.customization.activate,
             welcomeScreen: undefined,
-            manifest: undefined,
         },
     };
 };

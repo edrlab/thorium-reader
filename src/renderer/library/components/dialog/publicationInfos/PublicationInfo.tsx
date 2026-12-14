@@ -130,15 +130,15 @@ export const PublicationInfoOpdsWithRAC: React.FC<React.PropsWithChildren<{opdsP
         state.dialog.type === DialogTypeName.PublicationInfoOpds
             ? state.dialog.data as DialogType[DialogTypeName.PublicationInfoOpds]
             : undefined);
-    React.useMemo(() => {
-        if (!openFromState) {
-            setOpen(false);
-        }
-    }, [openFromState]);
+    // A card can become stale and have its open request rejected in the same dispatch.
+    const visible = open && openFromState && !!data;
+    React.useEffect(() => {
+        if (open && !visible) setOpen(false);
+    }, [open, visible]);
     return (
         <Dialog.Root
             defaultOpen={defaultOpen}
-            isOpen={open}
+            isOpen={visible}
             onOpenChange={
                 (open) => {
                     if (open) {

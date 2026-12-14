@@ -25,7 +25,7 @@ jest.mock("readium-desktop/main/customization/transfer", () => ({
     ...jest.requireActual<typeof import("readium-desktop/main/customization/transfer")>("readium-desktop/main/customization/transfer"),
     transferProfile: jest.fn(),
 }));
-jest.mock("readium-desktop/main/redux/sagas/opdsAuthentication", () => ({}));
+jest.mock("readium-desktop/main/redux/sagas/opdsAuthentication", () => ({ watchProfileCatalogAuthentication: jest.fn() }));
 jest.mock("readium-desktop/main/tools/error", () => ({}));
 jest.mock("../../../../src/main/di", () => ({}));
 jest.mock("@r2-lcp-js/serializable", () => ({}));
@@ -50,6 +50,7 @@ const scan = jest.mocked(customizationPackageProvisioningFromFolder);
 const transfer = jest.mocked(transferProfile);
 scan.mockImplementation(async (_dir, known) => [known ?? [], []]);
 const a: ICustomizationProfileProvisioned = {
+    revision: "v1", presentation: JSON.parse(fs.readFileSync("test/customization/profile/troublion/manifest.json", "utf8")),
     id: "a", fileName: "a.thorium", version: 1, title: "A", description: "", opdsPublicationView: [], selfLinkUrl: "",
 };
 const b = { ...a, id: "b", fileName: "b.thorium", title: "B" };
@@ -133,6 +134,21 @@ describe("asynchronous customization provisioning", () => {
         expect(store.getState().customization).toMatchObject({ provision: [b], activate: { id: b.id } });
     });
 
+    it("releases a vanished import awaiting renderer acknowledgement without unlocking a subsequent import", async () => {
+        const store = profileStore();
+        store.dispatch(customizationActions.provisioning.build([a, b], []));
+        store.dispatch(customizationActions.lock.build("ACTIVATING", { id: a.id, uuid: "first" }));
+        store.dispatch(customizationActions.activating.build(a.id));
+        scan.mockResolvedValueOnce([[b], []]);
+        await store.run(fileProvisionning, a.fileName, "unlink").toPromise();
+        expect(store.getState().customization).toMatchObject({ activate: { id: "" }, lock: { state: "IDLE" } });
+
+        const next = customizationActions.lock.build("ACTIVATING", { id: b.id, uuid: "second" });
+        store.dispatch(next);
+        store.dispatch(customizationActions.lock.releaseActivation("first"));
+        expect(store.getState().customization.lock).toEqual(next.payload);
+    });
+
     it("retries a stale folder scan instead of overwriting a concurrent installation", async () => {
         const store = profileStore();
         store.dispatch(customizationActions.provisioning.build([a], []));
@@ -167,6 +183,41 @@ describe("staged profile updates", () => {
         transfer.mockResolvedValue(1024);
     });
     afterEach(() => jest.useRealTimers());
+
+    it("rejects requests sent before the library received an import lock and never replays stale startup selections", async () => {
+        const store = profileStore();
+        const { activating, lock, requestActivation, provisioning } = customizationActions;
+        store.dispatch(provisioning.build([installed, b], []));
+        store.dispatch(activating.build(b.id));
+        store.run(saga);
+        const request = requestActivation.build(a.id);
+        store.dispatch(lock.build("DOWNLOAD", { uuid: "pending" }));
+        store.dispatch(request);
+        store.dispatch(requestActivation.build(""));
+        expect(store.getState()).toMatchObject({
+            toast: "message.notifications.profileBusy",
+            customization: { activate: { id: b.id }, lock: { state: "DOWNLOAD" } },
+        });
+        store.dispatch(lock.build("IDLE"));
+        store.dispatch(requestActivation.build(a.id, true));
+        expect(store.getState().customization.activate.id).toBe(b.id);
+        expect(transfer).not.toHaveBeenCalled();
+        store.dispatch(requestActivation.build("removed"));
+        expect(store.getState()).toMatchObject({
+            toast: "message.notifications.profileActivationFailed", customization: { activate: { id: b.id } },
+        });
+
+        transfer.mockResolvedValue(undefined);
+        store.dispatch(request);
+        expect(store.getState().customization.activate.id).toBe(a.id);
+        expect(transfer).toHaveBeenCalledTimes(1);
+        await jest.advanceTimersByTimeAsync(10 * 60_000);
+        store.dispatch(requestActivation.build(a.id, true));
+        expect(transfer).toHaveBeenCalledTimes(2);
+        store.dispatch(requestActivation.build(""));
+        expect(store.getState().customization.activate.id).toBe("");
+        await jest.advanceTimersByTimeAsync(10 * 60_000);
+    });
 
     it("throttles activations independently and clears the cooldown on deletion", async () => {
         const store = profileStore();

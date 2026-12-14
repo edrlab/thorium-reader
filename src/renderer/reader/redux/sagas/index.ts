@@ -20,7 +20,7 @@ import * as winInit from "./win";
 import * as noteSaga from "./note";
 import * as img from "./img";
 import * as settingsOrMenuDialogOrDock from "./settingsOrMenu";
-import * as customization from "./customization";
+import { watchProfileTheme } from "readium-desktop/renderer/common/customization/profileTheme";
 import { takeSpawnEvery, takeSpawnEveryChannel } from "readium-desktop/common/redux/sagas/takeSpawnEvery";
 import { setTheme } from "readium-desktop/common/redux/actions/theme";
 import { MediaOverlaysStateEnum, TTSStateEnum, mediaOverlaysListen, ttsListen } from "@r2-navigator-js/electron/renderer";
@@ -123,7 +123,7 @@ export function* rootSaga() {
             },
         ),
 
-        customization.saga(),
+        spawnTyped(watchProfileTheme),
     ]);
 
     debug("SAGA-rootSaga() PRE INIT SUCCESS");

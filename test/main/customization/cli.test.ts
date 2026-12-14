@@ -9,9 +9,21 @@ import { Readable } from "node:stream";
 import { buffer } from "node:stream/consumers";
 import { pipeline } from "node:stream/promises";
 import { crc32 } from "node:zlib";
+import { runSaga } from "redux-saga";
 import * as yauzl from "yauzl";
 import { ZipFile } from "yazl";
 import type { ICustomizationManifest } from "readium-desktop/common/readium/customization/manifest";
+import { parseProfileAssetUrl, profileAssetUrl, profileBaseUrl } from "readium-desktop/common/readium/customization/profileUrl";
+import { OpdsFeedViewConverter } from "readium-desktop/main/converter/opds";
+import type { PublicationDocument } from "readium-desktop/main/db/document/publication";
+import { PublicationRepository } from "readium-desktop/main/db/repository/publication";
+import { buildOpdsPublicationDocumentPatch } from "readium-desktop/main/tools/publicationDocument";
+
+jest.mock("inversify", () => ({
+    inject: () => (): void => undefined,
+    injectable: () => (target: unknown) => target,
+}));
+jest.mock("readium-desktop/main/tools/filter", () => ({}));
 
 async function readEntries(file: string): Promise<Map<string, Buffer>> {
     return new Promise((resolve, reject) => {
@@ -56,6 +68,12 @@ describe("standalone customization profile CLI", () => {
     let input: string;
     let output: string;
     let manifest: ICustomizationManifest;
+    const repository = new PublicationRepository();
+    const converter = new OpdsFeedViewConverter();
+    Object.assign(converter, {
+        publicationRepository: repository,
+        store: { getState: () => ({ i18n: { locale: "en" } }) },
+    });
 
     beforeAll(() => {
         root = fs.mkdtempSync(path.join(os.tmpdir(), "thorium-profile-standalone-"));
@@ -82,6 +100,7 @@ describe("standalone customization profile CLI", () => {
     });
 
     beforeEach(() => {
+        jest.spyOn(repository, "findAll").mockReturnValue([]);
         directory = fs.mkdtempSync(path.join(root, "case-"));
         input = path.join(directory, "profile with spaces");
         fs.mkdirSync(input);
@@ -210,9 +229,9 @@ describe("standalone customization profile CLI", () => {
     function loadProvisioning() {
         jest.doMock("readium-desktop/common/constant", () => ({ USER_DATA_FOLDER: root }));
         jest.doMock("readium-desktop/preprocessor-directives", () => ({ _CUSTOMIZATION_PROFILE_PUB_KEY: publicPem }));
-        jest.doMock("../../../src/main/di", () => ({}));
-        jest.doMock("@r2-lcp-js/serializable", () => ({}));
-        jest.doMock("@r2-opds-js/opds/opds2/opds2-publication", () => ({}));
+        jest.doMock("../../../src/main/di", () => ({
+            diMainGet: () => converter,
+        }));
         return jest.requireActual<typeof import("readium-desktop/main/customization/provisioning")>(
             "readium-desktop/main/customization/provisioning",
         );
@@ -294,9 +313,11 @@ describe("standalone customization profile CLI", () => {
         const profile = await customizationPackageProvisioning(fileName);
         if ("error" in profile) throw new Error(profile.message);
 
+        const baseUrl = profileBaseUrl(profile.id, profile.revision);
+        const logoUrl = profileAssetUrl(baseUrl, "./logo.svg");
         const open = jest.spyOn(jest.requireActual<typeof import("yauzl")>("yauzl"), "openPromise");
         try {
-            const head = await profileAssetResponse(profile, "./logo.svg", {}, true, "bytes=0-4");
+            const head = await profileAssetResponse([profile], logoUrl, {}, true, "bytes=0-4");
             expect(head).toMatchObject({
                 statusCode: 200,
                 headers: {
@@ -306,14 +327,14 @@ describe("standalone customization profile CLI", () => {
             });
             expect(head.data).toBeUndefined();
             expect(head.headers).not.toHaveProperty("Content-Range");
-            await expect(profileAssetResponse(profile, "empty.svg", {}, true)).resolves.toMatchObject({
+            await expect(profileAssetResponse([profile], profileAssetUrl(baseUrl, "empty.svg"), {}, true)).resolves.toMatchObject({
                 statusCode: 200, headers: { "Content-Length": "0" },
             });
-            await expect(profileAssetResponse(profile, "missing.svg", {}, true)).resolves.toMatchObject({ statusCode: 404 });
-            await expect(profileAssetResponse({ ...profile }, "logo.svg", {}, true)).resolves.toMatchObject({ statusCode: 404 });
+            await expect(profileAssetResponse([profile], profileAssetUrl(baseUrl, "missing.svg"), {}, true)).resolves.toMatchObject({ statusCode: 404 });
+            await expect(profileAssetResponse([{ ...profile }], logoUrl, {}, true)).resolves.toMatchObject({ statusCode: 404 });
             expect(open).not.toHaveBeenCalled();
 
-            const get = await profileAssetResponse(profile, "logo.svg", {}, false, "bytes=0-4");
+            const get = await profileAssetResponse([profile], logoUrl, {}, false, "bytes=0-4");
             expect(open).toHaveBeenCalledTimes(1);
             expect(get).toMatchObject({
                 statusCode: 206, headers: { "Content-Length": "5", "Content-Range": `bytes 0-4/${data.length}` },
@@ -326,7 +347,159 @@ describe("standalone customization profile CLI", () => {
         const entries = await readEntries(archive);
         entries.set("logo.svg", Buffer.from("<svg>cafè</svg>"));
         await writeEntries(archive, entries);
-        await expect(profileAssetResponse(profile, "logo.svg", {}, false, "bytes=0-4")).resolves.toMatchObject({ statusCode: 404 });
+        await expect(profileAssetResponse([profile], logoUrl, {}, false, "bytes=0-4")).resolves.toMatchObject({ statusCode: 404 });
+    });
+
+    it("pins presentation and OPDS links to content across re-signing and same-timestamp replacement", async () => {
+        const { customizationPackageProvisioning, customizationWellKnownFolder } = loadProvisioning();
+        const { profileAssetResponse } = jest.requireActual<typeof import("readium-desktop/main/streamer/profileAssetResponse")>(
+            "readium-desktop/main/streamer/profileAssetResponse",
+        );
+        const fileName = "presentation.thorium";
+        const archive = path.join(customizationWellKnownFolder, fileName);
+        const cover = "café logo.svg";
+        const external = "https://example.org/book.epub";
+        fs.writeFileSync(path.join(input, cover), "icon");
+        fs.writeFileSync(path.join(input, "book.epub"), "first");
+        Object.assign(manifest, { privateExtension: "omitted" });
+        manifest.images = [{ rel: "logo", href: cover, title: { en: "Our logo" } }];
+        manifest.links = [{ rel: "catalog", href: "https://example.org/", properties: {
+            authenticate: { href: "https://example.org/auth", type: "application/opds-authentication+json" },
+        } }];
+        const acquisition = { type: "application/epub+zip", rel: "http://opds-spec.org/acquisition" };
+        const data = "data:image/png;base64,QQ==";
+        manifest.publications = [{
+            metadata: { identifier: "urn:book", title: "My book" },
+            links: [{ ...acquisition, href: "book.epub" }, { ...acquisition, href: external }],
+            images: [
+                { href: cover, type: "image/svg+xml", rel: "http://opds-spec.org/image" },
+                { href: "//example.org/thumbnail.png", type: "image/png" }, { href: data, type: "image/png" },
+            ],
+        }];
+        const signAndLoad = async () => {
+            expect(pack().status).toBe(0);
+            fs.renameSync(output, archive);
+            const result = await customizationPackageProvisioning(fileName);
+            if ("error" in result) throw new Error(result.message);
+            return result;
+        };
+        const first = await signAndLoad();
+        const baseUrl = profileBaseUrl(first.id, first.revision);
+        const logoUrl = profileAssetUrl(baseUrl, cover);
+        expect(first.logoUrl).toBe(logoUrl);
+        expect(parseProfileAssetUrl(logoUrl + "?v=1#icon")).toEqual({ id: first.id, entry: cover, revision: first.revision });
+        const [view] = first.opdsPublicationView;
+        const digest = createHash("sha256").update("first").digest("hex");
+        expect(view).toMatchObject({
+            profileSource: { id: first.id, revision: first.revision },
+            documentTitle: "My book",
+            openAccessLinks: [{ url: profileAssetUrl(baseUrl, "book.epub"), profileAssetDigest: digest }, { url: external }],
+            cover: {
+                coverLinks: [{ url: logoUrl }],
+                thumbnailLinks: [{ url: logoUrl }, { url: "https://example.org/thumbnail.png" }, { url: data }],
+            },
+        });
+        expect(first.presentation).toMatchObject({ theme: manifest.theme, images: manifest.images, links: manifest.links });
+        expect(JSON.parse(JSON.stringify(first.presentation))).toStrictEqual(first.presentation);
+        for (const key of ["signature", "publications", "contentHash", "contentHashAlgorithm", "privateExtension"]) {
+            expect(first.presentation).not.toHaveProperty(key);
+        }
+        const signedAgain = await signAndLoad();
+        expect(signedAgain.revision).toBe(first.revision);
+        const imported = buildOpdsPublicationDocumentPatch(view.openAccessLinks[0], view);
+        expect(imported.opdsPublication.profileAssetDigest).toBe(digest);
+        jest.mocked(repository.findAll).mockReturnValue([{ ...imported, identifier: "shelf" } as PublicationDocument]);
+        manifest.theme.color.dark.primary = "#123456";
+        Object.assign(manifest.links[0], { title: { en: { text: "invalid" } } });
+        const refreshed = await signAndLoad();
+        expect(refreshed.presentation.links[0]).not.toHaveProperty("title");
+        const [bundled, remote] = refreshed.opdsPublicationView[0].openAccessLinks;
+        expect(bundled.url).not.toBe(view.openAccessLinks[0].url);
+        expect(bundled.localBookshelfPublicationId).toBe("shelf");
+        expect(remote.localBookshelfPublicationId).toBeUndefined();
+        fs.writeFileSync(path.join(input, "book.epub"), "second");
+        const changed = await signAndLoad();
+        expect(changed.opdsPublicationView[0].openAccessLinks[0].localBookshelfPublicationId).toBeUndefined();
+        expect(changed.version).toBe(first.version);
+        expect(changed.revision).not.toBe(first.revision);
+        expect(changed.logoUrl).not.toBe(first.logoUrl);
+        for (const head of [true, false]) {
+            await expect(profileAssetResponse([changed], logoUrl, {}, head)).resolves.toMatchObject({ statusCode: 404 });
+            await expect(profileAssetResponse([changed], changed.logoUrl + "?v=1#icon", {}, head)).resolves.toMatchObject({ statusCode: 200 });
+        }
+    });
+
+    it("rejects stale and unsupported imports before extraction and cleans up only its own temporary books", async () => {
+        const { customizationPackageProvisioning, customizationWellKnownFolder } = loadProvisioning();
+        const fileName = "local-import.thorium";
+        const book = Buffer.from("current EPUB bytes");
+        fs.writeFileSync(path.join(input, "book.epub"), book);
+        manifest.links = [{ href: "book.epub", properties: {} }];
+        expect(pack(path.join(customizationWellKnownFolder, fileName)).status).toBe(0);
+        const profile = await customizationPackageProvisioning(fileName);
+        if ("error" in profile) throw new Error(profile.message);
+        const imported = jest.fn((file: string) => {
+            expect(fs.readFileSync(file)).toEqual(book);
+            return [{ identifier: "new-book" }, false];
+        });
+        const save = jest.fn((document: PublicationDocument) => document);
+        jest.doMock("typed-redux-saga/macro", () => jest.requireActual("typed-redux-saga"));
+        jest.doMock("readium-desktop/main/di", () => ({
+            diMainGet: () => ({ getState: () => ({ customization: { provision: [profile] } }), save }),
+        }));
+        jest.doMock("electron", () => ({ app: { getPath: () => directory } }));
+        jest.doMock("node-fetch", () => ({}));
+        jest.doMock("nanoid", () => ({ nanoid: () => "import" }));
+        jest.doMock("readium-desktop/common/services/translator", () => ({ getTranslator: () => ({ translate: (key: string) => key }) }));
+        jest.doMock("readium-desktop/main/redux/sagas/downloader", () => ({}));
+        jest.doMock("readium-desktop/main/redux/sagas/api/publication/packager/packageLink", () => ({}));
+        jest.doMock("readium-desktop/main/redux/sagas/api/publication/import/importFromFs", () => ({ importFromFsService: imported }));
+        jest.doMock("readium-desktop/main/redux/sagas/api/publication/import/opdsCover", () => ({ selectOpdsCoverLink: (): undefined => undefined }));
+        const { importFromLinkService } = jest.requireActual<typeof import("readium-desktop/main/redux/sagas/api/publication/import/importFromLink")>(
+            "readium-desktop/main/redux/sagas/api/publication/import/importFromLink",
+        );
+        const start = (url: string, type = "application/epub+zip") => runSaga({ onError: () => undefined }, importFromLinkService,
+            { url, type, profileAssetDigest: "untrusted" }, false);
+        const load = (url: string, type?: string) => start(url, type).toPromise();
+        const current = profileAssetUrl(profileBaseUrl(profile.id, profile.revision), "book.epub");
+        const stale = profileAssetUrl(profileBaseUrl(profile.id, "0".repeat(64)), "book.epub");
+        const legacy = `thoriumhttps://0.0.0.0/custom-profile-zip/${encodeURIComponent(Buffer.from(profile.id).toString("base64"))}/Ym9vay5lcHVi`;
+        const before = fs.readdirSync(directory);
+        await expect(load(stale)).rejects.toThrow("message.import.errors.profileMissing");
+        await expect(load(legacy)).rejects.toThrow("message.import.errors.profileAssetUrl");
+        for (const type of ["application/webpub+json", "application/audiobook+json", "application/json", "application/ld+json", "text/html", ""]) {
+            await expect(load(current, type)).rejects.toMatchObject({ reason: "unsupportedFormat" });
+        }
+        expect(fs.readdirSync(directory)).toEqual(before);
+        expect(imported).not.toHaveBeenCalled();
+        imported.mockImplementationOnce(() => { throw new Error("invalid publication"); });
+        await expect(load(current)).rejects.toThrow("invalid publication");
+        expect(fs.readdirSync(directory)).toEqual(before);
+        await load(current);
+        expect(save.mock.calls[0][0].opdsPublication).toMatchObject({
+            url: current, profileAssetDigest: createHash("sha256").update(book).digest("hex"),
+        });
+        expect(fs.readdirSync(directory)).toEqual(before);
+        const collision = path.join(directory, "import.epub");
+        // A cancelled saga can finish before its asynchronous cleanup. Wait for the actual unlink.
+        const unlink = fs.promises.unlink;
+        let notifyRemoved: (file: fs.PathLike) => void;
+        const removed = new Promise<fs.PathLike>((resolve) => { notifyRemoved = resolve; });
+        const cleanup = jest.spyOn(fs.promises, "unlink").mockImplementationOnce(async (file) => {
+            await unlink(file);
+            notifyRemoved(file);
+        });
+        try {
+            start(current).cancel();
+            await expect(removed).resolves.toBe(collision);
+            expect(fs.readdirSync(directory)).toEqual(before);
+        } finally {
+            cleanup.mockRestore();
+        }
+        fs.writeFileSync(collision, "other file");
+        await expect(load(current)).rejects.toThrow("message.import.errors.profileEntryMissing");
+        expect(fs.readFileSync(collision, "utf8")).toBe("other file");
+        expect(imported).toHaveBeenCalledTimes(2);
     });
 
     it("keeps Thorium asset reads and publication imports bound to the provisioned archive", async () => {

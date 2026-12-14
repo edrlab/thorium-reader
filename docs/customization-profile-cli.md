@@ -14,6 +14,14 @@ Rebuild the CLI, then pack and verify a new archive from the original trusted so
 
 To offer automatic updates, include a link with `rel: "self"` in the installed manifest and publish the signed archive at its URL. Thorium checks that URL on activation, at most once every ten minutes per profile. The endpoint must work without the reader's OPDS credentials or session cookies. Thorium verifies the archive before replacing the installed file and requires the same identifier and a strictly later timestamp.
 
+An automatic update to the active profile refreshes the library and open reader windows in place. Readers keep their settings and reading positions. A custom screen stays open if its link is still available for the current language. Otherwise, Thorium returns to Home. An open welcome screen refreshes too. A closed welcome screen stays closed until the next activation or startup, subject to the reader's welcome preference. The update does not trigger a catalog login.
+
+Keep using relative paths for bundled resources. Thorium adds the verified content revision to internal resource URLs, so you can reuse filenames across releases. Old internal URLs expire when the content changes. Books already imported into the library are unaffected.
+
+Keep the same work identifier, media type and relative path for an unchanged book. Thorium compares the verified file digest with the one recorded at import, so replacing the book at the same path makes the new edition available. For older imports without a digest, Thorium can only match the stored identifiers and path. An open book dialog refreshes if the same work remains in the same position with a unique identifier. Otherwise it closes.
+
+Use absolute URLs for remote publication links and covers. Thorium treats URLs beginning with `//` as HTTPS.
+
 Manual imports also keep the newest version. Importing an older copy or an identical copy activates the installed profile. If the timestamp is the same but the manifest or resources differ, Thorium reports a conflict and leaves the installed profile unchanged. Advance `modified` before signing any changed content.
 
 ## Sign and verify

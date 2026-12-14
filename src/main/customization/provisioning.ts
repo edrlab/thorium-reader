@@ -17,12 +17,11 @@ import * as path from "node:path";
 import * as fs from "node:fs";
 import { ICustomizationProfileProvisioned, ICustomizationProfileProvisionedWithError } from "readium-desktop/common/redux/states/customization";
 import { _CUSTOMIZATION_PROFILE_PUB_KEY } from "readium-desktop/preprocessor-directives";
-import { URL_PROTOCOL_THORIUMHTTPS, URL_HOST_COMMON, URL_PATH_PREFIX_CUSTOMPROFILEZIP } from "readium-desktop/common/streamerProtocol";
-import { encodeURIComponent_RFC3986 } from "@r2-utils-js/_utils/http/UrlUtils";
+import type { ICustomizationLink, ICustomizationManifestColor } from "readium-desktop/common/readium/customization/manifest";
+import { parseProfileAssetUrl, profileAssetUrl, profileBaseUrl } from "readium-desktop/common/readium/customization/profileUrl";
 import { diMainGet } from "../di";
 import { TaJsonDeserialize } from "@r2-lcp-js/serializable";
 import { OPDSPublication } from "@r2-opds-js/opds/opds2/opds2-publication";
-import isURL from "readium-desktop/common/utils/isURL";
 import { EXT_THORIUM } from "readium-desktop/common/extension";
 import { USER_DATA_FOLDER } from "readium-desktop/common/constant";
 import { JsonStringifySortedKeys } from "readium-desktop/common/utils/json";
@@ -45,7 +44,7 @@ try {
     debug("ERROR!!: Customization well-known folder not created", e);
 }
 
-// Only profiles provisioned in this process have trusted digests. Keep them out of Redux and IPC.
+// Only this process-local map can authenticate an asset. Copies on OPDS links are metadata for bookshelf matching.
 const verifiedArchives = new WeakMap<ICustomizationProfileProvisioned, {
     digests: ReadonlyMap<string, IProfileResourceDigest>;
     content: string;
@@ -69,8 +68,19 @@ export function sameVerifiedArchive(a: ICustomizationProfileProvisioned, b: ICus
         isDeepStrictEqual(verifiedArchives.get(a), verifiedArchives.get(b));
 }
 
+export function resolveProfileAsset(url: string, profiles: readonly ICustomizationProfileProvisioned[]) {
+    const request = parseProfileAssetUrl(url);
+    if (!request) return undefined;
+    const profile = profiles.find(({ id, revision }) => id === request.id && revision === request.revision);
+    return { ...request, profile };
+}
+
 export function getVerifiedProfileAssetSize(profile: ICustomizationProfileProvisioned, pathInZip: string): number | undefined {
     return verifiedArchives.get(profile)?.digests.get(profileEntryName(pathInZip))?.size;
+}
+
+export function getVerifiedProfileAssetDigest(profile: ICustomizationProfileProvisioned, pathInZip: string): string | undefined {
+    return verifiedArchives.get(profile)?.digests.get(profileEntryName(pathInZip))?.digest.toString("hex");
 }
 
 export async function readProfileAsset(profile: ICustomizationProfileProvisioned, pathInZip: string, destination?: string) {
@@ -231,8 +241,9 @@ export async function customizationPackageProvisioning(
             resources.delete("manifest.json");
             hash.update(profileContentHash(resources));
         }
-        const profile = buildProvisionedProfile(packageFileName, archive);
-        verifiedArchives.set(profile, { digests: archive.digests, content: hash.digest("hex") });
+        const content = hash.digest("hex");
+        const profile = buildProvisionedProfile(packageFileName, archive, content);
+        verifiedArchives.set(profile, { digests: archive.digests, content });
         fileRevisions.set(profile, revision);
         return profile;
     } catch (error) {
@@ -246,8 +257,25 @@ export async function customizationPackageProvisioning(
     }
 }
 
+function presentationColor({ neutral, primary, secondary, border, background, appName, scrollbarThumb, buttonsBorder }: ICustomizationManifestColor) {
+    return { neutral, primary, secondary, border, background, appName, scrollbarThumb, buttonsBorder };
+}
+
+function presentationLink({ href, rel, type, title, language }: ICustomizationLink): ICustomizationLink {
+    const validTitle = typeof title === "string" || (title && typeof title === "object" &&
+        !Array.isArray(title) && Object.values(title).every((text) => typeof text === "string"));
+    return {
+        href,
+        ...(typeof rel === "string" && { rel }),
+        ...(typeof type === "string" && { type }),
+        ...(validTitle && { title }),
+        ...(typeof language === "string" && { language }),
+    };
+}
+
 function buildProvisionedProfile(
     packageFileName: string, { manifest, digests }: Awaited<ReturnType<typeof verifyProfileArchive>>,
+    revision: string,
 ): ICustomizationProfileProvisioned {
     const version = Date.parse(manifest.modified ?? manifest.created);
     if (!Number.isFinite(version)) throw new Error("Invalid profile timestamp");
@@ -259,8 +287,8 @@ function buildProvisionedProfile(
         throw new Error("Missing profile logo resource");
     }
     debug("find manifest for this profile", manifest.identifier, manifest.version, " LOGO Obj:", logoObj);
-    const baseUrl = `${URL_PROTOCOL_THORIUMHTTPS}://${URL_HOST_COMMON}/${URL_PATH_PREFIX_CUSTOMPROFILEZIP}/${encodeURIComponent_RFC3986(Buffer.from(manifest.identifier).toString("base64"))}/`;
-    const logoUrl = logoObj ? baseUrl + encodeURIComponent_RFC3986(Buffer.from(logoObj.href).toString("base64")) : undefined;
+    const baseUrl = profileBaseUrl(manifest.identifier, revision);
+    const logoUrl = logoObj ? profileAssetUrl(baseUrl, logoObj.href) : undefined;
 
     const selfLinkUrl = manifest.links?.find(({ rel }) => rel === "self")?.href;
 
@@ -269,49 +297,28 @@ function buildProvisionedProfile(
     if (publications?.length) {
         const opdsFeedViewConverter = diMainGet("opds-feed-view-converter");
 
-        for (const opdsPubJson of publications) {
-
-            const opdsPubJsonLinks = (opdsPubJson as any).links;
-            if (typeof opdsPubJsonLinks === "object" && Array.isArray(opdsPubJsonLinks)) {
-                for (const _link of opdsPubJsonLinks) {
-                    debug("_link.href === \"", _link.href, "\"");
-                    if (typeof _link.href === "string") {
-                        if (isURL(_link.href)) {
-                            // let's go !
-                        } else {
-                            _link.href = baseUrl + encodeURIComponent_RFC3986(Buffer.from(_link.href).toString("base64"));
-                        }
-                        debug("_link.href === \"", _link.href, "\"");
-                    }
-                }
-            }
-
-            const opdsPubJsonImages = (opdsPubJson as any).images;
-            if (typeof opdsPubJsonImages === "object" && Array.isArray(opdsPubJsonImages)) {
-                for (const _image of opdsPubJsonImages) {
-                    debug("_image.href === \"", _image.href, "\"");
-                    if (typeof _image.href === "string") {
-                        if (isURL(_image.href)) {
-                            // let's go !
-                        } else {
-                            _image.href = baseUrl + encodeURIComponent_RFC3986(Buffer.from(_image.href).toString("base64"));
-                        }
-                        debug("_image.href === \"", _image.href, "\"");
-                    }
-                }
-            }
-
-            debug("opdsPubJson:");
-            debug(opdsPubJson);
-
+        for (const publication of publications) {
+            const opdsPubJson = structuredClone(publication) as { links?: ICustomizationLink[]; images?: ICustomizationLink[] };
             try {
-                const opdsPublication = TaJsonDeserialize(
-                    opdsPubJson,
-                    OPDSPublication,
-                );
-                const opdsPubView = opdsFeedViewConverter.convertOpdsPublicationToView(opdsPublication, "/");
+                const assetDigests = new Map<string, string>();
+                for (const resources of [opdsPubJson.links, opdsPubJson.images]) {
+                    if (!Array.isArray(resources)) continue;
+                    for (const resource of resources) {
+                        if (typeof resource?.href !== "string") continue;
+                        if (resource.href.startsWith("//")) {
+                            // An archive has no HTTP origin to supply an implicit scheme.
+                            resource.href = "https:" + resource.href;
+                        } else if (!/^(?:[a-z][a-z0-9+.-]*:|#)/i.test(resource.href)) {
+                            const digest = digests.get(profileEntryName(resource.href));
+                            resource.href = profileAssetUrl(baseUrl, resource.href);
+                            if (digest) assetDigests.set(resource.href, digest.digest.toString("hex"));
+                        }
+                    }
+                }
+                const opdsPublication = TaJsonDeserialize(opdsPubJson, OPDSPublication);
+                const opdsPubView = opdsFeedViewConverter.convertOpdsPublicationToView(opdsPublication, baseUrl, assetDigests);
                 if (opdsPubView) {
-                    publicationsView.push(opdsPubView);
+                    publicationsView.push({ ...opdsPubView, profileSource: { id: manifest.identifier, revision } });
                 }
             } catch (e) {
                 debug("ERROR to load a publication from the profile", (opdsPubJson as any)?.metadata?.identifier);
@@ -325,6 +332,21 @@ function buildProvisionedProfile(
         id: manifest.identifier,
         fileName: packageFileName,
         version,
+        revision,
+        presentation: {
+            theme: { color: {
+                light: presentationColor(manifest.theme.color.light),
+                dark: presentationColor(manifest.theme.color.dark),
+            } },
+            images: (manifest.images ?? []).filter(({ href }) => typeof href === "string").map(presentationLink),
+            links: (manifest.links ?? []).filter(({ href }) => typeof href === "string").map((link) => {
+                const auth = link.properties?.authenticate;
+                return {
+                    ...presentationLink(link),
+                    properties: typeof auth?.href === "string" ? { authenticate: presentationLink(auth) } : {},
+                };
+            }),
+        },
         logoUrl,
         title: manifest.title,
         description: manifest.description,
