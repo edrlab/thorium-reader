@@ -575,7 +575,7 @@
     "@typescript/typescript6": "^6.0.2",
     "babel-loader": "^10.1.1",
     "babel-plugin-macros": "^3.1.0",
-    "chokidar": "^5.0.0",
+    "chokidar": "^6.0.1",
     "chromium-pickle-js": "^0.2.0",
     "concurrently": "^10.1.0",
     "copy-webpack-plugin": "^14.0.0",
