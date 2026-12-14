@@ -1,4 +1,6 @@
 
+export const profileContentHashAlgorithm = "sha256-v1";
+
 export const customizationManifestJsonSchemaMinimal = {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "Thorium Profile Manifest Json Schema (minimal)",
@@ -11,9 +13,18 @@ export const customizationManifestJsonSchemaMinimal = {
     "description",
     "theme",
   ],
+  "dependencies": {
+    "signature": ["contentHashAlgorithm", "contentHash"],
+  },
   "properties": {
     "version": {
       "type": "integer",
+    },
+    "contentHashAlgorithm": {
+      "const": profileContentHashAlgorithm,
+    },
+    "contentHash": {
+      "type": "string",
     },
     "identifier": {
       "type": "string",

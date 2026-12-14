@@ -7,6 +7,7 @@ import { pipeline } from "node:stream/promises";
 import { ZipFile } from "yazl";
 
 import type { ICustomizationManifest, ICustomizationLink } from "readium-desktop/common/readium/customization/manifest";
+import { profileContentHashAlgorithm } from "readium-desktop/common/readium/customization/profile.schema";
 import {
     type IProfileResourceDigest, profileContentHash, profileEntryName, profileResourceDigest, profileSignatureAlgorithm,
     validateProfileManifest, verifyProfileArchive,
@@ -81,7 +82,7 @@ export async function packProfile(input: string, output: string, privateKeyFile:
     }
 
     const inputDirectory = await fs.realpath(input);
-    const manifest = validateProfileManifest(
+    const { signature: _signature, ...manifest } = validateProfileManifest(
         JSON.parse(await fs.readFile(path.join(inputDirectory, "manifest.json"), "utf8")),
     );
     const resources: Array<{ file: string; entry: string }> = [];
@@ -118,15 +119,21 @@ export async function packProfile(input: string, output: string, privateKeyFile:
         }
         digests.set(resource.entry, await profileResourceDigest(createReadStream(resource.file)));
     }
-    manifest.contentHash = profileContentHash(digests);
-    manifest.signature = undefined;
+    const payload = {
+        ...manifest,
+        contentHashAlgorithm: profileContentHashAlgorithm,
+        contentHash: profileContentHash(digests),
+    } as const;
     const sign = createSign("SHA256");
-    sign.update(JSON.stringify(manifest));
+    sign.update(JSON.stringify(payload));
     sign.end();
-    manifest.signature = {
-        key: publicKey.export({ type: "spki", format: "pem" }).toString(),
-        value: sign.sign(privateKey, "hex"),
-        algorithm: profileSignatureAlgorithm,
+    const signedManifest: ICustomizationManifest = {
+        ...payload,
+        signature: {
+            key: publicKey.export({ type: "spki", format: "pem" }).toString(),
+            value: sign.sign(privateKey, "hex"),
+            algorithm: profileSignatureAlgorithm,
+        },
     };
 
     const outputFile = path.resolve(output);
@@ -142,7 +149,7 @@ export async function packProfile(input: string, output: string, privateKeyFile:
         for (const resource of resources) {
             zip.addFile(resource.file, resource.entry);
         }
-        zip.addBuffer(Buffer.from(JSON.stringify(manifest, undefined, 4)), "manifest.json");
+        zip.addBuffer(Buffer.from(JSON.stringify(signedManifest, undefined, 4)), "manifest.json");
         const completion = pipeline(zip.outputStream, stream);
         zip.end();
         await completion;

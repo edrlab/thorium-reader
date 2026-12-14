@@ -119,6 +119,7 @@ function refresh(edited = false) {
     if (modified.value) manifest.modified = modified.value;
     else delete manifest.modified;
     delete manifest.signature;
+    delete manifest.contentHashAlgorithm;
     delete manifest.contentHash;
     for (const kind of ["images", "links"] as const) {
         const resources = resourceLists[kind].read();
@@ -214,7 +215,8 @@ function load(manifest: Manifest) {
     dirty = false;
     showErrors([]);
     const extras = Object.keys(manifest).filter((key) => ![
-        "version", "identifier", "title", "description", "created", "modified", "theme", "signature", "contentHash", "images", "links", "publications",
+        "version", "identifier", "title", "description", "created", "modified", "theme", "images", "links", "publications",
+        "signature", "contentHashAlgorithm", "contentHash",
     ].includes(key));
     document.getElementById("preserved").textContent = extras.length
         ? `Preserved additional fields: ${extras.join(", ")}. Resources stay in your profile folder.`
@@ -272,7 +274,7 @@ fileInput.addEventListener("change", async () => {
         checkResourceShapes(manifest);
         if (dirty && !confirm("Replace your unsaved changes with the imported manifest?")) return;
         load(manifest as Manifest);
-        notice.textContent = `Imported ${file.name}. Signature and content hash will be regenerated when packing.`;
+        notice.textContent = `Imported ${file.name}. The CLI will set the hash algorithm, compute the hash and sign the profile when packing.`;
     } catch (error) {
         if (request !== importRequest) return;
         showValidation = true;

@@ -22,13 +22,27 @@ Keys live under [resources/customization-profile-keys](../../resources/customiza
 
 ## Format compatibility
 
-The CLI signs `JSON.stringify(manifest)` with `signature` omitted using ECDSA/SHA-256. It stores the public PEM, hex signature, and existing `ECKeyValue` identifier in `signature`. It verifies the temporary archive before creating the destination.
+Every signed manifest must declare `"contentHashAlgorithm": "sha256-v1"`. This identifier specifies the entire resource hashing procedure below. The top-level `version` describes the manifest schema and `signature.algorithm` identifies the signature scheme. Thorium and the CLI reject missing and unsupported hash identifiers without guessing from the digest. [Repack older profiles](../../docs/customization-profile-cli.md#upgrade-an-existing-profile) even if they already use SHA-256.
 
-The signed `contentHash` covers every ZIP entry except the root `manifest.json`.
+The CLI sets `contentHashAlgorithm` and `contentHash` before signing. It signs the UTF-8 bytes of `JSON.stringify(manifest)` with only the top-level `signature` omitted, using ECDSA P-521 with SHA-256. Preserve JSON property order when verifying. The `signature` object contains the public PEM, hex signature, and `ECKeyValue` identifier. The CLI verifies the temporary archive before creating the destination.
+
+### sha256-v1
+
+Compute `contentHash` over every ZIP entry except the root `manifest.json`.
 
 1. Normalize relative ZIP paths with POSIX rules and Unicode NFC. Reject absolute paths, backslashes, parent traversal, NUL characters, and duplicate normalized names, including duplicate manifests.
 2. Sort the entries by the bytes of their normalized UTF-8 names.
 3. For each entry, concatenate the name's byte length as a four-byte unsigned big-endian integer, the UTF-8 name, and the 32 raw bytes of the SHA-256 digest of its decompressed content.
 4. Hash the concatenated records with SHA-256 and encode the result as lowercase hex. A manifest-only archive uses the digest of the empty byte string.
 
-ZIP order and compression do not affect the result. CRC32 is checked separately for ZIP corruption. Older signed profiles using the CRC-based hash require repacking and signing from trusted source files.
+For example, a signed profile with no resource entries has these top-level fields, shown here as an excerpt.
+
+```json
+{
+    "version": 1,
+    "contentHashAlgorithm": "sha256-v1",
+    "contentHash": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+}
+```
+
+ZIP order and compression do not affect the result. CRC32 is checked separately for ZIP corruption.

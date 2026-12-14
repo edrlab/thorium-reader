@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { execFileSync, spawnSync } from "node:child_process";
-import { createHash, createVerify, generateKeyPairSync } from "node:crypto";
+import { createHash, generateKeyPairSync, sign, verify } from "node:crypto";
 import { getEventListeners } from "node:events";
 import * as fs from "node:fs";
 import * as os from "node:os";
@@ -145,10 +145,12 @@ describe("standalone customization profile CLI", () => {
         expect(entries.get("images/café logo.svg")).toEqual(resource);
         const signed = JSON.parse(entries.get("manifest.json").toString("utf8")) as ICustomizationManifest;
         expect(signed.signature.key).toBe(publicPem);
-        const verifier = createVerify("SHA256");
-        verifier.update(JSON.stringify({ ...signed, signature: undefined }));
-        verifier.end();
-        expect(verifier.verify(publicPem, signed.signature.value, "hex")).toBe(true);
+        expect(signed.contentHashAlgorithm).toBe("sha256-v1");
+        const { signature: proof, ...payload } = signed;
+        const signature = Buffer.from(proof.value, "hex");
+        expect(verify("sha256", Buffer.from(JSON.stringify(payload)), publicPem, signature)).toBe(true);
+        const changed = { ...payload, contentHashAlgorithm: "sha256-v2" };
+        expect(verify("sha256", Buffer.from(JSON.stringify(changed)), publicPem, signature)).toBe(false);
         const name = Buffer.from("images/café logo.svg");
         const length = Buffer.alloc(4);
         length.writeUInt32BE(name.length);
@@ -169,6 +171,7 @@ describe("standalone customization profile CLI", () => {
         expect(pack().status).toBe(0);
         const entries = await readEntries(output);
         const signed = JSON.parse(entries.get("manifest.json").toString("utf8")) as ICustomizationManifest;
+        expect(signed.contentHashAlgorithm).toBe("sha256-v1");
         expect(signed.contentHash).toBe(createHash("sha256").digest("hex"));
         expect(run("verify", "--input", output, "--public-key", publicKeyFile).status).toBe(0);
     });
@@ -188,7 +191,7 @@ describe("standalone customization profile CLI", () => {
         await writeEntries(output, renamed);
         const result = run("verify", "--input", output, "--public-key", publicKeyFile);
         expect(result.status).toBe(1);
-        expect(result.stderr).toContain("contentHash");
+        expect(result.stderr).toContain("contentHash does not match");
     });
 
     it("rejects duplicate manifests and resources even when their bytes are identical", async () => {
@@ -214,6 +217,37 @@ describe("standalone customization profile CLI", () => {
             "readium-desktop/main/customization/provisioning",
         );
     }
+
+    it("allows an unsigned draft without a hash identifier only in development provisioning", async () => {
+        const { customizationPackageProvisioning, customizationWellKnownFolder } = loadProvisioning();
+        const fileName = "draft.thorium";
+        const archive = path.join(customizationWellKnownFolder, fileName);
+        await writeEntries(archive, [["manifest.json", Buffer.from(JSON.stringify(manifest))]]);
+        await expect(customizationPackageProvisioning(fileName)).resolves.toMatchObject({ fileName, id: manifest.identifier });
+        expect(run("verify", "--input", archive, "--public-key", publicKeyFile).status).toBe(1);
+    });
+
+    it.each([undefined, "sha256-v2", "SHA256-V1", 1])(
+        "rejects a correctly signed manifest with contentHashAlgorithm %p in the CLI and development provisioning",
+        async (contentHashAlgorithm) => {
+            const { customizationPackageProvisioning, customizationWellKnownFolder } = loadProvisioning();
+            expect(pack().status).toBe(0);
+            const entries = await readEntries(output);
+            const { signature, ...payload } = JSON.parse(entries.get("manifest.json").toString("utf8")) as ICustomizationManifest;
+            const data = { ...payload, contentHashAlgorithm };
+            const value = sign("sha256", Buffer.from(JSON.stringify(data)), fs.readFileSync(privateKeyFile)).toString("hex");
+            entries.set("manifest.json", Buffer.from(JSON.stringify({ ...data, signature: { ...signature, value } })));
+            const fileName = "algorithm.thorium";
+            const archive = path.join(customizationWellKnownFolder, fileName);
+            await writeEntries(archive, entries);
+            const result = run("verify", "--input", archive, "--public-key", publicKeyFile);
+            expect(result.status).toBe(1);
+            expect(result.stderr).toContain("contentHashAlgorithm");
+            await expect(customizationPackageProvisioning(fileName)).resolves.toMatchObject({
+                error: true, message: expect.stringContaining("contentHashAlgorithm"),
+            });
+        },
+    );
 
     it("reports progress within a compressed resource and cancels a stalled ZIP stream", async () => {
         const { customizationPackageProvisioning, customizationWellKnownFolder } = loadProvisioning();
@@ -321,7 +355,7 @@ describe("standalone customization profile CLI", () => {
         entries.set("book.epub", replacement);
         await writeEntries(archive, entries);
         await expect(customizationPackageProvisioning(fileName)).resolves.toMatchObject({
-            error: true, message: expect.stringContaining("contentHash"),
+            error: true, message: expect.stringContaining("contentHash does not match"),
         });
         await expect(readProfileAsset(profile, "book.epub")).rejects.toThrow("changed since verification");
         const failedDestination = path.join(directory, "failed.epub");
@@ -470,7 +504,7 @@ describe("standalone customization profile CLI", () => {
         await writeEntries(tampered, changedResource);
         const result = run("verify", "--input", tampered, "--public-key", publicKeyFile);
         expect(result.status).toBe(1);
-        expect(result.stderr).toContain("contentHash");
+        expect(result.stderr).toContain("contentHash does not match");
 
         const damaged = fs.readFileSync(tampered);
         const index = damaged.indexOf(replacement);
@@ -483,7 +517,7 @@ describe("standalone customization profile CLI", () => {
     });
 
     it.each([
-        ["Thorium-University-Press_2025-11-28T14-37-37Z.thorium", "contentHash"],
+        ["Thorium-University-Press_2025-11-28T14-37-37Z.thorium", "contentHashAlgorithm"],
         ["Thorium-University-Press_2025-12-02T7-37-37Z_prod_signed.thorium", "data/modified"],
     ])("rejects legacy signed profile %s for its invalid %s", async (name, reason) => {
         const fixture = path.resolve("test/customization/profile", name);

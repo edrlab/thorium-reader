@@ -15,7 +15,9 @@ import { crc32 } from "node:zlib";
 import * as yauzl from "yauzl";
 
 import type { ICustomizationManifest } from "readium-desktop/common/readium/customization/manifest";
-import { customizationManifestJsonSchemaMinimal } from "readium-desktop/common/readium/customization/profile.schema";
+import {
+    customizationManifestJsonSchemaMinimal, profileContentHashAlgorithm,
+} from "readium-desktop/common/readium/customization/profile.schema";
 
 export const profileSignatureAlgorithm = "https://www.w3.org/2008/xmlsec/namespaces.html#ECKeyValue";
 const ajv = new Ajv({ allErrors: true });
@@ -24,7 +26,12 @@ const validate = ajv.compile<ICustomizationManifest>(customizationManifestJsonSc
 
 export function validateProfileManifest(data: unknown): ICustomizationManifest {
     if (!validate(data)) {
-        throw new Error(`Invalid manifest.json: ${ajv.errorsText(validate.errors)}`);
+        const invalidAlgorithm = validate.errors.some((error) =>
+            error.instancePath === "/contentHashAlgorithm" || error.params.missingProperty === "contentHashAlgorithm");
+        const hint = invalidAlgorithm
+            ? `. Expected contentHashAlgorithm "${profileContentHashAlgorithm}". Repack and sign from trusted sources.`
+            : "";
+        throw new Error(`Invalid manifest.json: ${ajv.errorsText(validate.errors)}${hint}`);
     }
     if (data.version !== 1) {
         throw new Error("Unsupported manifest version: expected 1");
@@ -93,6 +100,7 @@ export async function profileResourceDigest(stream: AsyncIterable<Buffer>, entry
     return { digest: hash.digest(), size };
 }
 
+// sha256-v1 covers both the normalized entry names and the digests of the decompressed bytes.
 export function profileContentHash(resources: ReadonlyMap<string, IProfileResourceDigest>): string {
     const hash = createHash("sha256");
     const records = Array.from(resources, ([name, { digest }]) => ({ name: Buffer.from(name), digest }));

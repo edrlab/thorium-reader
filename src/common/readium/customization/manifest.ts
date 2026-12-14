@@ -7,14 +7,19 @@
 
 import { IStringMap } from "@r2-shared-js/models/metadata-multilang";
 import { JsonArray } from "readium-desktop/typings/json";
+import type { profileContentHashAlgorithm } from "./profile.schema";
 
 // https://www.notion.so/edrlab/Thorium-Reader-Profiles-1d8a1ca5712f80619738c2f26e700355
 
-export interface ICustomizationManifest {
+export type ICustomizationManifest = ICustomizationManifestFields & (
+    | { signature?: undefined; contentHashAlgorithm?: typeof profileContentHashAlgorithm; contentHash?: string }
+    | { signature: ICustomizationManifestSignature; contentHashAlgorithm: typeof profileContentHashAlgorithm; contentHash: string }
+);
+
+interface ICustomizationManifestFields {
 
     version: number;
     identifier: string; // URI
-    contentHash: string;
     title: string | IStringMap;
     description: string | IStringMap;
     created: string;
@@ -25,7 +30,6 @@ export interface ICustomizationManifest {
     images: ICustomizationLink[];
     links?: Array<ICustomizationLink & { properties: ICustomizationManifestLinkPropertiesExtension }>;
     publications?: JsonArray; // OPDSPublication;
-    signature: ICustomizationManifestSignature | undefined;
 }
 
 export interface ICustomizationManifestTheme {
