@@ -339,7 +339,9 @@ export class OpdsFeedViewConverter {
     }
 
     // warning: modifies r2OpdsPublication, makes relative URLs absolute with baseUrl!
-    public convertOpdsPublicationToView(r2OpdsPublication: OPDSPublication, baseUrl: string): IOpdsPublicationView {
+    public convertOpdsPublicationToView(
+        r2OpdsPublication: OPDSPublication, baseUrl: string, profileAssetDigests?: ReadonlyMap<string, string>,
+    ): IOpdsPublicationView {
 
         const metadata = r2OpdsPublication.Metadata;
 
@@ -419,7 +421,9 @@ export class OpdsFeedViewConverter {
 
         const attachLocalBookshelfPubId = (opdsLinkView: IOpdsLinkView) => {
             const { url, type } = opdsLinkView;
-            const pubs = this.publicationRepository.findByOpdsPublication(url, type, workIdentifier, selfLinkUrl);
+            const digest = profileAssetDigests?.get(url);
+            if (digest) opdsLinkView.profileAssetDigest = digest;
+            const pubs = this.publicationRepository.findByOpdsPublication(url, type, workIdentifier, selfLinkUrl, digest);
             if (pubs.length > 1) {
                 debug("attachLocalBookshelf on ", opdsLinkView);
                 debug("too many publications !!!", "attached to", workIdentifier, selfLinkUrl);

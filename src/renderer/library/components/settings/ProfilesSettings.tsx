@@ -28,7 +28,7 @@ import * as DeleteIcon from "readium-desktop/renderer/assets/icons/trash-icon.sv
 
 const Profiles = () => {
 
-    const { provision: packageProfileProvisioned, activate: { id: profileActivatedId } } = useSelector((s: ICommonRootState) => s.customization);
+    const { provision: packageProfileProvisioned, activate: { id: profileActivatedId }, lock } = useSelector((s: ICommonRootState) => s.customization);
     const selectedProfile = packageProfileProvisioned.find(({id}) => id && id === profileActivatedId);
     const dispatch = useDispatch();
     const [__] = useTranslator();
@@ -64,10 +64,8 @@ const Profiles = () => {
                                     value={profile.fileName}
                                     name={groupId}
                                     checked={selectedProfile?.id === profile.id}
-                                    onChange={(e) => {
-                                        console.log("PROFILE Input change", e);
-                                        dispatch(customizationActions.activating.build(profile.id));
-                                    }}
+                                    disabled={lock.state !== "IDLE"}
+                                    onChange={() => dispatch(customizationActions.requestActivation.build(profile.id))}
                                     aria-label={profileTitle}
                                 />
                                 <label htmlFor={`${groupId}-${index}`} className={stylesSettings.profile_selection_label}>
@@ -134,10 +132,8 @@ const Profiles = () => {
                         value={__("settings.profiles.thorium.title")}
                         name={groupId}
                         checked={!selectedProfile}
-                        onChange={(e) => {
-                            console.log("PROFILE Input change", e);
-                            dispatch(customizationActions.activating.build(""));
-                        }}
+                        disabled={lock.state !== "IDLE"}
+                        onChange={() => dispatch(customizationActions.requestActivation.build(""))}
                         aria-label={__("settings.profiles.thorium.title")}
                     />
                     <label htmlFor={`${groupId}-vanilla`} className={stylesSettings.profile_selection_label}>

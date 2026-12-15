@@ -23,4 +23,6 @@ export interface IRendererCommonRootState extends ICommonRootState {
     }
 }
 
-export type IRendererCommonRootStateHydration = Pick<IRendererCommonRootState, "win" | "i18n" | "keyboard" | "theme" | "reader" | "creator" | "noteExport" | "publication">;
+export type IRendererCommonRootStateHydration = Pick<IRendererCommonRootState,
+    "win" | "i18n" | "keyboard" | "theme" | "reader" | "creator" | "noteExport" | "publication" |
+    "screenReader" | "lcp" | "customization">;

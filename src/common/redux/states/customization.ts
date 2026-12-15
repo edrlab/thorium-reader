@@ -5,20 +5,29 @@
 // that can be found in the LICENSE file exposed on Github (readium) in the project repository.
 // ==LICENSE-END==
 
-import { IStringMap } from "@r2-shared-js/models/metadata-multilang";
-import { IOpdsPublicationView } from "readium-desktop/common/views/opds";
+import type { IStringMap } from "@r2-shared-js/models/metadata-multilang";
+import type { ICustomizationManifest } from "readium-desktop/common/readium/customization/manifest";
+import type { IOpdsPublicationView } from "readium-desktop/common/views/opds";
+import type { ICommonRootState } from "./commonRootState";
 
-// export type TCustomizationProvisioningPackage = Array<[identifier: string, fileName: string, version: string]>;
+export type TProfilePresentation = Pick<ICustomizationManifest, "theme" | "images" | "links">;
 
 export interface ICustomizationProfileProvisioned {
     id: string; // identifier URI from manifest
     fileName: string; // relative file from well-known folder, not an absolute file path. Allow to move well-known folder without compromise internal redux state
     version: number; // unix epoch timestamp in Millisecond
+    revision: string; // Verified content identity, independent of file name and signature.
+    presentation: TProfilePresentation;
     logoUrl?: string | undefined;
     title: string | IStringMap;
     description: string | IStringMap;
     opdsPublicationView: IOpdsPublicationView[];
     selfLinkUrl: string;
+}
+
+export function selectActiveProfile(state: ICommonRootState): ICustomizationProfileProvisioned | undefined {
+    const { activate, provision } = state.customization;
+    return provision.find((profile) => profile.id === activate.id);
 }
 
 export interface ICustomizationProfileError {
@@ -32,7 +41,7 @@ export type ICustomizationProfileProvisionedWithError = ICustomizationProfilePro
 
 export interface ICustomizationProfileHistory {
     id: string,
-    version: number; // unix epoch timestamp in Millisecond
+    version: number | undefined; // Last acknowledged timestamp, or undefined to suppress future welcomes.
 }
 
 export interface ICustomizationProfileActivated {

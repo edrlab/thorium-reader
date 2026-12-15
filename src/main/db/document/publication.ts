@@ -47,6 +47,7 @@ export interface PublicationDocument extends Identifiable, Timestampable {
     opdsPublicationView?: IOpdsPublicationView;
     opdsPublication?: {
         url?: string;
+        profileAssetDigest?: string;
         type?: string;
         selfLinkUrl?: string;
         identifier?: string;

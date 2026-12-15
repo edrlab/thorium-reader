@@ -40,7 +40,6 @@ import { customizationPackageActivatingLockReducer } from "readium-desktop/commo
 import { arrayReducer } from "readium-desktop/utils/redux-reducers/array.reducer";
 import { ICustomizationProfileHistory } from "readium-desktop/common/redux/states/customization";
 import { customizationPackageWelcomeScreenReducer } from "readium-desktop/common/redux/reducers/customization/welcomeScreen";
-import { ICustomizationManifest } from "readium-desktop/common/readium/customization/manifest";
 import { EventPayload } from "readium-desktop/common/ipc/sync";
 import { SenderType } from "readium-desktop/common/models/sync";
 import debug_ from "debug";
@@ -176,6 +175,5 @@ export const rootReducer = combineReducers({ // RootState
         provision: customizationPackageProvisioningReducer,
         lock: customizationPackageActivatingLockReducer,
         welcomeScreen: customizationPackageWelcomeScreenReducer,
-        manifest: () => null as ICustomizationManifest,
     }),
 });

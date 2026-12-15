@@ -36,6 +36,7 @@ jest.mock("readium-desktop/main/redux/sagas/api/opds/feed", () => ({}));
 jest.mock("readium-desktop/main/redux/sagas/api/publication/import", () => ({}));
 jest.mock("readium-desktop/main/redux/sagas/api/publication/search", () => ({}));
 jest.mock("readium-desktop/renderer/common/analytics", () => ({ logEvent: jest.fn() }));
+jest.mock("readium-desktop/renderer/common/customization/profileTheme", () => ({ watchProfileTheme: jest.fn() }));
 jest.mock("readium-desktop/utils/lcp", () => ({}));
 jest.mock("readium-desktop/utils/log", () => ({}));
 
@@ -102,21 +103,40 @@ it("queues file and URL imports through catalog hydration, initial activation an
 
 it("finishes an interrupted renderer activation before announcing readiness without polling again", async () => {
     const dispatch = jest.fn();
-    const customization = { activate: { id: "a" }, lock: { state: "ACTIVATING", lockInfo: { id: "a" } }, history: [] as const };
-    const fetch = jest.spyOn(globalThis, "fetch").mockResolvedValueOnce(Response.json({
-        identifier: "a", created: "2026-01-01T00:00:00Z", theme: { color: { dark: {}, light: {} } },
-    }));
+    const customization = {
+        activate: { id: "a" }, lock: { state: "ACTIVATING", lockInfo: { id: "a", uuid: "pending" } }, history: [] as const,
+        provision: [{ id: "a", revision: "verified", version: 1, presentation: { identifier: "a" } }],
+    };
+    const fetch = jest.spyOn(globalThis, "fetch");
     try {
         await runSaga({ dispatch, getState: () => ({ customization }) }, function* () {
             yield restoreProfile();
             yield* putTyped(winCommonActions.initSuccess.build());
         }).toPromise();
         expect(dispatch).not.toHaveBeenCalledWith(customizationActions.activating.build("a"));
+        expect(fetch).not.toHaveBeenCalled();
+        expect(dispatch).toHaveBeenCalledWith(customizationActions.welcomeScreen.build(true));
         expect(dispatch.mock.calls.slice(-2)).toEqual([
-            [customizationActions.lock.build("IDLE", { uuid: "" })],
+            [customizationActions.lock.releaseActivation("pending")],
             [winCommonActions.initSuccess.build()],
         ]);
     } finally {
         fetch.mockRestore();
     }
+});
+
+it.each(["", "a"])("releases an orphaned activation before readiness when the active id is %p", async (id) => {
+    const dispatch = jest.fn();
+    const customization = {
+        activate: { id }, lock: { state: "ACTIVATING", lockInfo: { id: "a", uuid: "pending" } },
+        history: [] as const, provision: [] as const,
+    };
+    await runSaga({ dispatch, getState: () => ({ customization }) }, function* () {
+        yield restoreProfile();
+        yield* putTyped(winCommonActions.initSuccess.build());
+    }).toPromise();
+    expect(dispatch.mock.calls).toEqual([
+        [customizationActions.lock.releaseActivation("pending")],
+        [winCommonActions.initSuccess.build()],
+    ]);
 });

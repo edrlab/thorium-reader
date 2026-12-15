@@ -6,6 +6,6 @@
 // ==LICENSE-END==
 
 export const BROWSE_OPDS_API_REQUEST_ID = "browseOpdsApiResult";
-export const OPDS_NAVIGATION_REQUEST_PREFIX = "opds-navigation:";
+export { OPDS_NAVIGATION_REQUEST_PREFIX } from "readium-desktop/common/views/opds";
 
 export const ENABLE_CUSTOM_OPDS_FEED_SHORTCUTS = false;

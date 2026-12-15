@@ -580,21 +580,8 @@ const streamProtocolHandler = async (
 
     if (isCustomProfileZipAssets) {
 
-        // /custom-profile-zip/<id-encoded>/<path-to-zip-encoded>/
-
-        const route = uPathname.substr(customProfileZipAssetsPrefix.length);
-        const [idEncoded, pathInZipEncoded] = route.split(/\/(.*)/s);
-        const id = Buffer.from(decodeURIComponent(idEncoded), "base64").toString();
-
-        const pathInZipEncoded_ = Buffer.from(decodeURIComponent(pathInZipEncoded), "base64").toString();
-        debug("isCustomProfileZipAssets-- streamProtocolHandler pathInZipEncoded_", pathInZipEncoded_);
-
-        const pathInZip = path.posix.normalize(pathInZipEncoded_);
-        debug("isCustomProfileZipAssets-- streamProtocolHandler pathInZip", pathInZip);
         const state = diMainGet("store").getState();
-        const profile = state.customization.provision.find((profile) => profile.id === id);
-
-        callback(await profileAssetResponse(profile, pathInZip, headers, isHead, req.headers.Range || req.headers.range));
+        callback(await profileAssetResponse(state.customization.provision, req.url, headers, isHead, req.headers.Range || req.headers.range));
     } else if (isNotesFromPublicationRequest) {
 
         const publicationUUID = uPathname.substr(notesFromPublicationPrefix.length);

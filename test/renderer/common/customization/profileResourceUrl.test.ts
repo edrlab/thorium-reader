@@ -1,4 +1,5 @@
 import { describe, expect, it } from "@jest/globals";
+import { profileBaseUrl } from "readium-desktop/common/readium/customization/profileUrl";
 
 import {
     resolveProfileAssetUrl,
@@ -7,8 +8,8 @@ import {
 } from "readium-desktop/renderer/common/customization/profileResourceUrl";
 
 const screen = "screens/help.html";
-const base = "thoriumhttps://host/custom-profile-zip/profile/";
-const asset = (path: string) => base + encodeURIComponent(Buffer.from(path).toString("base64"));
+const base = profileBaseUrl("urn:profile", "a".repeat(64));
+const asset = (path: string) => base + Buffer.from(path).toString("base64url");
 
 describe("profile asset references", () => {
     it("resolves relative, root-relative, encoded and Unicode paths", () => {
@@ -16,6 +17,17 @@ describe("profile asset references", () => {
         expect(resolveProfileAssetUrl("/images/logo.png", screen, base)).toBe(asset("images/logo.png"));
         expect(resolveProfileAssetUrl("../images/caf%C3%A9%20logo.png?v=2#icon", screen, base))
             .toBe(`${asset("images/café logo.png")}?v=2#icon`);
+    });
+
+    it("preserves literal # and %20 in ZIP directories while decoding HTML and CSS references once", () => {
+        const path = "pages/#1/100%20ready/help.html";
+        const logo = asset("pages/#1/100%20ready/logo #1.svg");
+        const banner = asset("pages/#1/banner%20wide.png");
+        expect(resolveProfileAssetUrl("logo%20%231.svg?v=2#icon", path, base)).toBe(`${logo}?v=2#icon`);
+        expect(resolveProfileSrcset("logo%20%231.svg 1x, ../banner%2520wide.png 2x", path, base))
+            .toBe(`${logo} 1x, ${banner} 2x`);
+        expect(resolveProfileCssUrls('background: url("logo %231.svg#icon"), url(../banner%2520wide.png)', path, base))
+            .toBe(`background: url("${logo}#icon"), url("${banner}")`);
     });
 
     it("preserves external, data and document-local references", () => {

@@ -7,7 +7,7 @@
 
 import debug_ from "debug";
 import { getTranslator } from "readium-desktop/common/services/translator";
-import { triggerCatalogOpdsAuthentication } from "./opdsAuthentication";
+import { watchProfileCatalogAuthentication } from "./opdsAuthentication";
 import { customizationActions, toastActions } from "readium-desktop/common/redux/actions";
 import { ICommonRootState } from "readium-desktop/common/redux/states/commonRootState";
 import {
@@ -15,7 +15,6 @@ import {
     compareProfileVersion, isProfileFileCurrent, isProfileScanCurrent, PROFILE_STAGE_LIMIT_MS, type ProfileScan,
     sameVerifiedArchive, selectProfileVersion,
 } from "readium-desktop/main/customization/provisioning";
-import { takeSpawnLeading } from "readium-desktop/common/redux/sagas/takeSpawnLeading";
 import { error } from "readium-desktop/main/tools/error";
 import * as fs from "node:fs";
 import { nanoid } from "nanoid";
@@ -157,10 +156,13 @@ export function* fileProvisionning(packageFileName: string, event: TProfileFileE
 }
 
 function* deactivateUnavailableProfile(previousId?: string): SagaGenerator<void> {
-    const { activate, provision } = yield* selectTyped((state: ICommonRootState) => state.customization);
+    const { activate, provision, lock } = yield* selectTyped((state: ICommonRootState) => state.customization);
     if (activate.id && (previousId === undefined || previousId === activate.id) &&
         !provision.some(({ id }) => id === activate.id)) {
         yield* putTyped(customizationActions.activating.build(""));
+        if (lock.state === "ACTIVATING" && lock.lockInfo.id === activate.id) {
+            yield* putTyped(customizationActions.lock.releaseActivation(lock.lockInfo.uuid));
+        }
     }
 }
 
@@ -402,13 +404,38 @@ export function* deleteProfile(action: customizationActions.deleteProfile.TActio
 const updating = new Map<string, symbol>();
 const updateCooldowns = new Map<string, NodeJS.Timeout>();
 
+function* checkProfileUpdate(action: customizationActions.activating.TAction | customizationActions.requestActivation.TAction) {
+    const { id } = action.payload;
+    if (!id || deleting.has(id) || updateCooldowns.has(id) || updating.has(id)) return;
+    const eligible = yield* selectTyped((state: ICommonRootState) =>
+        state.customization.provision.some((entry) => entry.id === id && !!entry.selfLinkUrl));
+    if (!eligible) return;
+    updateCooldowns.set(id, setTimeout(() => updateCooldowns.delete(id), 10 * 60_000));
+    yield* callTyped(updateProfile, id);
+}
+
+function* requestActivation(action: customizationActions.requestActivation.TAction) {
+    const { id, startup } = action.payload;
+    const { lock, provision, activate } = yield* selectTyped((state: ICommonRootState) => state.customization);
+    if (startup) {
+        if (lock.state === "IDLE" && activate.id === id) yield* checkProfileUpdate(action);
+        return;
+    }
+    // A renderer can still show IDLE while a new import is already underway in main.
+    if (lock.state !== "IDLE") {
+        yield* putTyped(toastActions.openRequest.build(ToastType.Info, getTranslator().translate("message.notifications.profileBusy")));
+        return;
+    }
+    if (id && (deleting.has(id) || !provision.some((entry) => entry.id === id))) {
+        yield* putTyped(toastActions.openRequest.build(ToastType.Error, getTranslator().translate("message.notifications.profileActivationFailed")));
+        return;
+    }
+    yield* putTyped(customizationActions.activating.build(id));
+}
+
 export function saga() {
     return allTyped([
-        takeSpawnLeading(
-            customizationActions.triggerOpdsAuth.ID,
-            triggerCatalogOpdsAuthentication,
-            (e) => error(filename_, e),
-        ),
+        spawnTyped(watchProfileCatalogAuthentication),
         takeSpawnEvery(
             customizationActions.acquire.ID,
             acquireProvisionsActivates,
@@ -420,16 +447,13 @@ export function saga() {
             (e) => error(filename_, e),
         ),
         takeSpawnEvery(
+            customizationActions.requestActivation.ID,
+            requestActivation,
+            (e) => debug(e),
+        ),
+        takeSpawnEvery(
             customizationActions.activating.ID,
-            function* (action: customizationActions.activating.TAction) {
-                const { id } = action.payload;
-                if (!id || deleting.has(id) || updateCooldowns.has(id) || updating.has(id)) return;
-                const eligible = yield* selectTyped((state: ICommonRootState) =>
-                    state.customization.provision.some((entry) => entry.id === id && !!entry.selfLinkUrl));
-                if (!eligible) return;
-                updateCooldowns.set(id, setTimeout(() => updateCooldowns.delete(id), 10 * 60_000));
-                yield* callTyped(updateProfile, id);
-            },
+            checkProfileUpdate,
             (e) => debug(e),
         )]);
 }

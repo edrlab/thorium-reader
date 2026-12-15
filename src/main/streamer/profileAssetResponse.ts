@@ -11,26 +11,26 @@ import * as mime from "mime-types";
 import { parseRangeHeader } from "@r2-utils-js/_utils/http/RangeUtils";
 import { bufferToStream } from "@r2-utils-js/_utils/stream/BufferUtils";
 import type { ICustomizationProfileProvisioned } from "readium-desktop/common/redux/states/customization";
-import { getVerifiedProfileAssetSize, readProfileAsset } from "../customization/provisioning";
+import { getVerifiedProfileAssetSize, readProfileAsset, resolveProfileAsset } from "../customization/provisioning";
 
 const debug = debug_("readium-desktop:main#streamerNoHttp");
 
 export async function profileAssetResponse(
-    profile: ICustomizationProfileProvisioned | undefined,
-    pathInZip: string,
+    profiles: readonly ICustomizationProfileProvisioned[],
+    url: string,
     headers: Record<string, string>,
     isHead: boolean,
     rangeHeader?: string,
 ): Promise<ProtocolResponse> {
-    // A new profile version can reuse the same URL.
     headers["Cache-Control"] = "no-store";
     headers["X-Content-Type-Options"] = "nosniff";
+    const request = resolveProfileAsset(url, profiles);
+    if (!request?.profile) return { headers, statusCode: 404 };
+    const { profile, entry: pathInZip } = request;
     let asset: Buffer | number | undefined;
     try {
-        if (profile) {
-            // HEAD uses the byte count authenticated during provisioning without reopening the ZIP.
-            asset = isHead ? getVerifiedProfileAssetSize(profile, pathInZip) : await readProfileAsset(profile, pathInZip);
-        }
+        // HEAD uses the byte count authenticated during provisioning without reopening the ZIP.
+        asset = isHead ? getVerifiedProfileAssetSize(profile, pathInZip) : await readProfileAsset(profile, pathInZip);
     } catch (error) {
         debug("Cannot read verified profile asset", error);
     }

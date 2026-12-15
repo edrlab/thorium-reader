@@ -57,7 +57,6 @@ import { customizationPackageActivatingReducer } from "readium-desktop/common/re
 import { customizationPackageActivatingLockReducer } from "readium-desktop/common/redux/reducers/customization/lock";
 import { ICustomizationProfileHistory } from "readium-desktop/common/redux/states/customization";
 import { customizationPackageWelcomeScreenReducer } from "readium-desktop/common/redux/reducers/customization/welcomeScreen";
-import { ICustomizationManifest } from "readium-desktop/common/readium/customization/manifest";
 import { readerPdfConfigReducer } from "readium-desktop/common/redux/reducers/reader/pdfConfig";
 import { opdsProgressionReducer } from "./opdsProgression";
 
@@ -237,7 +236,6 @@ export const rootReducer = () => {
             provision: customizationPackageProvisioningReducer,
             lock: customizationPackageActivatingLockReducer,
             welcomeScreen: customizationPackageWelcomeScreenReducer,
-            manifest: () => null as ICustomizationManifest,
         }),
     });
 };

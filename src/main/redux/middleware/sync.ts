@@ -138,6 +138,21 @@ export const reduxSyncMiddleware: Middleware
                     return next(action);
                 }
 
+                // Only approved selections from main can change the active profile in all windows.
+                if ((action as ActionWithSender).type === customizationActions.activating.ID &&
+                    (action as ActionWithSender).sender?.type === SenderType.Renderer) {
+                    return action;
+                }
+
+                // A renderer may acknowledge an old activation after another import has taken the lock.
+                if ((action as ActionWithSender).type === customizationActions.lock.ID) {
+                    const lock = action as customizationActions.lock.TAction;
+                    if (((action as ActionWithSender).sender?.type === SenderType.Renderer && !lock.payload.expectedActivation) ||
+                        customizationActions.lock.isStaleRelease(store.getState().customization.lock, lock)) {
+                        return action;
+                    }
+                }
+
                 // Send this action to all the registered renderer processes
 
                 // actually when a renderer process send an api action this middleware broadcast to all renderer

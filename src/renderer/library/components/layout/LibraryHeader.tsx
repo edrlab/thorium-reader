@@ -13,13 +13,12 @@ import * as stylesHeader from "readium-desktop/renderer/assets/styles/header.scs
 import { useDispatch } from "readium-desktop/renderer/common/hooks/useDispatch";
 // import { textualizeKeyboardShortcut } from "readium-desktop/renderer/common/keyboard";
 
-import { encodeURIComponent_RFC3986 } from "@r2-utils-js/_utils/http/UrlUtils";
 import classNames from "classnames";
 import * as React from "react";
 import { Link } from "react-router-dom";
 import { convertMultiLangStringToString } from "readium-desktop/common/language-string";
 import { ILibraryRootState } from "readium-desktop/common/redux/states/renderer/libraryRootState";
-import { URL_HOST_COMMON, URL_PATH_PREFIX_CUSTOMPROFILEZIP, URL_PROTOCOL_THORIUMHTTPS } from "readium-desktop/common/streamerProtocol";
+import { selectActiveProfile } from "readium-desktop/common/redux/states/customization";
 import * as CatalogsIcon from "readium-desktop/renderer/assets/icons/catalogs-icon.svg";
 import * as GlobeIcon from "readium-desktop/renderer/assets/icons/globe-icon.svg";
 import * as HomeIcon from "readium-desktop/renderer/assets/icons/home-icon.svg";
@@ -41,6 +40,7 @@ import { Settings } from "../settings/Settings";
 
 export interface NavigationHeader {
     route: string;
+    catalogHref?: string;
     label: string;
     matchRoutes: string[];
     exactMatch?: boolean;
@@ -56,11 +56,12 @@ const Header = () => {
     const location = useSelector((state: ILibraryRootState) => state.router.location);
     const history = useSelector((state: ILibraryRootState) => state.history);
     const locale = useSelector((state: ILibraryRootState) => state.i18n.locale);
-    const customizationManifest = useSelector((state: ILibraryRootState) => state.customization.manifest);
+    const activeProfile = useSelector(selectActiveProfile);
+    const customizationManifest = activeProfile?.presentation;
     const savedDisplayTypeSetting = useSelector((state: ILibraryRootState) => state.settings.libraryView?.displayType);
     const [__] = useTranslator();
 
-    const buildNavItem = React.useCallback((item: NavigationHeader, index: number, active: boolean) => {
+    const buildNavItem = React.useCallback((item: NavigationHeader, key: string, active: boolean) => {
 
         if (!location) {
             return (<></>);
@@ -88,7 +89,7 @@ const Header = () => {
         );
 
         return (
-            <li className={classNames(...styleClasses, "R2_CSS_CLASS__FORCE_NO_FOCUS_OUTLINE")} key={index} style={{ height: "auto", flexShrink: 0 }}>
+            <li className={classNames(...styleClasses, "R2_CSS_CLASS__FORCE_NO_FOCUS_OUTLINE")} key={key} style={{ height: "auto", flexShrink: 0 }}>
                 <Link
                     to={nextLocation}
                     state={{ displayType: resolveDisplayType(nextLocation.state, savedDisplayTypeSetting) }}
@@ -161,9 +162,6 @@ const Header = () => {
     ];
 
     const customizationEnable = !!customizationManifest;
-    const customizationId = customizationManifest?.identifier;
-    const logoObj = customizationManifest?.images?.find((ln) => ln?.rel === "logo");
-    const customizationBaseUrl = customizationEnable ? `${URL_PROTOCOL_THORIUMHTTPS}://${URL_HOST_COMMON}/${URL_PATH_PREFIX_CUSTOMPROFILEZIP}/${encodeURIComponent_RFC3986(Buffer.from(customizationId).toString("base64"))}/` : "";
 
     const screenZipLinks = React.useMemo(
         () => getLocalizedProfileScreenLinks(customizationManifest, locale),
@@ -219,11 +217,11 @@ const Header = () => {
             const label = convertMultiLangStringToString(catalog?.title, locale) || __("header.myCatalogs");
             headerNav.push({
                 route: buildOpdsBrowserRoute(hostEncoded, label, catalog.href),
+                catalogHref: catalog.href,
                 label,
                 matchRoutes: ["/opds/" + hostEncoded],
                 searchEnable: false,
                 styles: [],
-                // svg: catalog.properties?.logo?.type === "image/svg+xml" ? customizationBaseUrl + encodeURIComponent_RFC3986(Buffer.from(catalog.properties.logo.href).toString("base64")) : ThoriumIcon,
                 svg: GlobeIcon,
             });
         }
@@ -250,6 +248,7 @@ const Header = () => {
     }
 
     const displayScreenReaderInvite = !screenReaderActivate && isAccessibilitySupportEnabled;
+    const occurrences = new Map<string, number>();
 
     return (<>
         {displayScreenReaderInvite ? <SkipLink
@@ -274,7 +273,7 @@ const Header = () => {
             {
                 customizationEnable ?
                     <div className="logo" style={{ height: "60px", width: "calc(100% - 20px)", margin: " 20px auto", display: "flex", justifyContent: "center" }}>
-                        { logoObj ? <img src={customizationBaseUrl + encodeURIComponent_RFC3986(Buffer.from(logoObj.href).toString("base64"))} alt="" style={{ objectFit: "contain", maxHeight: "100px", maxWidth: "100%", width: "fit-content" }} />: <></> }
+                        { activeProfile.logoUrl && <img src={activeProfile.logoUrl} alt="" style={{ objectFit: "contain", maxHeight: "100px", maxWidth: "100%", width: "fit-content" }} /> }
                     </div>
                     : <></>
             }
@@ -282,13 +281,18 @@ const Header = () => {
             <ul style={{ paddingTop: "10px", height: customizationEnable ? "calc(100% - 180px)" : "" }}>
                 {
                     headerNav.map(
-                        (item, index, array) => {
+                        (item, _index, array) => {
 
                             const pathname = location.pathname;
+                            // Keep focus on the same destination when profile links move or change labels.
+                            const destination = item.catalogHref ?? item.route;
+                            const count = occurrences.get(destination) ?? 0;
+                            occurrences.set(destination, count + 1);
+                            const key = `${count}:${destination}`;
 
                             let active = item.exactMatch && pathname === item.route;
                             if (item.exactMatch) {
-                                return buildNavItem(item, index, active);
+                                return buildNavItem(item, key, active);
                             }
                             const itemsFound = array.filter(({ matchRoutes }) => !!matchRoutes.find((route) => route.split("/")[1] === pathname.split("/")[1]));
                             // console.log("ITEMS FOUND=", itemsFound);
@@ -315,7 +319,7 @@ const Header = () => {
                                 }
                             }
                             // console.log("ITEM", item.label, "ACTIVE=", active);
-                            return buildNavItem(item, index, active);
+                            return buildNavItem(item, key, active);
                         },
                     )
                 }

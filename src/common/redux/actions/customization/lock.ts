@@ -6,13 +6,14 @@
 // ==LICENSE-END==
 
 import { Action } from "readium-desktop/common/models/redux";
-import { ICustomizationLockInfo } from "readium-desktop/common/redux/states/customization";
+import type { ICustomizationLockInfo, ICustomizationProfileLock } from "readium-desktop/common/redux/states/customization";
 
 export const ID = "CUSTOMIZATION_ACTIVATING_LOCK";
 
 export interface Payload {
     state: "IDLE" | "DOWNLOAD" | "COPY" | "PROVISIONING" | "ACTIVATING";
     lockInfo?: ICustomizationLockInfo;
+    expectedActivation?: string;
 }
 
 export function build(state: "IDLE" | "DOWNLOAD" | "COPY" | "PROVISIONING" | "ACTIVATING", lockInfo?: ICustomizationLockInfo  ): Action<typeof ID, Payload> {
@@ -26,3 +27,12 @@ export function build(state: "IDLE" | "DOWNLOAD" | "COPY" | "PROVISIONING" | "AC
 }
 build.toString = () => ID; // Redux StringableActionCreator
 export type TAction = ReturnType<typeof build>;
+
+export function releaseActivation(uuid: string): TAction {
+    return { type: ID, payload: { state: "IDLE", lockInfo: { uuid: "" }, expectedActivation: uuid } };
+}
+
+export function isStaleRelease(lock: ICustomizationProfileLock, action: TAction): boolean {
+    const uuid = action.payload.expectedActivation;
+    return uuid !== undefined && (lock.state !== "ACTIVATING" || lock.lockInfo.uuid !== uuid);
+}

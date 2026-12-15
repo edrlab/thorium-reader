@@ -8,7 +8,8 @@
 import { goBack, push } from "redux-first-history";
 import { Location } from "history";
 import debug_ from "debug";
-import { authActions, customizationActions, historyActions } from "readium-desktop/common/redux/actions";
+import { authActions, historyActions } from "readium-desktop/common/redux/actions";
+import { selectActiveProfile } from "readium-desktop/common/redux/states/customization";
 import { takeSpawnEvery } from "readium-desktop/common/redux/sagas/takeSpawnEvery";
 import { logEvent } from "readium-desktop/renderer/common/analytics";
 import {
@@ -28,17 +29,8 @@ const debug = debug_("readium-desktop:renderer:redux:saga:history");
 let lastPageViewRouteKey: string | undefined;
 
 function* sendPageView(location: Location) {
-    const customization = yield* selectTyped((state: ILibraryRootState) => state.customization);
-    if (
-        location.pathname.startsWith("/opds/") &&
-        customization.activate.id &&
-        !customization.manifest
-    ) {
-        debug("GA4 page_view deferred until the active profile manifest is loaded", location.pathname);
-        return;
-    }
-
-    const pageView = libraryPageViewFromPathname(location.pathname, customization.manifest);
+    const profile = yield* selectTyped(selectActiveProfile);
+    const pageView = libraryPageViewFromPathname(location.pathname, profile?.presentation);
 
     if (!pageView) {
         debug("GA4 page_view skipped for untracked Library route", location.pathname);
@@ -58,13 +50,6 @@ function* sendPageView(location: Location) {
 }
 
 function* sendInitialPageView() {
-    const location = yield* selectTyped((state: ILibraryRootState) => state?.router?.location);
-    if (location) {
-        yield* sendPageView(location);
-    }
-}
-
-function* customizationManifestChanged() {
     const location = yield* selectTyped((state: ILibraryRootState) => state?.router?.location);
     if (location) {
         yield* sendPageView(location);
@@ -116,10 +101,6 @@ export function saga() {
             takeSpawnEvery(
                 routerActions.locationChanged.ID,
                 historyWatcher,
-            ),
-            takeSpawnEvery(
-                customizationActions.manifest.ID,
-                customizationManifestChanged,
             ),
             takeSpawnEvery(
                 historyActions.refresh.ID,

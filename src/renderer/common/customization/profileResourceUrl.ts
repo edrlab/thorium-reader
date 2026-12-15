@@ -5,7 +5,7 @@
 // that can be found in the LICENSE file exposed on Github (readium) in the project repository.
 // ==LICENSE-END==
 
-import { encodeURIComponent_RFC3986 } from "@r2-utils-js/_utils/http/UrlUtils";
+import { profileAssetUrl } from "readium-desktop/common/readium/customization/profileUrl";
 
 const PROFILE_ASSET_ORIGIN = "https://profile.invalid";
 
@@ -19,15 +19,16 @@ export function resolveProfileAssetUrl(
         return assetUrl;
     }
     try {
-        const screenUrl = new URL(screenHref, `${PROFILE_ASSET_ORIGIN}/`);
+        // The manifest names a literal ZIP entry. Only references inside it use URL syntax.
+        const screenPath = screenHref.split("/").map(encodeURIComponent).join("/");
+        const screenUrl = new URL(screenPath, `${PROFILE_ASSET_ORIGIN}/`);
         const resolvedAssetUrl = new URL(assetUrl, screenUrl);
         if (resolvedAssetUrl.origin !== PROFILE_ASSET_ORIGIN) {
             return assetUrl;
         }
 
         const assetPath = decodeURIComponent(resolvedAssetUrl.pathname).replace(/^\/+/, "");
-        const encodedPath = encodeURIComponent_RFC3986(Buffer.from(assetPath).toString("base64"));
-        return `${customizationBaseUrl}${encodedPath}${resolvedAssetUrl.search}${resolvedAssetUrl.hash}`;
+        return profileAssetUrl(customizationBaseUrl, assetPath) + resolvedAssetUrl.search + resolvedAssetUrl.hash;
     } catch {
         return assetUrl;
     }

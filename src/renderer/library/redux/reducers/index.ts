@@ -45,7 +45,6 @@ import { customizationPackageActivatingLockReducer } from "readium-desktop/commo
 import { arrayReducer } from "readium-desktop/utils/redux-reducers/array.reducer";
 import { ICustomizationProfileHistory } from "readium-desktop/common/redux/states/customization";
 import { customizationPackageWelcomeScreenReducer } from "readium-desktop/common/redux/reducers/customization/welcomeScreen";
-import { customizationPackageManifestReducer } from "readium-desktop/common/redux/reducers/customization/manifest";
 import { directoryReducer } from "readium-desktop/common/redux/reducers/directory";
 import { libraryApiReducer } from "./api";
 
@@ -128,7 +127,6 @@ export const rootReducer = (routerReducer: Reducer<RouterState>) => { // : Reduc
             provision: customizationPackageProvisioningReducer,
             lock: customizationPackageActivatingLockReducer,
             welcomeScreen: customizationPackageWelcomeScreenReducer,
-            manifest: customizationPackageManifestReducer,
         }),
     });
 };

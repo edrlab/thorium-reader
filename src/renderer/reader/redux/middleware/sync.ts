@@ -66,7 +66,6 @@ const SYNCHRONIZABLE_ACTIONS: string[] = [
 
     readerActions.print.ID,
 
-    customizationActions.activating.ID,
     customizationActions.provisioning.ID,
     customizationActions.acquire.ID,
     customizationActions.lock.ID,
