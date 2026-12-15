@@ -9,7 +9,7 @@ import { subscribeToOpdsAuthenticationRedirects } from "readium-desktop/main/opd
 import { app, powerMonitor, session } from "electron";
 import { URL_PROTOCOL_OPDS, URL_PROTOCOL_OPDS_MEDIA } from "readium-desktop/common/streamerProtocol";
 import { channel as channelSaga, eventChannel, buffers } from "redux-saga";
-import { customizationStartFileWatcherFromWellKnownFolder } from "readium-desktop/main/customization/watcher";
+import { customizationStartFileWatcherFromWellKnownFolder, type TProfileFileEvent } from "readium-desktop/main/customization/watcher";
 
 import { SESSION_PARTITION_AUTH } from "readium-desktop/common/sessions";
 
@@ -19,10 +19,10 @@ debug("_");
 
 export function getAndStartCustomizationWellKnownFileWatchingEventChannel(wellKnownFolder: string) {
 
-    const channel = eventChannel<[string, boolean]>(
+    const channel = eventChannel<[string, TProfileFileEvent]>(
         (emit) => {
 
-            const handler = (filePath: string, removed: boolean) => emit([filePath, removed]);
+            const handler = (filePath: string, event: TProfileFileEvent) => emit([filePath, event]);
 
             const watcher = customizationStartFileWatcherFromWellKnownFolder(wellKnownFolder, handler);
 

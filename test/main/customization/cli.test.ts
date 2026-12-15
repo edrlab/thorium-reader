@@ -1,9 +1,12 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "@jest/globals";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { execFileSync, spawnSync } from "node:child_process";
-import { createHash, createVerify, generateKeyPairSync } from "node:crypto";
+import { createHash, generateKeyPairSync, sign, verify } from "node:crypto";
+import { getEventListeners } from "node:events";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
+import { Readable } from "node:stream";
+import { buffer } from "node:stream/consumers";
 import { pipeline } from "node:stream/promises";
 import { crc32 } from "node:zlib";
 import * as yauzl from "yauzl";
@@ -34,7 +37,7 @@ async function readEntries(file: string): Promise<Map<string, Buffer>> {
     });
 }
 
-async function writeEntries(file: string, entries: Map<string, Buffer>) {
+async function writeEntries(file: string, entries: Iterable<[string, Buffer]>) {
     const zip = new ZipFile();
     for (const [name, data] of entries) zip.addBuffer(data, name, { compress: false });
     const completion = pipeline(zip.outputStream, fs.createWriteStream(file));
@@ -142,13 +145,20 @@ describe("standalone customization profile CLI", () => {
         expect(entries.get("images/café logo.svg")).toEqual(resource);
         const signed = JSON.parse(entries.get("manifest.json").toString("utf8")) as ICustomizationManifest;
         expect(signed.signature.key).toBe(publicPem);
-        const verifier = createVerify("SHA256");
-        verifier.update(JSON.stringify({ ...signed, signature: undefined }));
-        verifier.end();
-        expect(verifier.verify(publicPem, signed.signature.value, "hex")).toBe(true);
+        expect(signed.contentHashAlgorithm).toBe("sha256-v1");
+        const { signature: proof, ...payload } = signed;
+        const signature = Buffer.from(proof.value, "hex");
+        expect(verify("sha256", Buffer.from(JSON.stringify(payload)), publicPem, signature)).toBe(true);
+        const changed = { ...payload, contentHashAlgorithm: "sha256-v2" };
+        expect(verify("sha256", Buffer.from(JSON.stringify(changed)), publicPem, signature)).toBe(false);
+        const name = Buffer.from("images/café logo.svg");
+        const length = Buffer.alloc(4);
+        length.writeUInt32BE(name.length);
         expect(signed.contentHash).toBe(
-            createHash("sha1")
-                .update(`|${crc32(resource).toString(16)}|`)
+            createHash("sha256")
+                .update(length)
+                .update(name)
+                .update(createHash("sha256").update(resource).digest())
                 .digest("hex"),
         );
         const verified = run("verify", "--input", output, "--public-key", publicKeyFile);
@@ -157,12 +167,208 @@ describe("standalone customization profile CLI", () => {
         expect(verified.stdout).toContain("VERIFIED=");
     });
 
-    it("signs manifest-only profiles using the existing empty-resource hash", async () => {
+    it("signs manifest-only profiles using SHA-256 of the empty resource set", async () => {
         expect(pack().status).toBe(0);
         const entries = await readEntries(output);
         const signed = JSON.parse(entries.get("manifest.json").toString("utf8")) as ICustomizationManifest;
-        expect(signed.contentHash).toBe(createHash("sha1").update("|").digest("hex"));
+        expect(signed.contentHashAlgorithm).toBe("sha256-v1");
+        expect(signed.contentHash).toBe(createHash("sha256").digest("hex"));
         expect(run("verify", "--input", output, "--public-key", publicKeyFile).status).toBe(0);
+    });
+
+    it("binds resources to their names independently of ZIP order and compression", async () => {
+        manifest.images = [{ href: "a.svg" }, { href: "b.svg" }];
+        fs.writeFileSync(path.join(input, "a.svg"), "first");
+        fs.writeFileSync(path.join(input, "b.svg"), "second");
+        expect(pack().status).toBe(0);
+        const entries = await readEntries(output);
+        await writeEntries(output, [...entries].reverse());
+        expect(run("verify", "--input", output, "--public-key", publicKeyFile).status).toBe(0);
+
+        const renamed = [...entries].map(([name, data]): [string, Buffer] => [
+            name === "a.svg" ? "aa.svg" : name, data,
+        ]);
+        await writeEntries(output, renamed);
+        const result = run("verify", "--input", output, "--public-key", publicKeyFile);
+        expect(result.status).toBe(1);
+        expect(result.stderr).toContain("contentHash does not match");
+    });
+
+    it("rejects duplicate manifests and resources even when their bytes are identical", async () => {
+        manifest.images = [{ href: "café.svg" }];
+        fs.writeFileSync(path.join(input, "café.svg"), "same");
+        expect(pack().status).toBe(0);
+        const entries = await readEntries(output);
+        for (const name of ["manifest.json", "café.svg", "cafe\u0301.svg"]) {
+            await writeEntries(output, [...entries, [name, entries.get(name.normalize("NFC"))]]);
+            const result = run("verify", "--input", output, "--public-key", publicKeyFile);
+            expect(result.status).toBe(1);
+            expect(result.stderr).toContain("Duplicate ZIP entry");
+        }
+    });
+
+    function loadProvisioning() {
+        jest.doMock("readium-desktop/common/constant", () => ({ USER_DATA_FOLDER: root }));
+        jest.doMock("readium-desktop/preprocessor-directives", () => ({ _CUSTOMIZATION_PROFILE_PUB_KEY: publicPem }));
+        jest.doMock("../../../src/main/di", () => ({}));
+        jest.doMock("@r2-lcp-js/serializable", () => ({}));
+        jest.doMock("@r2-opds-js/opds/opds2/opds2-publication", () => ({}));
+        return jest.requireActual<typeof import("readium-desktop/main/customization/provisioning")>(
+            "readium-desktop/main/customization/provisioning",
+        );
+    }
+
+    it("allows an unsigned draft without a hash identifier only in development provisioning", async () => {
+        const { customizationPackageProvisioning, customizationWellKnownFolder } = loadProvisioning();
+        const fileName = "draft.thorium";
+        const archive = path.join(customizationWellKnownFolder, fileName);
+        await writeEntries(archive, [["manifest.json", Buffer.from(JSON.stringify(manifest))]]);
+        await expect(customizationPackageProvisioning(fileName)).resolves.toMatchObject({ fileName, id: manifest.identifier });
+        expect(run("verify", "--input", archive, "--public-key", publicKeyFile).status).toBe(1);
+    });
+
+    it.each([undefined, "sha256-v2", "SHA256-V1", 1])(
+        "rejects a correctly signed manifest with contentHashAlgorithm %p in the CLI and development provisioning",
+        async (contentHashAlgorithm) => {
+            const { customizationPackageProvisioning, customizationWellKnownFolder } = loadProvisioning();
+            expect(pack().status).toBe(0);
+            const entries = await readEntries(output);
+            const { signature, ...payload } = JSON.parse(entries.get("manifest.json").toString("utf8")) as ICustomizationManifest;
+            const data = { ...payload, contentHashAlgorithm };
+            const value = sign("sha256", Buffer.from(JSON.stringify(data)), fs.readFileSync(privateKeyFile)).toString("hex");
+            entries.set("manifest.json", Buffer.from(JSON.stringify({ ...data, signature: { ...signature, value } })));
+            const fileName = "algorithm.thorium";
+            const archive = path.join(customizationWellKnownFolder, fileName);
+            await writeEntries(archive, entries);
+            const result = run("verify", "--input", archive, "--public-key", publicKeyFile);
+            expect(result.status).toBe(1);
+            expect(result.stderr).toContain("contentHashAlgorithm");
+            await expect(customizationPackageProvisioning(fileName)).resolves.toMatchObject({
+                error: true, message: expect.stringContaining("contentHashAlgorithm"),
+            });
+        },
+    );
+
+    it("reports progress within a compressed resource and cancels a stalled ZIP stream", async () => {
+        const { customizationPackageProvisioning, customizationWellKnownFolder } = loadProvisioning();
+        const fileName = "progress.thorium";
+        fs.writeFileSync(path.join(input, "book.epub"), Buffer.alloc(1024 * 1024, "book"));
+        manifest.links = [{ href: "book.epub", properties: {} }];
+        expect(pack(path.join(customizationWellKnownFolder, fileName)).status).toBe(0);
+
+        const controller = new AbortController();
+        const { signal } = controller;
+        const onProgress = jest.fn<() => void>();
+        await expect(customizationPackageProvisioning(fileName, { signal, onProgress })).resolves.toMatchObject({
+            fileName, id: manifest.identifier,
+        });
+        // Two directory entries, the manifest and multiple chunks of the publication.
+        expect(onProgress.mock.calls.length).toBeGreaterThan(4);
+        expect(getEventListeners(signal, "abort")).toHaveLength(0);
+
+        const stalled = new Readable({ read() { controller.abort(); } });
+        const open = jest.spyOn(yauzl.ZipFile.prototype, "openReadStreamPromise").mockResolvedValueOnce(stalled);
+        try {
+            await expect(customizationPackageProvisioning(fileName, { signal })).resolves.toMatchObject({
+                error: true, message: expect.stringMatching(/abort/i),
+            });
+            expect(stalled.destroyed).toBe(true);
+            expect(getEventListeners(signal, "abort")).toHaveLength(0);
+        } finally {
+            open.mockRestore();
+        }
+    });
+
+    it("answers HEAD from verified profile metadata without reopening the ZIP and verifies ranged GETs", async () => {
+        const { customizationPackageProvisioning, customizationWellKnownFolder } = loadProvisioning();
+        const { profileAssetResponse } = jest.requireActual<typeof import("readium-desktop/main/streamer/profileAssetResponse")>(
+            "readium-desktop/main/streamer/profileAssetResponse",
+        );
+        const fileName = "headers.thorium";
+        const archive = path.join(customizationWellKnownFolder, fileName);
+        const data = Buffer.from("<svg>café</svg>");
+        fs.writeFileSync(path.join(input, "logo.svg"), data);
+        fs.writeFileSync(path.join(input, "empty.svg"), "");
+        manifest.images = [{ href: "logo.svg" }, { href: "empty.svg" }];
+        expect(pack(archive).status).toBe(0);
+        const profile = await customizationPackageProvisioning(fileName);
+        if ("error" in profile) throw new Error(profile.message);
+
+        const open = jest.spyOn(jest.requireActual<typeof import("yauzl")>("yauzl"), "openPromise");
+        try {
+            const head = await profileAssetResponse(profile, "./logo.svg", {}, true, "bytes=0-4");
+            expect(head).toMatchObject({
+                statusCode: 200,
+                headers: {
+                    "Content-Length": String(data.length), "Content-Type": "image/svg+xml",
+                    "Accept-Ranges": "bytes", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff",
+                },
+            });
+            expect(head.data).toBeUndefined();
+            expect(head.headers).not.toHaveProperty("Content-Range");
+            await expect(profileAssetResponse(profile, "empty.svg", {}, true)).resolves.toMatchObject({
+                statusCode: 200, headers: { "Content-Length": "0" },
+            });
+            await expect(profileAssetResponse(profile, "missing.svg", {}, true)).resolves.toMatchObject({ statusCode: 404 });
+            await expect(profileAssetResponse({ ...profile }, "logo.svg", {}, true)).resolves.toMatchObject({ statusCode: 404 });
+            expect(open).not.toHaveBeenCalled();
+
+            const get = await profileAssetResponse(profile, "logo.svg", {}, false, "bytes=0-4");
+            expect(open).toHaveBeenCalledTimes(1);
+            expect(get).toMatchObject({
+                statusCode: 206, headers: { "Content-Length": "5", "Content-Range": `bytes 0-4/${data.length}` },
+            });
+            expect(await buffer(get.data as NodeJS.ReadableStream)).toEqual(data.subarray(0, 5));
+        } finally {
+            open.mockRestore();
+        }
+
+        const entries = await readEntries(archive);
+        entries.set("logo.svg", Buffer.from("<svg>cafè</svg>"));
+        await writeEntries(archive, entries);
+        await expect(profileAssetResponse(profile, "logo.svg", {}, false, "bytes=0-4")).resolves.toMatchObject({ statusCode: 404 });
+    });
+
+    it("keeps Thorium asset reads and publication imports bound to the provisioned archive", async () => {
+        const { customizationPackageProvisioning, customizationWellKnownFolder, readProfileAsset } = loadProvisioning();
+        const fileName = "signed.thorium";
+        const archive = path.join(customizationWellKnownFolder, fileName);
+        const prefix = Buffer.alloc(128 * 1024 + 17, "profile");
+        const data = Buffer.concat([prefix, Buffer.from("plumless")]);
+        const replacement = Buffer.concat([prefix, Buffer.from("buckeroo")]);
+        expect(crc32(data)).toBe(crc32(replacement));
+        fs.writeFileSync(path.join(input, "book.epub"), data);
+        manifest.links = [{ href: "./book.epub", properties: {} }];
+        manifest.description = "original";
+        expect(pack(archive).status).toBe(0);
+        const profile = await customizationPackageProvisioning(fileName);
+        if ("error" in profile) throw new Error(profile.message);
+        const entries = await readEntries(archive);
+        const originalManifest = entries.get("manifest.json");
+        await expect(readProfileAsset(profile, "manifest.json")).resolves.toEqual(originalManifest);
+        const asset = await readProfileAsset(profile, "./book.epub");
+        expect(asset.equals(data)).toBe(true);
+        const destination = path.join(directory, "import.epub");
+        await readProfileAsset(profile, "book.epub", destination);
+        expect(fs.readFileSync(destination).equals(data)).toBe(true);
+
+        entries.set("book.epub", replacement);
+        await writeEntries(archive, entries);
+        await expect(customizationPackageProvisioning(fileName)).resolves.toMatchObject({
+            error: true, message: expect.stringContaining("contentHash does not match"),
+        });
+        await expect(readProfileAsset(profile, "book.epub")).rejects.toThrow("changed since verification");
+        const failedDestination = path.join(directory, "failed.epub");
+        await expect(readProfileAsset(profile, "book.epub", failedDestination)).rejects.toThrow("changed since verification");
+        expect(fs.existsSync(failedDestination)).toBe(false);
+
+        entries.set("book.epub", data);
+        entries.set("manifest.json", Buffer.from(originalManifest.toString("utf8").replace("original", "tampered")));
+        await writeEntries(archive, entries);
+        await expect(customizationPackageProvisioning(fileName)).resolves.toMatchObject({
+            error: true, message: expect.stringContaining("Invalid manifest signature"),
+        });
+        await expect(readProfileAsset(profile, "manifest.json")).rejects.toThrow("changed since verification");
     });
 
     it("rejects mismatched keys without producing an archive", () => {
@@ -216,6 +422,27 @@ describe("standalone customization profile CLI", () => {
         expect(fs.readdirSync(directory).filter((name) => name.startsWith(".thorium-profile-"))).toEqual([]);
     });
 
+    it.each([
+        ["modified", "2026-10-05T7:37:37Z"],
+        ["created", "2026-02-29T07:37:37Z"],
+        ["modified", "2026-10-05T07:37:37"],
+        ["created", "2026-10-05T07:37:37+01"],
+        ["modified", "2026-10-05T23:59:60Z"],
+    ] as const)("rejects an invalid %s timestamp before signing: %s", (field, timestamp) => {
+        manifest[field] = timestamp;
+        const result = pack();
+        expect(result.status).toBe(1);
+        expect(result.stderr).toContain("data/" + field);
+        expect(fs.existsSync(output)).toBe(false);
+    });
+
+    it("accepts fractional seconds and explicit offsets with optional modified", () => {
+        manifest.created = "2024-02-29T08:37:37.123+01:00";
+        delete manifest.modified;
+        expect(pack().status).toBe(0);
+        expect(run("verify", "--input", output, "--public-key", publicKeyFile).status).toBe(0);
+    });
+
     it("rejects unsupported manifest versions and invalid manifest JSON", () => {
         manifest.version = 2;
         const result = pack();
@@ -254,8 +481,11 @@ describe("standalone customization profile CLI", () => {
         expect(result.stderr).toContain("does not match the supplied public key");
     });
 
-    it("rejects altered manifest signatures and changed resource contents", async () => {
-        fs.writeFileSync(path.join(input, "logo.svg"), "original resource");
+    it("rejects altered manifests, same-CRC resource substitutions and corrupt ZIP data", async () => {
+        const originalData = Buffer.from("plumless");
+        const replacement = Buffer.from("buckeroo");
+        expect(crc32(originalData)).toBe(crc32(replacement));
+        fs.writeFileSync(path.join(input, "logo.svg"), originalData);
         manifest.images = [{ href: "./logo.svg" }];
         expect(pack().status).toBe(0);
         const original = await readEntries(output);
@@ -270,14 +500,14 @@ describe("standalone customization profile CLI", () => {
         );
 
         const changedResource = new Map(original);
-        changedResource.set("logo.svg", Buffer.from("modified resource"));
+        changedResource.set("logo.svg", replacement);
         await writeEntries(tampered, changedResource);
         const result = run("verify", "--input", tampered, "--public-key", publicKeyFile);
         expect(result.status).toBe(1);
-        expect(result.stderr).toContain("contentHash");
+        expect(result.stderr).toContain("contentHash does not match");
 
         const damaged = fs.readFileSync(tampered);
-        const index = damaged.indexOf(Buffer.from("modified resource"));
+        const index = damaged.indexOf(replacement);
         expect(index).toBeGreaterThan(0);
         damaged[index] ^= 1;
         fs.writeFileSync(tampered, damaged);
@@ -286,16 +516,17 @@ describe("standalone customization profile CLI", () => {
         expect(corrupt.stderr).toContain("CRC32 mismatch");
     });
 
-    it("accepts an existing profile produced by the legacy signer", async () => {
-        const fixture = path.resolve(
-            "test/customization/profile/Thorium-University-Press_2025-12-02T7-37-37Z_prod_signed.thorium",
-        );
+    it.each([
+        ["Thorium-University-Press_2025-11-28T14-37-37Z.thorium", "contentHashAlgorithm"],
+        ["Thorium-University-Press_2025-12-02T7-37-37Z_prod_signed.thorium", "data/modified"],
+    ])("rejects legacy signed profile %s for its invalid %s", async (name, reason) => {
+        const fixture = path.resolve("test/customization/profile", name);
         const entries = await readEntries(fixture);
         const signed = JSON.parse(entries.get("manifest.json").toString("utf8")) as ICustomizationManifest;
         const keyFile = path.join(directory, "legacy-public.pem");
         fs.writeFileSync(keyFile, signed.signature.key);
         const result = run("verify", "--input", fixture, "--public-key", keyFile);
-        expect(result.stderr).toBe("");
-        expect(result.status).toBe(0);
+        expect(result.status).toBe(1);
+        expect(result.stderr).toContain(reason);
     });
 });

@@ -9,8 +9,7 @@ import { ICustomizationManifest } from "readium-desktop/common/readium/customiza
 
 export const ID = "CUSTOMIZATION_MANIFEST";
 
-// eslint-disable-next-line @typescript-eslint/no-empty-interface
-export interface IPayload extends ICustomizationManifest {};
+export type IPayload = ICustomizationManifest;
 
 export function build(manifest: ICustomizationManifest) {
 

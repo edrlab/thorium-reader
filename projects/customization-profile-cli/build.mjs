@@ -24,8 +24,12 @@ for (const output of Object.values(result.metafile.outputs)) {
         }
     }
 }
+const sharedSources = new Set([
+    "src/common/readium/customization/profile.schema.ts",
+    "src/common/readium/customization/profileArchive.ts",
+]);
 for (const input of Object.keys(result.metafile.inputs)) {
-    if (input.startsWith("src/") && input !== "src/common/readium/customization/profile.schema.ts") {
+    if (input.startsWith("src/") && !sharedSources.has(input)) {
         throw new Error(`Unexpected Thorium runtime dependency: ${input}`);
     }
 }

@@ -1,32 +1,17 @@
-import Ajv from "ajv";
-import addFormats from "ajv-formats";
-import { createHash, createPrivateKey, createPublicKey, createSign, createVerify, KeyObject } from "node:crypto";
+import { createPrivateKey, createPublicKey, createSign, KeyObject } from "node:crypto";
 import { createReadStream, createWriteStream } from "node:fs";
 import * as fs from "node:fs/promises";
 import { constants } from "node:fs";
 import * as path from "node:path";
 import { pipeline } from "node:stream/promises";
-import { crc32 } from "node:zlib";
 import { ZipFile } from "yazl";
 
 import type { ICustomizationManifest, ICustomizationLink } from "readium-desktop/common/readium/customization/manifest";
-import { customizationManifestJsonSchemaMinimal } from "readium-desktop/common/readium/customization/profile.schema";
-import { readProfileArchive } from "#profile-cli/zip";
-
-const signatureAlgorithm = "https://www.w3.org/2008/xmlsec/namespaces.html#ECKeyValue";
-const ajv = new Ajv({ allErrors: true });
-addFormats(ajv);
-const validate = ajv.compile<ICustomizationManifest>(customizationManifestJsonSchemaMinimal);
-
-function validateManifest(data: unknown): ICustomizationManifest {
-    if (!validate(data)) {
-        throw new Error(`Invalid manifest.json: ${ajv.errorsText(validate.errors)}`);
-    }
-    if (data.version !== 1) {
-        throw new Error("Unsupported manifest version: expected 1");
-    }
-    return data;
-}
+import { profileContentHashAlgorithm } from "readium-desktop/common/readium/customization/profile.schema";
+import {
+    type IProfileResourceDigest, profileContentHash, profileEntryName, profileResourceDigest, profileSignatureAlgorithm,
+    validateProfileManifest, verifyProfileArchive,
+} from "readium-desktop/common/readium/customization/profileArchive";
 
 function resourcePaths(manifest: ICustomizationManifest): string[] {
     const publications = (manifest.publications || []) as Array<{
@@ -78,29 +63,9 @@ export async function readPublicKey(file: string) {
 }
 
 export async function verifyProfile(input: string, publicKey: KeyObject) {
-    const { manifest: data, contentHash, entries } = await readProfileArchive(input);
-    const manifest = validateManifest(data);
-    const signature = manifest.signature;
     const publicPem = publicKey.export({ type: "spki", format: "pem" }).toString();
-    if (!signature || typeof signature.value !== "string" || !/^(?:[a-f0-9]{2})+$/i.test(signature.value)) {
-        throw new Error("Missing or invalid profile signature");
-    }
-    if (typeof signature.key !== "string" || signature.key.trim() !== publicPem.trim()) {
-        throw new Error("Profile public key does not match the supplied public key");
-    }
-    if (signature.algorithm !== signatureAlgorithm) {
-        throw new Error("Unsupported profile signature algorithm");
-    }
-    const verify = createVerify("SHA256");
-    verify.update(JSON.stringify({ ...manifest, signature: undefined }));
-    verify.end();
-    if (!verify.verify(publicKey, signature.value, "hex")) {
-        throw new Error("Invalid manifest signature");
-    }
-    if (manifest.contentHash !== contentHash) {
-        throw new Error("Profile contentHash does not match archive resources");
-    }
-    const missing = resourcePaths(manifest).filter((resource) => !entries.has(resource));
+    const { manifest, digests } = await verifyProfileArchive(input, publicPem);
+    const missing = resourcePaths(manifest).filter((resource) => !digests.has(profileEntryName(resource)));
     if (missing.length) {
         throw new Error(`Missing local profile resources:\n${missing.join("\n")}`);
     }
@@ -117,7 +82,7 @@ export async function packProfile(input: string, output: string, privateKeyFile:
     }
 
     const inputDirectory = await fs.realpath(input);
-    const manifest = validateManifest(
+    const { signature: _signature, ...manifest } = validateProfileManifest(
         JSON.parse(await fs.readFile(path.join(inputDirectory, "manifest.json"), "utf8")),
     );
     const resources: Array<{ file: string; entry: string }> = [];
@@ -141,30 +106,34 @@ export async function packProfile(input: string, output: string, privateKeyFile:
         if (!(await fs.stat(real)).isFile()) {
             throw new Error(`Resource is not a regular file: ${entry}`);
         }
-        resources.push({ file: real, entry });
+        resources.push({ file: real, entry: profileEntryName(entry) });
     }
     if (missing.length) {
         throw new Error(`Missing local profile resources:\n${missing.join("\n")}`);
     }
 
-    // Preserve the contentHash format expected by existing Thorium readers.
-    const hash = createHash("sha1").update("|");
+    const digests = new Map<string, IProfileResourceDigest>();
     for (const resource of resources) {
-        let checksum = 0;
-        for await (const chunk of createReadStream(resource.file)) {
-            checksum = crc32(chunk as Buffer, checksum);
+        if (digests.has(resource.entry)) {
+            throw new Error(`Duplicate ZIP entry: ${resource.entry}`);
         }
-        hash.update(`${checksum.toString(16)}|`);
+        digests.set(resource.entry, await profileResourceDigest(createReadStream(resource.file)));
     }
-    manifest.contentHash = hash.digest("hex");
-    manifest.signature = undefined;
+    const payload = {
+        ...manifest,
+        contentHashAlgorithm: profileContentHashAlgorithm,
+        contentHash: profileContentHash(digests),
+    } as const;
     const sign = createSign("SHA256");
-    sign.update(JSON.stringify(manifest));
+    sign.update(JSON.stringify(payload));
     sign.end();
-    manifest.signature = {
-        key: publicKey.export({ type: "spki", format: "pem" }).toString(),
-        value: sign.sign(privateKey, "hex"),
-        algorithm: signatureAlgorithm,
+    const signedManifest: ICustomizationManifest = {
+        ...payload,
+        signature: {
+            key: publicKey.export({ type: "spki", format: "pem" }).toString(),
+            value: sign.sign(privateKey, "hex"),
+            algorithm: profileSignatureAlgorithm,
+        },
     };
 
     const outputFile = path.resolve(output);
@@ -180,7 +149,7 @@ export async function packProfile(input: string, output: string, privateKeyFile:
         for (const resource of resources) {
             zip.addFile(resource.file, resource.entry);
         }
-        zip.addBuffer(Buffer.from(JSON.stringify(manifest, undefined, 4)), "manifest.json");
+        zip.addBuffer(Buffer.from(JSON.stringify(signedManifest, undefined, 4)), "manifest.json");
         const completion = pipeline(zip.outputStream, stream);
         zip.end();
         await completion;
