@@ -7,13 +7,14 @@
 
 import { createHash } from "node:crypto";
 import { pipeline } from "node:stream/promises";
+import { isDeepStrictEqual } from "node:util";
 import debug_ from "debug";
 import {
     type IProfileResourceDigest, type IProfileVerificationOptions, profileEntryName, verifyProfileArchive, withProfileArchive,
 } from "readium-desktop/common/readium/customization/profileArchive";
 import * as path from "node:path";
 import * as fs from "node:fs";
-import { ICustomizationProfileProvisioned, ICustomizationProfileError, ICustomizationProfileProvisionedWithError } from "readium-desktop/common/redux/states/customization";
+import { ICustomizationProfileProvisioned, ICustomizationProfileProvisionedWithError } from "readium-desktop/common/redux/states/customization";
 import { _CUSTOMIZATION_PROFILE_PUB_KEY } from "readium-desktop/preprocessor-directives";
 import { URL_PROTOCOL_THORIUMHTTPS, URL_HOST_COMMON, URL_PATH_PREFIX_CUSTOMPROFILEZIP } from "readium-desktop/common/streamerProtocol";
 import { encodeURIComponent_RFC3986 } from "@r2-utils-js/_utils/http/UrlUtils";
@@ -26,6 +27,8 @@ import { USER_DATA_FOLDER } from "readium-desktop/common/constant";
 
 // Logger
 const debug = debug_("readium-desktop:main#utils/customization/provisioning");
+
+export const PROFILE_STAGE_LIMIT_MS = 10 * 60_000;
 
 export const customizationWellKnownFolder = path.join(
     USER_DATA_FOLDER,
@@ -41,15 +44,33 @@ try {
 }
 
 // Only profiles provisioned in this process have trusted digests. Keep them out of Redux and IPC.
-const verifiedEntries = new WeakMap<ICustomizationProfileProvisioned, ReadonlyMap<string, IProfileResourceDigest>>();
+const verifiedArchives = new WeakMap<ICustomizationProfileProvisioned, {
+    digests: ReadonlyMap<string, IProfileResourceDigest>;
+    revision: string;
+}>();
+
+function fileRevision(stat: fs.BigIntStats) {
+    return stat?.isFile() ? `${stat.dev}:${stat.ino}:${stat.size}:${stat.mtimeNs}` : undefined;
+}
+
+export function isProfileFileCurrent(profile: ICustomizationProfileProvisioned): boolean {
+    const revision = verifiedArchives.get(profile)?.revision;
+    return revision !== undefined && revision === fileRevision(fs.lstatSync(
+        path.join(customizationWellKnownFolder, profile.fileName), { bigint: true, throwIfNoEntry: false },
+    ));
+}
+
+export function sameVerifiedArchive(a: ICustomizationProfileProvisioned, b: ICustomizationProfileProvisioned): boolean {
+    return verifiedArchives.has(a) && isDeepStrictEqual(verifiedArchives.get(a), verifiedArchives.get(b));
+}
 
 export function getVerifiedProfileAssetSize(profile: ICustomizationProfileProvisioned, pathInZip: string): number | undefined {
-    return verifiedEntries.get(profile)?.get(profileEntryName(pathInZip))?.size;
+    return verifiedArchives.get(profile)?.digests.get(profileEntryName(pathInZip))?.size;
 }
 
 export async function readProfileAsset(profile: ICustomizationProfileProvisioned, pathInZip: string, destination?: string) {
     const name = profileEntryName(pathInZip);
-    const expected = verifiedEntries.get(profile)?.get(name);
+    const expected = verifiedArchives.get(profile)?.digests.get(name);
     if (!expected) {
         throw new Error("Unverified profile entry");
     }
@@ -124,16 +145,27 @@ export async function customizationPackageProvisioningFromFolder(wellKnownFolder
         if (dirent.isFile() && path.extname(dirent.name) === EXT_THORIUM) {
             const packageFileName = dirent.name;
             debug("Found => ", packageFileName);
-            const profileProvisionedOrOnError = await customizationPackageProvisioning(packageFileName);
-            if ((profileProvisionedOrOnError as ICustomizationProfileError).error) {
-                debug("ERROR: Profile not provisioned, due to error :", (profileProvisionedOrOnError as ICustomizationProfileError).message);
-                packagesNotProvisionedOrOnError.push((profileProvisionedOrOnError as ICustomizationProfileError));
+            const controller = new AbortController();
+            let timer: NodeJS.Timeout;
+            const deadline = new Promise<ICustomizationProfileProvisionedWithError>((resolve) => {
+                timer = setTimeout(() => {
+                    resolve({ fileName: packageFileName, error: true, timedOut: true, message: "Profile verification timed out" });
+                    controller.abort();
+                }, PROFILE_STAGE_LIMIT_MS);
+            });
+            const profileProvisionedOrOnError = await Promise.race([
+                customizationPackageProvisioning(packageFileName, { signal: controller.signal }),
+                deadline,
+            ]).finally(() => clearTimeout(timer));
+            if ("error" in profileProvisionedOrOnError) {
+                debug("ERROR: Profile not provisioned, due to error :", profileProvisionedOrOnError.message);
+                packagesNotProvisionedOrOnError.push(profileProvisionedOrOnError);
             } else {
 
                 [packagesProvisionedAndLatest, packagesNotProvisionedOrOnError] = customizationPackageProvisioningCheckVersion(
                     packagesProvisionedAndLatest,
                     packagesNotProvisionedOrOnError,
-                    profileProvisionedOrOnError as ICustomizationProfileProvisioned,
+                    profileProvisionedOrOnError,
                 );
             }
         }
@@ -143,20 +175,37 @@ export async function customizationPackageProvisioningFromFolder(wellKnownFolder
 }
 
 export async function customizationPackageProvisioning(
-    packageFileName: string, options?: IProfileVerificationOptions,
+    packageFileName: string, options?: IProfileVerificationOptions & { requireSignature?: boolean },
 ): Promise<ICustomizationProfileProvisionedWithError> {
-
-    let archive: Awaited<ReturnType<typeof verifyProfileArchive>>;
     try {
-        archive = await verifyProfileArchive(
-            path.join(customizationWellKnownFolder, packageFileName), _CUSTOMIZATION_PROFILE_PUB_KEY, __TH__IS_DEV__, options,
+        const file = path.join(customizationWellKnownFolder, packageFileName);
+        const revision = fileRevision(await fs.promises.lstat(file, { bigint: true }));
+        const archive = await verifyProfileArchive(
+            file, _CUSTOMIZATION_PROFILE_PUB_KEY,
+            __TH__IS_DEV__ && !options?.requireSignature, options,
         );
+        options?.signal?.throwIfAborted();
+        const profile = buildProvisionedProfile(packageFileName, archive);
+        verifiedArchives.set(profile, { revision, digests: archive.digests });
+        return profile;
     } catch (error) {
         debug("Error when provisioning this profile", packageFileName, error);
         return { fileName: packageFileName, error: true, message: String(error) };
     }
-    const { manifest, digests } = archive;
+}
+
+function buildProvisionedProfile(
+    packageFileName: string, { manifest, digests }: Awaited<ReturnType<typeof verifyProfileArchive>>,
+): ICustomizationProfileProvisioned {
+    const version = Date.parse(manifest.modified ?? manifest.created);
+    if (!Number.isFinite(version)) throw new Error("Invalid profile timestamp");
     const logoObj = manifest.images?.find((ln) => ln?.rel === "logo");
+    if (logoObj && (typeof logoObj.href !== "string" || !logoObj.href.trim())) {
+        throw new Error("Missing or invalid profile logo href");
+    }
+    if (logoObj && !digests.has(profileEntryName(logoObj.href))) {
+        throw new Error("Missing profile logo resource");
+    }
     debug("find manifest for this profile", manifest.identifier, manifest.version, " LOGO Obj:", logoObj);
     const baseUrl = `${URL_PROTOCOL_THORIUMHTTPS}://${URL_HOST_COMMON}/${URL_PATH_PREFIX_CUSTOMPROFILEZIP}/${encodeURIComponent_RFC3986(Buffer.from(manifest.identifier).toString("base64"))}/`;
     const logoUrl = logoObj ? baseUrl + encodeURIComponent_RFC3986(Buffer.from(logoObj.href).toString("base64")) : undefined;
@@ -220,16 +269,14 @@ export async function customizationPackageProvisioning(
 
     }
 
-    const profile: ICustomizationProfileProvisioned = {
+    return {
         id: manifest.identifier,
         fileName: packageFileName,
-        version: (new Date(manifest.modified || manifest.created)).getTime(),
+        version,
         logoUrl,
         title: manifest.title,
         description: manifest.description,
         opdsPublicationView: publicationsView,
         selfLinkUrl,
     };
-    verifiedEntries.set(profile, digests);
-    return profile;
 }

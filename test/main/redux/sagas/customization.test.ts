@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
+import * as fs from "node:fs";
+import * as path from "node:path";
 import { applyMiddleware, combineReducers, createStore, type UnknownAction } from "redux";
 import createSagaMiddleware from "redux-saga";
 import { customizationActions, toastActions } from "readium-desktop/common/redux/actions";
@@ -7,11 +9,11 @@ import { customizationPackageActivatingLockReducer } from "readium-desktop/commo
 import { customizationPackageProvisioningReducer } from "readium-desktop/common/redux/reducers/customization/provision";
 import type { ICustomizationProfileProvisioned } from "readium-desktop/common/redux/states/customization";
 import {
-    customizationPackageProvisioning, customizationPackageProvisioningFromFolder,
+    customizationPackageProvisioning, customizationPackageProvisioningFromFolder, isProfileFileCurrent,
 } from "readium-desktop/main/customization/provisioning";
 import { transferProfile } from "readium-desktop/main/customization/transfer";
 import {
-    acquireProvisionsActivates, fileProvisionning, sagaCustomizationProfileProvisioning,
+    acquireProvisionsActivates, deleteProfile, fileProvisionning, sagaCustomizationProfileProvisioning, updateProfile,
 } from "readium-desktop/main/redux/sagas/customization";
 
 jest.mock("typed-redux-saga/macro", () => jest.requireActual("typed-redux-saga"));
@@ -29,13 +31,17 @@ jest.mock("../../../../src/main/di", () => ({}));
 jest.mock("@r2-lcp-js/serializable", () => ({}));
 jest.mock("@r2-opds-js/opds/opds2/opds2-publication", () => ({}));
 jest.mock("readium-desktop/common/constant", () => ({ USER_DATA_FOLDER: "test" }));
-jest.mock("node:fs", () => ({ ...jest.requireActual<typeof import("node:fs")>("node:fs"), mkdirSync: jest.fn() }));
+jest.mock("node:fs", () => ({
+    ...jest.requireActual<typeof import("node:fs")>("node:fs"),
+    mkdirSync: jest.fn(), renameSync: jest.fn(), rmSync: jest.fn(), unlinkSync: jest.fn(),
+}));
 jest.mock("readium-desktop/main/customization/provisioning", () => ({
     ...jest.requireActual<typeof import("readium-desktop/main/customization/provisioning")>(
         "readium-desktop/main/customization/provisioning",
     ),
     customizationPackageProvisioning: jest.fn(),
     customizationPackageProvisioningFromFolder: jest.fn(),
+    isProfileFileCurrent: jest.fn(() => true),
 }));
 
 const verify = jest.mocked(customizationPackageProvisioning);
@@ -122,6 +128,110 @@ describe("asynchronous customization provisioning", () => {
         store.dispatch(customizationActions.activating.build(b.id));
         await task.toPromise();
         expect(store.getState().customization).toMatchObject({ provision: [b], activate: { id: b.id } });
+    });
+
+    it("falls back to the default profile if the startup directory cannot be read", async () => {
+        const store = profileStore();
+        store.dispatch(customizationActions.activating.build(a.id));
+        scan.mockRejectedValueOnce(new Error("EACCES"));
+        await store.run(sagaCustomizationProfileProvisioning).toPromise();
+        expect(store.getState().customization).toMatchObject({ provision: [], activate: { id: "" } });
+    });
+});
+
+describe("staged profile updates", () => {
+    const installed = { ...a, selfLinkUrl: "https://example.org/a.thorium" };
+    beforeEach(() => {
+        jest.useFakeTimers();
+        jest.clearAllMocks();
+        transfer.mockResolvedValue(1024);
+    });
+    afterEach(() => jest.useRealTimers());
+
+    it.each(["removed", "unlinked", "superseded"])("discards the candidate when the source is %s during verification", async (event) => {
+        const store = profileStore();
+        store.dispatch(customizationActions.provisioning.build([installed], []));
+        const finish = delayVerification();
+        const update = store.run(updateProfile, a.id);
+        await jest.advanceTimersByTimeAsync(0);
+        const [, stagedPath] = transfer.mock.calls[0];
+        expect(path.extname(stagedPath)).not.toBe(".thorium");
+        const [fileName] = verify.mock.calls[0];
+        expect(fileName).toBe(path.basename(stagedPath));
+        if (event === "unlinked") {
+            jest.mocked(isProfileFileCurrent).mockReturnValueOnce(false);
+        } else {
+            const profiles = event === "removed" ? [] : [{ ...installed, version: 3, fileName: "replacement.thorium" }];
+            store.dispatch(customizationActions.provisioning.build(profiles, []));
+        }
+        const previous = store.getState().customization;
+        finish({ ...installed, fileName, version: 2 });
+        await update.toPromise();
+        expect(fs.renameSync).not.toHaveBeenCalled();
+        expect(fs.rmSync).toHaveBeenCalledWith(stagedPath, { force: true });
+        expect(store.getState().customization).toBe(previous);
+    });
+
+    it("cleans up a transfer that finishes after cancellation without publishing it", async () => {
+        const store = profileStore();
+        store.dispatch(customizationActions.provisioning.build([installed], []));
+        let finish: (size: number) => void;
+        transfer.mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
+        const update = store.run(updateProfile, a.id);
+        const [, stagedPath, { signal }] = transfer.mock.calls[0];
+        update.cancel();
+        expect(signal.aborted).toBe(true);
+        expect(fs.rmSync).not.toHaveBeenCalled();
+        finish(1024);
+        await jest.advanceTimersByTimeAsync(0);
+        expect(fs.rmSync).toHaveBeenCalledWith(stagedPath, { force: true });
+        expect(verify).not.toHaveBeenCalled();
+        expect(store.getState().customization.provision).toEqual([installed]);
+    });
+
+    it("discards a late verification result after cancellation without removing the installed file", async () => {
+        const store = profileStore();
+        store.dispatch(customizationActions.provisioning.build([installed], []));
+        const finish = delayVerification();
+        const update = store.run(updateProfile, a.id);
+        await jest.advanceTimersByTimeAsync(0);
+        const [fileName, { signal }] = verify.mock.calls[0];
+        update.cancel();
+        expect(signal.aborted).toBe(true);
+        expect(fs.rmSync).not.toHaveBeenCalled();
+        finish({ ...installed, fileName, version: 2 });
+        await jest.advanceTimersByTimeAsync(0);
+        expect(fs.renameSync).not.toHaveBeenCalled();
+        expect(fs.rmSync).toHaveBeenCalledWith(transfer.mock.calls[0][1], { force: true });
+        expect(store.getState().customization.provision).toEqual([installed]);
+    });
+
+    it("prevents a pending read of the previous file from overwriting an in-place update", async () => {
+        const store = profileStore();
+        store.dispatch(customizationActions.provisioning.build([installed], []));
+        const finish = delayVerification();
+        const read = store.run(fileProvisionning, a.fileName, "add");
+        verify.mockResolvedValueOnce({ ...installed, version: 2 });
+        await store.run(updateProfile, a.id).toPromise();
+        expect(verify.mock.calls[0][1].signal.aborted).toBe(true);
+        finish(installed);
+        await read.toPromise();
+        expect(store.getState().customization.provision).toEqual([{ ...installed, version: 2 }]);
+    });
+
+    it("keeps the active profile on failed deletion and tolerates a delayed duplicate unlink", async () => {
+        const store = profileStore();
+        store.dispatch(customizationActions.provisioning.build([installed, b], []));
+        store.dispatch(customizationActions.activating.build(a.id));
+        const action = customizationActions.deleteProfile.build(a.fileName);
+        jest.mocked(fs.unlinkSync).mockImplementationOnce(() => { throw new Error("Permission denied"); });
+        await store.run(deleteProfile, action).toPromise();
+        expect(store.getState().customization).toMatchObject({ provision: [installed, b], activate: { id: a.id } });
+        await store.run(deleteProfile, action).toPromise();
+        const removed = store.getState().customization;
+        expect(removed).toMatchObject({ provision: [b], activate: { id: "" } });
+        await store.run(fileProvisionning, a.fileName, "unlink").toPromise();
+        expect(store.getState().customization).toBe(removed);
     });
 });
 

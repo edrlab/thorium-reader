@@ -10,7 +10,10 @@ import { getTranslator } from "readium-desktop/common/services/translator";
 import { triggerCatalogOpdsAuthentication } from "./opdsAuthentication";
 import { customizationActions, toastActions } from "readium-desktop/common/redux/actions";
 import { ICommonRootState } from "readium-desktop/common/redux/states/commonRootState";
-import { customizationPackageProvisioningFromFolder, customizationWellKnownFolder, customizationPackageProvisioning, customizationPackageProvisioningCheckVersion } from "readium-desktop/main/customization/provisioning";
+import {
+    customizationPackageProvisioningFromFolder, customizationWellKnownFolder, customizationPackageProvisioning,
+    customizationPackageProvisioningCheckVersion, isProfileFileCurrent, PROFILE_STAGE_LIMIT_MS, sameVerifiedArchive,
+} from "readium-desktop/main/customization/provisioning";
 import { tryCatch } from "readium-desktop/utils/tryCatch";
 import { takeSpawnLeading } from "readium-desktop/common/redux/sagas/takeSpawnLeading";
 import { error } from "readium-desktop/main/tools/error";
@@ -37,7 +40,6 @@ const debug = debug_(filename_);
 
 const WATCHER_WAIT_MS = 10_000;
 const STAGE_IDLE_MS = 30_000;
-const STAGE_LIMIT_MS = 10 * 60_000;
 
 // Each transfer and verification gets its own deadlines. Check the last progress
 // timestamp when the timer fires instead of scheduling a timer for every chunk.
@@ -61,7 +63,7 @@ function* runProfileStage<T>(
                 }
                 return true;
             }),
-            expired: delayTyped(STAGE_LIMIT_MS),
+            expired: delayTyped(PROFILE_STAGE_LIMIT_MS),
         });
         if (stalled || expired) throw new ProfileTimeoutError("Profile operation timed out");
         completed = true;
@@ -105,6 +107,9 @@ export function* fileProvisionning(packageFileName: string, event: TProfileFileE
     // Merge into the current list so updates made during verification survive.
     const provision = yield* selectTyped((state: ICommonRootState) => state.customization.provision);
     const previous = provision.find(({ fileName }) => fileName === packageFileName);
+    if (!previous && !profile) return;
+    // Chokidar can coalesce a replacement into the initial add. Compare only after verification.
+    if (previous && profile && !("error" in profile) && sameVerifiedArchive(previous, profile)) return;
     let packagesProvisionedAndLatest = provision.filter(({ fileName }) => fileName !== packageFileName);
     let packagesNotProvisionedOrOnError: ICustomizationProfileProvisionedWithError[] = [];
 
@@ -158,7 +163,8 @@ function* deactivateUnavailableProfile(previousId?: string): SagaGenerator<void>
 }
 
 export function* sagaCustomizationProfileProvisioning() {
-    const [packagesProvisionedAndLatest, packagesNotProvisionedOrOnError] = yield* callTyped(() => tryCatch(() => customizationPackageProvisioningFromFolder(customizationWellKnownFolder), filename_));
+    const scan = yield* callTyped(() => tryCatch(() => customizationPackageProvisioningFromFolder(customizationWellKnownFolder), filename_));
+    const [packagesProvisionedAndLatest, packagesNotProvisionedOrOnError] = scan ?? [[], []];
     yield* putTyped(customizationActions.provisioning.build(packagesProvisionedAndLatest, packagesNotProvisionedOrOnError));
 
     removePackageProfile(packagesNotProvisionedOrOnError);
@@ -209,7 +215,7 @@ export function* acquireProvisionsActivates(action: customizationActions.acquire
                 yield* takeTyped(() => false);
             }),
             // Bound the wait even if repeated replacements keep restarting verification.
-            expired: delayTyped(WATCHER_WAIT_MS + STAGE_LIMIT_MS),
+            expired: delayTyped(WATCHER_WAIT_MS + PROFILE_STAGE_LIMIT_MS),
         });
         if (!(yield* selectTyped(ownsLock))) return;
         if (expired) throw new ProfileTimeoutError("Profile verification timed out");
@@ -242,36 +248,90 @@ export function* acquireProvisionsActivates(action: customizationActions.acquire
     }
 }
 
-let ___timeoutProfileUpdatePolling: NodeJS.Timeout = undefined;
-function* pollSelfLinkProfileUpdate(id: string) {
+export function* updateProfile(id: string): SagaGenerator<void> {
+    const installed = yield* selectTyped((state: ICommonRootState) =>
+        state.customization.provision.find((entry) => entry.id === id));
+    if (!installed?.selfLinkUrl || !Number.isFinite(installed.version)) return;
 
-    if (___timeoutProfileUpdatePolling) {
-        debug("ProfilePolling update timeout not finish");
-        return ;
+    // Neither the watcher nor the startup scan can discover the staged archive.
+    const stagedName = `${nanoid()}_update.part`;
+    const stagedPath = path.join(customizationWellKnownFolder, stagedName);
+    let pending: Promise<unknown> | undefined;
+    try {
+        const size = yield* runProfileStage((options) => {
+            const transfer = transferProfile(installed.selfLinkUrl, stagedPath, options, new Date(installed.version).toISOString());
+            pending = transfer;
+            return transfer;
+        });
+        if (size === undefined) {
+            pending = undefined;
+            return;
+        }
+
+        const candidate = yield* runProfileStage((options) => {
+            const verification = customizationPackageProvisioning(stagedName, { ...options, requireSignature: true });
+            pending = verification;
+            return verification;
+        });
+        if ("error" in candidate) {
+            debug("Profile update verification failed", id, candidate.message);
+            return;
+        }
+        if (candidate.id !== id || !Number.isFinite(candidate.version) || candidate.version <= installed.version) {
+            debug("Ignoring mismatched or outdated profile update", id, candidate.id, candidate.version);
+            return;
+        }
+
+        const profiles = yield* selectTyped((state: ICommonRootState) => state.customization.provision);
+        const current = profiles.find((entry) => entry.id === id);
+        if (current !== installed || !isProfileFileCurrent(installed) || !isProfileFileCurrent(candidate)) {
+            debug("Profile removed or replaced during update", id);
+            return;
+        }
+
+        // Replace in place so deleting the update cannot restore its predecessor on restart.
+        fs.renameSync(stagedPath, path.join(customizationWellKnownFolder, installed.fileName));
+        pending = undefined;
+        const previousRead = pendingVerifications.get(installed.fileName);
+        pendingVerifications.delete(installed.fileName);
+        previousRead?.abort();
+        candidate.fileName = installed.fileName;
+        yield* putTyped(customizationActions.provisioning.build(
+            profiles.map((entry) => entry === current ? candidate : entry), [],
+        ));
+    } finally {
+        if (pending !== undefined) {
+            // Cancellation can leave a rename or ZIP read in flight until the aborted operation settles.
+            const discard = () => {
+                try {
+                    fs.rmSync(stagedPath, { force: true });
+                } catch (e) {
+                    debug("Could not remove staged profile update", stagedName, e);
+                }
+            };
+            void pending.then(discard, discard);
+        }
     }
-    debug("ProfilePolling Set timeout before next polling to 10mn");
-    ___timeoutProfileUpdatePolling = setTimeout(() => {___timeoutProfileUpdatePolling = undefined;}, 10 * 60 * 1000);
-
-    const provisions = yield* selectTyped((state: ICommonRootState) => state.customization.provision);
-    const provision = provisions.find(({id: __id}) => __id === id);
-    if (!provision) {
-        debug("provisioned profile not found !!!", id);
-        return ;
-    }
-
-    const selfLinkUrl = provision.selfLinkUrl;
-    const version = provision.version;
-    const versionISOString = provision.version ? (new Date(version)).toISOString() : "";
-
-    if (!selfLinkUrl || !versionISOString) {
-        debug("ProfilePolling not available, because selfLinkUrl or version! not defined: ", selfLinkUrl, versionISOString);
-        return ;
-    }
-
-    const fileName = `${nanoid(10)}_downloaded_profile.thorium`;
-    const destination = path.join(customizationWellKnownFolder, fileName);
-    yield* runProfileStage((options) => transferProfile(selfLinkUrl, destination, options, versionISOString));
 }
+
+export function* deleteProfile(action: customizationActions.deleteProfile.TAction): SagaGenerator<void> {
+    const { fileName } = action.payload;
+    const installed = yield* selectTyped((state: ICommonRootState) =>
+        state.customization.provision.some((entry) => entry.fileName === fileName));
+    if (!installed) return;
+    try {
+        fs.unlinkSync(path.join(customizationWellKnownFolder, fileName));
+    } catch (e) {
+        if ((e as NodeJS.ErrnoException).code !== "ENOENT") {
+            debug("Could not delete profile", fileName, e);
+            return;
+        }
+    }
+    // A remove during Chokidar's initial write-stability check can produce no unlink event.
+    yield* fileProvisionning(fileName, "unlink");
+}
+
+let updateCooldown: NodeJS.Timeout;
 
 export function saga() {
 
@@ -288,35 +348,17 @@ export function saga() {
         ),
         takeSpawnLeading(
             customizationActions.deleteProfile.ID,
-            function* (action: customizationActions.deleteProfile.TAction) {
-                const filename = path.join(customizationWellKnownFolder, action.payload.fileName);
-                try {
-                    if (fs.existsSync(filename)) {
-                        fs.unlinkSync(filename);
-                    }
-                } catch (e) {
-                    debug("error to delete", filename, e);
-                }
-            },
+            deleteProfile,
             (e) => error(filename_, e),
         ),
         takeSpawnLeading(
             customizationActions.activating.ID,
             function* (action: customizationActions.activating.TAction) {
 
-                const payload = action.payload;
-                const id = payload.id;
-
-                // debug("TODO need to persist activate ID profile HERE", id);
-
-                if (!id) {
-                    debug("Request to activate the default thorium profile !!!");
-                } else {
-
-
-                    // trigger update polling on self link url
-                    yield* callTyped(pollSelfLinkProfileUpdate, id);
-                }
+                const { id } = action.payload;
+                if (!id || updateCooldown) return;
+                updateCooldown = setTimeout(() => { updateCooldown = undefined; }, 10 * 60_000);
+                yield* callTyped(updateProfile, id);
 
             },
             (e) => debug(e),
