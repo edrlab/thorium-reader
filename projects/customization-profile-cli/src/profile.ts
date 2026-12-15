@@ -4,8 +4,8 @@ import * as fs from "node:fs/promises";
 import { constants } from "node:fs";
 import * as path from "node:path";
 import { buffer } from "node:stream/consumers";
-import { crc32 } from "node:zlib";
 import { pipeline } from "node:stream/promises";
+import { crc32 } from "node:zlib";
 import { ZipFile } from "yazl";
 
 import type { ICustomizationManifest, ICustomizationLink } from "readium-desktop/common/readium/customization/manifest";
@@ -64,13 +64,52 @@ export async function readPublicKey(file: string) {
     return key;
 }
 
-export async function verifyProfile(input: string, publicKey: KeyObject) {
-    const publicPem = publicKey.export({ type: "spki", format: "pem" }).toString();
-    const { manifest, digests } = await verifyProfileArchive(input, publicPem);
-    const missing = resourcePaths(manifest).filter((resource) => !digests.has(profileEntryName(resource)));
+function checkResources(manifest: ICustomizationManifest, entries: ReadonlyMap<string, unknown>) {
+    const missing = resourcePaths(manifest).filter((resource) => !entries.has(profileEntryName(resource)));
     if (missing.length) {
         throw new Error(`Missing local profile resources:\n${missing.join("\n")}`);
     }
+}
+
+export async function verifyProfile(input: string, publicKey: KeyObject, legacyInput?: string) {
+    const publicPem = publicKey.export({ type: "spki", format: "pem" }).toString();
+    const { manifest, digests } = await verifyProfileArchive(input, publicPem);
+    checkResources(manifest, digests);
+    if (legacyInput) {
+        await withProfileArchive(legacyInput, async (zip, entries) => {
+            const root = entries.get("manifest.json");
+            if (root.uncompressedSize > 16 * 1024 * 1024) throw new Error("Legacy manifest.json exceeds 16 MiB");
+            const bytes = await buffer(await zip.openReadStreamPromise(root));
+            if (crc32(bytes) !== root.crc32) throw new Error("Legacy manifest CRC32 mismatch");
+            const { signature, ...payload } = JSON.parse(bytes.toString("utf8"));
+            if (payload.contentHashAlgorithm !== undefined || typeof payload.contentHash !== "string" ||
+                !/^[a-f0-9]{40}$/.test(payload.contentHash)) {
+                throw new Error("Expected a legacy CRC32 profile companion");
+            }
+            if (signature?.algorithm !== profileSignatureAlgorithm || typeof signature.key !== "string" ||
+                signature.key.trim() !== publicPem.trim() || typeof signature.value !== "string" ||
+                !/^(?:[a-f0-9]{2})+$/i.test(signature.value) ||
+                !verify("sha256", Buffer.from(JSON.stringify(payload)), publicKey, Buffer.from(signature.value, "hex"))) {
+                throw new Error("Invalid legacy profile signature or public key");
+            }
+            const legacy = validateProfileManifest(payload);
+            if (legacy.identifier !== manifest.identifier ||
+                Date.parse(legacy.modified ?? legacy.created) !== Date.parse(manifest.modified ?? manifest.created) ||
+                legacy.links?.find((link) => link.rel === "self")?.href !== manifest.links?.find((link) => link.rel === "self")?.href) {
+                throw new Error("Profile companions must have the same identifier, timestamp and self URL");
+            }
+            checkResources(legacy, entries);
+
+            const checksums: number[] = [];
+            for (const entry of entries.values()) {
+                if (entry === root) continue;
+                await profileResourceDigest(await zip.openReadStreamPromise(entry), entry);
+                checksums.push(entry.crc32);
+            }
+            if (hashChecksums(checksums) !== legacy.contentHash) throw new Error("Legacy profile contentHash mismatch");
+        });
+    }
+    return manifest;
 }
 
 interface IResource {

@@ -4,6 +4,8 @@ The standalone CLI creates signed `.thorium` profiles. It requires Node.js 24 or
 
 To create or edit `manifest.json` before packing, use the [standalone offline profile editor](customization-profile-editor.md).
 
+To publish signed archives and serve updates from Google Cloud, see [Thorium profile hosting on Cloud Run](../projects/customization-profile-server/README.md).
+
 Start with an unsigned `manifest.json` and your local resources. By default, `pack` generates `contentHashAlgorithm`, `contentHash`, and `signature`. The signature covers the algorithm identifier and the digest. The default [content hash format](../projects/customization-profile-cli/README.md#format-compatibility) is `sha256-v1`.
 
 ## Package for Thorium v3.5.1
@@ -15,7 +17,7 @@ node scripts/thorium-profile.cjs pack --legacy --input ./profile --output ./lega
   --private-key ./private.pem --public-key ./public.pem
 ```
 
-The legacy CRC32 format provides weaker resource integrity. Current Thorium and the CLI's `verify` command reject it. Omit `--legacy` for current readers.
+The legacy CRC32 format provides weaker resource integrity. Current Thorium and the CLI's primary `verify --input` argument reject it. Omit `--legacy` for current readers.
 
 ## Upgrade an existing profile
 
@@ -81,6 +83,10 @@ node "$cli" verify \
 ```
 
 Packing prints `OUTPUT= <absolute filename>`; verification prints `VERIFIED= <filename>`. Both return exit code 0 on success. Errors go to stderr and return exit code 1.
+
+Add `--print-timestamp` to `verify` to print only the verified manifest's `modified` timestamp, or `created` if `modified` is absent.
+
+For [paired publication](../projects/customization-profile-server/README.md#support-thorium-versions-before-36), add `--legacy-input ./books.legacy.thorium` to `verify`. The primary `--input` must still be a current archive. The CLI checks the companion's signature with the same public key, its legacy content hash, and the matching identifier, release timestamp and self URL.
 
 The output must end in `.thorium`, its parent directory must exist, and existing files are never overwritten. Choose a new filename when repeating the example. For all options, run `node "$cli" --help`.
 
