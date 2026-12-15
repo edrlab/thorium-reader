@@ -8,7 +8,7 @@
 import { ipcRenderer } from "electron";
 import * as path from "node:path";
 import {
-    _DIST_RELATIVE_URL, _RENDERER_PDF_WEBVIEW_BASE_URL,
+    _RENDERER_PDF_WEBVIEW_BASE_URL
 } from "readium-desktop/preprocessor-directives";
 
 import { CONTEXT_MENU_SETUP } from "@r2-navigator-js/electron/common/context-menu";
@@ -17,12 +17,11 @@ import {
 } from "@r2-navigator-js/electron/common/sessions";
 import { encodeURIComponent_RFC3986 } from "@r2-utils-js/_utils/http/UrlUtils";
 
+import { SESSION_PARTITION_PDFJS } from "readium-desktop/common/sessions";
+import { URL_HOST_COMMON, URL_PATH_PREFIX_PDFJS, URL_PROTOCOL_FILEX, URL_PROTOCOL_THORIUMHTTPS } from "readium-desktop/common/streamerProtocol";
+import { getStore } from "../createStore";
 import { eventBus } from "./common/eventBus";
 import { IEventBusPdfPlayer } from "./common/pdfReader.type";
-import { URL_PROTOCOL_THORIUMHTTPS, URL_HOST_COMMON, URL_PATH_PREFIX_PDFJS } from "readium-desktop/common/streamerProtocol";
-import { SESSION_PARTITION_PDFJS } from "readium-desktop/common/sessions";
-import { URL_PROTOCOL_FILEX } from "readium-desktop/common/streamerProtocol";
-import { getStore } from "../createStore";
 
 const ENABLE_DEV_TOOLS = __TH__IS_DEV__ || __TH__IS_CI__;
 
@@ -167,6 +166,19 @@ export function pdfMount(
 
     webview.setAttribute("preload", preloadPath);
     webview.setAttribute("src",
+        // https://github.com/edrlab/thorium-reader/issues/4207
+        // #disableRange=true
+        // #disableAutoFetch=true&disableStream=true
+        // document.addEventListener('webviewerloaded', () => {
+        //   /////// PDFViewerApplicationOptions.set('pdfBugEnabled', true);
+        //   /////// PDFViewerApplicationOptions.set('disableRange', false);
+        //   // PDFViewerApplicationOptions.set('disableStream', true);
+        //   // PDFViewerApplicationOptions.set('disableAutoFetch', true);
+        // });
+        //
+        //
+        // DO NOT APPEND ANY STRING AT THE END OF THE URL because `thoriumpdfdata` is parsed naively in PDF.js viewer.mjs!! (or fix const b64dataURIEncoded = window.location.search.split("&thoriumpdfdata=")[1] !!)
+        //
         `${URL_PROTOCOL_THORIUMHTTPS}://${URL_HOST_COMMON}/${URL_PATH_PREFIX_PDFJS}/web/viewer.html?file=${encodeURIComponent_RFC3986(pdfPath)}&thoriumpdfdata=${encodeURIComponent_RFC3986(b64EncodedPdfData)}`);
 
     publicationViewport.append(webview);

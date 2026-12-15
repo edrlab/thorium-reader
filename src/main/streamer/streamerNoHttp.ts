@@ -67,7 +67,7 @@ import { clearSessions, initPermissions, initProtocols } from "readium-desktop/m
 const debug = debug_("readium-desktop:main#streamerNoHttp");
 debug("_");
 
-const USE_NEW_PROTOCOL_HANDLER = false;
+const USE_NEW_PROTOCOL_HANDLER = true;
 
 // !!!!!!
 /// BE CAREFUL DEBUG HAS BEED DISABLED IN package.json
@@ -342,10 +342,30 @@ const streamProtocolHandlerTunnel_NEW = async (req: GlobalRequest): Promise<Glob
             // eslint-disable-next-line @typescript-eslint/ban-ts-comment
             // @ ts-expect-error TS 2345
             // resolve(new global.Response(res.data as NodeJS.ReadableStream, {
-            resolve(new Response(nodeStreamToWeb(res.data as NodeJS.ReadStream) as BodyInit, {
+
+            const resData = res.data as NodeJS.ReadStream;
+            const resp = new Response(nodeStreamToWeb(resData) as BodyInit, {
                 status: res.statusCode,
                 headers: resHeaders,
-            }));
+            });
+            const onAbort = () => {
+                try {
+                    if (!resData.destroyed) resData.destroy();
+                } catch (err) {
+                    debug(err);
+                }
+            };
+            if (req.signal.aborted) {
+                onAbort();
+            } else {
+                req.signal.addEventListener("abort", onAbort, { once: true });
+            }
+            resData.on("close", () => {
+                req.signal.removeEventListener("abort", onAbort);
+            });
+            // import { addAbortSignal } from 'node:stream';
+            // addAbortSignal(signal, resData);
+            resolve(resp);
         },
         );
     });
@@ -404,10 +424,30 @@ const streamProtocolHandler_NEW = async (req: GlobalRequest): Promise<GlobalResp
             // eslint-disable-next-line @typescript-eslint/ban-ts-comment
             // @ ts-expect-error TS 2345
             // resolve(new Response(res.data as NodeJS.ReadableStream, {
-            resolve(new Response(nodeStreamToWeb(res.data as NodeJS.ReadStream) as BodyInit, {
+
+            const resData = res.data as NodeJS.ReadStream;
+            const resp = new Response(nodeStreamToWeb(resData) as BodyInit, {
                 status: res.statusCode,
                 headers: resHeaders,
-            }));
+            });
+            const onAbort = () => {
+                try {
+                    if (!resData.destroyed) resData.destroy();
+                } catch (err) {
+                    debug(err);
+                }
+            };
+            if (req.signal.aborted) {
+                onAbort();
+            } else {
+                req.signal.addEventListener("abort", onAbort, { once: true });
+            }
+            resData.on("close", () => {
+                req.signal.removeEventListener("abort", onAbort);
+            });
+            // import { addAbortSignal } from 'node:stream';
+            // addAbortSignal(signal, resData);
+            resolve(resp);
         },
         ).then((_v) => { /* noop */ }).catch((err) => {
             debug(err);
@@ -547,9 +587,10 @@ const streamProtocolHandler = async (
         const id = Buffer.from(decodeURIComponent(idEncoded), "base64").toString();
 
         const pathInZipEncoded_ = Buffer.from(decodeURIComponent(pathInZipEncoded), "base64").toString();
-        debug("streamProtocolHandler pathInZipEncoded_", pathInZipEncoded_);
+        debug("isCustomProfileZipAssets-- streamProtocolHandler pathInZipEncoded_", pathInZipEncoded_);
 
         const pathInZip = path.posix.normalize(pathInZipEncoded_);
+        debug("isCustomProfileZipAssets-- streamProtocolHandler pathInZip", pathInZip);
         const state = diMainGet("store").getState();
         const profile = state.customization.provision.find((profile) => profile.id === id);
 
@@ -1263,6 +1304,7 @@ const streamProtocolHandler = async (
             return;
         } else {
             debug("streamProtocolHandler GET RESPONSE HEADERS: ", headers);
+
             const obj = {
                 // NodeJS.ReadableStream
                 data: zipStream_.stream,
@@ -1431,7 +1473,7 @@ const transformerIFrames: TTransformFunction = async (
     const patchElementSrc = (el: Element) => {
         const src = el.getAttribute("src");
         if (!src || src[0] === "/" ||
-            /^http[s]?:\/\//.test(src) || /^data:\/\//.test(src)) {
+            /^http[s]?:\/\//.test(src) || src.startsWith("data://")) {
             return;
         }
         let src_ = src;
