@@ -1397,6 +1397,19 @@
                 "description": "",
                 "title": ""
             },
+            "update": {
+                "check": "",
+                "checking": "",
+                "invalid": "",
+                "lastChecked": "",
+                "nextRetry": "",
+                "older": "",
+                "retry": "",
+                "timeout": "",
+                "unavailable": "",
+                "unchanged": "",
+                "updated": ""
+            },
             "version": ""
         },
         "screenReaderActivate": {

@@ -1397,6 +1397,19 @@
                 "description": "O perfil Thorium Vanilla é o original, projetado por EDRLab.",
                 "title": "Thorium vanilla"
             },
+            "update": {
+                "check": "",
+                "checking": "",
+                "invalid": "",
+                "lastChecked": "",
+                "nextRetry": "",
+                "older": "",
+                "retry": "",
+                "timeout": "",
+                "unavailable": "",
+                "unchanged": "",
+                "updated": ""
+            },
             "version": "Versão: {{- version}}"
         },
         "screenReaderActivate": {

@@ -1390,6 +1390,19 @@
                 "description": "Thorium Vanilla प्रोफ़ाइल मूल प्रोफ़ाइल है, जिसे EDRLab ने डिज़ाइन किया है।",
                 "title": "Thorium vanilla"
             },
+            "update": {
+                "check": "",
+                "checking": "",
+                "invalid": "",
+                "lastChecked": "",
+                "nextRetry": "",
+                "older": "",
+                "retry": "",
+                "timeout": "",
+                "unavailable": "",
+                "unchanged": "",
+                "updated": ""
+            },
             "version": "संस्करण: {{- version}}"
         },
         "screenReaderActivate": {

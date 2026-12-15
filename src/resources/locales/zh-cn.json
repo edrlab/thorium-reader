@@ -1383,6 +1383,19 @@
                 "description": "Thorium Vanilla 配置文件是原始版本，由 EDRLab 设计。",
                 "title": "Thorium原版"
             },
+            "update": {
+                "check": "",
+                "checking": "",
+                "invalid": "",
+                "lastChecked": "",
+                "nextRetry": "",
+                "older": "",
+                "retry": "",
+                "timeout": "",
+                "unavailable": "",
+                "unchanged": "",
+                "updated": ""
+            },
             "version": "版本：{{- version}}"
         },
         "screenReaderActivate": {

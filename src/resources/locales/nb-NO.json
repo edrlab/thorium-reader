@@ -1390,6 +1390,19 @@
                 "description": "Thorium Vanilla er den opprinnelige profilen, utformet av EDRLab.",
                 "title": "Thorium Vanilla"
             },
+            "update": {
+                "check": "",
+                "checking": "",
+                "invalid": "",
+                "lastChecked": "",
+                "nextRetry": "",
+                "older": "",
+                "retry": "",
+                "timeout": "",
+                "unavailable": "",
+                "unchanged": "",
+                "updated": ""
+            },
             "version": "Versjon: {{- version}}"
         },
         "screenReaderActivate": {

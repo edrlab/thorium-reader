@@ -14,6 +14,7 @@ import { customizationActions, toastActions } from "readium-desktop/common/redux
 import { customizationPackageActivatingReducer } from "readium-desktop/common/redux/reducers/customization/activate";
 import { customizationPackageActivatingLockReducer } from "readium-desktop/common/redux/reducers/customization/lock";
 import { customizationPackageProvisioningReducer } from "readium-desktop/common/redux/reducers/customization/provision";
+import { customizationPackageUpdatesReducer } from "readium-desktop/common/redux/reducers/customization/updates";
 import { httpGet } from "readium-desktop/main/network/http";
 
 jest.mock("typed-redux-saga/macro", () => jest.requireActual("typed-redux-saga"));
@@ -50,13 +51,13 @@ export const success = { url, statusCode: 200, isSuccess: true, isFailure: false
 
 type Defect = "different id" | "unsigned" | "bad signature" | "modified resource" | "missing logo href" | "missing logo file";
 
-export function archive(modified: string, defect?: Defect) {
+export function archive(modified: string, defect?: Defect, self = url) {
     const logo = Buffer.from(modified);
     const href = defect === "missing logo file" ? "absent.svg" : "logo.svg";
     const manifest = {
         ...fixture, modified,
         identifier: defect === "different id" ? "https://example.org/another" : id,
-        links: [{ rel: "self", href: url }],
+        links: [{ rel: "self", href: self }],
         images: [{ rel: "logo", href: defect === "missing logo href" ? undefined : href }],
         contentHashAlgorithm: profileContentHashAlgorithm,
         contentHash: profileContentHash(new Map([["logo.svg", {
@@ -84,6 +85,7 @@ export async function start() {
             activate: customizationPackageActivatingReducer,
             lock: customizationPackageActivatingLockReducer,
             provision: customizationPackageProvisioningReducer,
+            updates: customizationPackageUpdatesReducer,
         }),
     }), applyMiddleware(middleware));
     store.dispatch(customizationActions.activating.build(id));

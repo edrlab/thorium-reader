@@ -1390,6 +1390,19 @@
                 "description": "Thorium Vanilla रूपरेखा मूलरूपा, EDRLab द्वारा परिकल्पिता।",
                 "title": "Thorium vanilla"
             },
+            "update": {
+                "check": "",
+                "checking": "",
+                "invalid": "",
+                "lastChecked": "",
+                "nextRetry": "",
+                "older": "",
+                "retry": "",
+                "timeout": "",
+                "unavailable": "",
+                "unchanged": "",
+                "updated": ""
+            },
             "version": "संस्करणम्: {{- version}}"
         },
         "screenReaderActivate": {

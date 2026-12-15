@@ -20,6 +20,7 @@ import { useSelector } from "readium-desktop/renderer/common/hooks/useSelector";
 import { useDispatch } from "readium-desktop/renderer/common/hooks/useDispatch";
 import { customizationActions } from "readium-desktop/common/redux/actions";
 import { ICommonRootState } from "readium-desktop/common/redux/states/commonRootState";
+import { canCheckProfileUpdate, type TProfileUpdateOutcome } from "readium-desktop/common/redux/states/customization";
 import * as InfoIcon from "readium-desktop/renderer/assets/icons/info-icon.svg";
 import { convertMultiLangStringToString } from "readium-desktop/common/language-string";
 import moment from "moment";
@@ -28,14 +29,32 @@ import * as DeleteIcon from "readium-desktop/renderer/assets/icons/trash-icon.sv
 
 const Profiles = () => {
 
-    const { provision: packageProfileProvisioned, activate: { id: profileActivatedId }, lock } = useSelector((s: ICommonRootState) => s.customization);
-    const selectedProfile = packageProfileProvisioned.find(({id}) => id && id === profileActivatedId);
+    const { provision, activate: { id: profileActivatedId }, lock, updates = [] } = useSelector((s: ICommonRootState) => s.customization);
+    const selectedProfile = provision.find(({ id }) => id && id === profileActivatedId);
     const dispatch = useDispatch();
     const [__] = useTranslator();
-    // const locale = useSelector((state: IRendererCommonRootState) => state.i18n.locale);
     const locale = useSelector((state: ICommonRootState) => state.i18n.locale);
     const isRTL = langStringIsRTL(locale);
     const groupId = React.useId();
+    const focusedCheck = React.useRef<{ button: HTMLButtonElement; title: HTMLElement }>(undefined);
+    React.useLayoutEffect(() => {
+        // A newly installed revision may remove its own update button.
+        const focus = focusedCheck.current;
+        if (!focus || focus.button.isConnected) return;
+        focusedCheck.current = undefined;
+        if (focus.title.isConnected && document.activeElement === document.body) focus.title.focus();
+    }, [provision]);
+    const dateFormat = React.useMemo(() => new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }), [locale]);
+    const results: Record<TProfileUpdateOutcome, string | undefined> = {
+        updated: __("settings.profiles.update.updated"),
+        unchanged: __("settings.profiles.update.unchanged"),
+        older: __("settings.profiles.update.older"),
+        conflict: __("message.notifications.profileVersionConflict"),
+        invalid: __("settings.profiles.update.invalid"),
+        unavailable: __("settings.profiles.update.unavailable"),
+        timeout: __("settings.profiles.update.timeout"),
+        superseded: undefined,
+    };
 
     return (
         <>
@@ -49,18 +68,23 @@ const Profiles = () => {
                 aria-label={__("settings.tabs.profiles")}
             >
                 {
-                    packageProfileProvisioned.map((profile, index) => {
+                    provision.map((profile, index) => {
                         const profileTitle = convertMultiLangStringToString(profile.title, locale) || __("catalog.customization.fallback.title");
                         const profileDescription = convertMultiLangStringToString(profile.description, locale) || __("catalog.customization.fallback.description");
+                        const rowId = `${groupId}-${index}`;
+                        const update = updates.find(({ id, revision }) => id === profile.id && revision === profile.revision);
+                        const checking = update?.status === "checking";
+                        const message = checking ? __("settings.profiles.update.checking") : update?.outcome && results[update.outcome];
+                        const retry = update?.outcome === "unavailable" || update?.outcome === "timeout";
 
                         return (
                             <div
-                                key={`customization-thorium-${index}`}
+                                key={profile.id}
                                 className={classNames(stylesSettings.profile_selection_input, selectedProfile?.id === profile.id ? stylesSettings.profile_selection_input_checked : "")}
                             >
                                 <input
                                     type="radio"
-                                    id={`${groupId}-${index}`}
+                                    id={rowId}
                                     value={profile.fileName}
                                     name={groupId}
                                     checked={selectedProfile?.id === profile.id}
@@ -68,26 +92,54 @@ const Profiles = () => {
                                     onChange={() => dispatch(customizationActions.requestActivation.build(profile.id))}
                                     aria-label={profileTitle}
                                 />
-                                <label htmlFor={`${groupId}-${index}`} className={stylesSettings.profile_selection_label}>
+                                <label htmlFor={rowId} className={stylesSettings.profile_selection_label}>
                                     { profile.logoUrl ? <img src={profile.logoUrl} alt="" /> : <></> }
                                     <div
                                         className={stylesSettings.profile_selection_description}
                                     >
                                         <div>
-                                            <h3>{profileTitle}</h3>
+                                            <h3 id={`${rowId}-title`} tabIndex={-1}>{profileTitle}</h3>
                                             <p>{profileDescription}</p>
                                             <div style={{ fontSize: "12px" }}>
-                                                {/* <span>Filename: {profile.fileName}</span><br/>
-                                            <span>Identifier: {profile.id}</span><br/> */}
                                                 <span>{__("settings.profiles.version", { version: moment(profile.version).toISOString() })}</span>
                                             </div>
                                         </div>
                                     </div>
                                 </label>
-                                <div className={stylesSettings.delete_profile_button} style={{ display: "flex", flexDirection: "row-reverse", width: "100%", margin: "-5px", zIndex: "10" }}>
+                                <div
+                                    className={stylesSettings.profile_selection_status}
+                                    id={`${rowId}-status`}
+                                    role="status"
+                                    aria-atomic="true"
+                                    aria-labelledby={`${rowId}-title`}
+                                >
+                                    {message && <p>{message}</p>}
+                                    {update?.lastChecked !== undefined &&
+                                        <p>{__("settings.profiles.update.lastChecked", { date: dateFormat.format(update.lastChecked) })}</p>}
+                                    {update?.nextRetry !== undefined &&
+                                        <p>{__("settings.profiles.update.nextRetry", { date: dateFormat.format(update.nextRetry) })}</p>}
+                                </div>
+                                <div className={stylesSettings.profile_selection_actions}>
+                                    {canCheckProfileUpdate(profile) && (
+                                        <button
+                                            type="button"
+                                            aria-labelledby={`${rowId}-check ${rowId}-title`}
+                                            aria-describedby={`${rowId}-status`}
+                                            aria-disabled={checking}
+                                            onFocus={(event) => {
+                                                focusedCheck.current = { button: event.currentTarget, title: document.getElementById(`${rowId}-title`) };
+                                            }}
+                                            onBlur={() => { focusedCheck.current = undefined; }}
+                                            onClick={() => {
+                                                if (!checking) dispatch(customizationActions.checkUpdate.build(profile.id, profile.revision));
+                                            }}
+                                        >
+                                            <span id={`${rowId}-check`}>{retry ? __("settings.profiles.update.retry") : __("settings.profiles.update.check")}</span>
+                                        </button>
+                                    )}
                                     <DialogTrigger>
                                         <Pressable>
-                                            <button style={{ width: "16px", height: "16px" }} title={__("catalog.delete")}>
+                                            <button type="button" className={stylesSettings.delete_profile_button} title={__("catalog.delete")}>
                                                 <SVG ariaHidden={true} svg={DeleteIcon} />
                                             </button>
                                         </Pressable>

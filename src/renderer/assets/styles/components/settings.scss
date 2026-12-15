@@ -1060,23 +1060,54 @@ div[data-radix-popper-content-wrapper] {
 
         &:focus-within:has(input:focus) {
             outline: 2px solid var(--color-button-border);
-
-            // & > input:focus {
-            //     outline: none!important;
-            // }
         }
+    }
 
-        .delete_profile_button button {
-            border-radius: 2px;
+    &_status {
+        width: 100%;
+        cursor: auto;
+
+        &:not(:empty) {
+            margin-top: 8px;
+        }
+    }
+
+    &_actions {
+        width: 100%;
+        margin-top: 8px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+
+        button {
+            border: 1px solid var(--color-button-border);
+            border-radius: 4px;
+            padding: 5px 10px;
             outline-offset: 2px;
+            color: $setting_color;
+            background-color: $settings_bg;
 
-            &:hover {
+            &[aria-disabled="true"] {
+                cursor: progress;
+            }
+
+            &:hover:not([aria-disabled="true"]) {
                 outline: 2px solid var(--color-brand-primary);
             }
 
             &:focus {
                 outline: 2px solid var(--color-button-border) !important;
             }
+        }
+
+        .delete_profile_button {
+            width: 28px;
+            height: 28px;
+            flex-shrink: 0;
+            margin-inline-start: auto;
+            padding: 6px;
+            border: none;
+            background-color: transparent;
         }
     }
 

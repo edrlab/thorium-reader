@@ -1397,6 +1397,19 @@
                 "description": "Profil Thorium Vanilla izvorni je profil, koji je osmislio EDRLab.",
                 "title": "Thorium vanilla"
             },
+            "update": {
+                "check": "",
+                "checking": "",
+                "invalid": "",
+                "lastChecked": "",
+                "nextRetry": "",
+                "older": "",
+                "retry": "",
+                "timeout": "",
+                "unavailable": "",
+                "unchanged": "",
+                "updated": ""
+            },
             "version": "Verzija: {{- version}}"
         },
         "screenReaderActivate": {

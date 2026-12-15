@@ -1383,6 +1383,19 @@ declare const data = {
         "description": "",
         "title": ""
       },
+      "update": {
+        "check": "",
+        "checking": "",
+        "invalid": "",
+        "lastChecked": "{{date}}",
+        "nextRetry": "{{date}}",
+        "older": "",
+        "retry": "",
+        "timeout": "",
+        "unavailable": "",
+        "unchanged": "",
+        "updated": ""
+      },
       "version": "{{version}}"
     },
     "screenReaderActivate": {

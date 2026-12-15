@@ -3,6 +3,7 @@ import { channel, runSaga, stdChannel, type Task } from "redux-saga";
 import { put as putTyped } from "typed-redux-saga/macro";
 import { SenderType } from "readium-desktop/common/models/sync";
 import { customizationActions, winCommonActions } from "readium-desktop/common/redux/actions";
+import type { IProfileUpdateStatus } from "readium-desktop/common/redux/states/customization";
 import { getOpenFileFromCliChannel, getOpenUrlWithThoriumSchemeEventChannel } from "readium-desktop/main/event";
 import { winActions } from "readium-desktop/main/redux/actions";
 import { saga as startEvents, watchProfileImports } from "readium-desktop/main/redux/sagas/event";
@@ -46,7 +47,7 @@ it("queues file and URL imports through catalog hydration, initial activation an
     const library = { identifier: "library", browserWindowId: 1 };
     const state = {
         win: { session: { library, reader: {} } }, screenReader: {},
-        customization: { lock: { state: "IDLE" }, activate: { id: "original" } },
+        customization: { lock: { state: "IDLE" }, activate: { id: "original" }, updates: [] as IProfileUpdateStatus[] },
     };
     const main = { channel: actions, getState: () => state, dispatch };
     const requests = channel<string>();
@@ -73,7 +74,10 @@ it("queues file and URL imports through catalog hydration, initial activation an
         expect(send).not.toHaveBeenCalled();
         expect(dispatch).not.toHaveBeenCalled();
 
-        state.customization = { lock: { state: "IDLE" }, activate: { id: "current" } };
+        state.customization = {
+            lock: { state: "IDLE" }, activate: { id: "current" },
+            updates: [{ id: "current", revision: "v1", requestId: "attempt", status: "checking" }],
+        };
         finishCatalog();
         await Promise.resolve();
         expect(send).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
@@ -89,7 +93,13 @@ it("queues file and URL imports through catalog hydration, initial activation an
             [customizationActions.acquire.build("http://example.org/b.thorium")],
         ]);
 
+        state.customization.updates[0] = {
+            ...state.customization.updates[0], status: "completed", outcome: "unavailable", lastChecked: 1000, nextRetry: 601000,
+        };
         actions.put(open);
+        expect(send).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({
+            payload: expect.objectContaining({ customization: state.customization }),
+        }));
         getOpenFileFromCliChannel().put("c.thorium");
         ready("reader");
         expect(dispatch).toHaveBeenCalledTimes(2);

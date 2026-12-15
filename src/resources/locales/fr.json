@@ -1397,6 +1397,19 @@
                 "description": "Le profil Thorium Vanilla est le profil original, développé par EDRLab.",
                 "title": "Thorium Vanilla"
             },
+            "update": {
+                "check": "Rechercher des mises à jour",
+                "checking": "Recherche de mises à jour…",
+                "invalid": "Thorium n’a pas pu vérifier la mise à jour. Le profil installé reste inchangé.",
+                "lastChecked": "Dernière vérification le {{- date}}",
+                "nextRetry": "Thorium réessaiera le {{- date}}.",
+                "older": "Le profil installé est plus récent que la version disponible.",
+                "retry": "Réessayer",
+                "timeout": "Le délai de vérification des mises à jour a expiré.",
+                "unavailable": "Impossible de rechercher des mises à jour. Le profil installé reste disponible.",
+                "unchanged": "À jour",
+                "updated": "Profil mis à jour"
+            },
             "version": "Version : {{- version}}"
         },
         "screenReaderActivate": {

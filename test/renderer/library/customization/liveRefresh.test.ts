@@ -10,6 +10,7 @@ import { customizationActions, toastActions } from "readium-desktop/common/redux
 import { customizationPackageActivatingReducer } from "readium-desktop/common/redux/reducers/customization/activate";
 import { customizationPackageActivatingLockReducer } from "readium-desktop/common/redux/reducers/customization/lock";
 import { customizationPackageProvisioningReducer } from "readium-desktop/common/redux/reducers/customization/provision";
+import { customizationPackageUpdatesReducer } from "readium-desktop/common/redux/reducers/customization/updates";
 import { customizationPackageWelcomeScreenReducer } from "readium-desktop/common/redux/reducers/customization/welcomeScreen";
 import type { ICustomizationProfileHistory, ICustomizationProfileProvisioned } from "readium-desktop/common/redux/states/customization";
 import { logEvent } from "readium-desktop/renderer/common/analytics";
@@ -63,6 +64,7 @@ async function openLibrary(history: ICustomizationProfileHistory[], restoring = 
         customization: combineReducers({
             activate: customizationPackageActivatingReducer,
             provision: customizationPackageProvisioningReducer,
+            updates: customizationPackageUpdatesReducer,
             welcomeScreen: customizationPackageWelcomeScreenReducer,
             lock: customizationPackageActivatingLockReducer,
             history: () => history,
@@ -116,6 +118,26 @@ it("updates both palettes and catalog links without repeating the startup activa
     dispatch(customizationActions.activating.build(a.id));
     expect(getState().customization.welcomeScreen.enable).toBe(true);
     expect(logEvent).toHaveBeenCalledTimes(1);
+});
+
+it("sends only the selected update identity and receives progress without activation, login or analytics", async () => {
+    const { dispatch, getState, actions } = await openLibrary([]);
+    const before = getState().customization;
+    jest.mocked(ipcRenderer.send).mockClear();
+    jest.mocked(logEvent).mockClear();
+    actions.mockClear();
+    const check = customizationActions.checkUpdate.build(b.id, b.revision);
+    dispatch(check);
+    expect(ipcRenderer.send).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ payload: { action: check } }));
+    const status = { id: b.id, revision: b.revision, requestId: "one", status: "checking" as const };
+    const sender = { type: SenderType.Main };
+    dispatch({ ...customizationActions.updateStatus.build(status), sender });
+    const complete = { ...status, status: "completed" as const, outcome: "unchanged" as const, lastChecked: Date.now() };
+    dispatch({ ...customizationActions.updateStatus.build(complete), sender });
+    expect(getState().customization).toEqual({ ...before, updates: [complete] });
+    expect(ipcRenderer.send).toHaveBeenCalledTimes(1);
+    expect(actions).toHaveBeenCalledTimes(3);
+    expect(logEvent).not.toHaveBeenCalled();
 });
 
 it("rejects local switches before Redux and IPC while allowing the main process to complete an import", async () => {

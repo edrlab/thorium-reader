@@ -6,6 +6,8 @@
 // ==LICENSE-END==
 
 import debug_ from "debug";
+import { randomUUID } from "node:crypto";
+import { SHUTDOWN } from "../actions/app";
 import { getTranslator } from "readium-desktop/common/services/translator";
 import { watchProfileCatalogAuthentication } from "./opdsAuthentication";
 import { customizationActions, toastActions } from "readium-desktop/common/redux/actions";
@@ -21,13 +23,17 @@ import { nanoid } from "nanoid";
 import {
     call as callTyped, select as selectTyped, put as putTyped, spawn as spawnTyped,
     race as raceTyped, delay as delayTyped, all as allTyped,
+    actionChannel as actionChannelTyped, fork as forkTyped, take as takeTyped,
 } from "typed-redux-saga/macro";
 import { SagaGenerator } from "typed-redux-saga";
 import path from "node:path";
 import {
     ICustomizationLockInfo, ICustomizationProfileProvisioned, ICustomizationProfileProvisionedWithError,
+    canCheckProfileUpdate, IProfileUpdateStatus, TProfileUpdateOutcome,
 } from "readium-desktop/common/redux/states/customization";
-import { ProfileTimeoutError, transferProfile } from "readium-desktop/main/customization/transfer";
+import {
+    ProfileNetworkError, ProfileTimeoutError, transferProfile, type ProfileValidators,
+} from "readium-desktop/main/customization/transfer";
 import type { TProfileFileEvent } from "readium-desktop/main/customization/watcher";
 import { ToastType } from "readium-desktop/common/models/toast";
 import { takeSpawnEvery } from "readium-desktop/common/redux/sagas/takeSpawnEvery";
@@ -215,62 +221,90 @@ function ownsLock(state: ICommonRootState, lockInfo: ICustomizationLockInfo) {
     return lock.state !== "IDLE" && lock.lockInfo.uuid === lockInfo.uuid;
 }
 
-function* installProfile(source: string, update?: ICustomizationProfileProvisioned, lockInfo?: ICustomizationLockInfo):
-    SagaGenerator<ICustomizationProfileProvisioned | undefined> {
+interface IInstallResult {
+    outcome: TProfileUpdateOutcome;
+    profile?: ICustomizationProfileProvisioned;
+    validators?: ProfileValidators;
+}
+
+interface IProfileCheck {
+    profile: ICustomizationProfileProvisioned;
+    requestId: string;
+    validators?: ProfileValidators;
+    cooldownUntil?: number;
+}
+
+// Only main retains archive identity across scans. Reinstalling the same revision
+// must not inherit the previous installation's request, cooldown or validators.
+const checks = new WeakMap<ICustomizationProfileProvisioned, IProfileCheck>();
+
+function* installProfile(source: string, check?: IProfileCheck, lockInfo?: ICustomizationLockInfo):
+    SagaGenerator<IInstallResult> {
+    const update = check?.profile;
     const started = generation;
     const stagedName = `${nanoid()}_${update ? "update" : "import"}.part`;
     const stagedPath = path.join(customizationWellKnownFolder, stagedName);
     let pending: Promise<unknown> | undefined;
     try {
-        const size = yield* runProfileStage((options) => {
-            const transfer = transferProfile(source, stagedPath, options, update ? new Date(update.version).toISOString() : undefined);
+        const download = yield* runProfileStage((options) => {
+            const transfer = transferProfile(source, stagedPath, options, check ? check.validators ?? {} : undefined);
             pending = transfer;
             return transfer;
         });
-        if (size === undefined) {
+        if (download.status === "unchanged") {
             pending = undefined;
-            return undefined;
+            return { outcome: "unchanged", validators: download.validators };
         }
         if (lockInfo) {
-            if (!(yield* selectTyped(ownsLock, lockInfo))) return undefined;
-            yield* putTyped(customizationActions.lock.build("PROVISIONING", { ...lockInfo, fileSize: size }));
+            if (!(yield* selectTyped(ownsLock, lockInfo))) return { outcome: "superseded" };
+            yield* putTyped(customizationActions.lock.build("PROVISIONING", { ...lockInfo, fileSize: download.size }));
         }
 
-        const candidate = yield* runProfileStage((options) => {
-            const verification = customizationPackageProvisioning(stagedName, { ...options, requireSignature: !!update });
-            pending = verification;
-            return verification;
-        });
+        let candidate: ICustomizationProfileProvisionedWithError;
+        try {
+            candidate = yield* runProfileStage((options) => {
+                const verification = customizationPackageProvisioning(stagedName, { ...options, requireSignature: !!update });
+                pending = verification;
+                return verification;
+            });
+        } catch (e) {
+            // Re-downloading the same archive cannot remedy a local verification timeout.
+            if (update && e instanceof ProfileTimeoutError) return { outcome: "timeout" };
+            throw e;
+        }
         if ("error" in candidate) {
             if (update) {
                 debug("Profile update verification failed", update.id, candidate.message);
-                return undefined;
+                return { outcome: candidate.timedOut ? "timeout" : "invalid" };
             }
             throw new Error(candidate.message);
         }
-        if ((update && candidate.id !== update.id) || !Number.isFinite(candidate.version)) return undefined;
-        if (lockInfo && !(yield* selectTyped(ownsLock, lockInfo))) return undefined;
+        if ((update && candidate.id !== update.id) || !Number.isFinite(candidate.version)) return { outcome: "invalid" };
+        if (lockInfo && !(yield* selectTyped(ownsLock, lockInfo))) return { outcome: "superseded" };
         const profiles = yield* selectTyped((state: ICommonRootState) => state.customization.provision);
         const current = profiles.find((entry) => entry.id === candidate.id);
-        if (invalidated(candidate.id, started) || (update && current !== update)) return undefined;
+        if (invalidated(candidate.id, started) || (update && (current !== update || checks.get(update) !== check))) {
+            return { outcome: "superseded" };
+        }
         if ((current && !isProfileFileCurrent(current)) || !isProfileFileCurrent(candidate)) {
             yield* spawnTyped(reconcileProfiles);
             if (lockInfo) throw new Error("Profile changed during import");
-            return undefined;
+            return { outcome: "superseded" };
         }
         const decision = compareProfileVersion(current, candidate);
         if (decision !== "install") {
-            if (update) return undefined;
+            if (update) return decision === "identical"
+                ? { outcome: "unchanged", validators: download.validators } : { outcome: decision };
             if (decision === "conflict") {
                 yield* putTyped(toastActions.openRequest.build(ToastType.Error,
                     getTranslator().translate("message.notifications.profileVersionConflict")));
-                return undefined;
+                return { outcome: "conflict" };
             }
             if (decision === "older" && lockInfo) {
                 yield* putTyped(toastActions.openRequest.build(ToastType.Info,
                     getTranslator().translate("message.notifications.profileOlderVersion")));
             }
-            return current;
+            return { outcome: decision === "older" ? "older" : "unchanged", profile: current };
         }
 
         // No asynchronous gap between checking the selected archive and committing its replacement.
@@ -280,12 +314,20 @@ function* installProfile(source: string, update?: ICustomizationProfileProvision
         cancelVerification(fileName);
         candidate.fileName = fileName;
         const [selected] = selectProfileVersion(profiles, candidate);
+        if (check) {
+            checks.delete(update);
+            check.profile = candidate;
+            check.validators = undefined;
+            checks.set(candidate, check);
+        }
         yield* putTyped(customizationActions.provisioning.build(selected, []));
         // Verification of unrelated files must not hold the manual activation lock.
         yield* spawnTyped(reconcileProfiles);
-        if (invalidated(candidate.id, started)) return undefined;
-        return yield* selectTyped((state: ICommonRootState) =>
+        if (invalidated(candidate.id, started)) return { outcome: "superseded" };
+        const profile = yield* selectTyped((state: ICommonRootState) =>
             state.customization.provision.find(({ id }) => id === candidate.id));
+        if (update && profile !== candidate) return { outcome: "superseded" };
+        return { outcome: "updated", profile, validators: download.validators };
     } finally {
         if (pending !== undefined) {
             // Cancellation can leave a rename or ZIP read in flight until the aborted operation settles.
@@ -315,7 +357,7 @@ export function* acquireProvisionsActivates(action: customizationActions.acquire
     if (lockInfo) yield* putTyped(customizationActions.lock.build(remote ? "DOWNLOAD" : "COPY", lockInfo));
     let activating = false;
     try {
-        const profile = yield* installProfile(source, undefined, lockInfo);
+        const { profile } = yield* installProfile(source, undefined, lockInfo);
         if (!profile || !lockInfo || !(yield* selectTyped(ownsLock, lockInfo))) return;
         const progress = yield* selectTyped((state: ICommonRootState) => state.customization.lock.lockInfo);
         yield* putTyped(customizationActions.lock.build("ACTIVATING", {
@@ -338,17 +380,79 @@ export function* acquireProvisionsActivates(action: customizationActions.acquire
     }
 }
 
-export function* updateProfile(id: string): SagaGenerator<void> {
-    const installed = yield* selectTyped((state: ICommonRootState) =>
-        state.customization.provision.find((entry) => entry.id === id));
-    if (!installed?.selfLinkUrl || !Number.isFinite(installed.version) || deleting.has(id) || updating.has(id)) return;
-    const request = Symbol();
-    updating.set(id, request);
+const CHECK_INTERVAL_MS = 10 * 60_000;
+
+export function* updateProfile(
+    id: string, trigger: "manual" | "activation" | "retry" = "manual", revision?: string,
+): SagaGenerator<TProfileUpdateOutcome | undefined> {
+    const { provision, updates, activate } = yield* selectTyped((state: ICommonRootState) => state.customization);
+    const installed = provision.find((entry) => entry.id === id);
+    if (!canCheckProfileUpdate(installed) || deleting.has(id) || (revision !== undefined && installed.revision !== revision)) return undefined;
+    if (trigger !== "manual" && activate.id !== id) return undefined;
+    const previous = checks.get(installed);
+    if (previous) {
+        if (previous.cooldownUntil === undefined) return undefined;
+        if (trigger === "activation" && performance.now() < previous.cooldownUntil &&
+            updates?.some((item) => item.requestId === previous.requestId)) return undefined;
+    }
+
+    // A saga put can be queued behind other triggers. Reserve before publishing progress.
+    const started = generation;
+    const check: IProfileCheck = { profile: installed, requestId: randomUUID(), validators: previous?.validators };
+    checks.set(installed, check);
+    const { updateStatus } = customizationActions;
+    const checking: IProfileUpdateStatus = { id, revision: installed.revision, requestId: check.requestId, status: "checking" };
     try {
-        yield* installProfile(installed.selfLinkUrl, installed);
+        yield* putTyped(updateStatus.build(checking));
+        // A replacement or deletion can also reach the store before the queued put.
+        const provisioned = yield* selectTyped((state: ICommonRootState) => state.customization.provision.includes(installed));
+        if (!provisioned || invalidated(id, started) || checks.get(installed) !== check) return "superseded";
+        let result: IInstallResult;
+        let retryable = false;
+        try {
+            result = yield* installProfile(installed.selfLinkUrl, check);
+        } catch (e) {
+            debug("Could not check profile", id, e);
+            retryable = e instanceof ProfileNetworkError || e instanceof ProfileTimeoutError;
+            result = { outcome: e instanceof ProfileTimeoutError ? "timeout" : "unavailable" };
+        }
+
+        // This also guards 304s and network failures, which bypass archive verification.
+        const current = yield* selectTyped((state: ICommonRootState) => state.customization);
+        const { profile } = check;
+        if (result.outcome === "superseded" || invalidated(id, started) ||
+            checks.get(profile) !== check || !current.provision.includes(profile)) return "superseded";
+        try {
+            if (!isProfileFileCurrent(profile)) {
+                yield* spawnTyped(reconcileProfiles);
+                return "superseded";
+            }
+        } catch (e) {
+            debug("Could not inspect installed profile", id, e);
+            result = { outcome: "unavailable" };
+            retryable = false;
+        }
+
+        const { outcome } = result;
+        if (outcome === "unchanged" || outcome === "updated") {
+            check.validators = installed.selfLinkUrl === profile.selfLinkUrl ? result.validators : undefined;
+        }
+        check.cooldownUntil = performance.now() + CHECK_INTERVAL_MS;
+        const lastChecked = Date.now();
+        const retry = retryable && trigger !== "retry" && current.activate.id === id;
+        yield* putTyped(updateStatus.build({
+            id, requestId: check.requestId, revision: profile.revision, status: "completed", outcome, lastChecked,
+            nextRetry: retry ? lastChecked + CHECK_INTERVAL_MS : undefined,
+        }));
+        return outcome;
+    } catch (e) {
+        debug("Profile check failed", id, e);
+        return "superseded";
     } finally {
-        // A reinstall may already have started a new request for the same identifier.
-        if (updating.get(id) === request) updating.delete(id);
+        if (check.cooldownUntil === undefined) {
+            if (checks.get(check.profile) === check) checks.delete(check.profile);
+            yield* putTyped(updateStatus.build({ ...checking, status: "completed", outcome: "superseded" }));
+        }
     }
 }
 
@@ -384,9 +488,7 @@ export function* deleteProfile(action: customizationActions.deleteProfile.TActio
             }
             cancelVerification(profile.fileName);
         }
-        clearTimeout(updateCooldowns.get(target.id));
-        updateCooldowns.delete(target.id);
-        updating.delete(target.id);
+        checks.delete(target);
         yield* putTyped(customizationActions.provisioning.build(current.filter((entry) => entry !== target), []));
         yield* deactivateUnavailableProfile(target.id);
     } catch (e) {
@@ -401,26 +503,62 @@ export function* deleteProfile(action: customizationActions.deleteProfile.TActio
     if (checkedAllCopies) yield* reconcileProfiles();
 }
 
-const updating = new Map<string, symbol>();
-const updateCooldowns = new Map<string, NodeJS.Timeout>();
-
-function* checkProfileUpdate(action: customizationActions.activating.TAction | customizationActions.requestActivation.TAction) {
-    const { id } = action.payload;
-    if (!id || deleting.has(id) || updateCooldowns.has(id) || updating.has(id)) return;
-    const eligible = yield* selectTyped((state: ICommonRootState) =>
-        state.customization.provision.some((entry) => entry.id === id && !!entry.selfLinkUrl));
-    if (!eligible) return;
-    updateCooldowns.set(id, setTimeout(() => updateCooldowns.delete(id), 10 * 60_000));
-    yield* callTyped(updateProfile, id);
+function* watchProfileUpdates() {
+    const { activating, checkUpdate, requestActivation, provisioning, updateStatus } = customizationActions;
+    const events = yield* actionChannelTyped([activating.ID, checkUpdate.ID, requestActivation.ID, provisioning.ID, updateStatus.ID]);
+    try {
+        while (true) {
+            // Only the active installation can have a pending retry. Keep wall time
+            // for display, but measure the remaining delay on the monotonic clock.
+            const { activate, provision, updates } = yield* selectTyped((state: ICommonRootState) => state.customization);
+            const active = provision.find((profile) => profile.id === activate.id);
+            const check = active && checks.get(active);
+            const pending = check?.cooldownUntil !== undefined && updates?.find((item) =>
+                item.requestId === check.requestId && item.nextRetry !== undefined);
+            const action = pending ? (yield* raceTyped({
+                event: takeTyped(events),
+                due: delayTyped(Math.max(0, Math.ceil(check.cooldownUntil - performance.now()))),
+            })).event : yield* takeTyped(events);
+            if (!action) {
+                if (deleting.has(pending.id)) {
+                    yield* putTyped(updateStatus.build({ ...pending, nextRetry: undefined }));
+                } else {
+                    yield* forkTyped(updateProfile, pending.id, "retry" as const, pending.revision);
+                }
+            } else if (action.type === checkUpdate.ID) {
+                const payload = (action as customizationActions.checkUpdate.TAction).payload;
+                if (typeof payload?.id === "string" && typeof payload.revision === "string" && payload.revision) {
+                    yield* forkTyped(updateProfile, payload.id, "manual" as const, payload.revision);
+                }
+            } else if (action.type === activating.ID) {
+                yield* forkTyped(updateProfile, (action as customizationActions.activating.TAction).payload.id, "activation" as const);
+            } else if (action.type === requestActivation.ID) {
+                const payload = (action as customizationActions.requestActivation.TAction).payload;
+                if (payload?.startup === true && typeof payload.id === "string" &&
+                    (yield* selectTyped((state: ICommonRootState) => state.customization.lock.state)) === "IDLE") {
+                    yield* forkTyped(updateProfile, payload.id, "activation" as const);
+                }
+            } else if (action.type === provisioning.ID) {
+                // Redux can prune changed revisions, but only main can distinguish
+                // two installations with identical content. Clear both windows by request ID.
+                const current = yield* selectTyped((state: ICommonRootState) => state.customization);
+                for (const status of current.updates ?? []) {
+                    const installed = current.provision.find((profile) => profile.id === status.id);
+                    if (checks.get(installed)?.requestId !== status.requestId) {
+                        yield* putTyped(updateStatus.build({ ...status, status: "completed", outcome: "superseded" }));
+                    }
+                }
+            }
+        }
+    } finally {
+        events.close();
+    }
 }
 
 function* requestActivation(action: customizationActions.requestActivation.TAction) {
-    const { id, startup } = action.payload;
-    const { lock, provision, activate } = yield* selectTyped((state: ICommonRootState) => state.customization);
-    if (startup) {
-        if (lock.state === "IDLE" && activate.id === id) yield* checkProfileUpdate(action);
-        return;
-    }
+    if (action.payload?.startup !== false || typeof action.payload.id !== "string") return;
+    const { id } = action.payload;
+    const { lock, provision } = yield* selectTyped((state: ICommonRootState) => state.customization);
     // A renderer can still show IDLE while a new import is already underway in main.
     if (lock.state !== "IDLE") {
         yield* putTyped(toastActions.openRequest.build(ToastType.Info, getTranslator().translate("message.notifications.profileBusy")));
@@ -436,6 +574,9 @@ function* requestActivation(action: customizationActions.requestActivation.TActi
 export function saga() {
     return allTyped([
         spawnTyped(watchProfileCatalogAuthentication),
+        spawnTyped(function* () {
+            yield* raceTyped({ updates: callTyped(watchProfileUpdates), shutdown: takeTyped(SHUTDOWN) });
+        }),
         takeSpawnEvery(
             customizationActions.acquire.ID,
             acquireProvisionsActivates,
@@ -451,9 +592,5 @@ export function saga() {
             requestActivation,
             (e) => debug(e),
         ),
-        takeSpawnEvery(
-            customizationActions.activating.ID,
-            checkProfileUpdate,
-            (e) => debug(e),
-        )]);
+    ]);
 }

@@ -1390,6 +1390,19 @@
                 "description": "Het Thorium Vanille profiel is de originele, ontworpen door EDRLab.",
                 "title": "Thorium Vanille"
             },
+            "update": {
+                "check": "",
+                "checking": "",
+                "invalid": "",
+                "lastChecked": "",
+                "nextRetry": "",
+                "older": "",
+                "retry": "",
+                "timeout": "",
+                "unavailable": "",
+                "unchanged": "",
+                "updated": ""
+            },
             "version": "{{- versie}}"
         },
         "screenReaderActivate": {
