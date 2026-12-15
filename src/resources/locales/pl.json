@@ -1404,6 +1404,19 @@
                 "description": "Profil Thorium Vanilla jest oryginalnym profilem zaprojektowanym przez EDRLab.",
                 "title": "Thorium vanilla"
             },
+            "update": {
+                "check": "",
+                "checking": "",
+                "invalid": "",
+                "lastChecked": "",
+                "nextRetry": "",
+                "older": "",
+                "retry": "",
+                "timeout": "",
+                "unavailable": "",
+                "unchanged": "",
+                "updated": ""
+            },
             "version": "Wersja: {{- version}}"
         },
         "screenReaderActivate": {

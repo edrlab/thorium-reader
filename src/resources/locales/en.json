@@ -1390,6 +1390,19 @@
                 "description": "The Thorium Vanilla profile is the original one, designed by EDRLab.",
                 "title": "Thorium vanilla"
             },
+            "update": {
+                "check": "Check for updates",
+                "checking": "Checking for updates…",
+                "invalid": "Thorium could not verify the update. The installed profile is unchanged.",
+                "lastChecked": "Last checked on {{- date}}",
+                "nextRetry": "Thorium will try again on {{- date}}.",
+                "older": "The installed profile is newer than the available version.",
+                "retry": "Try again",
+                "timeout": "The update check timed out.",
+                "unavailable": "Could not check for updates. The installed profile is still available.",
+                "unchanged": "Up to date",
+                "updated": "Profile updated"
+            },
             "version": "Version: {{- version}}"
         },
         "screenReaderActivate": {

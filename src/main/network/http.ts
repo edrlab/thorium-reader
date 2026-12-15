@@ -237,7 +237,7 @@ const _proxyAgentCache = new LRUCache<string, ProxyAgent>({
 });
 
 // Background GETs can opt out of both the shared cookie jar and OPDS authentication.
-type THttpFetchOptions = THttpOptions & { omitSession?: boolean };
+type THttpFetchOptions = THttpOptions & { omitSession?: boolean; parseProblemDetails?: boolean };
 
 async function httpFetchRawResponse(
     url: string | URL,
@@ -522,7 +522,9 @@ async function httpFetchFormattedResponse<TData = undefined>(
         debug("###");
 
         let statusMessage = response.statusText;
-        if ((!response.ok || debug.enabled) && contentTypeisApiProblem(parseContentType(response.headers.get("Content-Type")))) {
+        // A cloned stream can block on its unread sibling when a download caller only needs the headers.
+        if (options.parseProblemDetails !== false && (!response.ok || debug.enabled) &&
+            contentTypeisApiProblem(parseContentType(response.headers.get("Content-Type")))) {
             try {
                 const problem = await response.clone().json();
                 debug("Problem Details response JSON:", problem);

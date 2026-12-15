@@ -1397,6 +1397,19 @@
                 "description": "Il profilo originale è Thorium Vanilla, creato da EDRLab.",
                 "title": "Thorium vanilla"
             },
+            "update": {
+                "check": "",
+                "checking": "",
+                "invalid": "",
+                "lastChecked": "",
+                "nextRetry": "",
+                "older": "",
+                "retry": "",
+                "timeout": "",
+                "unavailable": "",
+                "unchanged": "",
+                "updated": ""
+            },
             "version": "Versione: {{- version}}"
         },
         "screenReaderActivate": {

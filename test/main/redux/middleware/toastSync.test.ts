@@ -38,6 +38,20 @@ describe("library and reader IPC synchronization", () => {
         jest.mocked(getLibraryWindowFromDi).mockReturnValue(windows.library as never);
         jest.mocked(getReaderWindowFromDi).mockImplementation((id) => windows[id as keyof typeof windows] as never);
     });
+    it("only sends main-owned profile check results to the library", () => {
+        const next = jest.fn();
+        const send = reduxSyncMiddleware(store)(next);
+        const status = customizationActions.updateStatus.build({
+            id: "profile", requestId: "attempt", revision: "verified", status: "checking",
+        });
+        send({ ...status, sender: { type: SenderType.Renderer, identifier: "library" } });
+        expect(next).not.toHaveBeenCalled();
+        send(status);
+        expect(next).toHaveBeenCalledWith(status);
+        expect(windows.library.webContents.send).toHaveBeenCalledTimes(1);
+        expect(windows.library.webContents.send.mock.calls[0][1]).toMatchObject({ payload: { action: status } });
+        expect(getReaderWindowFromDi).not.toHaveBeenCalled();
+    });
     it("drops a stale library acknowledgement before it can unlock the main process or either reader", () => {
         const next = jest.fn();
         const send = reduxSyncMiddleware(store)(next);

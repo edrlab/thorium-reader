@@ -29,7 +29,7 @@ import { call as callTyped, delay as delayTyped, put as putTyped, race as raceTy
 // import { clearSessions } from "@r2-navigator-js/electron/main/sessions";
 import { clearSessions } from "readium-desktop/main/sessions";
 
-import { streamerActions } from "../actions";
+import { appActions, streamerActions } from "../actions";
 import {
     getBeforeQuitEventChannel, getQuitEventChannel, getShutdownEventChannel,
     getWindowAllClosedEventChannel,
@@ -264,10 +264,11 @@ export function* init() {
     });
 }
 
-function* closeProcess(stopAnalyticsQueue: boolean) {
+function* closeProcess(shouldExit: boolean) {
 
     closeProcessLock.lock();
 
+    if (shouldExit) yield* putTyped({ type: appActions.SHUTDOWN });
     const reduxState = yield* selectTyped((store: RootState) => store);
 
     try {
@@ -324,7 +325,7 @@ function* closeProcess(stopAnalyticsQueue: boolean) {
                     } catch (e) {
                         debug("ERROR to flush Measurement Protocol queue", e);
                     } finally {
-                        if (stopAnalyticsQueue) {
+                        if (shouldExit) {
                             stopMeasurementProtocolQueue();
                         }
                     }

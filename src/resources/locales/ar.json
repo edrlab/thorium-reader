@@ -1418,6 +1418,19 @@
                 "description": "الملف الشخصي Thorium Vanilla هو الأصلي، صممه EDRLab.",
                 "title": "ثوريوم فانيلا"
             },
+            "update": {
+                "check": "",
+                "checking": "",
+                "invalid": "",
+                "lastChecked": "",
+                "nextRetry": "",
+                "older": "",
+                "retry": "",
+                "timeout": "",
+                "unavailable": "",
+                "unchanged": "",
+                "updated": ""
+            },
             "version": "إصدار: {{- version}}"
         },
         "screenReaderActivate": {

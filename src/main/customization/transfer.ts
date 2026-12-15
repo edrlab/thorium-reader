@@ -14,16 +14,63 @@ import { pipeline } from "node:stream/promises";
 import { httpGet } from "readium-desktop/main/network/http";
 
 export class ProfileTimeoutError extends Error {}
+export class ProfileNetworkError extends Error {}
+
+export interface ProfileValidators {
+    etag?: string;
+    lastModified?: string;
+}
+
+export type ProfileTransferResult =
+    | { status: "downloaded"; size: number; validators?: ProfileValidators }
+    | { status: "unchanged"; validators?: ProfileValidators };
+
+function profileValidators(etag?: string, lastModified?: string, responseDate?: string): ProfileValidators | undefined {
+    if (etag && /^(?:W\/)?"[\x21\x23-\x7e\x80-\xff]*"$/.test(etag)) return { etag };
+    const date = Date.parse(responseDate);
+    if (lastModified && Date.parse(lastModified) <= (Number.isFinite(date) ? date : Date.now()) &&
+        new Date(lastModified).toUTCString() === lastModified) {
+        return { lastModified };
+    }
+    return undefined;
+}
+
+async function fetchProfileUpdate(source: string, signal: AbortSignal, validators: ProfileValidators) {
+    const condition = profileValidators(validators.etag, validators.lastModified);
+    let url = source;
+    for (let redirects = 0; redirects <= 20; redirects++) {
+        signal.throwIfAborted();
+        const headers: Record<string, string> = {};
+        // A validator belongs only to the original self URL, even for same-origin redirects.
+        if (!redirects && condition) {
+            if (condition.etag) headers["If-None-Match"] = condition.etag;
+            else headers["If-Modified-Since"] = condition.lastModified;
+        }
+        const result = await httpGet(url, { signal, omitSession: true, redirect: "manual", parseProblemDetails: false, headers });
+        if (![301, 302, 303, 307, 308].includes(result.statusCode)) {
+            const direct = !redirects && (!result.responseUrl || result.responseUrl === new URL(source).href);
+            return { result, direct, condition };
+        }
+        if (result.body instanceof Readable) result.body.destroy();
+        const location = result.response?.headers?.get("location");
+        if (!location) throw new Error("Missing profile redirect location");
+        const next = new URL(location, url);
+        if (!/^https?:$/.test(next.protocol) || next.username || next.password) throw new Error("Invalid profile redirect");
+        url = next.href;
+    }
+    throw new Error("Too many profile redirects");
+}
 
 export async function transferProfile(
     source: string,
     destination: string,
     { signal, onProgress }: { signal: AbortSignal; onProgress: () => void },
-    version?: string,
-): Promise<number | undefined> {
+    // Omit only for imports. An unconditional update passes {} to keep OPDS credentials and cookies out.
+    validators?: ProfileValidators,
+): Promise<ProfileTransferResult> {
     signal.throwIfAborted();
     const remote = /^https?:\/\//i.test(source);
-    if (version && !remote) throw new Error("Profile updates require an HTTP(S) URL");
+    if (validators && !remote) throw new Error("Profile updates require an HTTP(S) URL");
     if (!remote && !(await stat(source)).isFile()) throw new Error("Expected a profile file");
     signal.throwIfAborted();
 
@@ -34,16 +81,34 @@ export async function transferProfile(
     try {
         signal.throwIfAborted();
         let input: NodeJS.ReadableStream;
+        let received: ProfileValidators | undefined;
         if (remote) {
-            const response = await httpGet(source, version
-                ? { headers: { "If-None-Match": version }, signal, omitSession: true }
-                : { signal });
+            const { result: response, direct, condition } = validators
+                ? await fetchProfileUpdate(source, signal, validators)
+                : { result: await httpGet(source, { signal }), direct: false, condition: undefined };
+            const headers = response.response?.headers;
+            const etag = headers?.get("etag");
+            // The session keeps a single validator per installation. Language and other variants can change.
+            const vary = headers?.get("vary");
+            const reusable = !vary || vary.split(",").every((name) => name.trim().toLowerCase() === "accept-encoding");
             if (!response.isSuccess || response.statusCode !== 200 || !response.body) {
                 if (response.body instanceof Readable) response.body.destroy();
                 signal.throwIfAborted();
-                if (version && response.statusCode === 304) return undefined;
+                if (direct && condition && response.statusCode === 304) {
+                    if (condition.etag && typeof etag === "string" && etag.replace(/^W\//, "") !== condition.etag.replace(/^W\//, "")) {
+                        throw new Error("Profile HTTP 304 returned a different ETag");
+                    }
+                    return { status: "unchanged", validators: reusable ? condition : undefined };
+                }
                 if (response.isTimeout) throw new ProfileTimeoutError("Profile download timed out");
+                if (response.isNetworkError || response.statusCode === 408 || response.statusCode === 429 ||
+                    (response.statusCode >= 500 && response.statusCode < 600)) {
+                    throw new ProfileNetworkError("Profile download unavailable");
+                }
                 throw new Error(response.statusMessage || `Profile download failed (HTTP ${response.statusCode})`);
+            }
+            if (direct && reusable) {
+                received = profileValidators(etag, headers?.get("last-modified"), headers?.get("date"));
             }
             input = response.body;
         } else {
@@ -54,12 +119,22 @@ export async function transferProfile(
         input.on("data", (chunk: Buffer) => {
             if (chunk.length) onProgress();
         });
-        await pipeline(input, output, { signal });
+        let readFailed = false;
+        input.once("error", () => { readFailed = !output.destroyed; });
+        try {
+            await pipeline(input, output, { signal });
+        } catch (error) {
+            signal.throwIfAborted();
+            if (remote && (readFailed || (error as NodeJS.ErrnoException).code === "ERR_STREAM_PREMATURE_CLOSE")) {
+                throw new ProfileNetworkError("Profile response interrupted", { cause: error });
+            }
+            throw error;
+        }
         if (!output.bytesWritten) throw new Error("Empty profile package");
         signal.throwIfAborted();
         await rename(temporary, destination);
         published = true;
-        return output.bytesWritten;
+        return { status: "downloaded", size: output.bytesWritten, validators: received };
     } finally {
         if (!published) {
             await file.close();

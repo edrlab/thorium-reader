@@ -1390,6 +1390,19 @@
                 "description": "Thorium Vanilla er upprunalega sniðið, hannað af EDRLab.",
                 "title": "Thorium Vanilla"
             },
+            "update": {
+                "check": "",
+                "checking": "",
+                "invalid": "",
+                "lastChecked": "",
+                "nextRetry": "",
+                "older": "",
+                "retry": "",
+                "timeout": "",
+                "unavailable": "",
+                "unchanged": "",
+                "updated": ""
+            },
             "version": "Útgáfa: {{- version}}"
         },
         "screenReaderActivate": {

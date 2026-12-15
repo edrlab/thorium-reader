@@ -1390,6 +1390,19 @@
                 "description": "Το προφίλ Thorium Vanilla είναι το πρωτότυπο, σχεδιασμένο από την EDRLab.",
                 "title": "Thorium vanilla προφίλ"
             },
+            "update": {
+                "check": "",
+                "checking": "",
+                "invalid": "",
+                "lastChecked": "",
+                "nextRetry": "",
+                "older": "",
+                "retry": "",
+                "timeout": "",
+                "unavailable": "",
+                "unchanged": "",
+                "updated": ""
+            },
             "version": "Έκδοση: {{- version}}"
         },
         "screenReaderActivate": {

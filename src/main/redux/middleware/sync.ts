@@ -111,6 +111,7 @@ const SYNCHRONIZABLE_ACTIONS: string[] = [
     readerActions.print.ID,
 
     customizationActions.activating.ID,
+    customizationActions.updateStatus.ID,
     customizationActions.provisioning.ID,
     customizationActions.acquire.ID,
     customizationActions.lock.ID,
@@ -138,8 +139,8 @@ export const reduxSyncMiddleware: Middleware
                     return next(action);
                 }
 
-                // Only approved selections from main can change the active profile in all windows.
-                if ((action as ActionWithSender).type === customizationActions.activating.ID &&
+                const isProfileStatus = (action as ActionWithSender).type === customizationActions.updateStatus.ID;
+                if ((isProfileStatus || (action as ActionWithSender).type === customizationActions.activating.ID) &&
                     (action as ActionWithSender).sender?.type === SenderType.Renderer) {
                     return action;
                 }
@@ -177,7 +178,7 @@ export const reduxSyncMiddleware: Middleware
 
                 const readers = store.getState().win.session.reader;
                 for (const key in readers) {
-                    if (readers[key]) {
+                    if (!isProfileStatus && readers[key]) {
                         try {
                             const readerWin = getReaderWindowFromDi(readers[key].identifier);
                             if (readerWin && !readerWin.isDestroyed() && !readerWin.webContents.isDestroyed() &&

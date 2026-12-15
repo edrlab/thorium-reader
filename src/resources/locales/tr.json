@@ -1390,6 +1390,19 @@
                 "description": "Thorium Vanilla profili, EDRLab tarafından tasarlanan özgün bir profildir.",
                 "title": "Thorium vanilla"
             },
+            "update": {
+                "check": "",
+                "checking": "",
+                "invalid": "",
+                "lastChecked": "",
+                "nextRetry": "",
+                "older": "",
+                "retry": "",
+                "timeout": "",
+                "unavailable": "",
+                "unchanged": "",
+                "updated": ""
+            },
             "version": "Sürüm: {{- version}}"
         },
         "screenReaderActivate": {

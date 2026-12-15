@@ -1404,6 +1404,19 @@
                 "description": "„Thorium Vanilla“ profilis yra originalus, sukurtas „EDRLab“.",
                 "title": "Thorium Vanilla"
             },
+            "update": {
+                "check": "",
+                "checking": "",
+                "invalid": "",
+                "lastChecked": "",
+                "nextRetry": "",
+                "older": "",
+                "retry": "",
+                "timeout": "",
+                "unavailable": "",
+                "unchanged": "",
+                "updated": ""
+            },
             "version": "Versija: {{- version}}"
         },
         "screenReaderActivate": {

@@ -12,9 +12,17 @@ Thorium and the CLI reject signed profiles with a missing or unknown `contentHas
 
 Rebuild the CLI, then pack and verify a new archive from the original trusted source files using your signing keys. Keep the profile identifier and manifest schema version. For an update, set `modified` to a later ISO 8601 timestamp so Thorium selects the new package. Update any readers that require the old CRC-based format.
 
-To offer automatic updates, include a link with `rel: "self"` in the installed manifest and publish the signed archive at its URL. Thorium checks that URL on activation, at most once every ten minutes per profile. The endpoint must work without the reader's OPDS credentials or session cookies. Thorium verifies the archive before replacing the installed file and requires the same identifier and a strictly later timestamp.
+To offer automatic updates, include an HTTP(S) link with `rel: "self"` in the installed manifest and publish the signed archive at that URL. Thorium checks the active profile at startup and on activation, at most once every ten minutes per profile. The endpoint must work without embedded credentials, OPDS authentication or session cookies. Thorium verifies the archive before replacing the installed file and requires the same identifier and a strictly later timestamp.
 
-An automatic update to the active profile refreshes the library and open reader windows in place. Readers keep their settings and reading positions. A custom screen stays open if its link is still available for the current language. Otherwise, Thorium returns to Home. An open welcome screen refreshes too. A closed welcome screen stays closed until the next activation or startup, subject to the reader's welcome preference. The update does not trigger a catalog login.
+To avoid transferring unchanged archives, serve the file directly at the self URL with an `ETag` that changes whenever the file changes. If an entity tag is unavailable, supply a `Last-Modified` date no later than the response's `Date`. Return HTTP 304 for an unchanged conditional request and HTTP 200 with the complete signed file otherwise. The manifest timestamp still determines which version Thorium installs.
+
+Thorium keeps the validator for the current installation during this session after verifying an identical archive or installing an update. Later requests to the same URL can use `If-None-Match` or `If-Modified-Since`. Thorium drops these headers on redirects and skips validator reuse when `Vary` specifies anything other than `Accept-Encoding`, including `Accept-Language` or `*`.
+
+In **Settings → Profiles**, choose **Check for updates** to check any installed profile with an update URL immediately, even if another profile is active. The check leaves the selected profile unchanged. The result and last check time appear in the same row. If a check is already running, Thorium shares that request.
+
+After a temporary network failure, Thorium schedules one retry in ten minutes for the active profile. Switching away, replacing the profile or removing it cancels that retry. You can also choose **Try again**. Thorium keeps the installed profile if verification fails or the provider offers an older or conflicting version.
+
+An update to the active profile refreshes the library and open reader windows in place. Readers keep their settings and reading positions. A custom screen stays open if its link is still available for the current language. Otherwise, Thorium returns to Home. An open welcome screen refreshes too. A closed welcome screen stays closed until the next activation or startup, subject to the reader's welcome preference. The update does not trigger a catalog login.
 
 Keep using relative paths for bundled resources. Thorium adds the verified content revision to internal resource URLs, so you can reuse filenames across releases. Old internal URLs expire when the content changes. Books already imported into the library are unaffected.
 

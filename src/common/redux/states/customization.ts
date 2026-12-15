@@ -12,6 +12,30 @@ import type { ICommonRootState } from "./commonRootState";
 
 export type TProfilePresentation = Pick<ICustomizationManifest, "theme" | "images" | "links">;
 
+export type TProfileUpdateOutcome = "updated" | "unchanged" | "older" | "conflict" | "invalid" |
+    "unavailable" | "timeout" | "superseded";
+
+export interface IProfileUpdateStatus {
+    id: string;
+    revision: string;
+    requestId: string;
+    status: "checking" | "completed";
+    outcome?: TProfileUpdateOutcome;
+    lastChecked?: number;
+    nextRetry?: number;
+}
+
+export function canCheckProfileUpdate(profile: ICustomizationProfileProvisioned): boolean {
+    if (!profile?.id || !profile.revision || !Number.isFinite(profile.version) ||
+        typeof profile.selfLinkUrl !== "string" || !/^https?:\/\//i.test(profile.selfLinkUrl)) return false;
+    try {
+        const url = new URL(profile.selfLinkUrl);
+        return !url.username && !url.password;
+    } catch {
+        return false;
+    }
+}
+
 export interface ICustomizationProfileProvisioned {
     id: string; // identifier URI from manifest
     fileName: string; // relative file from well-known folder, not an absolute file path. Allow to move well-known folder without compromise internal redux state

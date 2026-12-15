@@ -3267,6 +3267,19 @@ declare namespace typed_i18n {
       readonly "description": string,
       readonly "title": string
     },
+    readonly "update": {
+      readonly "check": string,
+      readonly "checking": string,
+      readonly "invalid": string,
+      readonly "lastChecked": string,
+      readonly "nextRetry": string,
+      readonly "older": string,
+      readonly "retry": string,
+      readonly "timeout": string,
+      readonly "unavailable": string,
+      readonly "unchanged": string,
+      readonly "updated": string
+    },
     readonly "version": string
   },
   readonly "screenReaderActivate": {
@@ -4111,12 +4124,49 @@ declare namespace typed_i18n {
     readonly "description": string,
     readonly "title": string
   },
+  readonly "update": {
+    readonly "check": string,
+    readonly "checking": string,
+    readonly "invalid": string,
+    readonly "lastChecked": string,
+    readonly "nextRetry": string,
+    readonly "older": string,
+    readonly "retry": string,
+    readonly "timeout": string,
+    readonly "unavailable": string,
+    readonly "unchanged": string,
+    readonly "updated": string
+  },
   readonly "version": string
 };
   (_: "settings.profiles.info", __?: {}): string;
   (_: "settings.profiles.thorium", __?: {}): { readonly "description": string, readonly "title": string };
   (_: "settings.profiles.thorium.description", __?: {}): string;
   (_: "settings.profiles.thorium.title", __?: {}): string;
+  (_: "settings.profiles.update", __?: {}): {
+  readonly "check": string,
+  readonly "checking": string,
+  readonly "invalid": string,
+  readonly "lastChecked": string,
+  readonly "nextRetry": string,
+  readonly "older": string,
+  readonly "retry": string,
+  readonly "timeout": string,
+  readonly "unavailable": string,
+  readonly "unchanged": string,
+  readonly "updated": string
+};
+  (_: "settings.profiles.update.check", __?: {}): string;
+  (_: "settings.profiles.update.checking", __?: {}): string;
+  (_: "settings.profiles.update.invalid", __?: {}): string;
+  (_: "settings.profiles.update.lastChecked", __?: {}): string;
+  (_: "settings.profiles.update.nextRetry", __?: {}): string;
+  (_: "settings.profiles.update.older", __?: {}): string;
+  (_: "settings.profiles.update.retry", __?: {}): string;
+  (_: "settings.profiles.update.timeout", __?: {}): string;
+  (_: "settings.profiles.update.unavailable", __?: {}): string;
+  (_: "settings.profiles.update.unchanged", __?: {}): string;
+  (_: "settings.profiles.update.updated", __?: {}): string;
   (_: "settings.profiles.version", __?: {}): string;
   (_: "settings.screenReaderActivate", __?: {}): {
   readonly "help": string,

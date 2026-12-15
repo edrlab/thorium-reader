@@ -158,7 +158,7 @@ function* winOpen(action: winActions.reader.openSucess.TAction) {
         return ;
     }
     // The reader only subscribes to profile changes after receiving this snapshot.
-    const customization = yield* selectTyped((state: RootState) => state.customization);
+    const { updates: _updates, ...customization } = yield* selectTyped((state: RootState) => state.customization);
     webContents.send(readerIpc.CHANNEL, {
         type: readerIpc.EventType.request,
         payload: {

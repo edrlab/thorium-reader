@@ -46,7 +46,7 @@ it("hydrates a new reader from the active profile at send time, after pending pu
     const state = {
         screenReader: {}, i18n: { locale: "en" }, reader: {},
         win: { session: { reader: { reader1: { reduxState: { info: {} } } } } },
-        customization: { activate: { id: "" }, provision: [profile] },
+        customization: { activate: { id: "" }, provision: [profile], updates: [{ status: "checking" }] },
     };
     const { getAllTags } = jest.requireMock<{ getAllTags: jest.Mock<() => Promise<string[]>> }>("readium-desktop/main/di");
     let finish: (tags: string[]) => void;
@@ -61,11 +61,12 @@ it("hydrates a new reader from the active profile at send time, after pending pu
         channel.put(winActions.reader.openSucess.build(window, "reader1", "book"));
         expect(getAllTags).toHaveBeenCalledTimes(1);
         expect(send).not.toHaveBeenCalled();
-        state.customization = { activate: { id: profile.id }, provision: [{ ...profile, version: 2, revision: "v2" }] };
+        const snapshot = { activate: { id: profile.id }, provision: [{ ...profile, version: 2, revision: "v2" }] };
+        state.customization = { ...snapshot, updates: [{ status: "completed" }] };
         finish([]);
         await Promise.resolve();
         expect(send).toHaveBeenCalledWith(readerIpc.CHANNEL, expect.objectContaining({
-            payload: expect.objectContaining({ customization: state.customization }),
+            payload: expect.objectContaining({ customization: snapshot }),
         }));
     } finally {
         for (const task of tasks) task.cancel();

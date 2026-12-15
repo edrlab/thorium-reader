@@ -7,11 +7,13 @@ import { customizationActions, toastActions } from "readium-desktop/common/redux
 import { customizationPackageActivatingReducer } from "readium-desktop/common/redux/reducers/customization/activate";
 import { customizationPackageActivatingLockReducer } from "readium-desktop/common/redux/reducers/customization/lock";
 import { customizationPackageProvisioningReducer } from "readium-desktop/common/redux/reducers/customization/provision";
+import { customizationPackageUpdatesReducer } from "readium-desktop/common/redux/reducers/customization/updates";
 import type { ICustomizationProfileProvisioned } from "readium-desktop/common/redux/states/customization";
 import {
     customizationPackageProvisioning, customizationPackageProvisioningFromFolder, isProfileFileCurrent,
 } from "readium-desktop/main/customization/provisioning";
-import { transferProfile } from "readium-desktop/main/customization/transfer";
+import { ProfileNetworkError, ProfileTimeoutError, type ProfileTransferResult, transferProfile } from "readium-desktop/main/customization/transfer";
+import { SHUTDOWN } from "readium-desktop/main/redux/actions/app";
 import {
     acquireProvisionsActivates, deleteProfile, fileProvisionning, reconcileProfiles, saga, sagaCustomizationProfileProvisioning, updateProfile,
 } from "readium-desktop/main/redux/sagas/customization";
@@ -48,6 +50,7 @@ jest.mock("readium-desktop/main/customization/provisioning", () => ({
 const verify = jest.mocked(customizationPackageProvisioning);
 const scan = jest.mocked(customizationPackageProvisioningFromFolder);
 const transfer = jest.mocked(transferProfile);
+const downloadedProfile = { status: "downloaded", size: 1024 } as const;
 scan.mockImplementation(async (_dir, known) => [known ?? [], []]);
 const a: ICustomizationProfileProvisioned = {
     revision: "v1", presentation: JSON.parse(fs.readFileSync("test/customization/profile/troublion/manifest.json", "utf8")),
@@ -64,6 +67,7 @@ function profileStore() {
             activate: customizationPackageActivatingReducer,
             lock: customizationPackageActivatingLockReducer,
             provision: customizationPackageProvisioningReducer,
+            updates: customizationPackageUpdatesReducer,
         }),
     }), applyMiddleware(middleware));
     return { ...store, run: middleware.run };
@@ -177,12 +181,181 @@ describe("asynchronous customization provisioning", () => {
 
 describe("staged profile updates", () => {
     const installed = { ...a, selfLinkUrl: "https://example.org/a.thorium" };
+    const { activating, checkUpdate, provisioning, requestActivation } = customizationActions;
+    const manual = checkUpdate.build(a.id, installed.revision);
+    const interval = 10 * 60_000;
     beforeEach(() => {
         jest.useFakeTimers();
         jest.clearAllMocks();
-        transfer.mockResolvedValue(1024);
+        transfer.mockReset().mockResolvedValue(downloadedProfile);
     });
     afterEach(() => jest.useRealTimers());
+
+    it("retries an offline startup once, preserves the deadline across unrelated changes and stops after another failure", async () => {
+        const store = profileStore();
+        store.dispatch(provisioning.build([installed], []));
+        store.dispatch(activating.build(a.id));
+        store.run(saga);
+        transfer.mockRejectedValueOnce(new ProfileNetworkError("offline")).mockRejectedValueOnce(new ProfileTimeoutError());
+        store.dispatch(requestActivation.build(a.id, true));
+        await jest.advanceTimersByTimeAsync(0);
+        const [first] = store.getState().customization.updates;
+        expect(first).toMatchObject({
+            status: "completed", outcome: "unavailable", lastChecked: Date.now(), nextRetry: Date.now() + interval,
+        });
+        await jest.advanceTimersByTimeAsync(interval - 1);
+        store.dispatch(provisioning.build([b, installed], []));
+        store.dispatch(requestActivation.build(a.id, true));
+        expect(transfer).toHaveBeenCalledTimes(1);
+        await jest.advanceTimersByTimeAsync(1);
+        expect(transfer).toHaveBeenCalledTimes(2);
+        const [second] = store.getState().customization.updates;
+        expect(second.requestId).not.toBe(first.requestId);
+        expect(second.outcome).toBe("timeout");
+        expect(second.nextRetry).toBeUndefined();
+        expect(store.getState().toast).toBe("");
+        await jest.advanceTimersByTimeAsync(3 * interval);
+        expect(transfer).toHaveBeenCalledTimes(2);
+        expect(jest.getTimerCount()).toBe(0);
+    });
+
+    it("recovers after a timed-out activation, merging a manual check into the retry without reactivating", async () => {
+        const store = profileStore();
+        store.dispatch(provisioning.build([installed], []));
+        store.run(saga);
+        let finish: (result: ProfileTransferResult) => void;
+        transfer.mockRejectedValueOnce(new ProfileTimeoutError()).mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
+        store.dispatch(activating.build(a.id));
+        const selection = store.getState().customization.activate;
+        await jest.advanceTimersByTimeAsync(interval);
+        const [retry] = store.getState().customization.updates;
+        expect(retry.status).toBe("checking");
+        store.dispatch(manual);
+        store.dispatch(manual);
+        expect(transfer).toHaveBeenCalledTimes(2);
+        verify.mockResolvedValueOnce({ ...installed, version: 2, revision: "v2" });
+        finish(downloadedProfile);
+        await jest.advanceTimersByTimeAsync(0);
+        expect(store.getState().customization.activate).toBe(selection);
+        expect(store.getState().customization.updates).toMatchObject([{
+            id: a.id, requestId: retry.requestId, revision: "v2", outcome: "updated", status: "completed",
+        }]);
+        expect(jest.getTimerCount()).toBe(0);
+    });
+
+    it.each(["manual", "switch", "replacement", "deletion", "shutdown"])("cancels the scheduled retry on %s", async (event) => {
+        const store = profileStore();
+        store.dispatch(provisioning.build([installed, b], []));
+        store.run(saga);
+        transfer.mockRejectedValueOnce(new ProfileNetworkError()).mockResolvedValueOnce({ status: "unchanged" });
+        store.dispatch(activating.build(a.id));
+        await jest.advanceTimersByTimeAsync(interval / 2);
+        expect(store.getState().customization.updates[0].nextRetry).toBeDefined();
+        switch (event) {
+            case "manual":
+                store.dispatch(manual);
+                break;
+            case "switch":
+                store.dispatch(activating.build(b.id));
+                break;
+            case "replacement":
+                store.dispatch(provisioning.build([{ ...installed, revision: "v2" }, b], []));
+                store.dispatch(manual); // Old Settings row.
+                break;
+            case "deletion":
+                store.dispatch(customizationActions.deleteProfile.build(installed.fileName));
+                break;
+            case "shutdown":
+                store.dispatch({ type: SHUTDOWN });
+                break;
+        }
+        await jest.advanceTimersByTimeAsync(0);
+        expect(jest.getTimerCount()).toBe(0);
+        if (event !== "shutdown") expect(store.getState().customization.updates[0]?.nextRetry).toBeUndefined();
+        await jest.advanceTimersByTimeAsync(interval);
+        expect(transfer).toHaveBeenCalledTimes(event === "manual" ? 2 : 1);
+    });
+
+    it("checks an inactive profile without selecting it, retries only transient active failures and aborts on shutdown", async () => {
+        const store = profileStore();
+        store.dispatch(provisioning.build([installed, b], []));
+        store.dispatch(activating.build(b.id));
+        store.run(saga);
+        transfer.mockRejectedValueOnce(new ProfileNetworkError()).mockRejectedValueOnce(new Error("HTTP 404"));
+        store.dispatch(checkUpdate.build(b.id, b.revision));
+        store.dispatch(manual);
+        await jest.advanceTimersByTimeAsync(interval);
+        expect(store.getState().customization.activate.id).toBe(b.id);
+        expect(transfer).toHaveBeenCalledTimes(1);
+        store.dispatch(activating.build(a.id));
+        await jest.advanceTimersByTimeAsync(interval);
+        expect(transfer).toHaveBeenCalledTimes(2);
+        transfer.mockImplementationOnce(() => new Promise(() => undefined));
+        store.dispatch(manual);
+        const signal = transfer.mock.calls[2][2].signal;
+        store.dispatch({ type: SHUTDOWN });
+        expect(signal.aborted).toBe(true);
+        expect(jest.getTimerCount()).toBe(0);
+        expect(store.getState().customization.updates).toEqual([]);
+    });
+
+    it("keeps checking after filesystem errors and avoids retrying a stalled local verification", async () => {
+        const store = profileStore();
+        store.dispatch(provisioning.build([installed], []));
+        store.dispatch(activating.build(a.id));
+        store.run(saga);
+        jest.mocked(isProfileFileCurrent).mockImplementationOnce(() => { throw new Error("Permission denied"); });
+        transfer.mockResolvedValueOnce({ status: "unchanged" });
+        store.dispatch(manual);
+        await jest.advanceTimersByTimeAsync(0);
+        expect(store.getState().customization.updates[0]).toMatchObject({ status: "completed", outcome: "unavailable" });
+        expect(jest.getTimerCount()).toBe(0);
+
+        const finish = delayVerification();
+        store.dispatch(manual);
+        await jest.advanceTimersByTimeAsync(30_000);
+        expect(verify.mock.calls[0][1].signal.aborted).toBe(true);
+        expect(store.getState().customization.updates[0].outcome).toBe("timeout");
+        expect(jest.getTimerCount()).toBe(0);
+        finish({ ...installed, version: 3 });
+        await jest.advanceTimersByTimeAsync(interval);
+        expect(transfer).toHaveBeenCalledTimes(2);
+        expect(fs.renameSync).not.toHaveBeenCalled();
+
+        transfer.mockResolvedValueOnce({ status: "unchanged" });
+        store.dispatch(manual);
+        await jest.advanceTimersByTimeAsync(0);
+        expect(store.getState().customization.updates[0].outcome).toBe("unchanged");
+    });
+
+    it("checks the live lock on startup and isolates stale responses from a replacement's in-flight status", async () => {
+        const store = profileStore();
+        store.dispatch(provisioning.build([installed], []));
+        store.dispatch(activating.build(a.id));
+        store.run(saga);
+        store.dispatch(customizationActions.lock.build("COPY", { uuid: "pending" }));
+        store.dispatch(requestActivation.build(a.id, true));
+        expect(transfer).not.toHaveBeenCalled();
+        store.dispatch(customizationActions.lock.build("IDLE"));
+        let rejectOld: (error: Error) => void;
+        let finish: (result: ProfileTransferResult) => void;
+        transfer.mockReturnValueOnce(new Promise((_resolve, reject) => { rejectOld = reject; }))
+            .mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
+        store.dispatch(requestActivation.build(a.id, true));
+        store.dispatch(manual);
+        expect(transfer).toHaveBeenCalledTimes(1);
+        store.dispatch(provisioning.build([{ ...installed, revision: "v2" }], []));
+        store.dispatch(checkUpdate.build(a.id, "v2"));
+        const pending = store.getState().customization.updates[0];
+        expect(pending).toMatchObject({ status: "checking", revision: "v2" });
+        rejectOld(new ProfileNetworkError());
+        await jest.advanceTimersByTimeAsync(0);
+        expect(store.getState().customization.updates[0]).toBe(pending);
+        finish({ status: "unchanged" });
+        await jest.advanceTimersByTimeAsync(interval);
+        expect(store.getState().customization.updates[0]).toMatchObject({ outcome: "unchanged", requestId: pending.requestId });
+        expect(transfer).toHaveBeenCalledTimes(2);
+    });
 
     it("rejects requests sent before the library received an import lock and never replays stale startup selections", async () => {
         const store = profileStore();
@@ -207,7 +380,7 @@ describe("staged profile updates", () => {
             toast: "message.notifications.profileActivationFailed", customization: { activate: { id: b.id } },
         });
 
-        transfer.mockResolvedValue(undefined);
+        transfer.mockResolvedValue({ status: "unchanged" });
         store.dispatch(request);
         expect(store.getState().customization.activate.id).toBe(a.id);
         expect(transfer).toHaveBeenCalledTimes(1);
@@ -224,7 +397,7 @@ describe("staged profile updates", () => {
         const other = { ...b, selfLinkUrl: "https://example.org/b.thorium" };
         store.dispatch(customizationActions.provisioning.build([installed, other], []));
         store.run(saga);
-        transfer.mockResolvedValue(undefined);
+        transfer.mockResolvedValue({ status: "unchanged" });
         for (const id of [a.id, b.id, a.id]) {
             store.dispatch(customizationActions.activating.build(id));
             await jest.advanceTimersByTimeAsync(0);
@@ -248,9 +421,9 @@ describe("staged profile updates", () => {
     it("checks a reinstalled profile immediately and keeps its request guarded when the old transfer finishes", async () => {
         const store = profileStore();
         const reinstalled = { ...installed, selfLinkUrl: "https://example.org/reinstalled.thorium" };
-        let finishOld: (size: number) => void;
-        let finishNew: (size: number) => void;
-        transfer.mockResolvedValue(undefined)
+        let finishOld: (result: ProfileTransferResult) => void;
+        let finishNew: (result: ProfileTransferResult) => void;
+        transfer.mockResolvedValue({ status: "unchanged" })
             .mockReturnValueOnce(new Promise((resolve) => { finishOld = resolve; }))
             .mockReturnValueOnce(new Promise((resolve) => { finishNew = resolve; }));
         store.run(saga);
@@ -264,14 +437,14 @@ describe("staged profile updates", () => {
         expect(transfer.mock.calls.map(([url]) => url)).toEqual([installed.selfLinkUrl, reinstalled.selfLinkUrl]);
 
         verify.mockResolvedValueOnce({ ...installed, version: 3 });
-        finishOld(1024);
+        finishOld(downloadedProfile);
         await jest.advanceTimersByTimeAsync(0);
         expect(fs.renameSync).not.toHaveBeenCalled();
         // A direct check bypasses the activation cooldown but must still share the in-flight guard.
         await store.run(updateProfile, a.id).toPromise();
         expect(transfer).toHaveBeenCalledTimes(2);
         verify.mockResolvedValueOnce({ ...reinstalled, version: 2 });
-        finishNew(1024);
+        finishNew(downloadedProfile);
         await jest.advanceTimersByTimeAsync(10 * 60_000);
         expect(store.getState().customization.provision).toEqual([{ ...reinstalled, version: 2 }]);
         expect(fs.renameSync).toHaveBeenCalledTimes(1);
@@ -299,20 +472,21 @@ describe("staged profile updates", () => {
         await update.toPromise();
         expect(fs.renameSync).not.toHaveBeenCalled();
         expect(fs.rmSync).toHaveBeenCalledWith(stagedPath, { force: true });
-        expect(store.getState().customization).toBe(previous);
+        expect(store.getState().customization.provision).toBe(previous.provision);
+        expect(store.getState().customization.updates).toEqual([]);
     });
 
     it("cleans up a transfer that finishes after cancellation without publishing it", async () => {
         const store = profileStore();
         store.dispatch(customizationActions.provisioning.build([installed], []));
-        let finish: (size: number) => void;
+        let finish: (result: ProfileTransferResult) => void;
         transfer.mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
         const update = store.run(updateProfile, a.id);
         const [, stagedPath, { signal }] = transfer.mock.calls[0];
         update.cancel();
         expect(signal.aborted).toBe(true);
         expect(fs.rmSync).not.toHaveBeenCalled();
-        finish(1024);
+        finish(downloadedProfile);
         await jest.advanceTimersByTimeAsync(0);
         expect(fs.rmSync).toHaveBeenCalledWith(stagedPath, { force: true });
         expect(verify).not.toHaveBeenCalled();
@@ -371,7 +545,7 @@ describe("profile acquisition deadlines", () => {
     beforeEach(() => {
         jest.useFakeTimers();
         jest.clearAllMocks();
-        transfer.mockResolvedValue(1024);
+        transfer.mockResolvedValue(downloadedProfile);
     });
     afterEach(() => {
         jest.useRealTimers();
@@ -382,7 +556,7 @@ describe("profile acquisition deadlines", () => {
         const latest = { ...a, version: 2 };
         transfer.mockImplementationOnce(async () => {
             store.dispatch(customizationActions.provisioning.build([latest, b], []));
-            return 1024;
+            return downloadedProfile;
         });
         verify.mockResolvedValueOnce(a);
         await store.run(acquireProvisionsActivates, customizationActions.acquire.build(a.fileName)).toPromise();
@@ -411,7 +585,7 @@ describe("profile acquisition deadlines", () => {
 
     it("gives verification its own deadline after a slow transfer and accepts ongoing progress", async () => {
         const store = profileStore();
-        let downloaded: (size: number) => void;
+        let downloaded: (result: ProfileTransferResult) => void;
         transfer.mockReturnValueOnce(new Promise((resolve) => { downloaded = resolve; }));
         const finish = delayVerification();
         const acquire = store.run(acquireProvisionsActivates, customizationActions.acquire.build(url));
@@ -419,7 +593,7 @@ describe("profile acquisition deadlines", () => {
         transfer.mock.calls[0][2].onProgress();
         await jest.advanceTimersByTimeAsync(20_000);
         expect(store.getState().customization.lock.state).toBe("DOWNLOAD");
-        downloaded(2048);
+        downloaded({ status: "downloaded", size: 2048 });
         await jest.advanceTimersByTimeAsync(25_000);
         expect(store.getState().customization.lock.state).toBe("PROVISIONING");
         const [fileName, { signal, onProgress }] = verify.mock.calls[0];
@@ -436,7 +610,7 @@ describe("profile acquisition deadlines", () => {
 
     it("aborts stalled transfers without starting verification or changing a later acquisition", async () => {
         const store = profileStore();
-        let downloaded: (size: number) => void;
+        let downloaded: (result: ProfileTransferResult) => void;
         transfer.mockReturnValueOnce(new Promise((resolve) => { downloaded = resolve; }));
         const acquire = store.run(acquireProvisionsActivates, customizationActions.acquire.build(url));
         await jest.advanceTimersByTimeAsync(30_000);
@@ -446,7 +620,7 @@ describe("profile acquisition deadlines", () => {
             toast: "message.notifications.profileTimeout", customization: { lock: { state: "IDLE" } },
         });
         store.dispatch(customizationActions.lock.build("COPY", { uuid: "another" }));
-        downloaded(1024);
+        downloaded(downloadedProfile);
         await jest.advanceTimersByTimeAsync(10_000);
         expect(verify).not.toHaveBeenCalled();
         expect(store.getState().customization.lock.state).toBe("COPY");

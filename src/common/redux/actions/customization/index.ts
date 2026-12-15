@@ -15,6 +15,8 @@ import * as history from "./addHistory";
 import * as welcomeScreen from "./welcomeScreen";
 import * as triggerOpdsAuth from "./triggerOpdsAuthentication";
 import * as deleteProfile from "./delete";
+import * as checkUpdate from "./checkUpdate";
+import * as updateStatus from "./updateStatus";
 
 export {
     activate as activating,
@@ -26,4 +28,6 @@ export {
     welcomeScreen,
     triggerOpdsAuth,
     deleteProfile,
+    checkUpdate,
+    updateStatus,
 };
