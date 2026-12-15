@@ -479,7 +479,7 @@ export const convertDaisyToReadiumWebPub = async (
                     if (text) {
                         txtCounter = 0;
                     }
-                    const textNode = smilDocClone.createTextNode(text ? text : `... [${++txtCounter}]`);
+                    const textNode = smilDocClone.createTextNode(text ? text : `[${++txtCounter}]`);
                     parEl.appendChild(textNode);
                 }
 
@@ -494,7 +494,7 @@ export const convertDaisyToReadiumWebPub = async (
                     .replace(/customTest=/g, "data-customTest=")
                     .replace(/class=/g, "data-class=")
                     .replace(/<seq/g, "<div class=\"smil-seq\"")
-                    .replace(/<text/g, "<hr class=\"smil-text\"")
+                    .replace(/<text([^>]+?)\/>/g, "<br/><span class=\"smil-text\"$1>___</span>")
                     .replace(/<par/g, "<p class=\"smil-par\"")
                     .replace(/<\/seq>/g, "</div>")
                     .replace(/<\/par>/g, "</p>")

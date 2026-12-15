@@ -33,6 +33,7 @@ import {
     isSharedComputerCliSwitch,
     SHARED_COMPUTER_CLI_OPTION,
 } from "./options";
+import { findUnsafeCliArg, findUnsafeEnv } from "./cli-args-env-vars-filter";
 
 // Logger
 const debug = debug_("readium-desktop:cli:process");
@@ -355,82 +356,30 @@ export function commandLineMainEntry(
         // SIGUSR1
 
         // https://www.electronjs.org/docs/latest/api/environment-variables
-        for (const env of Object.keys(process.env)) {
-            debug("env", env);
-            if (env === "NODE_OPTIONS" ||
-                env === "NODE_EXTRA_CA_CERTS" ||
-                // env.startsWith("NODE_")
-                // && env !== "NODE_PATH"
-                // && env !== "NODE_ENV"
-                env.startsWith("ELECTRON_")) {
-                // process.exit(0);
-                app.exit(0);
-                return;
-            }
+        const unsafeEnv = findUnsafeEnv(process.env);
+        if (unsafeEnv) {
+            debug("unsafe env", unsafeEnv);
+            process.stdout.write(`${unsafeEnv}${EOL}`);
+            app.exit(0);
+            return;
         }
 
-        // https://github.com/electron/fuses/issues/2
-        for (const arg of process.argv) {
-            debug("arg", arg);
-            //
-            // --user-data-dir
-            // Just as an additional data point (not an official recommendation at this stage, as we need to explore possible bugs):
-            // There is a `--user-data-dir` command line argument for Chromium ( https://chromium.googlesource.com/chromium/src/+/HEAD/docs/user_data_dir.md )
-            // It works on MacOS (tested with `rm -rf ~/Desktop/th-tmp ; mkdir -p ~/Desktop/th-tmp ; /Applications/Thorium.app/Contents/MacOS/Thorium --user-data-dir=/Users/ME/Desktop/th-tmp`)
-            // It also works in development mode (tested with `rm -rf ~/Desktop/th-tmp ; mkdir -p ~/Desktop/th-tmp ; node_modules/.bin/electron . --user-data-dir=/Users/ME/Desktop/th-tmp`)
-            // It was reported working on Windows too.
-            //
-            // TODO: explore ramifications with `src/main/storage/publication-storage.ts` https://github.com/edrlab/thorium-reader/pull/3529
-            // ... and potentially `src/main/storage/publication-storage.ts` in the future.
-            //
-            if ( // https://github.com/electron/electron/blob/main/shell/common/node_bindings.cc#L427
-                arg === "-r" ||
-                arg.includes("--require") ||
-                arg.includes("--import") ||
-                // arg.includes("--no") // DO NOT UNCOMMENT THIS, see "shared-computer" (`--shared-computer` and `--no-shared-computer`)
-                // https://www.electronjs.org/docs/latest/api/command-line-switches
-                arg.includes("--debug") ||
-                arg.includes("--log") ||
-                arg.includes("--dns") ||
-                arg.includes("--disk") ||
-                arg.includes("--flag") ||
-                arg.includes("--ignore") ||
-                arg.includes("--enable") ||
-                arg.includes("--disable") ||
-                arg.includes("--force") ||
-                arg.includes("--host") ||
-                arg.includes("--auth") ||
-                arg.includes("--proxy") ||
-                arg.includes("--remote") ||
-                arg.includes("--throw") ||
-                arg.includes("--trace") ||
-                arg.includes("--js") ||
-                arg.includes("--experimental") ||
-                // arg.includes("logging") ||
-                // https://www.electronjs.org/docs/api/command-line-switches#--remote-debugging-portport
-                // arg.includes("--remote-debugging-port") ||
-                // https://github.com/electron/electron/blob/73a017577e6d8cf67c76acb8f6a199c2b64ccb5d/shell/browser/electron_browser_main_parts.cc#L457
-                // arg.includes("--remote-debugging-pipe") ||
-                // arg.includes("--remote-allow-origins") ||
-                // https://www.electronjs.org/docs/api/command-line-switches#--inspecthostport
-                arg.includes("--inspect")
-                // ||
-                // https://www.electronjs.org/docs/api/command-line-switches#--inspect-brkhostport
-                // arg.includes("--inspect-brk") ||
-                // https://github.com/nodejs/node/blob/fef180c8a20f680d246d5b109589e6a0370e7e77/src/node_options.cc#L314-L360
-                // arg.includes("--inspect-brk-node") ||
-                // https://www.electronjs.org/docs/api/command-line-switches#--inspect-porthostport
-                // arg.includes("--inspect-port") ||
-                // https://www.electronjs.org/docs/api/command-line-switches#--inspect-publish-uidstderrhttp
-                // arg.includes("--inspect-publish-uid") ||
-                // https://www.electronjs.org/docs/api/command-line-switches#--js-flagsflags
-                // arg.includes("--js-flags") ||
-                // arg.includes("--experimental-network-inspector")
-            ) {
-                // process.exit(0);
-                app.exit(0);
-                return;
-            }
+        // --user-data-dir
+        // Just as an additional data point (not an official recommendation at this stage, as we need to explore possible bugs):
+        // There is a `--user-data-dir` command line argument for Chromium ( https://chromium.googlesource.com/chromium/src/+/HEAD/docs/user_data_dir.md )
+        // It works on MacOS (tested with `rm -rf ~/Desktop/th-tmp ; mkdir -p ~/Desktop/th-tmp ; /Applications/Thorium.app/Contents/MacOS/Thorium --user-data-dir=/Users/ME/Desktop/th-tmp`)
+        // It also works in development mode (tested with `rm -rf ~/Desktop/th-tmp ; mkdir -p ~/Desktop/th-tmp ; node_modules/.bin/electron . --user-data-dir=/Users/ME/Desktop/th-tmp`)
+        // It was reported working on Windows too.
+        //
+        // TODO: explore ramifications with `src/main/storage/publication-storage.ts` https://github.com/edrlab/thorium-reader/pull/3529
+        // ... and potentially `src/main/storage/publication-storage.ts` in the future.
+        //
+        // https://www.electronjs.org/docs/latest/api/command-line-switches
+        const unsafeArg = findUnsafeCliArg(process.argv);
+        if (unsafeArg) {
+            debug("unsafe arg", unsafeArg);
+            app.exit(0);
+            return;
         }
     }
     let dump = "#############################################\n";
