@@ -71,7 +71,7 @@ oras push --image-spec v1.1 --artifact-type "$TYPE" \
   "$PROFILE_REGISTRY/acme/books:1738555506-legacy" "books.legacy.thorium:$TYPE"
 ```
 
-Responses include `Vary: User-Agent`. The legacy ETag is `"1738555506-legacy"`. The server also accepts the unquoted ISO timestamp that Thorium 3.5.1 sends in `If-None-Match` and compares it at Unix-second precision.
+Thorium 3.5.1 sends the installed manifest's unquoted ISO timestamp in `If-None-Match`. Only requests with the 3.5.1 product token can use this form. The server checks that the legacy companion exists before comparing the timestamp at Unix-second precision.
 
 ## Check downloads and updates
 
@@ -80,9 +80,15 @@ URL="$BASE/acme/books/download"
 curl -fsS -D - -o downloaded.thorium "$URL"
 ETAG=$(curl -fsSI "$URL" | awk 'tolower($1) == "etag:" {print $2}' | tr -d '\r')
 curl -fsSI -H "If-None-Match: $ETAG" "$URL"
+curl -fsSI -A 'EDRLab.ThoriumReader/3.5.1' "$URL"
+curl -fsSI -A 'EDRLab.ThoriumReader/3.5.1' -H "If-None-Match: $ETAG" "$URL"
 ```
 
-For the example release, a successful response includes `ETag: "1738555506"` and `Last-Modified: Mon, 03 Feb 2025 04:05:06 GMT`. An unchanged request returns HTTP 304 with both validators and no body. `If-None-Match` takes precedence over `If-Modified-Since`. The service also accepts `If-Not-Modified` with the timestamp, quoted ETag or HTTP date when both standard headers are absent. An unknown profile returns 404. Unsupported methods on the download route return 405.
+The example release has distinct ETags for the current archive (`"1738555506"`) and its legacy companion (`"1738555506-legacy"`). A matching `If-None-Match` returns HTTP 304 with the selected ETag and no body. Sending the current ETag with the legacy User-Agent returns HTTP 200 with the legacy ETag. When `If-None-Match` is absent, the service also accepts an exact quoted ETag in `If-Not-Modified`.
+
+The service sends `Cache-Control: public, no-cache` on 200 and 304 responses. Caches must revalidate before reuse. Preserve this policy and forward the original User-Agent and conditional headers through any proxy or CDN. Omitting `Vary: User-Agent` lets Thorium reuse its ETag. Both formats share a release date, so the service omits `Last-Modified` and ignores `If-Modified-Since` and date or numeric values in `If-Not-Modified`.
+
+An unknown profile returns 404. Unsupported methods on the download route return 405.
 
 Use `thorium://customization-profile/profiles.example.org/acme/books/download` for initial installation, replacing the host with your own.
 

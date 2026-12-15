@@ -11,11 +11,7 @@ function isUnchanged(headers, timestamp, etag, legacy) {
         }
         return match === "*" || match.split(",").some((tag) => tag.trim().replace(/^W\//, "") === etag);
     }
-    const since = headers["if-modified-since"];
-    const alternate = headers["if-not-modified"];
-    if (since === undefined && (alternate === etag || alternate === String(timestamp))) return true;
-    const date = since ?? alternate;
-    return date && new Date(date).toUTCString() === date && Date.parse(date) >= timestamp * 1000;
+    return headers["if-not-modified"] === etag;
 }
 
 export function createProfileServer(options) {
@@ -33,7 +29,6 @@ export function createProfileServer(options) {
             return;
         }
 
-        response.setHeader("Vary", "User-Agent");
         const legacy = /(?:^|\s)EDRLab\.ThoriumReader\/3\.5\.1(?:\s|$)/.test(request.headers["user-agent"] ?? "");
         const controller = new AbortController();
         response.once("close", () => controller.abort());
@@ -51,10 +46,10 @@ export function createProfileServer(options) {
                 return;
             }
             const etag = `"${artifact.tag}"`;
+            // Both formats share a release date. Require revalidation with the selected format's ETag.
             const headers = {
                 "Cache-Control": "public, no-cache",
                 ETag: etag,
-                "Last-Modified": new Date(artifact.timestamp * 1000).toUTCString(),
             };
             if (isUnchanged(request.headers, artifact.timestamp, etag, legacy)) {
                 response.writeHead(304, headers).end();

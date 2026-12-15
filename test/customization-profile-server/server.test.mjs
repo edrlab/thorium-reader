@@ -53,25 +53,28 @@ test("selects the matching legacy release for acquisition, HEAD and conditional 
         }
     }, "reader");
     const legacyTag = `"${timestamp}-legacy"`;
-    for (const [method, validator, status] of [
-        ["GET", undefined, 200],
-        ["HEAD", undefined, 200],
-        ["GET", "2025-02-03T04:05:05.000Z", 200],
-        ["GET", "2025-02-03T04:05:06.000Z", 304],
-        ["GET", legacyTag, 304],
-        ["GET", etag, 200],
+    for (const [method, conditions, status] of [
+        ["GET", {}, 200],
+        ["HEAD", {}, 200],
+        ["GET", { "If-None-Match": "2025-02-03T04:05:05.000Z" }, 200],
+        ["GET", { "If-None-Match": "2025-02-03T04:05:06.000Z" }, 304],
+        ["GET", { "If-None-Match": legacyTag }, 304],
+        ["GET", { "If-None-Match": etag }, 200],
+        ["GET", { "If-Modified-Since": modified }, 200],
+        ["GET", { "If-Not-Modified": String(timestamp) }, 200],
+        ["HEAD", { "If-None-Match": legacyTag }, 304],
     ]) {
-        const headers = { "User-Agent": legacyAgent };
-        if (validator) headers["If-None-Match"] = validator;
+        const headers = { "User-Agent": legacyAgent, ...conditions };
         const response = await fetch(origin + route, { headers, method });
         assert.equal(response.status, status);
-        assert.equal(response.headers.get("vary"), "User-Agent");
+        assert.equal(response.headers.has("vary"), false);
+        assert.equal(response.headers.get("cache-control"), "public, no-cache");
         assert.equal(response.headers.get("etag"), legacyTag);
-        assert.equal(response.headers.get("last-modified"), modified);
+        assert.equal(response.headers.has("last-modified"), false);
         if (status === 200) assert.equal(response.headers.get("content-length"), String(legacyBytes.length));
         assert.deepEqual(Buffer.from(await response.arrayBuffer()), method === "GET" && status === 200 ? legacyBytes : Buffer.alloc(0));
     }
-    assert.equal(downloads, 3);
+    assert.equal(downloads, 5);
 });
 
 test("keeps current downloads and updates for missing or nonmatching agents", async (t) => {
@@ -89,7 +92,9 @@ test("keeps current downloads and updates for missing or nonmatching agents", as
             if (validator) headers["If-None-Match"] = validator;
             const [response] = await once(get(origin + route, { headers }), "response");
             assert.equal(response.statusCode, validator === etag ? 304 : 200);
-            assert.equal(response.headers.vary, "User-Agent");
+            assert.equal(response.headers.vary, undefined);
+            assert.equal(response.headers["last-modified"], undefined);
+            assert.equal(response.headers["cache-control"], "public, no-cache");
             assert.equal(response.headers.etag, etag);
             assert.deepEqual(await buffer(response), validator === etag ? Buffer.alloc(0) : bytes);
         }
@@ -106,7 +111,7 @@ test("reports a missing legacy release before evaluating validators without fall
     for (const headers of [{}, { "If-None-Match": "2025-02-03T04:05:06.000Z" }]) {
         const response = await fetch(origin + route, { headers: { "User-Agent": legacyAgent, ...headers } });
         assert.equal(response.status, 404);
-        assert.equal(response.headers.get("vary"), "User-Agent");
+        assert.equal(response.headers.has("vary"), false);
         assert.equal(response.headers.get("cache-control"), "no-store");
         assert.match(await response.text(), /Legacy CRC32 profile package unavailable/);
     }
@@ -144,7 +149,7 @@ test("selects the newest signed timestamp across pages and rechecks on every dow
     const response = await fetch(origin + route + "?version=999999999", { headers: { Authorization: "Bearer client" } });
     assert.equal(response.status, 200);
     assert.equal(response.headers.get("etag"), etag);
-    assert.equal(response.headers.get("last-modified"), modified);
+    assert.equal(response.headers.has("last-modified"), false);
     assert.equal(response.headers.get("cache-control"), "public, no-cache");
     assert.equal(response.headers.get("content-type"), "application/vnd.edrlab.thorium+zip");
     assert.equal(response.headers.get("content-disposition"), 'attachment; filename="my_books.thorium"');
@@ -155,12 +160,12 @@ test("selects the newest signed timestamp across pages and rechecks on every dow
     const update = await fetch(origin + route, { headers: { "If-None-Match": etag } });
     assert.equal(update.status, 200);
     assert.equal(update.headers.get("etag"), '"1738555507"');
-    assert.equal(update.headers.get("last-modified"), "Mon, 03 Feb 2025 04:05:07 GMT");
+    assert.equal(update.headers.has("last-modified"), false);
     await update.arrayBuffer();
     assert.equal(tokens, 1);
 });
 
-test("HEAD and conditional requests avoid pulling the blob and give If-None-Match precedence", async (t) => {
+test("HEAD and matching ETags avoid pulling the blob while dates cannot validate a format", async (t) => {
     let downloads = 0;
     const origin = await listen(t, (url) => {
         if (String(url).endsWith("/tags/list")) return Response.json({ tags: [String(timestamp)] });
@@ -172,31 +177,33 @@ test("HEAD and conditional requests avoid pulling the blob and give If-None-Matc
     assert.equal(head.status, 200);
     assert.equal(head.headers.get("content-length"), String(bytes.length));
     assert.equal(head.headers.get("etag"), etag);
+    assert.equal(head.headers.has("vary"), false);
+    assert.equal(head.headers.has("last-modified"), false);
     for (const headers of [
         { "If-None-Match": `"old", W/${etag}` },
         { "If-None-Match": "*" },
-        { "If-Modified-Since": modified },
-        { "If-Modified-Since": "Tue, 04 Feb 2025 04:05:06 GMT" },
         { "If-Not-Modified": etag },
-        { "If-Not-Modified": modified },
     ]) {
         const result = await fetch(origin + route, { headers });
         assert.equal(result.status, 304);
         assert.equal(result.headers.get("etag"), etag);
-        assert.equal(result.headers.get("last-modified"), modified);
+        assert.equal(result.headers.has("last-modified"), false);
         assert.equal(await result.text(), "");
     }
     assert.equal(downloads, 0);
     for (const headers of [
-        { "If-None-Match": '"older"', "If-Modified-Since": modified },
-        { "If-Modified-Since": "Mon, 03 Feb 2025 04:05:05 GMT" },
-        { "If-Modified-Since": "9999" },
+        { "If-None-Match": '"older"', "If-Not-Modified": etag },
+        { "If-Modified-Since": modified },
+        { "If-Modified-Since": "Tue, 04 Feb 2025 04:05:06 GMT" },
+        { "If-Not-Modified": modified },
+        { "If-Not-Modified": String(timestamp) },
+        { "If-Not-Modified": `"${timestamp}-legacy"` },
     ]) {
         const result = await fetch(origin + route, { headers });
         assert.equal(result.status, 200);
         assert.deepEqual(Buffer.from(await result.arrayBuffer()), bytes);
     }
-    assert.equal(downloads, 3);
+    assert.equal(downloads, 6);
 });
 
 test("interrupts a streamed download when the registry truncates or corrupts the final chunk", async (t) => {
