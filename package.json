@@ -151,6 +151,7 @@
     "test:customization-profile-editor": "npm run build:customization-profile-cli && npm run build:customization-profile-editor && node --test test/customization-profile-editor/editor.test.mjs",
     "check:customization-profile-cli": "tsc --project ./projects/customization-profile-cli/tsconfig.json",
     "test:customization-profile-cli": "npm run testFile -- test/main/customization",
+    "test:profile-e2e": "npm run build:customization-profile-cli && playwright test --config=test/customization/e2e/playwright.config.ts",
     "package-customization-profile": "npm run build:customization-profile-cli && node ./scripts/thorium-profile.cjs",
     "_NOT_NEEDED_action-validator": "node node_modules/@action-validator/cli/cli.mjs .github/workflows/main.yml && echo \"SUCCESS\" || echo \"FAIL\"",
     "node-gyp-native-node-addon-windows-registry": "node-gyp --directory native-node-addon-windows-registry --verbose configure --target=44.12.2 --dist-url=https://electronjs.org/headers && node-gyp build --directory native-node-addon-windows-registry --loglevel=verbose --verbose --strip --target=44.12.2 --dist-url=https://electronjs.org/headers",

@@ -1,0 +1,33 @@
+# Profile self-update end-to-end tests
+
+Run these commands from the repository root with Node.js 24 or newer, the project dependencies installed and a graphical desktop available. Linux CI can use a virtual display such as Xvfb.
+
+```sh
+npm run build
+npm run test:profile-e2e
+```
+
+Use the local build with the development public key. Leave the production telemetry secrets unset when building. Rebuild after changing Thorium source code. The test command rebuilds the profile CLI and launches the repository's Electron binary through Playwright.
+
+The automatic retry test takes ten minutes because it uses the real main-process timer. To run just the shorter tests or a single scenario, use a Playwright filter.
+
+```sh
+npm run test:profile-e2e -- --grep-invert "@slow"
+npm run test:profile-e2e -- --grep "OPDS session isolation"
+```
+
+## What runs
+
+| Suite | Coverage |
+| --- | --- |
+| [Updates](updates.e2e.ts) | Startup with a damaged archive, interrupted transfer cleanup, manual checks, partial downloads, focus, identifier and version checks, signature verification, inactive failures, manual retry and cooldown |
+| [HTTP](http.e2e.ts) | ETag and Last-Modified revalidation, invalid 304 responses, variants, future dates, changed self URLs, redirects, large error responses and OPDS cookie isolation |
+| [Lifecycle](lifecycle.e2e.ts) | File import, identical reinstall, deletion and shutdown during transfer, restart and switching away before a retry |
+| [Live refresh](live.e2e.ts) | Welcome and custom screens, logo revision URLs, library and reader themes with an open EPUB, and matching imported books after a profile update |
+| [Automatic retry](retry.e2e.ts) | A transient failure followed by a successful automatic check after ten minutes |
+
+Each test builds its own manifest and signed editions with a distinct identifier. The publisher listens on a random loopback port. Cases that need a specific sequence hold the HTTP response until the UI or filesystem reaches the expected state.
+
+The [Electron entry point](electron.cjs) requires an isolated user data directory, suppresses system protocol registration and selects English for stable accessible names. The tests drive the built library and reader through the UI and check received HTTP requests and installed files. Teardown closes the app and removes the temporary user data.
+
+Open `dist/profile-e2e/` to inspect generated manifests, resources and signed `.thorium` files by scenario. Playwright clears that directory on the next run. The self URLs only work during the test that owns the publisher. Use `--output` to keep separate runs in different directories.

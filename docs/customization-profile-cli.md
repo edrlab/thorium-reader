@@ -32,6 +32,10 @@ Use absolute URLs for remote publication links and covers. Thorium treats URLs b
 
 Manual imports also keep the newest version. Importing an older copy or an identical copy activates the installed profile. If the timestamp is the same but the manifest or resources differ, Thorium reports a conflict and leaves the installed profile unchanged. Advance `modified` before signing any changed content.
 
+## Test self-updates in Electron
+
+The [Playwright suite](../test/customization/e2e/README.md) builds a signed profile for each scenario and runs the desktop app against a local publisher. From a development checkout with Node.js 24 or newer and dependencies installed, run `npm run build` and then `npm run test:profile-e2e`. One test waits for the full ten-minute automatic retry.
+
 ## Sign and verify
 
 Supply both PEM key files when packing. The example uses public development keys for testing only. For distribution, use the signing key pair trusted by your target Thorium build.
