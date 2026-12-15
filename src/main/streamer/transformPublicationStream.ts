@@ -10,10 +10,19 @@ import { RangeStream } from "@r2-utils-js/_utils/stream/RangeStream";
 import { IStreamAndLength } from "@r2-utils-js/_utils/zip/zip";
 
 function byteRange(stream: IStreamAndLength, begin: number, end: number): IStreamAndLength {
+    const rangeStream = new RangeStream(begin, end < 0 ? stream.length - 1 : end, stream.length, () => {
+        // stream.stream.unpipe(rangeStream);
+        // if (typeof (stream.stream as any).destroy === "function") {
+        //     stream.stream.once("error", (err) => {
+        //         console.log(err);
+        //     });
+        //     (stream.stream as any).destroy();
+        // }
+    });
     return {
         // The response Content-Range needs the full resource length.
         length: stream.length,
-        stream: stream.stream.pipe(new RangeStream(begin, end < 0 ? stream.length - 1 : end, stream.length)),
+        stream: stream.stream.pipe(rangeStream),
         reset: async () => byteRange(await stream.reset(), begin, end),
     };
 }
