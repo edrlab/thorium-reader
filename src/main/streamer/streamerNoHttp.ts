@@ -350,22 +350,18 @@ const streamProtocolHandlerTunnel_NEW = async (req: GlobalRequest): Promise<Glob
                 headers: resHeaders,
             });
             const onAbort = () => {
-                console.log("PERF_TROUBLE-- onAbort");
                 try {
-                    resData.emit("will-destroy-because-abort");
                     if (!resData.destroyed) resData.destroy();
                 } catch (err) {
                     debug(err);
                 }
             };
             if (req.signal.aborted) {
-                console.log("PERF_TROUBLE-- req.signal.aborted");
                 onAbort();
             } else {
                 req.signal.addEventListener("abort", onAbort, { once: true });
             }
             resData.on("close", () => {
-                // console.log("PERF_TROUBLE-- close ==> !!onAbort");
                 req.signal.removeEventListener("abort", onAbort);
             });
             // import { addAbortSignal } from 'node:stream';
@@ -436,22 +432,18 @@ const streamProtocolHandler_NEW = async (req: GlobalRequest): Promise<GlobalResp
                 headers: resHeaders,
             });
             const onAbort = () => {
-                console.log("PERF_TROUBLE-- onAbort");
                 try {
-                    resData.emit("will-destroy-because-abort");
                     if (!resData.destroyed) resData.destroy();
                 } catch (err) {
                     debug(err);
                 }
             };
             if (req.signal.aborted) {
-                console.log("PERF_TROUBLE-- req.signal.aborted");
                 onAbort();
             } else {
                 req.signal.addEventListener("abort", onAbort, { once: true });
             }
             resData.on("close", () => {
-                // console.log("PERF_TROUBLE-- close ==> !!onAbort");
                 req.signal.removeEventListener("abort", onAbort);
             });
             // import { addAbortSignal } from 'node:stream';
@@ -1591,62 +1583,9 @@ const streamProtocolHandler = async (
         } else {
             debug("streamProtocolHandler GET RESPONSE HEADERS: ", headers);
 
-//             console.log("PERF_TROUBLE-- HTTP PassThrough");
-//             const passtream = new PassThrough({
-//                 readableHighWaterMark: 16 * 16 * 1024,
-//                 writableHighWaterMark: 16 * 16 * 1024,
-//             });
-//             passtream.on("error", (err) => {
-//                 // "AbortError"
-//                 // debug("------ RangeStream ERROR");
-//                 console.log(`PERF_TROUBLE-- HTTP PASSTRU ***ERROR [${err.name}] ${partialByteBegin}-${partialByteEnd}/${zipStream_.length}`);
-//             });
-//             passtream.on("end", () => {
-//                 // debug("------ RangeStream END");
-//                 console.log(`PERF_TROUBLE-- HTTP PASSTRU ***END ${partialByteBegin}-${partialByteEnd}/${zipStream_.length}`);
-//             });
-//             passtream.on("finish", () => {
-//                 // debug("------ RangeStream FINISH");
-//                 console.log(`PERF_TROUBLE-- HTTP PASSTRU ***FINISH ${partialByteBegin}-${partialByteEnd}/${zipStream_.length}`);
-//             });
-//             passtream.on("close", () => {
-//                 // debug("------ RangeStream CLOSE");
-//                 console.log(`PERF_TROUBLE-- HTTP PASSTRU ***CLOSE ${partialByteBegin}-${partialByteEnd}/${zipStream_.length}`);
-//             });
-//             passtream.on("drain", () => {
-//                 // debug("------ RangeStream DRAIN");
-//                 console.log(`PERF_TROUBLE-- HTTP PASSTRU ***DRAIN ${partialByteBegin}-${partialByteEnd}/${zipStream_.length}`);
-//             });
-//             passtream.on("pause", () => {
-//                 // debug("------ RangeStream PAUSE");
-//                 console.log(`PERF_TROUBLE-- HTTP PASSTRU ***PAUSE ${partialByteBegin}-${partialByteEnd}/${zipStream_.length}`);
-//             });
-//             passtream.on("resume", () => {
-//                 // debug("------ RangeStream RESUME");
-//                 console.log(`PERF_TROUBLE-- HTTP PASSTRU ***RESUME ${partialByteBegin}-${partialByteEnd}/${zipStream_.length}`);
-//             });
-//             passtream.on("pipe", () => {
-//                 // debug("------ RangeStream PIPE");
-//                 console.log(`PERF_TROUBLE-- HTTP PASSTRU ***PIPE ${partialByteBegin}-${partialByteEnd}/${zipStream_.length}`);
-//             });
-//             passtream.on("unpipe", () => {
-//                 // debug("------ RangeStream UNPIPE");
-//                 console.log(`PERF_TROUBLE-- HTTP PASSTRU ***UNPIPE ${partialByteBegin}-${partialByteEnd}/${zipStream_.length}`);
-//             });
-//             // passtream.on("readable", () => {
-//             //     // debug("------ RangeStream READABLE");
-//             //     console.log(`PERF_TROUBLE-- HTTP PASSTRU ***READABLE ${partialByteBegin}-${partialByteEnd}/${zipStream_.length}`);
-//             // });
-//             passtream.on("will-destroy-because-abort", () => {
-//                 // debug("------ RangeStream UNPIPE");
-//                 console.log(`PERF_TROUBLE-- HTTP PASSTRU ***will-destroy-because-abort ${partialByteBegin}-${partialByteEnd}/${zipStream_.length}`);
-//             });
-//
-//             zipStream_.stream.pipe(passtream);
-
             const obj = {
                 // NodeJS.ReadableStream
-                data: zipStream_.stream, // passtream
+                data: zipStream_.stream,
                 headers,
                 statusCode,
             } satisfies Electron.ProtocolResponse;

@@ -25,7 +25,6 @@ export class Zip1 extends Zip {
 
             // setDefaultHighWaterMark(false, 16 * 16 * 1024); // 65536
 
-            // console.log("PERF_TROUBLE-- ZIP " + filePath);
             const zip = new StreamZip({
                 file: filePath,
                 storeEntries: true,
@@ -146,7 +145,6 @@ export class Zip1 extends Zip {
 
                 const entry = this.zip.entries()[entryPath];
 
-                // console.log("PERF_TROUBLE-- ZIP PassThrough ");
                 // const passtream = new PassThrough({
                 //   readableHighWaterMark: 1024 * 1024,
                 //   writableHighWaterMark: 1024 * 1024,

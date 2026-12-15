@@ -127,8 +127,6 @@ export function supports(
 
 const TWO_AES_BLOCK_SIZE = 2 * AES_BLOCK_SIZE;
 
-// let _id = 0;
-
 class CryptoStream extends Transform { // Readable
     public readonly lcp: LCP;
     public readonly linkHref: string;
@@ -146,10 +144,6 @@ class CryptoStream extends Transform { // Readable
     private iv: Buffer | undefined;
 
     private totalDecrypt: number;
-
-    // private _perfStart: number;
-    // private _ID: number;
-    // private _IDsuper: number;
 
     constructor(
         lcp: LCP,
@@ -183,99 +177,14 @@ class CryptoStream extends Transform { // Readable
 
         this.totalDecrypt = 0;
 
-        // this._perfStart = performance.now();
-        // this._ID = ++_id;
-        // this._IDsuper = (this.stream.stream instanceof RangeStream) ? (this.stream.stream as RangeStream)._ID : -1;
-//         console.log(`PERF_TROUBLE-- ${this._ID} _${this._IDsuper}_ LCP CONSTR RANGE STREAM watermark: ${this.readableHighWaterMark} / ${this.writableHighWaterMark} (${partialByteBegin} - ${partialByteEnd} (${partialByteEnd - partialByteBegin}) / ${this.stream.length})`);
-//
         this.stream.stream.on("error", (err) => {
             // "AbortError"
             debug("------ LCP RangeStream ERROR", err.name);
-            // console.log(`PERF_TROUBLE-- ${this._ID} _${this._IDsuper}_ LCP ***ERROR [${err.name}] sub ${partialByteBegin} - ${partialByteEnd} (${partialByteEnd - partialByteBegin}) / ${this.stream.length}`);
         });
-//         this.stream.stream.on("end", () => {
-//             // debug("------ LCP RangeStream END");
-//             console.log(`PERF_TROUBLE-- ${this._ID} _${this._IDsuper}_ LCP ***END sub ${partialByteBegin} - ${partialByteEnd} (${partialByteEnd - partialByteBegin}) / ${this.stream.length}`);
-//         });
-//         this.stream.stream.on("finish", () => {
-//             // debug("------ LCP RangeStream FINISH");
-//             console.log(`PERF_TROUBLE-- ${this._ID} _${this._IDsuper}_ LCP ***FINISH sub ${partialByteBegin} - ${partialByteEnd} (${partialByteEnd - partialByteBegin}) / ${this.stream.length}`);
-//         });
-//         this.stream.stream.on("close", () => {
-//             // debug("------ LCP RangeStream CLOSE");
-//             console.log(`PERF_TROUBLE-- ${this._ID} _${this._IDsuper}_ LCP ***CLOSE sub ${partialByteBegin} - ${partialByteEnd} (${partialByteEnd - partialByteBegin}) / ${this.stream.length}`);
-//         });
-//         this.stream.stream.on("drain", () => {
-//             // debug("------ LCP RangeStream DRAIN");
-//             console.log(`PERF_TROUBLE-- ${this._ID} _${this._IDsuper}_ LCP ***DRAIN sub ${partialByteBegin} - ${partialByteEnd} (${partialByteEnd - partialByteBegin}) / ${this.stream.length}`);
-//         });
-//         this.stream.stream.on("pause", () => {
-//             // debug("------ LCP RangeStream PAUSE");
-//             console.log(`PERF_TROUBLE-- ${this._ID} _${this._IDsuper}_ LCP ***PAUSE sub ${partialByteBegin} - ${partialByteEnd} (${partialByteEnd - partialByteBegin}) / ${this.stream.length}`);
-//         });
-//         this.stream.stream.on("resume", () => {
-//             // debug("------ LCP RangeStream RESUME");
-//             console.log(`PERF_TROUBLE-- ${this._ID} _${this._IDsuper}_ LCP ***RESUME sub ${partialByteBegin} - ${partialByteEnd} (${partialByteEnd - partialByteBegin}) / ${this.stream.length}`);
-//         });
-//         this.stream.stream.on("pipe", () => {
-//             // debug("------ LCP RangeStream PIPE");
-//             console.log(`PERF_TROUBLE-- ${this._ID} _${this._IDsuper}_ LCP ***PIPE sub ${partialByteBegin} - ${partialByteEnd} (${partialByteEnd - partialByteBegin}) / ${this.stream.length}`);
-//         });
-//         this.stream.stream.on("unpipe", () => {
-//             // debug("------ LCP RangeStream UNPIPE");
-//             console.log(`PERF_TROUBLE-- ${this._ID} _${this._IDsuper}_ LCP ***UNPIPE sub ${partialByteBegin} - ${partialByteEnd} (${partialByteEnd - partialByteBegin}) / ${this.stream.length}`);
-//         });
-//         // this.stream.stream.on("readable", () => {
-//         //     // debug("------ LCP RangeStream READABLE");
-//         //     console.log(`PERF_TROUBLE-- ${this._ID} _${this._IDsuper}_ LCP ***READABLE sub ${partialByteBegin} - ${partialByteEnd} (${partialByteEnd - partialByteBegin}) / ${this.stream.length}`);
-//         // });
-//
-//         this.on("error", (err) => {
-//             // "AbortError"
-//             // debug("------ LCP RangeStream ERROR");
-//             console.log(`PERF_TROUBLE-- ${this._ID} _${this._IDsuper}_ LCP ***ERROR [${err.name}] ${partialByteBegin} - ${partialByteEnd} (${partialByteEnd - partialByteBegin}) / ${this.stream.length}`);
-//         });
-//         this.on("end", () => {
-//             // debug("------ LCP RangeStream END");
-//             console.log(`PERF_TROUBLE-- ${this._ID} _${this._IDsuper}_ LCP ***END ${partialByteBegin} - ${partialByteEnd} (${partialByteEnd - partialByteBegin}) / ${this.stream.length}`);
-//         });
-//         this.on("finish", () => {
-//             // debug("------ LCP RangeStream FINISH");
-//             console.log(`PERF_TROUBLE-- ${this._ID} _${this._IDsuper}_ LCP ***FINISH ${partialByteBegin} - ${partialByteEnd} (${partialByteEnd - partialByteBegin}) / ${this.stream.length}`);
-//         });
-//         this.on("close", () => {
-//             // debug("------ LCP RangeStream CLOSE");
-//             console.log(`PERF_TROUBLE-- ${this._ID} _${this._IDsuper}_ LCP ***CLOSE ${partialByteBegin} - ${partialByteEnd} (${partialByteEnd - partialByteBegin}) / ${this.stream.length}`);
-//         });
-//         this.on("drain", () => {
-//             // debug("------ LCP RangeStream DRAIN");
-//             console.log(`PERF_TROUBLE-- ${this._ID} _${this._IDsuper}_ LCP ***DRAIN ${partialByteBegin} - ${partialByteEnd} (${partialByteEnd - partialByteBegin}) / ${this.stream.length}`);
-//         });
-//         this.on("pause", () => {
-//             // debug("------ LCP RangeStream PAUSE");
-//             console.log(`PERF_TROUBLE-- ${this._ID} _${this._IDsuper}_ LCP ***PAUSE ${partialByteBegin} - ${partialByteEnd} (${partialByteEnd - partialByteBegin}) / ${this.stream.length}`);
-//         });
-//         this.on("resume", () => {
-//             // debug("------ LCP RangeStream RESUME");
-//             console.log(`PERF_TROUBLE-- ${this._ID} _${this._IDsuper}_ LCP ***RESUME ${partialByteBegin} - ${partialByteEnd} (${partialByteEnd - partialByteBegin}) / ${this.stream.length}`);
-//         });
-//         this.on("pipe", () => {
-//             // debug("------ LCP RangeStream PIPE");
-//             console.log(`PERF_TROUBLE-- ${this._ID} _${this._IDsuper}_ LCP ***PIPE ${partialByteBegin} - ${partialByteEnd} (${partialByteEnd - partialByteBegin}) / ${this.stream.length}`);
-//         });
-//         this.on("unpipe", () => {
-//             // debug("------ LCP RangeStream UNPIPE");
-//             console.log(`PERF_TROUBLE-- ${this._ID} _${this._IDsuper}_ LCP ***UNPIPE ${partialByteBegin} - ${partialByteEnd} (${partialByteEnd - partialByteBegin}) / ${this.stream.length}`);
-//         });
-//         // this.on("readable", () => {
-//         //     // debug("------ LCP RangeStream READABLE");
-//         //     console.log(`PERF_TROUBLE-- ${this._ID} _${this._IDsuper}_ LCP ***READABLE ${partialByteBegin} - ${partialByteEnd} (${partialByteEnd - partialByteBegin}) / ${this.stream.length}`);
-//         // });
     }
 
     public _flush(callback: () => void): void {
         // debug("FLUSH");
-        // console.log(`PERF_TROUBLE-- ${this._ID} _${this._IDsuper}_ LCP ***FLUSH ${this.partialByteBegin} - ${this.partialByteEnd} (${this.partialByteEnd - this.partialByteBegin}) / ${this.stream.length}`);
         callback();
     }
 
@@ -321,20 +230,14 @@ class CryptoStream extends Transform { // Readable
                     if (streamRemainder <= 0) {
                         debug("CryptoStream _transform ???? streamRemainder <= 0", this.bytesReceived, this.stream.length, this.bufferAccuLength);
                     }
-                    // else {
-                    //     console.log(`PERF_TROUBLE-- ${this._ID} _${this._IDsuper}_ LCP AFTER RANGE ${this.partialByteBegin} - ${this.partialByteEnd} (${this.partialByteEnd - this.partialByteBegin}) / ${this.stream.length} RE`);
-                    // }
+
                     this.finished = true;
                     this.isClosed = true;
                     this.push(null);
                     this.end();
                 }
-                // console.log(`PERF_TROUBLE-- ${this._ID} _${this._IDsuper}_ LCP ${this.partialByteBegin} - ${this.partialByteEnd} (${this.partialByteEnd - this.partialByteBegin}) / ${this.stream.length} SKIP  bufferAccuLength ${this.bufferAccuLength} --- writableHighWaterMark ${this.writableHighWaterMark} ; rangeRemainder ${rangeRemainder} ; streamRemainder ${streamRemainder} ; blockAlignRemainder ${blockAlignRemainder} ; chunk.length ${chunk.length} bytesReceived ${this.bytesReceived}`);
                 callback();
             } else {
-                // const _perfEnd = performance.now();
-                // console.log(`PERF_TROUBLE-- ${this._ID} _${this._IDsuper}_ LCP DECRYPT... ${this.partialByteBegin} - ${this.partialByteEnd} (${this.partialByteEnd - this.partialByteBegin}) / ${this.stream.length} REACHED RANGE STREAM perf: ${(_perfEnd - this._perfStart).toFixed(3)} ms (BEGIN: ${this.partialByteBegin} END: ${this.partialByteEnd} LENGTH: ${this.partialByteEnd - this.partialByteBegin}) chunk.length ${chunk.length} bytesReceived ${this.bytesReceived} bufferAccuLength ${this.bufferAccuLength} ; bufferAccuLength ${this.bufferAccuLength} --- writableHighWaterMark ${this.writableHighWaterMark} ; rangeRemainder ${rangeRemainder} ; streamRemainder ${streamRemainder} ; blockAlignRemainder ${blockAlignRemainder}`);
-
                 // if (blockAlignRemainder > 0) debug("DECRYPT", this.bytesReceived, this.stream.length, this.bufferAccuLength, blockAlignRemainder);
                 let bufferToDecrypt = Buffer.concat(this.bufferAccu);
                 this.bufferAccu = [];
@@ -352,7 +255,6 @@ class CryptoStream extends Transform { // Readable
 
                 this.lcp.decrypt(buff /*, this.linkHref, isCompressionDeflate */).then((res) => {
                     let nativelyDecryptedBuffer = res.buffer;
-                    // console.log(`PERF_TROUBLE-- ${this._ID} _${this._IDsuper}_ LCP DECRYPT. ${this.partialByteBegin} - ${this.partialByteEnd} (${this.partialByteEnd - this.partialByteBegin}) / ${this.stream.length} DECRYPT: buff.length ${buff.length} => nativelyDecryptedBuffer.length ${nativelyDecryptedBuffer.length} [this.totalDecrypt ${this.totalDecrypt}] (${this.writableHighWaterMark} / ${this.readableHighWaterMark})`);
 
                     if (streamRemainder <= 0) {
                         const padding = nativelyDecryptedBuffer[nativelyDecryptedBuffer.length - 1];
@@ -369,7 +271,6 @@ class CryptoStream extends Transform { // Readable
 
                     if (streamRemainder <= 0) {
                         // debug("DONE streamRemainder <= 0", this.bytesReceived, this.stream.length, this.bufferAccuLength);
-                        // console.log(`PERF_TROUBLE-- ${this._ID} _${this._IDsuper}_ LCP ${this.partialByteBegin} - ${this.partialByteEnd} (${this.partialByteEnd - this.partialByteBegin}) / ${this.stream.length} FINISHING`);
                         this.finished = true;
                         this.isClosed = true;
                         this.push(null);
