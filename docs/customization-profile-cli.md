@@ -4,6 +4,8 @@ The standalone CLI creates signed `.thorium` profiles. It requires Node.js 24 or
 
 To create or edit `manifest.json` before packing, use the [standalone offline profile editor](customization-profile-editor.md).
 
+To publish signed archives and serve updates from Google Cloud, see [Thorium profile hosting on Cloud Run](../projects/customization-profile-server/README.md).
+
 Start with an unsigned `manifest.json` and your local resources. The `pack` command generates `contentHashAlgorithm`, `contentHash`, and `signature`. The signature covers the algorithm identifier and the digest. The only supported [content hash format](../projects/customization-profile-cli/README.md#format-compatibility) is `sha256-v1`.
 
 ## Upgrade an existing profile
@@ -70,6 +72,8 @@ node "$cli" verify \
 ```
 
 Packing prints `OUTPUT= <absolute filename>`; verification prints `VERIFIED= <filename>`. Both return exit code 0 on success. Errors go to stderr and return exit code 1.
+
+Add `--print-timestamp` to `verify` to print only the verified manifest's `modified` timestamp, or `created` if `modified` is absent.
 
 The output must end in `.thorium`, its parent directory must exist, and existing files are never overwritten. Choose a new filename when repeating the example. For all options, run `node "$cli" --help`.
 

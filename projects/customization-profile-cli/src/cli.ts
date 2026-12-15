@@ -3,9 +3,10 @@ import { packProfile, readPublicKey, verifyProfile } from "#profile-cli/profile"
 
 const usage = `Usage:
   node thorium-profile.cjs pack --input <directory> --output <file.thorium> --private-key <private.pem> --public-key <public.pem>
-  node thorium-profile.cjs verify --input <file.thorium> --public-key <public.pem>
+  node thorium-profile.cjs verify --input <file.thorium> --public-key <public.pem> [--print-timestamp]
 
 Requires Node.js 24 or newer. Keys must use EC P-521 (secp521r1).
+--print-timestamp prints only the verified manifest's modified or created timestamp.
 Output files are never overwritten. The output directory must already exist.`;
 
 async function main() {
@@ -15,6 +16,7 @@ async function main() {
             output: { type: "string" },
             "private-key": { type: "string" },
             "public-key": { type: "string" },
+            "print-timestamp": { type: "boolean" },
             help: { type: "boolean", short: "h" },
         },
         allowPositionals: true,
@@ -29,13 +31,13 @@ async function main() {
         throw new Error(usage);
     }
     if (command === "pack") {
-        if (!values.output || !values["private-key"]) throw new Error(usage);
+        if (!values.output || !values["private-key"] || values["print-timestamp"]) throw new Error(usage);
         const output = await packProfile(values.input, values.output, values["private-key"], values["public-key"]);
         console.log(`OUTPUT= ${output}`);
     } else if (command === "verify") {
         if (values.output || values["private-key"]) throw new Error(usage);
-        await verifyProfile(values.input, await readPublicKey(values["public-key"]));
-        console.log(`VERIFIED= ${values.input}`);
+        const manifest = await verifyProfile(values.input, await readPublicKey(values["public-key"]));
+        console.log(values["print-timestamp"] ? manifest.modified ?? manifest.created : `VERIFIED= ${values.input}`);
     } else {
         throw new Error(usage);
     }

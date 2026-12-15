@@ -69,6 +69,7 @@ export async function verifyProfile(input: string, publicKey: KeyObject) {
     if (missing.length) {
         throw new Error(`Missing local profile resources:\n${missing.join("\n")}`);
     }
+    return manifest;
 }
 
 export async function packProfile(input: string, output: string, privateKeyFile: string, publicKeyFile: string) {
