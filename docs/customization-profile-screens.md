@@ -10,11 +10,21 @@ Profile screen documents must follow this contract:
 - Inline `<style>` rules must target `.custom-profile-screen` or a descendant. A `body[data-theme]` condition may precede that selector.
 - Do not set application typography. Thorium enforces its Nunito font and standard heading and text sizes.
 - Inline layout and color styles are allowed. Thorium sanitizes the markup before rendering it.
-- Packaged images may use relative paths in `<img src>`, `<img srcset>`, `<picture><source srcset>`, and CSS `url(...)` in inline styles or `<style>` blocks. Paths resolve against the screen's manifest `href`; leading `/` paths resolve from the package root. External URLs and fragment-only references are preserved.
+- Packaged images may use relative paths in `<img src>`, `<img srcset>`, `<picture><source srcset>`, and CSS `url(...)` in inline styles or `<style>` blocks. Paths resolve against the screen's manifest `href`. Leading `/` paths resolve from the package root.
 
 HTML welcome pages linked with `rel: "welcome-screen"` use the same asset path resolution. For example, `../images/logo.svg` in `welcome-screen/welcome.html` loads `images/logo.svg` from the profile package. The optional `images` entry with `rel: "welcome-screen"` supplies a separate illustration beside the HTML; it is independent of images inside the HTML. Declare local assets in the manifest so the profile CLI includes them when packing.
 
-## Style selector rules
+## Rendering and resource policy
+
+Both kinds of pages use DOMPurify's HTML profile. Thorium mounts the sanitized DOM nodes directly and keeps them in the Library document so links participate in keyboard navigation. Use an `<img>` for packaged SVG illustrations. Inline SVG, MathML, scripts, frames, forms, and attributes that can activate Thorium controls are removed.
+
+Automatic loads must use package paths or embedded image, audio, or video data URLs. Document-local fragments also work. Thorium drops remote image candidates and CSS declarations requesting remote assets. Use a normal `<a href="https://…">` for a website readers can choose to visit.
+
+Thorium parses stylesheets with Chromium and renders only the accepted CSS rules. Use ordinary style rules and nonempty `@media` or `@supports` groups. Avoid nested style rules and global at-rules. Thorium clips positioned content to the page area so it cannot cover the Library toolbar or welcome controls.
+
+Welcome pages can use ordinary selectors such as `h1` or `.card`. Thorium wraps each accepted stylesheet in [CSS `@scope`](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/At-rules/@scope) rooted at the welcome content. If a sheet fails validation, the rest of the welcome remains available.
+
+## Navigation page selector rules
 
 Thorium checks every selector in every inline stylesheet, including each member of a comma-separated selector list and rules nested in grouping at-rules such as `@media` and `@supports`. If any selector is outside the profile screen, Thorium rejects the document.
 
@@ -43,7 +53,7 @@ body[data-other] .custom-profile-screen { color: red; }
 .custom-profile-screen, body { color: red; }
 ```
 
-Only selector scope is validated here. The other stylesheet restrictions still apply: global or resource-loading at-rules such as `@import`, `@font-face`, `@keyframes`, and `@page` are rejected, as are executable legacy CSS values. A parser error also rejects the document.
+Global or resource-loading at-rules such as `@import`, `@font-face`, `@keyframes`, and `@page` are unsupported. Rules discarded by Chromium during parsing are never copied from the original stylesheet. A parser error rejects the navigation page.
 
 ### Selector validation algorithm
 

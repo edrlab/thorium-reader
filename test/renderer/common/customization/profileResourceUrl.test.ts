@@ -30,9 +30,12 @@ describe("profile asset references", () => {
             .toBe(`background: url("${logo}#icon"), url("${banner}")`);
     });
 
-    it("preserves external, data and document-local references", () => {
-        for (const url of ["https://example.com/image.png", "//example.com/image.png", "data:image/png;base64,AAAA", "#filter"]) {
+    it("keeps embedded media and local references while blocking other origins and schemes", () => {
+        for (const url of ["data:image/png;base64,AAAA", "#filter"]) {
             expect(resolveProfileAssetUrl(url, screen, base)).toBe(url);
+        }
+        for (const url of ["https://example.com/image.png", "//example.com/image.png", "file:///image.png", "data:text/html,test", "bad%zz"]) {
+            expect(resolveProfileAssetUrl(url, screen, base)).toBeUndefined();
         }
     });
 
@@ -51,20 +54,28 @@ describe("profile asset references", () => {
     });
 
     it("rewrites quoted, unquoted and escaped CSS URLs", () => {
-        expect(resolveProfileCssUrls('.custom-profile-screen { background: url(../images/a.png), URL("../images/b(c).png"), url(\'../images/c.png\'); }', screen, base))
-            .toBe(`.custom-profile-screen { background: url("${asset("images/a.png")}"), url("${asset("images/b(c).png")}"), url("${asset("images/c.png")}"); }`);
+        expect(resolveProfileCssUrls('background: url(../images/a.png), URL("../images/b(c).png"), url(\'../images/c.png\');', screen, base))
+            .toBe(`background: url("${asset("images/a.png")}"), URL("${asset("images/b(c).png")}"), url("${asset("images/c.png")}");`);
         expect(resolveProfileCssUrls(String.raw`background: url(../images/my\20 logo.png)`, screen, base))
             .toBe(`background: url("${asset("images/my logo.png")}")`);
     });
 
     it("handles nested CSS functions without changing comments or string content", () => {
-        const css = '.custom-profile-screen { background: image-set(url(../images/a.png) 1x); content: "url(../literal.png)"; } /* url(../comment.png) */';
+        const css = 'background: image-set(url(../images/a.png) 1x); content: "url(../literal.png)"; /* url(../comment.png) */';
         expect(resolveProfileCssUrls(css, screen, base))
-            .toBe(`.custom-profile-screen { background: image-set(url("${asset("images/a.png")}") 1x); content: "url(../literal.png)"; } /* url(../comment.png) */`);
+            .toBe(`background: image-set(url("${asset("images/a.png")}") 1x); content: "url(../literal.png)"; /* url(../comment.png) */`);
     });
 
-    it("preserves external and fragment CSS URLs", () => {
-        const css = "background: url(https://example.com/a.png); filter: url(#filter); mask: url(data:image/png;base64,AAAA)";
+    it("keeps embedded CSS images and rejects remote or dynamic sources in image functions", () => {
+        const css = "filter: url(#filter); mask: url(data:image/png;base64,AAAA)";
         expect(resolveProfileCssUrls(css, screen, base)).toBe(css);
+        for (const value of [
+            "url(https://example.com/a.png)", 'image-set("https://example.com/a.png" 1x)',
+            'image-set(var(--source) 1x)', String.raw`u\72l("//example.com/a.png")`,
+        ]) {
+            expect(resolveProfileCssUrls(value, screen, base)).toBe("");
+        }
+        expect(resolveProfileCssUrls('color: red; background: var(--color) url("//example.test/bg"); padding: 2px;', screen, base))
+            .toBe("color: red; padding: 2px;");
     });
 });

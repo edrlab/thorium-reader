@@ -5,7 +5,6 @@
 // that can be found in the LICENSE file exposed on Github (readium) in the project repository.
 // ==LICENSE-END==
 
-import DOMPurify from "dompurify";
 import * as React from "react";
 import { Navigate, useParams } from "react-router-dom";
 
@@ -17,65 +16,16 @@ import * as styles from "readium-desktop/renderer/assets/styles/components/profi
 import { useSelector } from "readium-desktop/renderer/common/hooks/useSelector";
 import { useTranslator } from "readium-desktop/renderer/common/hooks/useTranslator";
 import { resolveProfileScreenLink } from "../../customization/route";
-import { resolveProfileDocumentResources } from "readium-desktop/renderer/common/customization/profileResourceUrl";
-import { restoreProfileStylesToBody } from "../../customization/profileScreenHtml";
-import { profileCssIsSafeAndScoped } from "../../customization/style";
+import { prepareProfileDocument } from "readium-desktop/renderer/common/customization/profileDocument";
+import { ProfileDocument } from "readium-desktop/renderer/common/components/ProfileDocument";
 import PublicationAddButton from "../catalog/PublicationAddButton";
 import LibraryLayout from "../layout/LibraryLayout";
 
 const secondaryHeader = <span style={{ display: "flex", justifyContent: "end", alignItems: "end", height: "53px", borderBottom: "1px solid var(--color-gray-250)", paddingBottom: "30px" }}><PublicationAddButton /></span>;
 
 type TProfileScreenState =
-    | { status: "ready"; url: string; html: string }
+    | { status: "ready"; url: string; content: DocumentFragment }
     | { status: "error"; url: string };
-
-export function prepareProfileScreenHtml(
-    rawHtmlContent: string,
-    screenHref: string,
-    customizationBaseUrl: string,
-): string | undefined {
-    // Profile packages are controlled and signed, so the page remains in the
-    // regular DOM instead of a Shadow DOM. This preserves Thorium's theme,
-    // focus management, accessibility landmarks, and link handling. Isolation
-    // is enforced by sanitizing the HTML and requiring retained stylesheet
-    // selectors to remain below .custom-profile-screen. Inline style
-    // attributes are local to their element, while Thorium's !important rules
-    // still enforce the application font and standard text sizes.
-    const sanitizedHtml = DOMPurify.sanitize(rawHtmlContent, {
-        FORCE_BODY: true,
-        FORBID_ATTR: ["srcdoc"], // additive, keeps DOMPurify's default deny-list (unlike ALLOWED_ATTR allow-list wholesale replacement)
-        FORBID_TAGS: ["base", "embed", "iframe", "link", "object", "script"], // additive, keeps DOMPurify's default deny-list (unlike ALLOWED_TAGS allow-list wholesale replacement)
-    });
-    const parsedDocument = new DOMParser().parseFromString(sanitizedHtml, "text/html");
-
-    const profileStyles = Array.from(parsedDocument.querySelectorAll("style"));
-    if (profileStyles.some(
-        (style) => !profileCssIsSafeAndScoped(style.textContent || ""),
-    )) {
-        return undefined;
-    }
-    resolveProfileDocumentResources(parsedDocument, screenHref, customizationBaseUrl);
-    restoreProfileStylesToBody(parsedDocument);
-
-    // LibraryLayout already owns the page's main landmark.
-    for (const nestedMain of Array.from(parsedDocument.body.querySelectorAll("main"))) {
-        const section = parsedDocument.createElement("section");
-        for (const attribute of Array.from(nestedMain.attributes)) {
-            section.setAttribute(attribute.name, attribute.value);
-        }
-        section.classList.add("profile-content");
-        while (nestedMain.firstChild) {
-            section.appendChild(nestedMain.firstChild);
-        }
-        nestedMain.replaceWith(section);
-    }
-
-    if (parsedDocument.body.querySelectorAll("h1").length !== 1) {
-        return undefined;
-    }
-
-    return parsedDocument.body.innerHTML;
-}
 
 const ProfileScreen = ({ baseUrl, href, language }: { baseUrl: string; href: string; language: string }) => {
     const [__] = useTranslator();
@@ -99,10 +49,10 @@ const ProfileScreen = ({ baseUrl, href, language }: { baseUrl: string; href: str
                 if (controller.signal.aborted) {
                     return;
                 }
-                const html = rawHtmlContent && prepareProfileScreenHtml(rawHtmlContent, href, baseUrl);
+                const content = prepareProfileDocument(rawHtmlContent, href, baseUrl, "screen");
                 const focused = document.activeElement;
                 focusedId.current = contentRef.current?.contains(focused) ? focused.id : undefined;
-                setScreen(html ? { status: "ready", html, url } : { status: "error", url });
+                setScreen(content ? { status: "ready", content, url } : { status: "error", url });
             })
             .catch((error) => {
                 if (controller.signal.aborted || error?.name === "AbortError") {
@@ -134,10 +84,12 @@ const ProfileScreen = ({ baseUrl, href, language }: { baseUrl: string; href: str
     }, [screen]);
 
     return (
-        <div aria-busy={screen?.url !== url} className={`custom-profile-screen ${styles.profile_screen}`} lang={language} ref={contentRef}>
-            {!screen && <div aria-hidden="true" className={styles.loading} />}
-            {screen?.status === "error" && <p role="alert">{__("opds.network.error")}</p>}
-            {screen?.status === "ready" && <div dangerouslySetInnerHTML={{ __html: screen.html }} />}
+        <div style={{ contain: "paint", overflowX: "auto" }} aria-busy={screen?.url !== url} lang={language} ref={contentRef}>
+            <div className={`custom-profile-screen ${styles.profile_screen}`}>
+                {!screen && <div aria-hidden="true" className={styles.loading} />}
+                {screen?.status === "error" && <p role="alert">{__("opds.network.error")}</p>}
+                {screen?.status === "ready" && <ProfileDocument content={screen.content} />}
+            </div>
         </div>
     );
 };

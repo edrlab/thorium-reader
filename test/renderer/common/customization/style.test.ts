@@ -1,26 +1,19 @@
-import { describe, expect, it } from "@jest/globals";
+import { afterAll, beforeAll, describe, expect, it, jest } from "@jest/globals";
 import { JSDOM } from "jsdom";
 
-import { profileSelectorListTargetsProfileScreen } from "readium-desktop/renderer/library/customization/selectorCssParser";
-import {
-    profileCssIsSafeAndScoped,
-    TProfileCssParser,
-} from "readium-desktop/renderer/library/customization/style";
+import { profileSelectorListTargetsProfileScreen } from "readium-desktop/renderer/common/customization/selectorCssParser";
+import { prepareProfileCss } from "readium-desktop/renderer/common/customization/style";
+import { profileCssGlobals } from "./cssom";
 
-const parseCssWithJSDOM: TProfileCssParser = (cssText) => {
-    const dom = new JSDOM("<!doctype html><html><head></head><body></body></html>");
-    const style = dom.window.document.createElement("style");
-    style.textContent = cssText;
-    dom.window.document.head.appendChild(style);
+const dom = new JSDOM();
+beforeAll(() => { Object.assign(globalThis, profileCssGlobals(dom)); });
+afterAll(() => {
+    dom.window.close();
+    Reflect.deleteProperty(globalThis, "CSSRule");
+    Reflect.deleteProperty(globalThis, "CSSStyleSheet");
+});
 
-    if (!style.sheet) {
-        throw new Error("CSS parsing failed");
-    }
-
-    return style.sheet.cssRules as unknown as CSSRuleList;
-};
-
-const isSafe = (cssText: string) => profileCssIsSafeAndScoped(cssText, parseCssWithJSDOM);
+const isSafe = (cssText: string) => prepareProfileCss(cssText, "screen", "page.html", "thoriumhttps://profile/") !== undefined;
 
 describe("profile screen style enforcement", () => {
     it("accepts rules rooted at the profile container", () => {
@@ -137,11 +130,12 @@ describe("profile screen style enforcement", () => {
     });
 
     it("fails closed when CSS parsing fails", () => {
-        const failingParser: TProfileCssParser = () => {
+        const parser = jest.spyOn(CSSStyleSheet.prototype, "replaceSync").mockImplementation(() => {
             throw new Error("Invalid CSS");
-        };
-
-        expect(profileCssIsSafeAndScoped(".custom-profile-screen {}", failingParser)).toBe(false);
+        });
+        expect(isSafe(".custom-profile-screen {}")).toBe(false);
+        expect(prepareProfileCss("button {}", "welcome-screen", "welcome.html", "thoriumhttps://profile/")).toBeUndefined();
+        parser.mockRestore();
     });
 });
 

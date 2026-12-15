@@ -22,9 +22,10 @@ import * as QuitIcon from "readium-desktop/renderer/assets/icons/close-icon.svg"
 import * as CheckIcon from "readium-desktop/renderer/assets/icons/singlecheck-icon.svg";
 
 import { profileAssetUrl, profileBaseUrl } from "readium-desktop/common/readium/customization/profileUrl";
-import { prepareProfileWelcomeScreenHtml } from "readium-desktop/renderer/common/customization/welcomeScreenHtml";
+import { prepareProfileDocument } from "readium-desktop/renderer/common/customization/profileDocument";
 import { selectActiveProfile } from "readium-desktop/common/redux/states/customization";
 import Loader from "./Loader";
+import { ProfileDocument } from "./ProfileDocument";
 
 export const CustomizationProfileDialog: React.FC = () => {
     const { lock, history, welcomeScreen } = useSelector((state: ICommonRootState) => state.customization);
@@ -41,8 +42,8 @@ export const CustomizationProfileDialog: React.FC = () => {
     const href = links?.find((link) => link.language === locale)?.href ||
         links?.find((link) => link.language === "en" || !link.language)?.href;
     const url = href && profileAssetUrl(baseUrl, href);
-    const [welcome, setWelcome] = React.useState<{ url: string; html: string }>();
-    const dangerousInnerHTML_WelcomeScreenSanitized = url && welcome?.url === url ? welcome.html : "";
+    const [welcome, setWelcome] = React.useState<{ url: string; content?: DocumentFragment }>();
+    const content = url && welcome?.url === url ? welcome.content : undefined;
     const loading = !!url && welcome?.url !== url;
 
     React.useEffect(() => {
@@ -58,12 +59,12 @@ export const CustomizationProfileDialog: React.FC = () => {
             })
             .then((html) => {
                 if (controller.signal.aborted) return;
-                setWelcome({ url, html: prepareProfileWelcomeScreenHtml(html, href, baseUrl) });
+                setWelcome({ url, content: prepareProfileDocument(html, href, baseUrl, "welcome-screen") });
             })
             .catch((error) => {
                 if (controller.signal.aborted) return;
                 console.error("Error loading profile welcome screen:", error);
-                setWelcome({ url, html: "" });
+                setWelcome({ url });
             });
         return () => controller.abort();
     }, [baseUrl, href, url]);
@@ -78,12 +79,12 @@ export const CustomizationProfileDialog: React.FC = () => {
     const displayed = React.useRef<{ id: string; version: number }>(undefined);
     React.useLayoutEffect(() => {
         // A replacement may still be loading when the user dismisses the previous welcome.
-        if (profile && (!url || dangerousInnerHTML_WelcomeScreenSanitized)) {
+        if (profile && (!url || content)) {
             displayed.current = { id: profile.id, version: profile.version };
         } else if (displayed.current?.id !== profile?.id) {
             displayed.current = undefined;
         }
-    }, [profile, url, dangerousInnerHTML_WelcomeScreenSanitized]);
+    }, [profile, url, content]);
 
     const onOpenChange = (open: boolean) => {
         if (open || !profile) return;
@@ -106,8 +107,8 @@ export const CustomizationProfileDialog: React.FC = () => {
                         </AlertDialog.Action>}
                     </AlertDialog.Title>
                     <AlertDialog.Description asChild>
-                        <div className={stylesModals.modal_dialog_body} style={{ display: "flex", gap: "20px" }} aria-busy={loading}>
-                            {dangerousInnerHTML_WelcomeScreenSanitized && image?.href && <img
+                        <div className={stylesModals.modal_dialog_body} style={{ display: "flex", gap: "20px", contain: "paint" }} aria-busy={loading}>
+                            {content && image?.href && <img
                                 alt={convertMultiLangStringToString(image.title, locale) || ""}
                                 style={{ maxWidth: "250px", maxHeight: "500px", objectFit: "contain" }}
                                 src={profileAssetUrl(baseUrl, image.href)}
@@ -116,8 +117,8 @@ export const CustomizationProfileDialog: React.FC = () => {
                                 {!profile || loading ? <>
                                     <Loader />
                                     {!profile && <span>{__("dialog.customization.splashscreen.state", { state: lock.state })}</span>}
-                                </> : dangerousInnerHTML_WelcomeScreenSanitized
-                                    ? <div dangerouslySetInnerHTML={{ __html: dangerousInnerHTML_WelcomeScreenSanitized }} />
+                                </> : content
+                                    ? <ProfileDocument content={content} />
                                     : <p>{__("dialog.customization.splashscreen.fallbackWelcomeScreen")}</p>}
                             </div>
                         </div>
