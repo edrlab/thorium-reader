@@ -5,8 +5,8 @@
 // that can be found in the LICENSE file exposed on Github (readium) in the project repository.
 // ==LICENSE-END==
 
-import * as crypto from "node:crypto";
 import debug_ from "debug";
+import * as crypto from "node:crypto";
 import * as zlib from "node:zlib";
 
 import { Encrypted } from "@r2-lcp-js/models/metadata-encrypted";
@@ -125,6 +125,8 @@ export function supports(
     return true;
 }
 
+const TWO_AES_BLOCK_SIZE = 2 * AES_BLOCK_SIZE;
+
 class CryptoStream extends Transform { // Readable
     public readonly lcp: LCP;
     public readonly linkHref: string;
@@ -141,6 +143,8 @@ class CryptoStream extends Transform { // Readable
     private bufferAccuLength: number;
     private iv: Buffer | undefined;
 
+    private totalDecrypt: number;
+
     constructor(
         lcp: LCP,
         linkHref: string,
@@ -150,7 +154,11 @@ class CryptoStream extends Transform { // Readable
         partialByteBegin: number,
         partialByteEnd: number) {
 
-        super();
+        super({
+            // highWaterMark: 65536,
+            // readableHighWaterMark: 65536,
+            // writableHighWaterMark: 65536,
+        });
 
         this.lcp = lcp;
         this.linkHref = linkHref;
@@ -166,6 +174,13 @@ class CryptoStream extends Transform { // Readable
         this.bufferAccu = [];
         this.bufferAccuLength = 0;
         this.iv = undefined;
+
+        this.totalDecrypt = 0;
+
+        this.stream.stream.on("error", (err) => {
+            // "AbortError"
+            debug("------ LCP RangeStream ERROR", err.name);
+        });
     }
 
     public _flush(callback: () => void): void {
@@ -176,8 +191,16 @@ class CryptoStream extends Transform { // Readable
     public _transform(chunk: Buffer, _encoding: string, callback: () => void): void {
         this.bytesReceived += chunk.length;
         // debug(`_transform bytesReceived ${this.bytesReceived} (+ ${chunk.length})`);
-        this.bufferAccuLength += chunk.length;
-        this.bufferAccu.push(chunk);
+
+        const startDecryptAt = this.partialByteBegin < 0 ? undefined : Math.max(0, this.partialByteBegin - (3 * AES_BLOCK_SIZE));
+
+        const rangeRemainder = (this.partialByteEnd < 0 ? undefined : ((this.partialByteEnd - this.partialByteBegin + 1)  - this.totalDecrypt));
+
+        const inRange = (startDecryptAt === undefined || this.bytesReceived >= startDecryptAt) && (rangeRemainder === undefined || rangeRemainder > 0);
+        if (inRange) {
+            this.bufferAccuLength += chunk.length;
+            this.bufferAccu.push(chunk);
+        }
 
         // debug("stream.length: " + this.stream.length);
         // debug("readableHighWaterMark: " + this.readableHighWaterMark);
@@ -194,21 +217,20 @@ class CryptoStream extends Transform { // Readable
             }
             callback();
         } else {
-            const TWO_AES_BLOCK_SIZE = 2 * AES_BLOCK_SIZE;
-
             const streamRemainder = this.stream.length - this.bytesReceived;
-
-            const canDecrypt = this.bufferAccuLength >= TWO_AES_BLOCK_SIZE;
-
             const blockAlignRemainder = this.bufferAccuLength % AES_BLOCK_SIZE;
 
-            const shouldDecryptAndPush = canDecrypt
+            const shouldDecryptAndPush = inRange
+                && this.bufferAccuLength >= TWO_AES_BLOCK_SIZE
                 && (this.bufferAccuLength >= this.writableHighWaterMark || streamRemainder <= 0)
                 && (streamRemainder <= 0 || (streamRemainder + blockAlignRemainder) >= TWO_AES_BLOCK_SIZE);
 
             if (!shouldDecryptAndPush) {
-                if (streamRemainder <= 0) {
-                    debug("CryptoStream _transform ???? streamRemainder <= 0", this.bytesReceived, this.stream.length, this.bufferAccuLength);
+                if (streamRemainder <= 0 || (rangeRemainder !== undefined && rangeRemainder <= 0)) {
+                    if (streamRemainder <= 0) {
+                        debug("CryptoStream _transform ???? streamRemainder <= 0", this.bytesReceived, this.stream.length, this.bufferAccuLength);
+                    }
+
                     this.finished = true;
                     this.isClosed = true;
                     this.push(null);
@@ -233,6 +255,7 @@ class CryptoStream extends Transform { // Readable
 
                 this.lcp.decrypt(buff /*, this.linkHref, isCompressionDeflate */).then((res) => {
                     let nativelyDecryptedBuffer = res.buffer;
+
                     if (streamRemainder <= 0) {
                         const padding = nativelyDecryptedBuffer[nativelyDecryptedBuffer.length - 1];
                         // debug("END padding: " + padding);
@@ -243,6 +266,7 @@ class CryptoStream extends Transform { // Readable
                         nativelyDecryptedBuffer = nativelyDecryptedBuffer.slice(0, nativelyDecryptedBuffer.length - padding);
                     }
 
+                    this.totalDecrypt += nativelyDecryptedBuffer.length;
                     this.push(nativelyDecryptedBuffer);
 
                     if (streamRemainder <= 0) {
@@ -309,7 +333,16 @@ export async function transformStream(
 
                     const TWO_AES_BLOCK_SIZE = 2 * AES_BLOCK_SIZE;
 
-                    const rangePadding = new RangeStream(stream.length - TWO_AES_BLOCK_SIZE, stream.length - 1, stream.length);
+                    const rangePadding = new RangeStream(stream.length - TWO_AES_BLOCK_SIZE, stream.length - 1, stream.length, () => {
+                        // stream.stream.unpipe(rangePadding);
+                        // if (typeof (stream.stream as any).destroy === "function") {
+                        //     stream.stream.once("error", (err) => {
+                        //         console.log(err);
+                        //     });
+                        //     (stream.stream as any).destroy();
+                        // }
+                        // see stream.reset() below, will be garbage-collected
+                    });
                     stream.stream.pipe(rangePadding);
 
                     try {
@@ -684,7 +717,15 @@ export async function transformStream(
         linkPropertiesEncrypted.OriginalLength : plainTextSize;
 
     if (isPartialByteRangeRequest) {
-        const rangeStream = new RangeStream(partialByteBegin, partialByteEnd, l);
+        const rangeStream = new RangeStream(partialByteBegin, partialByteEnd, l, () => {
+            // destStream.unpipe(rangeStream);
+            // if (typeof (destStream as any).destroy === "function") {
+            //     destStream.once("error", (err) => {
+            //         console.log(err);
+            //     });
+            //     (destStream as any).destroy();
+            // }
+        });
         destStream.pipe(rangeStream);
         destStream = rangeStream;
         // l = partialByteLength;
