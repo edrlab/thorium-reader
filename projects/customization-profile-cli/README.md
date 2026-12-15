@@ -26,7 +26,11 @@ Every current signed manifest must declare `"contentHashAlgorithm": "sha256-v1"`
 
 For [paired publication](../customization-profile-server/README.md#support-thorium-versions-before-36), `verify --legacy-input <legacy.thorium>` additionally checks a signed CRC32 companion against the verified current archive. The companion must omit `contentHashAlgorithm` and use the legacy SHA-1 digest of the resource CRC32 values in ZIP order.
 
-The CLI sets `contentHashAlgorithm` and `contentHash` before signing. It signs the UTF-8 bytes of `JSON.stringify(manifest)` with only the top-level `signature` omitted, using ECDSA P-521 with SHA-256. Preserve JSON property order when verifying. The `signature` object contains the public PEM, hex signature, and `ECKeyValue` identifier. The CLI verifies the temporary archive before creating the destination.
+By default the CLI sets `contentHashAlgorithm` and `contentHash` before signing. It signs the UTF-8 bytes of `JSON.stringify(manifest)` with only the top-level `signature` omitted, using ECDSA P-521 with SHA-256. Preserve JSON property order when verifying. The `signature` object contains the public PEM, hex signature, and `ECKeyValue` identifier. The CLI verifies the temporary archive before creating the destination.
+
+### Thorium v3.5.1
+
+`pack --legacy` omits `contentHashAlgorithm` and retains the same manifest signature scheme. Starting with `|`, append each ZIP entry's unsigned CRC32 in unpadded lowercase hex followed by `|`, in archive order, skipping the root `manifest.json`. The lowercase hex SHA-1 digest of that string is `contentHash`. A manifest-only archive hashes just `|`. CRC32 collisions allow resource substitutions, so use this format only for older readers. The primary `verify --input` archive must use the current format.
 
 ### sha256-v1
 
