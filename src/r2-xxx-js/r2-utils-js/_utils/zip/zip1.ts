@@ -28,7 +28,7 @@ export class Zip1 extends Zip {
             const zip = new StreamZip({
                 file: filePath,
                 storeEntries: true,
-                chunkSize: 1024 * 1024,
+                // chunkSize: 65536,
             });
 
             // eslint-disable-next-line @typescript-eslint/no-explicit-any

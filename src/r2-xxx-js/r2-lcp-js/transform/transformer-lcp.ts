@@ -718,13 +718,13 @@ export async function transformStream(
 
     if (isPartialByteRangeRequest) {
         const rangeStream = new RangeStream(partialByteBegin, partialByteEnd, l, () => {
-            destStream.unpipe(rangeStream);
-            if (typeof (destStream as any).destroy === "function") {
-                destStream.once("error", (err) => {
-                    console.log(err);
-                });
-                (destStream as any).destroy();
-            }
+            // destStream.unpipe(rangeStream);
+            // if (typeof (destStream as any).destroy === "function") {
+            //     destStream.once("error", (err) => {
+            //         console.log(err);
+            //     });
+            //     (destStream as any).destroy();
+            // }
         });
         destStream.pipe(rangeStream);
         destStream = rangeStream;
