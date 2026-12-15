@@ -30,6 +30,7 @@ export function customizationStartFileWatcherFromWellKnownFolder(wellKnownFolder
     const _isWindows = false; // true; // os.platform() === "win32";
 
     wellKnownFolder = path.join(wellKnownFolder, "/").replace(/\\/g, "/");
+    const resolvedWellKnownFolder = path.resolve(wellKnownFolder);
 
     if (!fs.existsSync(wellKnownFolder)) {
         return undefined;
@@ -51,7 +52,7 @@ export function customizationStartFileWatcherFromWellKnownFolder(wellKnownFolder
         ignored: (file, stats) => {
 
             const ignor = !(
-                file === wellKnownFolder ||
+                path.resolve(file) === resolvedWellKnownFolder ||
                 (/*stats?.isFile() &&*/ file.endsWith(EXT_THORIUM))
             );
             debug(`IGNORED TEST? "${file}", Directory=${stats?.isDirectory()}, file=${stats?.isFile()} =====> ${ignor ? "IGNORED" : "KEEPED"}`);
@@ -70,8 +71,8 @@ export function customizationStartFileWatcherFromWellKnownFolder(wellKnownFolder
         } : true,
         atomic: _isWindows ? 1000 : true,
 
-        interval: 1000,
-        binaryInterval: 1000,
+        pollingInterval: 1000,
+        pollingBinaryInterval: 1000,
 
         // cwd: '.',
         depth: 0, // only current directory

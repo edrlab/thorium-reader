@@ -23,8 +23,8 @@ const watcher = chokidar.watch(wellKnownFolder, {
   // },
   // atomic: 100,
 
-//   interval: 100,
-//   binaryInterval: 300,
+//   pollingInterval: 100,
+//   pollingBinaryInterval: 300,
 
 //   cwd: '.',
 //   depth: 99,

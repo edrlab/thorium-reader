@@ -6,7 +6,15 @@ import { build } from "readium-desktop/common/redux/actions/toast/openRequest";
 import { ToastType } from "readium-desktop/common/models/toast";
 import { reduxSyncMiddleware } from "readium-desktop/main/redux/middleware/sync";
 
-const makeWindow = () => ({ isDestroyed: () => false, webContents: { isDestroyed: () => false, send: jest.fn() } });
+const makeWindow = () => ({
+    isDestroyed: () => false,
+    webContents: {
+        isDestroyed: () => false,
+        isCrashed: () => false,
+        mainFrame: { isDestroyed: () => false },
+        send: jest.fn(),
+    },
+});
 const windows = { library: makeWindow(), "reader-1": makeWindow(), "reader-2": makeWindow() };
 const store = {
     dispatch: jest.fn(),

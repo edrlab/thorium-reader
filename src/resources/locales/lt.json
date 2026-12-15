@@ -120,13 +120,13 @@
         "numberOfPages": "Puslapių skaičius",
         "opds": {
             "auth": {
-                "alternativeLogin": "",
+                "alternativeLogin": "Alternatyvus prisijungimas",
                 "cancel": "Nutraukti",
                 "external": "Jūsų interneto naršyklėje atsidarys prisijungimo puslapis, sekite instrukcijas. Kai prisijungsite, interneto naršyklė grąžins jus į šią programą.",
                 "externalBrowserInstructions": "Jei interneto naršyklė neatsidaro automatiškai, spustelėkite šią nuorodą.",
-                "fallback": "Pastaba: jei kyla problemų prisijungiant naudojant numatytąjį žiniatinklio naršyklės metodą, bandykite dar kartą naudodami alternatyvų programos metodą.",
+                "fallback": "Kilus problemoms prisijungiant naudojant numatytąjį žiniatinklio naršyklės metodą, bandykite dar kartą naudodami alternatyvų programos metodą.",
                 "login": "Prisijungim/as",
-                "openExternalBrowser": "",
+                "openExternalBrowser": "Atverti išorinę naršyklę",
                 "password": "Slaptažodis",
                 "register": "Užsiregistruoti",
                 "retry": "Bandyti dar kartą",
@@ -169,7 +169,7 @@
             "loading": "Įkeliama paskyra…",
             "loans": "",
             "title": "Paskyra",
-            "unavailable": ""
+            "unavailable": "Profilio informacija nepasiekiama."
         }
     },
     "dialog": {
@@ -240,7 +240,7 @@
         "importTitle": "Importuoti leidinį",
         "listTitle": "Sąrašas",
         "myCatalogs": "Mano katalogai",
-        "refreshTitle": "įkelti iš naujo",
+        "refreshTitle": "Įkelti iš naujo",
         "searchPlaceholder": "Paieška",
         "searchTitle": "Ieškoti",
         "settings": "Nuostatos",
@@ -283,18 +283,18 @@
         },
         "diagnostics": {
             "category": "Kategorija: {{- category}}",
-            "causedBy": "",
-            "downloadSource": "",
+            "causedBy": "Sukėlė:",
+            "downloadSource": "Atsisiuntimo šaltinis: {{- source}}",
             "error": "Klaida",
-            "httpStatus": "",
-            "invalidUrl": "",
+            "httpStatus": "HTTP būsena: {{- status}}",
+            "invalidUrl": "[netaisyklingas URL]",
             "source": "Šaltinis: {{- source}}",
-            "url": ""
+            "url": "URL: {{- url}}"
         },
         "download": {
             "cancelled": "Atsiuntimas nutrauktas.",
             "errors": {
-                "failed": "",
+                "failed": "Atsisiųsti nepavyko.",
                 "hashMismatch": "Atsisiųsto failo vientisumo patikra nepavyko: tikėtasi {{- expected}} SHA-256 maišos reikšmės , gauta {{- actual}}.",
                 "httpGet": "HTTP atsiuntimas nepavyko: {{- statusMessage}} ({{- statusCode}}) [{{- url}}]",
                 "invalidFilename": "Laikino atsiuntimo failo pavadinimas netaisyklingas.",
@@ -307,7 +307,7 @@
                 "streamClosed": "",
                 "tooManyFilenameAttempts": "Nepavyko sukurti unikalaus laikino atsiuntimo failo pavadinimo: {{- path}}"
             },
-            "failed": "",
+            "failed": "Nepavyko atsisiųsti iš „{{- hostname}}“. Bandykite dar kartą.",
             "integrityFailed": "",
             "saveFailed": "",
             "startedWithTitle": "Atsiunčiama „{{- title}}“."
@@ -320,9 +320,9 @@
                 "contextMissing": "",
                 "daisyConversionFailed": "Nepavyko konvertuoti DAISY leidinio.",
                 "manifestContext": "",
-                "manifestImportFailed": "",
+                "manifestImportFailed": "Nepavyko importuoti leidinio manifesto.",
                 "manifestInvalidJson": "",
-                "manifestMissing": "",
+                "manifestMissing": "Trūksta leidinio manifesto.",
                 "manifestNotFound": "",
                 "manifestParsingFailed": "",
                 "noImportResult": "",
@@ -335,16 +335,16 @@
             },
             "failed": "Nepavyko importuoti „{{- name}}“.",
             "invalidLicense": "Nepavyko importuoti „{{- name}}“. Leidinio licencija negalioja.",
-            "invalidPublication": "",
-            "lcpLicenseMalformed": "",
+            "invalidPublication": "Nepavyko importuoti „{{- name}}“. Trūksta leidinio manifesto.",
+            "lcpLicenseMalformed": "Netinkamai suformuota LCP licencija.",
             "success": "[{{- title}}] importas baigtas.",
-            "unsupportedFormat": ""
+            "unsupportedFormat": "Nepavyko importuoti „{{- name}}“. Šis failo formatas nepalaikomas."
         },
         "notifications": {
             "annotationImportFailed": "",
             "annotationPublicationUnavailable": "",
             "annotationStopPlayback": "",
-            "authenticationFailed": "",
+            "authenticationFailed": "Nepavyko prisijungti prie šio katalogo. Patikrinkite ryšį ir bandykite dar kartą.",
             "catalogLinkFailed": "Nepavyko pridėti šio katalogo. Patikrinkite nuorodą ir savo ryšį.",
             "catalogUpdateFailed": "Nepavyko atnaujinti šio katalogo. Patikrinkite jo nuostatas ir bandykite dar kartą.",
             "copyLimit": "",
@@ -826,7 +826,7 @@
         "remainingTime": "Paskolinta (liko dienų)",
         "remoteProgression": {
             "checking": "",
-            "disabled": "",
+            "disabled": "Neįgalinta šiam leidiniui.",
             "empty": "",
             "position": "",
             "ready": "",
