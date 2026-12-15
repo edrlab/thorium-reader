@@ -57,7 +57,7 @@ describe("installed customization profiles", () => {
         const [selected] = store.getState().customization.provision;
         expect(fs.readdirSync(folder)).toEqual([original]);
         await expect(readProfileAsset(selected, "logo.svg")).resolves.toEqual(Buffer.from(installed));
-        await store.run(deleteProfile, customizationActions.deleteProfile.build(original)).toPromise();
+        await store.run(deleteProfile, customizationActions.deleteProfile.build(selected)).toPromise();
         expect(fs.readdirSync(folder)).toEqual([]);
     });
 
@@ -178,14 +178,36 @@ describe("installed customization profiles", () => {
         expect(store.getState().customization.provision).toHaveLength(2);
     });
 
+    it.each(["replacement", "update", "rename"])("ignores a queued deletion after a profile %s", async (change) => {
+        const store = await start();
+        const [selected] = store.getState().customization.provision;
+        const request = customizationActions.deleteProfile.build(selected);
+        const file = change === "rename" ? path.join(folder, "moved.thorium") : originalPath;
+        if (change === "rename") fs.renameSync(originalPath, file);
+        else fs.writeFileSync(file, await archive(newer, change === "replacement" ? "different id" : undefined));
+        const bytes = fs.readFileSync(file);
+        await store.run(reconcileProfiles).toPromise();
+        const current = store.getState().customization;
+        expect(current.provision).toMatchObject([{
+            fileName: path.basename(file),
+            id: change === "replacement" ? "https://example.org/another" : id,
+            version: Date.parse(change === "rename" ? installed : newer),
+        }]);
+
+        await store.run(deleteProfile, request).toPromise();
+        expect(store.getState().customization).toBe(current);
+        expect(fs.readFileSync(file)).toEqual(bytes);
+    });
+
     it("deletes unobserved signed versions of the same ID while preserving unrelated and rejected files", async () => {
         const store = await start();
+        const [selected] = store.getState().customization.provision;
         fs.writeFileSync(path.join(folder, "other.thorium"), await archive(newer, "different id"));
         fs.writeFileSync(path.join(folder, "invalid.thorium"), await archive(newer, "bad signature"));
         fs.writeFileSync(path.join(folder, "older.thorium"), await archive(fixture.created));
         fs.writeFileSync(path.join(folder, "newer.thorium"), await archive(newer));
         fs.copyFileSync(originalPath, path.join(folder, "duplicate.thorium"));
-        await store.run(deleteProfile, customizationActions.deleteProfile.build(original)).toPromise();
+        await store.run(deleteProfile, customizationActions.deleteProfile.build(selected)).toPromise();
         expect(fs.readdirSync(folder).sort()).toEqual(["invalid.thorium", "other.thorium"]);
         expect(store.getState().customization.activate.id).toBe("");
         const restarted = await start();
@@ -203,7 +225,8 @@ describe("installed customization profiles", () => {
             return blocked;
         });
         if (failure === "timeout") jest.useFakeTimers({ doNotFake: ["nextTick", "setImmediate", "queueMicrotask"] });
-        const deletion = store.run(deleteProfile, customizationActions.deleteProfile.build(original));
+        const request = customizationActions.deleteProfile.build(store.getState().customization.provision[0]);
+        const deletion = store.run(deleteProfile, request);
         try {
             if (failure === "timeout") await jest.advanceTimersByTimeAsync(PROFILE_STAGE_LIMIT_MS);
         } finally {
@@ -217,13 +240,14 @@ describe("installed customization profiles", () => {
         });
         await expect(readProfileAsset(store.getState().customization.provision[0], "logo.svg")).resolves.toEqual(Buffer.from(installed));
         expect(fs.existsSync(older)).toBe(true);
-        await store.run(deleteProfile, customizationActions.deleteProfile.build(original)).toPromise();
+        await store.run(deleteProfile, request).toPromise();
         expect(fs.readdirSync(folder)).toEqual([]);
         expect(store.getState().customization).toMatchObject({ activate: { id: "" }, provision: [] });
     });
 
     it("deletes a matching copy that arrives while checking an unrelated archive", async () => {
         const store = await start();
+        const [selected] = store.getState().customization.provision;
         const unrelated = path.join(folder, "other.thorium");
         const bytes = await archive(newer, "different id");
         fs.writeFileSync(unrelated, bytes);
@@ -231,7 +255,7 @@ describe("installed customization profiles", () => {
             fs.copyFileSync(originalPath, path.join(folder, "late.thorium"));
             await store.run(fileProvisionning, "late.thorium", "add").toPromise();
         });
-        await store.run(deleteProfile, customizationActions.deleteProfile.build(original)).toPromise();
+        await store.run(deleteProfile, customizationActions.deleteProfile.build(selected)).toPromise();
         expect(added).toHaveBeenCalledTimes(1);
         expect(fs.readdirSync(folder)).toEqual(["other.thorium"]);
         expect(fs.readFileSync(unrelated)).toEqual(bytes);
@@ -312,12 +336,13 @@ describe("installed customization profiles", () => {
 
     it.each(["import", "delete"])("discards a late update after a concurrent %s without watcher callbacks", async (operation) => {
         const store = await start();
+        const [selected] = store.getState().customization.provision;
         get.mockImplementationOnce(async () => {
             if (operation === "import") {
                 fs.writeFileSync(source, await archive(replacement));
                 await store.run(acquireProvisionsActivates, customizationActions.acquire.build(source)).toPromise();
             } else {
-                await store.run(deleteProfile, customizationActions.deleteProfile.build(original)).toPromise();
+                await store.run(deleteProfile, customizationActions.deleteProfile.build(selected)).toPromise();
             }
             return { ...success, body: Readable.from([await archive(newer)]) };
         });
@@ -336,8 +361,9 @@ describe("installed customization profiles", () => {
 
     it.each([true, false])("invalidates only matching downloads when deletion occurs before the import ID is known (same ID: %s)", async (sameId) => {
         const store = await start();
+        const [selected] = store.getState().customization.provision;
         get.mockImplementationOnce(async () => {
-            await store.run(deleteProfile, customizationActions.deleteProfile.build(original)).toPromise();
+            await store.run(deleteProfile, customizationActions.deleteProfile.build(selected)).toPromise();
             return { ...success, body: Readable.from([await archive(newer, sameId ? undefined : "different id")]) };
         });
         await store.run(acquireProvisionsActivates, customizationActions.acquire.build(url)).toPromise();

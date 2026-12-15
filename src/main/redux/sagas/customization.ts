@@ -528,9 +528,11 @@ export function* updateProfile(
 }
 
 export function* deleteProfile(action: customizationActions.deleteProfile.TAction): SagaGenerator<void> {
-    const { fileName } = action.payload;
+    if (!action.payload?.id || !action.payload.revision || !action.payload.fileName) return;
+    const { id, revision, fileName } = action.payload;
     const profiles = yield* selectTyped((state: ICommonRootState) => state.customization.provision);
-    const target = profiles.find((entry) => entry.fileName === fileName);
+    // The watcher may already have replaced the archive shown in Settings.
+    const target = profiles.find((entry) => entry.id === id && entry.revision === revision && entry.fileName === fileName);
     if (!target || deleting.has(target.id)) return;
     deleting.add(target.id);
     let checkedAllCopies = false;

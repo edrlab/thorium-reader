@@ -238,10 +238,9 @@ export function saga(profileRequests: Channel<string>) {
                     // }
 
                     // handle thorium://<token>/...
-                    if (url.startsWith(`${URL_PROTOCOL_APP_HANDLER_THORIUM}://${URL_HOST_CUSTOMPROFILE}/`)) {
-                        const profileUrl = url.replace(`${URL_PROTOCOL_APP_HANDLER_THORIUM}://${URL_HOST_CUSTOMPROFILE}/`, "http://");
-                        debug("THORIUM customization-profile url", profileUrl);
-                        yield* putTyped(profileRequests, profileUrl);
+                    const profilePrefix = `${URL_PROTOCOL_APP_HANDLER_THORIUM}://${URL_HOST_CUSTOMPROFILE}/`;
+                    if (url.startsWith(profilePrefix)) {
+                        yield* putTyped(profileRequests, "https://" + url.slice(profilePrefix.length));
                         continue ;
                     }
 

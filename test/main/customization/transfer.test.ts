@@ -5,6 +5,7 @@ import { createServer, type IncomingHttpHeaders, type RequestListener } from "no
 import * as os from "node:os";
 import * as path from "node:path";
 import { PassThrough, Readable } from "node:stream";
+import type { THttpResponse } from "readium-desktop/common/utils/http";
 import { ProfileNetworkError, ProfileTimeoutError, transferProfile } from "readium-desktop/main/customization/transfer";
 import { httpGet } from "readium-desktop/main/network/http";
 import { getProfileHttp } from "./profileHttp";
@@ -78,6 +79,29 @@ describe("profile transfers", () => {
         await expect(transferProfile(url, destination, options)).rejects.toMatchObject({ name: "AbortError" });
         expect(rename).toHaveBeenCalledTimes(3);
         expect(fs.readFileSync(destination, "utf8")).toBe("first");
+        expect(fs.readdirSync(directory)).toEqual(["installed.thorium"]);
+    });
+
+    it("rejects insecure imports and redirects before requesting the target or replacing the destination", async () => {
+        const options = { signal: controller.signal, onProgress: jest.fn() };
+        fs.writeFileSync(destination, "previous");
+        for (const source of ["http://example.org/profile.thorium", "https://user:pass@example.org/profile.thorium"]) {
+            await expect(transferProfile(source, destination, options)).rejects.toThrow();
+        }
+        expect(get).not.toHaveBeenCalled();
+
+        for (const location of ["http://example.org/profile.thorium", "//user:pass@mirror.example.org/profile", "file:///profile.thorium"]) {
+            const body = Readable.from(["redirect"]);
+            get.mockClear().mockResolvedValueOnce({
+                ...failure, statusCode: 302, body,
+                response: { headers: new Headers({ location }) as unknown as THttpResponse["headers"] },
+            });
+            await expect(transferProfile(url, destination, options)).rejects.toThrow();
+            expect(body.destroyed).toBe(true);
+            expect(get).toHaveBeenCalledTimes(1);
+        }
+        expect(options.onProgress).not.toHaveBeenCalled();
+        expect(fs.readFileSync(destination, "utf8")).toBe("previous");
         expect(fs.readdirSync(directory)).toEqual(["installed.thorium"]);
     });
 
@@ -259,7 +283,7 @@ describe("profile transfers", () => {
         const partial = Readable.from([Buffer.from("unexpected")]);
         get.mockResolvedValueOnce({ ...success, statusCode: 206, body: partial });
         await expect(transferProfile(url, destination, options)).rejects.toThrow("HTTP 206");
-        expect(get).toHaveBeenCalledWith(url, { signal: controller.signal });
+        expect(get).toHaveBeenCalledWith(url, expect.objectContaining({ signal: controller.signal, omitSession: true, redirect: "manual" }));
         expect(partial.destroyed).toBe(true);
         get.mockResolvedValueOnce({ ...failure, isTimeout: true });
         await expect(transferProfile(url, destination, options)).rejects.toBeInstanceOf(ProfileTimeoutError);

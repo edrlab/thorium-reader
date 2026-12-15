@@ -343,7 +343,7 @@ describe("staged profile updates", () => {
                 store.dispatch(manual); // Old Settings row.
                 break;
             case "deletion":
-                store.dispatch(customizationActions.deleteProfile.build(installed.fileName));
+                store.dispatch(customizationActions.deleteProfile.build(installed));
                 break;
             case "shutdown":
                 store.dispatch({ type: SHUTDOWN });
@@ -483,7 +483,7 @@ describe("staged profile updates", () => {
             await jest.advanceTimersByTimeAsync(0);
         }
         expect(transfer.mock.calls.map(([url]) => url)).toEqual([installed.selfLinkUrl, other.selfLinkUrl]);
-        store.dispatch(customizationActions.deleteProfile.build(a.fileName));
+        store.dispatch(customizationActions.deleteProfile.build(installed));
         await jest.advanceTimersByTimeAsync(0);
         expect(store.getState().customization.provision).toEqual([other]);
         store.dispatch(customizationActions.provisioning.build([installed, other], []));
@@ -509,7 +509,7 @@ describe("staged profile updates", () => {
         store.run(saga);
         store.dispatch(customizationActions.provisioning.build([installed], []));
         store.dispatch(customizationActions.activating.build(a.id));
-        store.dispatch(customizationActions.deleteProfile.build(a.fileName));
+        store.dispatch(customizationActions.deleteProfile.build(installed));
         await jest.advanceTimersByTimeAsync(0);
         expect(store.getState().customization.provision).toEqual([]);
         store.dispatch(customizationActions.provisioning.build([reinstalled], []));
@@ -660,7 +660,7 @@ describe("staged profile updates", () => {
         store.dispatch(provisioning.build([installed], []));
         store.dispatch(activating.build(a.id));
         jest.mocked(fs.unlinkSync).mockImplementationOnce(() => locked("EPERM"));
-        const deletion = store.run(deleteProfile, customizationActions.deleteProfile.build(a.fileName));
+        const deletion = store.run(deleteProfile, customizationActions.deleteProfile.build(installed));
         await jest.advanceTimersByTimeAsync(0);
         expect(fs.unlinkSync).toHaveBeenCalledTimes(1);
         const copy = { ...installed, fileName: "late.thorium", version: 0 };
@@ -678,7 +678,7 @@ describe("staged profile updates", () => {
         const store = profileStore();
         store.dispatch(provisioning.build([installed], []));
         jest.mocked(fs.unlinkSync).mockImplementationOnce(() => locked("EACCES"));
-        const deletion = store.run(deleteProfile, customizationActions.deleteProfile.build(a.fileName));
+        const deletion = store.run(deleteProfile, customizationActions.deleteProfile.build(installed));
         await jest.advanceTimersByTimeAsync(0);
         expect(fs.unlinkSync).toHaveBeenCalledTimes(1);
         const replacement = { ...b, fileName: a.fileName };
@@ -696,7 +696,7 @@ describe("staged profile updates", () => {
         const store = profileStore();
         store.dispatch(provisioning.build([installed], []));
         jest.mocked(fs.unlinkSync).mockImplementationOnce(() => locked("EBUSY"));
-        const deletion = store.run(deleteProfile, customizationActions.deleteProfile.build(a.fileName));
+        const deletion = store.run(deleteProfile, customizationActions.deleteProfile.build(installed));
         await jest.advanceTimersByTimeAsync(0);
         expect(fs.unlinkSync).toHaveBeenCalledTimes(1);
         scan.mockResolvedValueOnce([[], []]).mockResolvedValueOnce([[], []]);
@@ -725,7 +725,7 @@ describe("staged profile updates", () => {
             jest.mocked(fs.unlinkSync).mockImplementation(deny);
         }
         const task = operation === "promotion" ? store.run(updateProfile, a.id) :
-            store.run(deleteProfile, customizationActions.deleteProfile.build(a.fileName));
+            store.run(deleteProfile, customizationActions.deleteProfile.build(installed));
         await jest.advanceTimersByTimeAsync(5000);
         expect(task.isRunning()).toBe(false);
         await task.toPromise();
@@ -743,7 +743,7 @@ describe("staged profile updates", () => {
         const store = profileStore();
         store.dispatch(customizationActions.provisioning.build([installed, b], []));
         store.dispatch(customizationActions.activating.build(a.id));
-        const action = customizationActions.deleteProfile.build(a.fileName);
+        const action = customizationActions.deleteProfile.build(installed);
         jest.mocked(fs.unlinkSync).mockImplementationOnce(() => { throw new Error("Permission denied"); });
         await store.run(deleteProfile, action).toPromise();
         expect(store.getState().toast).toBe("message.notifications.profileDeleteFailed");

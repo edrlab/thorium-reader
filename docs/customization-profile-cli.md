@@ -12,7 +12,9 @@ Thorium and the CLI reject signed profiles with a missing or unknown `contentHas
 
 Rebuild the CLI, then pack and verify a new archive from the original trusted source files using your signing keys. Keep the profile identifier and manifest schema version. For an update, set `modified` to a later ISO 8601 timestamp so Thorium selects the new package. Update any readers that require the old CRC-based format.
 
-To offer automatic updates, include an HTTP(S) link with `rel: "self"` in the installed manifest and publish the signed archive at that URL. Thorium checks the active profile at startup and on activation, at most once every ten minutes per profile. The endpoint must work without embedded credentials, OPDS authentication or session cookies. Thorium verifies the archive before replacing the installed file and requires the same identifier and a strictly later timestamp.
+For initial installation, `thorium://customization-profile/example.org/books.thorium` downloads `https://example.org/books.thorium`. Remote imports require HTTPS. Both imports and updates reject embedded credentials and HTTPS-to-HTTP redirects. Their download endpoints must work without OPDS authentication or session cookies.
+
+To offer automatic updates, include an HTTP(S) link with `rel: "self"` in the installed manifest and publish the signed archive at that URL. Thorium checks the active profile at startup and on activation, at most once every ten minutes per profile. Thorium verifies the archive before replacing the installed file and requires the same identifier and a strictly later timestamp.
 
 To avoid transferring unchanged archives, serve the file directly at the self URL with an `ETag` that changes whenever the file changes. If an entity tag is unavailable, supply a `Last-Modified` date no later than the response's `Date`. Return HTTP 304 for an unchanged conditional request and HTTP 200 with the complete signed file otherwise. The manifest timestamp still determines which version Thorium installs.
 

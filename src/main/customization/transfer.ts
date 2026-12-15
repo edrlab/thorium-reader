@@ -37,28 +37,31 @@ function profileValidators(etag?: string, lastModified?: string, responseDate?: 
     return undefined;
 }
 
-async function fetchProfileUpdate(source: string, signal: AbortSignal, validators: ProfileValidators) {
-    const condition = profileValidators(validators.etag, validators.lastModified);
-    let url = source;
+async function fetchProfile(source: string, signal: AbortSignal, validators?: ProfileValidators) {
+    const condition = validators && profileValidators(validators.etag, validators.lastModified);
+    let url = new URL(source);
+    if (!validators && url.protocol !== "https:") throw new Error("Remote profile imports require HTTPS");
     for (let redirects = 0; redirects <= 20; redirects++) {
         signal.throwIfAborted();
+        if (url.username || url.password) throw new Error("Profile URLs cannot include credentials");
         const headers: Record<string, string> = {};
         // A validator belongs only to the original self URL, even for same-origin redirects.
         if (!redirects && condition) {
             if (condition.etag) headers["If-None-Match"] = condition.etag;
             else headers["If-Modified-Since"] = condition.lastModified;
         }
-        const result = await httpGet(url, { signal, omitSession: true, redirect: "manual", parseProblemDetails: false, headers });
+        const result = await httpGet(url.href, { signal, omitSession: true, redirect: "manual", parseProblemDetails: false, headers });
         if (![301, 302, 303, 307, 308].includes(result.statusCode)) {
-            const direct = !redirects && (!result.responseUrl || result.responseUrl === new URL(source).href);
+            const direct = !redirects && (!result.responseUrl || result.responseUrl === url.href);
             return { result, direct, condition };
         }
         if (result.body instanceof Readable) result.body.destroy();
         const location = result.response?.headers?.get("location");
         if (!location) throw new Error("Missing profile redirect location");
         const next = new URL(location, url);
-        if (!/^https?:$/.test(next.protocol) || next.username || next.password) throw new Error("Invalid profile redirect");
-        url = next.href;
+        // HTTP self links may upgrade to HTTPS. Never follow a downgrade.
+        if (next.protocol !== url.protocol && next.protocol !== "https:") throw new Error("Invalid profile redirect");
+        url = next;
     }
     throw new Error("Too many profile redirects");
 }
@@ -67,7 +70,7 @@ export async function transferProfile(
     source: string,
     destination: string,
     { signal, onProgress }: { signal: AbortSignal; onProgress: () => void },
-    // Omit only for imports. An unconditional update passes {} to keep OPDS credentials and cookies out.
+    // Omit for imports. An unconditional self-update passes {}.
     validators?: ProfileValidators,
 ): Promise<ProfileTransferResult> {
     signal.throwIfAborted();
@@ -87,9 +90,7 @@ export async function transferProfile(
         let input: NodeJS.ReadableStream;
         let received: ProfileValidators | undefined;
         if (remote) {
-            const { result: response, direct, condition } = validators
-                ? await fetchProfileUpdate(source, signal, validators)
-                : { result: await httpGet(source, { signal }), direct: false, condition: undefined };
+            const { result: response, direct, condition } = await fetchProfile(source, signal, validators);
             const headers = response.response?.headers;
             const etag = headers?.get("etag");
             // The session keeps a single validator per installation. Language and other variants can change.
@@ -111,7 +112,7 @@ export async function transferProfile(
                 }
                 throw new Error(response.statusMessage || `Profile download failed (HTTP ${response.statusCode})`);
             }
-            if (direct && reusable) {
+            if (validators && direct && reusable) {
                 received = profileValidators(etag, headers?.get("last-modified"), headers?.get("date"));
             }
             input = response.body;

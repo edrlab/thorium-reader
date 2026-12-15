@@ -7,6 +7,10 @@
 
 import { afterAll, beforeAll, beforeEach, describe, expect, it, jest } from "@jest/globals";
 import * as fs from "node:fs";
+import * as os from "node:os";
+import * as path from "node:path";
+import { Readable } from "node:stream";
+import { transferProfile } from "readium-desktop/main/customization/transfer";
 
 jest.mock("timeout-signal", () => ({
     __esModule: true,
@@ -172,6 +176,34 @@ describe("authenticated HTTP GET redirects", () => {
             });
         },
     );
+
+    it("keeps an initial profile import isolated from both hosts' catalog sessions across redirects", async () => {
+        const source = "https://example.org/profile.thorium";
+        const mirror = "https://other.example.org/profile.thorium";
+        await httpSetAuthenticationToken({
+            accessToken: "mirror-token", opdsAuthenticationUrl: "https://other.example.org/authentication", tokenType: "Bearer",
+        });
+        nodeFetchMock
+            .mockResolvedValueOnce(response(302, {}, source, { Location: mirror, "Set-Cookie": "session=new" }))
+            .mockResolvedValueOnce(Object.assign(response(200, {}, mirror), { body: Readable.from(["profile"]) }));
+        const directory = fs.mkdtempSync(path.join(os.tmpdir(), "thorium-profile-import-"));
+        try {
+            const destination = path.join(directory, "import.part");
+            const { signal } = new AbortController();
+            await transferProfile(source, destination, { signal, onProgress: jest.fn() });
+            expect(fs.readFileSync(destination, "utf8")).toBe("profile");
+            expect(fetchWithCookieMock).not.toHaveBeenCalled();
+            expect(nodeFetchMock.mock.calls.map(([target]) => target)).toEqual([source, mirror]);
+            for (const [, options] of nodeFetchMock.mock.calls) {
+                expect(options.redirect).toBe("manual");
+                const headers = options.headers as { get(name: string): string | null };
+                expect(headers.get("Authorization")).toBeNull();
+                expect(headers.get("Cookie")).toBeNull();
+            }
+        } finally {
+            fs.rmSync(directory, { recursive: true, force: true });
+        }
+    });
 
     it("preserves original credentials when the redirected host remains unauthorized", async () => {
         const destination = "https://other.example.org/book";

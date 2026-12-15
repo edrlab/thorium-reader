@@ -137,7 +137,7 @@ const Profiles = () => {
                                             <span id={`${rowId}-check`}>{retry ? __("settings.profiles.update.retry") : __("settings.profiles.update.check")}</span>
                                         </button>
                                     )}
-                                    <DialogTrigger>
+                                    <DialogTrigger key={`${profile.fileName}:${profile.revision}`}>
                                         <Pressable>
                                             <button type="button" className={stylesSettings.delete_profile_button} title={__("catalog.delete")}>
                                                 <SVG ariaHidden={true} svg={DeleteIcon} />
@@ -156,7 +156,7 @@ const Profiles = () => {
                                                         slot="close"
                                                         dir={isRTL ? "rtl" : "ltr"}
                                                         onPress={() => {
-                                                            dispatch(customizationActions.deleteProfile.build(profile.fileName));
+                                                            dispatch(customizationActions.deleteProfile.build(profile));
                                                         }}
                                                         render={(buttonProps) => <button {...buttonProps} title={__("catalog.delete")} />}
                                                     >

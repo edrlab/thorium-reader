@@ -69,7 +69,7 @@ it("queues file and URL imports through catalog hydration, initial activation an
     try {
         actions.put(open);
         getOpenFileFromCliChannel().put("a.thorium");
-        getOpenUrlWithThoriumSchemeEventChannel().put("thorium://customization-profile/example.org/b.thorium");
+        getOpenUrlWithThoriumSchemeEventChannel().put("thorium://customization-profile/example.org:8443/b%20c.thorium?edition=2");
         ready("reader");
         expect(send).not.toHaveBeenCalled();
         expect(dispatch).not.toHaveBeenCalled();
@@ -90,7 +90,7 @@ it("queues file and URL imports through catalog hydration, initial activation an
         actions.put(customizationActions.lock.build("IDLE"));
         expect(dispatch.mock.calls).toEqual([
             [customizationActions.acquire.build("a.thorium")],
-            [customizationActions.acquire.build("http://example.org/b.thorium")],
+            [customizationActions.acquire.build("https://example.org:8443/b%20c.thorium?edition=2")],
         ]);
 
         state.customization.updates[0] = {

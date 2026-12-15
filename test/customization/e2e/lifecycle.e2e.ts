@@ -45,6 +45,22 @@ test("Identical reinstall", async ({ profile }) => {
     expect(profile.requests).toHaveLength(2);
 });
 
+test("A profile update closes the old deletion confirmation", async ({ profile }) => {
+    const second = profile.pack(2);
+    const download = profile.holdDownload();
+    await profile.start(profile.pack(1));
+    await profile.check.click();
+    await expect(profile.status).toContainText("Checking for updates");
+    await profile.page.getByRole("radiogroup").getByRole("button", { name: "Delete" }).click();
+    const confirm = profile.page.getByRole("dialog").filter({ hasNot: profile.page.getByRole("tablist") })
+        .getByRole("button", { name: "Delete", exact: true });
+    await expect(confirm).toBeVisible();
+    (await download).end(second);
+    await expect(confirm).toHaveCount(0);
+    await expect(profile.status).toContainText("Profile updated");
+    await profile.assertInstalled(second);
+});
+
 test("Deletion during download", async ({ profile }) => {
     const second = profile.pack(2);
     const download = profile.holdDownload();

@@ -116,8 +116,9 @@ describe("signed profile self-updates", () => {
 
     it("deletes an update without watcher events and forgets its validators even on identical reinstall", async () => {
         const store = await installUpdate();
+        const [selected] = store.getState().customization.provision;
         const bytes = fs.readFileSync(originalPath);
-        await store.run(deleteProfile, customizationActions.deleteProfile.build(original)).toPromise();
+        await store.run(deleteProfile, customizationActions.deleteProfile.build(selected)).toPromise();
         const empty = { activate: { id: "" }, provision: [], updates: [] } as const;
         expect(store.getState().customization).toMatchObject(empty);
         expect(fs.readdirSync(folder)).toEqual([]);
