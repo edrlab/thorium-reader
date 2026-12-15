@@ -1,4 +1,4 @@
-import { expect } from "@playwright/test";
+import { expect, type Locator } from "@playwright/test";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { test } from "./fixtures";
@@ -8,16 +8,33 @@ const books = path.resolve(__dirname, "../profile/thorium_university_press/publi
 test("Welcome screen", async ({ profile }) => {
     const welcome = (version: number) => profile.pack(version, {
         links: [{ rel: "welcome-screen", href: "welcome.html", type: "text/html", language: "en" }],
-        files: { "welcome.html": `<h1>Welcome to edition ${version}</h1>` },
+        files: {
+            "welcome.html": `<section>
+                <style>
+                    h1, button, [role="checkbox"] { --publisher-edition: ${version}; }
+                    section::before { content: ""; position: fixed; inset: 0; z-index: 9999; }
+                </style>
+                <h1>Welcome to edition ${version}</h1>
+                <a href="https://example.test/">Learn more</a>
+            </section>`,
+        },
     });
     const second = welcome(2);
     const download = profile.holdDownload();
     await profile.start(welcome(1));
     await profile.activate();
     const dialog = profile.page.getByRole("alertdialog");
-    await expect(dialog).toContainText("Welcome to edition 1");
+    const expectWelcome = async (version: number) => {
+        const heading = dialog.getByRole("heading", { name: `Welcome to edition ${version}` });
+        await expect(heading).toHaveCSS("--publisher-edition", String(version));
+        await expect(dialog.getByRole("button", { name: "Yes", exact: true })).toHaveCSS("--publisher-edition", "");
+        await expect(dialog.locator("[role=checkbox]")).toHaveCSS("--publisher-edition", "");
+    };
+    await expectWelcome(1);
+    await dialog.locator("[role=checkbox]").press("Shift+Tab");
+    await expect(dialog.getByRole("link", { name: "Learn more" })).toBeFocused();
     (await download).end(second);
-    await expect(dialog).toContainText("Welcome to edition 2");
+    await expectWelcome(2);
     await expect(dialog).not.toContainText("Welcome to edition 1");
     await profile.dismissWelcome();
     const third = welcome(3);
@@ -31,11 +48,89 @@ test("Welcome screen", async ({ profile }) => {
     await expect(dialog).toHaveCount(0);
 });
 
+test("Profile pages load local images and block remote assets", async ({ profile }) => {
+    const invalid = [
+        { title: "Empty keyframes", href: "animation.html", css: "@keyframes publisher {}" },
+        { title: "Nested selector", href: "nested.html", css: ".custom-profile-screen { & h1 { color: red; } }" },
+    ];
+    const page = (welcome: boolean) => {
+        const remote = profile.origin + (welcome ? "/welcome" : "/screen");
+        const heading = welcome ? "h1" : ".custom-profile-screen h1";
+        return `<article>
+            <style>
+                @\\69mport "${remote}/theme.css";
+                ${heading} { --publisher-color: teal; }
+            </style>
+            <style>${heading} { background-image: url("${remote}/heading.png"); }</style>
+            ${welcome ? invalid.map(({ css }) => `<style>${css} h1 { --invalid-sheet: yes; }</style>`).join("") : ""}
+            <h1>Publisher page</h1>
+            <p style="background-image: image-set('${remote}/inline.png' 1x)">Illustrations</p>
+            <p style="background: var(--color-neutral-base) url('${remote}/background.png')">Background</p>
+            <img src="${remote}/cover.png" alt="Remote">
+            <img srcset="${remote}/small.png 1x, ${remote}/large.png 2x" alt="Remote choices">
+            <img src="local.svg" alt="Packaged">
+            <img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==" alt="Embedded">
+            <form><label for="wizardCheckbox">Label</label><button form="host" formaction="${remote}/send">Send</button></form>
+            <a href="https://example.test/" autofocus>Publisher website</a>
+        </article>`;
+    };
+    await profile.start(profile.pack(1, {
+        self: false,
+        images: [{ rel: "image", href: "local.svg" }],
+        links: [
+            { rel: "welcome-screen", href: "welcome.html" },
+            { rel: "screen", title: "Publisher info", href: "info.html" },
+            ...invalid.map(({ title, href }) => ({ rel: "screen", title, href })),
+        ],
+        files: {
+            "welcome.html": page(true),
+            "info.html": page(false),
+            "local.svg": '<svg xmlns="http://www.w3.org/2000/svg" width="17" height="10"/>',
+            ...Object.fromEntries(invalid.map(({ href, css }) => [href, `<style>${css}</style><h1>Rejected page</h1>`])),
+        },
+    }));
+    const expectPage = async (root: Locator) => {
+        const content = root.locator("article");
+        const heading = content.getByRole("heading", { name: "Publisher page" });
+        await expect(heading).toHaveCSS("--publisher-color", "teal");
+        await expect(heading).toHaveCSS("--invalid-sheet", "");
+        await expect(heading).toHaveCSS("background-image", "none");
+        expect((await root.locator("style").allTextContents()).join("")).not.toContain("theme.css");
+        await expect(content.getByText("Illustrations")).toHaveCSS("background-image", "none");
+        await expect(content.getByText("Background")).toHaveCSS("background-image", "none");
+        await expect(content.locator("form, [form], [formaction], [for], [autofocus]")).toHaveCount(0);
+        await expect(content.locator(`img[src*="${profile.origin}"], img[srcset*="${profile.origin}"]`)).toHaveCount(0);
+        await expect(content.getByAltText("Packaged")).toHaveJSProperty("naturalWidth", 17);
+        await expect(content.getByAltText("Embedded")).toHaveJSProperty("naturalWidth", 1);
+        const link = content.getByRole("link", { name: "Publisher website" });
+        await expect(link).toHaveAttribute("href", "https://example.test/");
+        await link.click({ trial: true });
+        expect(profile.requests).toHaveLength(0);
+    };
+    await profile.activate();
+    await expectPage(profile.page.getByRole("alertdialog"));
+    await profile.dismissWelcome();
+    await profile.closeSettings();
+    const screen = profile.page.locator(".custom-profile-screen");
+    await profile.page.getByRole("button", { name: "Publisher info" }).click();
+    await expectPage(screen);
+    for (const { title } of invalid) {
+        const link = profile.page.getByRole("button", { name: title });
+        await link.click();
+        await expect(link).toHaveAttribute("aria-pressed", "true");
+        await expect(screen.getByRole("alert")).toBeVisible();
+    }
+});
+
 for (const removed of [false, true]) {
     test(removed ? "Screen removal" : "Screen refresh", async ({ profile }) => {
         const screen = (version: number) => profile.pack(version, {
             links: [{ rel: "screen", title: "Test page", href: "page.html", type: "text/html", language: "en" }],
-            files: { "page.html": `<h1>News from edition ${version}</h1>` },
+            files: {
+                "page.html": `<html><head><style>
+                    @media (min-width: 1px) { .custom-profile-screen h1 { --publisher-edition: ${version}; } }
+                </style></head><body><main><h1>News from edition ${version}</h1></main></body></html>`,
+            },
         });
         const second = removed ? profile.pack(2) : screen(2);
         const download = profile.holdDownload();
@@ -46,12 +141,14 @@ for (const removed of [false, true]) {
         const link = profile.page.getByRole("button", { name: "Test page" });
         await link.click();
         await expect(profile.page.getByText("News from edition 1")).toBeVisible();
+        await expect(profile.page.getByText("News from edition 1")).toHaveCSS("--publisher-edition", "1");
         (await download).end(second);
         if (removed) {
             await expect(link).toHaveCount(0);
             await expect(profile.page.getByRole("button", { name: "Home", exact: true })).toHaveAttribute("aria-pressed", "true");
         } else {
             await expect(profile.page.getByText("News from edition 2")).toBeVisible();
+            await expect(profile.page.getByText("News from edition 2")).toHaveCSS("--publisher-edition", "2");
             await expect(link).toHaveAttribute("aria-pressed", "true");
         }
         await expect(profile.page.getByText("News from edition 1")).toHaveCount(0);

@@ -5,6 +5,7 @@
 // that can be found in the LICENSE file exposed on Github (readium) in the project repository.
 // ==LICENSE-END==
 
+import { tokenize, TokenType } from "@csstools/css-tokenizer";
 import { profileAssetUrl } from "readium-desktop/common/readium/customization/profileUrl";
 
 const PROFILE_ASSET_ORIGIN = "https://profile.invalid";
@@ -13,24 +14,26 @@ export function resolveProfileAssetUrl(
     assetUrl: string,
     screenHref: string,
     customizationBaseUrl: string,
-): string {
-    // Fragment-only references (for example SVG filters) belong to this document.
-    if (assetUrl.startsWith("#")) {
+): string | undefined {
+    assetUrl = assetUrl.trim();
+    if (!assetUrl) return undefined;
+    if (assetUrl.startsWith("#") || /^data:(?:image|audio|video)\//i.test(assetUrl)) {
         return assetUrl;
     }
+    if (/^[a-z][a-z0-9+.-]*:|^[/\\]{2}/i.test(assetUrl)) return undefined;
     try {
         // The manifest names a literal ZIP entry. Only references inside it use URL syntax.
         const screenPath = screenHref.split("/").map(encodeURIComponent).join("/");
         const screenUrl = new URL(screenPath, `${PROFILE_ASSET_ORIGIN}/`);
         const resolvedAssetUrl = new URL(assetUrl, screenUrl);
         if (resolvedAssetUrl.origin !== PROFILE_ASSET_ORIGIN) {
-            return assetUrl;
+            return undefined;
         }
 
         const assetPath = decodeURIComponent(resolvedAssetUrl.pathname).replace(/^\/+/, "");
         return profileAssetUrl(customizationBaseUrl, assetPath) + resolvedAssetUrl.search + resolvedAssetUrl.hash;
     } catch {
-        return assetUrl;
+        return undefined;
     }
 }
 
@@ -74,64 +77,77 @@ export function resolveProfileSrcset(
             }
             descriptors = srcset.slice(descriptorStart, position).trim();
         }
-        candidates.push(`${resolveProfileAssetUrl(url, screenHref, customizationBaseUrl)}${descriptors ? ` ${descriptors}` : ""}`);
+        const resolved = resolveProfileAssetUrl(url, screenHref, customizationBaseUrl);
+        if (resolved && !descriptors.includes(",")) {
+            candidates.push(`${resolved}${descriptors ? ` ${descriptors}` : ""}`);
+        }
     }
     return candidates.join(", ");
 }
 
-const decodeCssEscapes = (value: string): string => value.replace(
-    /\\(?:([\da-f]{1,6})[\t\n\f\r ]?|([\s\S]))/gi,
-    (_match: string, hex: string | undefined, character: string | undefined) => {
-        if (hex) {
-            const codePoint = parseInt(hex, 16);
-            return String.fromCodePoint(codePoint === 0 || codePoint > 0x10ffff || (codePoint >= 0xd800 && codePoint <= 0xdfff) ? 0xfffd : codePoint);
-        }
-        return character === "\n" || character === "\r" || character === "\f" ? "" : character || "";
-    },
-);
+const stringSources = new Set(["url", "src", "image", "image-set", "-webkit-image-set"]);
 
+// Inspect the whole declaration block. Chromium can return empty longhand
+// values for a shorthand like background when it contains var().
 export function resolveProfileCssUrls(
     css: string,
     screenHref: string,
     customizationBaseUrl: string,
 ): string {
-    // Consume comments and strings first so literal text such as
-    // content: 'url(example.png)' is never rewritten. URL tokens support CSS
-    // escapes and quoted parentheses; output is always a quoted CSS string.
-    return css.replace(
-        /\/\*[\s\S]*?\*\/|"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|((?:[\w-]|\\(?:[\da-f]{1,6}[\t\n\f\r ]?|[^\r\n\f]))+)\(\s*(?:"((?:\\[\s\S]|[^"\\])*)"|'((?:\\[\s\S]|[^'\\])*)'|((?:\\(?:[\da-f]{1,6}[\t\n\f\r ]?|[^\r\n\f])|[^\s'"()\\])*))\s*\)/gi,
-        (match: string, name: string | undefined, doubleQuoted: string | undefined, singleQuoted: string | undefined, unquoted: string | undefined) => {
-            if (!name || decodeCssEscapes(name).toLowerCase() !== "url") {
-                return match;
-            }
-            const url = decodeCssEscapes(doubleQuoted ?? singleQuoted ?? unquoted ?? "");
+    const functions: string[] = [];
+    const output: string[] = [];
+    let declaration = "";
+    let blocked = false;
+    for (const token of tokenize({ css })) {
+        if (token[0] === TokenType.Semicolon || token[0] === TokenType.EOF) {
+            if (functions.length) return "";
+            if (!blocked) output.push(declaration + token[1]);
+            declaration = "";
+            blocked = false;
+            continue;
+        }
+        if (token[0] === TokenType.BadURL || token[0] === TokenType.BadString ||
+            token[0] === TokenType.OpenCurly || token[0] === TokenType.CloseCurly) return "";
+        const parent = functions[functions.length - 1];
+        if (token[0] === TokenType.Function) {
+            const name = token[4].value.toLowerCase();
+            // String-valued image sources must be literal, not supplied by a variable.
+            if (stringSources.has(parent) && name !== "url" && name !== "type") blocked = true;
+            functions.push(name);
+        } else if (token[0] === TokenType.OpenParen) {
+            functions.push("");
+        } else if (token[0] === TokenType.CloseParen) {
+            functions.pop();
+        } else if (token[0] === TokenType.URL || (token[0] === TokenType.String && stringSources.has(parent))) {
+            const url = token[4].value;
             const resolved = resolveProfileAssetUrl(url, screenHref, customizationBaseUrl);
-            if (resolved === url) {
-                return match;
+            if (!resolved) {
+                blocked = true;
+            } else if (resolved !== url) {
+                const quoted = JSON.stringify(resolved);
+                declaration += token[0] === TokenType.URL ? `url(${quoted})` : quoted;
+                continue;
             }
-            return `url("${resolved.replace(/["\\\n\r\f]/g, (character) => `\\${character.charCodeAt(0).toString(16)} `)}")`;
-        },
-    );
+        }
+        declaration += token[1];
+    }
+    return output.join("");
 }
 
 export function resolveProfileDocumentResources(
-    document: Document,
+    content: DocumentFragment,
     screenHref: string,
     customizationBaseUrl: string,
 ): void {
-    for (const image of Array.from(document.body.querySelectorAll("img[src]"))) {
-        const src = image.getAttribute("src");
-        if (src) {
-            image.setAttribute("src", resolveProfileAssetUrl(src, screenHref, customizationBaseUrl));
+    for (const attribute of ["src", "poster", "srcset"]) {
+        const resolve = attribute === "srcset" ? resolveProfileSrcset : resolveProfileAssetUrl;
+        for (const element of Array.from(content.querySelectorAll(`[${attribute}]`))) {
+            const resolved = resolve(element.getAttribute(attribute), screenHref, customizationBaseUrl);
+            if (resolved) element.setAttribute(attribute, resolved);
+            else element.removeAttribute(attribute);
         }
     }
-    for (const image of Array.from(document.body.querySelectorAll("img[srcset], source[srcset]"))) {
-        image.setAttribute("srcset", resolveProfileSrcset(image.getAttribute("srcset") || "", screenHref, customizationBaseUrl));
-    }
-    for (const style of Array.from(document.querySelectorAll("style"))) {
-        style.textContent = resolveProfileCssUrls(style.textContent || "", screenHref, customizationBaseUrl);
-    }
-    for (const element of Array.from(document.body.querySelectorAll("[style]"))) {
-        element.setAttribute("style", resolveProfileCssUrls(element.getAttribute("style") || "", screenHref, customizationBaseUrl));
+    for (const element of Array.from(content.querySelectorAll<HTMLElement>("[style]"))) {
+        element.style.cssText = resolveProfileCssUrls(element.style.cssText, screenHref, customizationBaseUrl);
     }
 }

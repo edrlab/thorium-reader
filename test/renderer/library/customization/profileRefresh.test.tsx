@@ -242,13 +242,21 @@ test("refreshes an open welcome and records the new version when suppression is 
     expect(request).not.toHaveBeenCalled();
     mockState = state(1, true);
     mockState.customization.history.push({ id: "p", version: undefined });
-    request.mockResolvedValueOnce(new Response("<h1>First</h1>"));
+    request.mockResolvedValueOnce(new Response(`<section>
+        <style>button { letter-spacing: 8px !important; }</style>
+        <h1>First</h1><a href="https://example.test/">Learn more</a>
+    </section>`));
     await React.act(async () => root.render(<Welcome />));
+    // The test renderer has no constructable stylesheets. Keep the content if CSS parsing fails.
+    expect(document.querySelector('[role="alertdialog"] style')).toBeNull();
+    const link = document.querySelector<HTMLAnchorElement>('[role="alertdialog"] a');
+    link.focus();
     const checkbox = document.querySelector<HTMLElement>('[role="checkbox"]');
     expect(checkbox.getAttribute("aria-checked")).toBe("true");
     await React.act(async () => {
         checkbox.dispatchEvent(new KeyboardEvent("keyup", { key: " ", bubbles: true }));
     });
+    expect(document.activeElement).toBe(link);
     mockState = state(2, true);
     mockState.customization.history.push({ id: "p", version: undefined });
     request.mockResolvedValueOnce(new Response('<h1>Second</h1><img src="../inside.svg" onerror="alert()">'));
