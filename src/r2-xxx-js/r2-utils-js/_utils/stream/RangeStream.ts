@@ -14,17 +14,23 @@ export class RangeStream extends Transform {
     private bytesReceived: number;
     private finished: boolean;
     private isClosed: boolean;
+    private doneCallback: undefined | (() => void);
 
-    constructor(readonly streamBegin: number, readonly streamEnd: number, readonly streamLength: number) {
-        super();
+    constructor(readonly streamBegin: number, readonly streamEnd: number, readonly streamLength: number, doneCallback?: () => void) {
+        super({
+            // highWaterMark: 65536,
+            // readableHighWaterMark: 65536,
+            // writableHighWaterMark: 65536,
+        });
+
         this.bytesReceived = 0;
         this.finished = false;
         this.isClosed = false;
-        this.on("end", () => {
-            // debug("------ RangeStream END");
-        });
-        this.on("finish", () => {
-            // debug("------ RangeStream FINISH");
+        this.doneCallback = doneCallback;
+
+        this.on("error", (err) => {
+             // "AbortError"
+            debug("------ RangeStream ERROR", err.name);
         });
     }
 
@@ -39,11 +45,11 @@ export class RangeStream extends Transform {
 
         if (this.finished) {
             if (!this.isClosed) {
-                debug("???? CLOSING...");
+                debug("RangeStream _transform ???? CLOSING...");
                 this.isClosed = true;
                 this.push(null);
             } else {
-                debug("???? STILL PIPE CALLING _transform ??!");
+                debug("RangeStream _transform ???? STILL PIPE CALLING _transform ??!");
                 this.end();
             }
         } else {
@@ -69,6 +75,9 @@ export class RangeStream extends Transform {
                     this.isClosed = true;
                     this.push(null);
                     this.end();
+                    if (this.doneCallback) {
+                        this.doneCallback();
+                    }
                 }
             } else {
                 // NOOP
