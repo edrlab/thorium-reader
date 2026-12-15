@@ -55,13 +55,13 @@ export abstract class Zip implements IZip {
         // debug(`entryStreamRangePromise: ${b}-${e}/${streamAndLength.length}`);
 
         const stream = new RangeStream(b, e, streamAndLength.length, () => {
-            streamAndLength.stream.unpipe(stream);
-            if (typeof (streamAndLength.stream as any).destroy === "function") {
-                streamAndLength.stream.once("error", (err) => {
-                    console.log(err);
-                });
-                (streamAndLength.stream as any).destroy();
-            }
+            // streamAndLength.stream.unpipe(stream);
+            // if (typeof (streamAndLength.stream as any).destroy === "function") {
+            //     streamAndLength.stream.once("error", (err) => {
+            //         console.log(err);
+            //     });
+            //     (streamAndLength.stream as any).destroy();
+            // }
         });
 
         streamAndLength.stream.pipe(stream);

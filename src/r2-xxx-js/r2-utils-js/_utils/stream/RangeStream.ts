@@ -18,9 +18,9 @@ export class RangeStream extends Transform {
 
     constructor(readonly streamBegin: number, readonly streamEnd: number, readonly streamLength: number, doneCallback?: () => void) {
         super({
-            // highWaterMark: streamLength > (1024 * 1024) ? (1024 * 1024) : 65536,
-            // readableHighWaterMark: 16 * 16 * 1024, // 65536, // streamLength > (1024 * 1024) ? (1024 * 1024) : 65536,
-            // writableHighWaterMark: 16 * 16 * 1024, // 65536, // streamLength > (1024 * 1024) ? (1024 * 1024) : 65536,
+            // highWaterMark: 65536,
+            // readableHighWaterMark: 65536,
+            // writableHighWaterMark: 65536,
         });
 
         this.bytesReceived = 0;

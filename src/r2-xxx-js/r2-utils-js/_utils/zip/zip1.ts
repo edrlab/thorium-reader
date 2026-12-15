@@ -23,7 +23,7 @@ export class Zip1 extends Zip {
 
         return new Promise<IZip>((resolve, reject) => {
 
-            // setDefaultHighWaterMark(false, 16 * 16 * 1024); // 65536
+            // setDefaultHighWaterMark(false, 65536);
 
             const zip = new StreamZip({
                 file: filePath,
@@ -146,8 +146,8 @@ export class Zip1 extends Zip {
                 const entry = this.zip.entries()[entryPath];
 
                 // const passtream = new PassThrough({
-                //   readableHighWaterMark: 1024 * 1024,
-                //   writableHighWaterMark: 1024 * 1024,
+                //   readableHighWaterMark: 65536,
+                //   writableHighWaterMark: 65536,
                 // });
                 // stream.pipe(passtream);
 

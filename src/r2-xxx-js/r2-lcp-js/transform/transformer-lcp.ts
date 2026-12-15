@@ -155,9 +155,9 @@ class CryptoStream extends Transform { // Readable
         partialByteEnd: number) {
 
         super({
-            // highWaterMark: streamLength > (1024 * 1024) ? (1024 * 1024) : 65536,
-            // readableHighWaterMark: 16 * 16 * 1024, // 65536, // (partialByteEnd <= 0 || ((partialByteEnd - partialByteBegin) > (1024 * 1024))) ? (1024 * 1024) : 65536,
-            // writableHighWaterMark: 16 * 16 * 1024, // 65536, // (partialByteEnd <= 0 || ((partialByteEnd - partialByteBegin) > (1024 * 1024))) ? (1024 * 1024) : 65536,
+            // highWaterMark: 65536,
+            // readableHighWaterMark: 65536,
+            // writableHighWaterMark: 65536,
         });
 
         this.lcp = lcp;
