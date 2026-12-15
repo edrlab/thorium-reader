@@ -4,7 +4,18 @@ The standalone CLI creates signed `.thorium` profiles. It requires Node.js 24 or
 
 To create or edit `manifest.json` before packing, use the [standalone offline profile editor](customization-profile-editor.md).
 
-Start with an unsigned `manifest.json` and your local resources. The `pack` command generates `contentHashAlgorithm`, `contentHash`, and `signature`. The signature covers the algorithm identifier and the digest. The only supported [content hash format](../projects/customization-profile-cli/README.md#format-compatibility) is `sha256-v1`.
+Start with an unsigned `manifest.json` and your local resources. By default, `pack` generates `contentHashAlgorithm`, `contentHash`, and `signature`. The signature covers the algorithm identifier and the digest. The default [content hash format](../projects/customization-profile-cli/README.md#format-compatibility) is `sha256-v1`.
+
+## Package for Thorium v3.5.1
+
+Use the signing key pair trusted by the target reader and a separate output file.
+
+```bash
+node scripts/thorium-profile.cjs pack --legacy --input ./profile --output ./legacy.thorium \
+  --private-key ./private.pem --public-key ./public.pem
+```
+
+The legacy CRC32 format provides weaker resource integrity. Current Thorium and the CLI's `verify` command reject it. Omit `--legacy` for current readers.
 
 ## Upgrade an existing profile
 

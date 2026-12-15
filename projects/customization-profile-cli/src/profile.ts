@@ -1,8 +1,10 @@
-import { createPrivateKey, createPublicKey, createSign, KeyObject } from "node:crypto";
+import { createHash, createPrivateKey, createPublicKey, createSign, KeyObject, verify } from "node:crypto";
 import { createReadStream, createWriteStream } from "node:fs";
 import * as fs from "node:fs/promises";
 import { constants } from "node:fs";
 import * as path from "node:path";
+import { buffer } from "node:stream/consumers";
+import { crc32 } from "node:zlib";
 import { pipeline } from "node:stream/promises";
 import { ZipFile } from "yazl";
 
@@ -10,7 +12,7 @@ import type { ICustomizationManifest, ICustomizationLink } from "readium-desktop
 import { profileContentHashAlgorithm } from "readium-desktop/common/readium/customization/profile.schema";
 import {
     type IProfileResourceDigest, profileContentHash, profileEntryName, profileResourceDigest, profileSignatureAlgorithm,
-    validateProfileManifest, verifyProfileArchive,
+    validateProfileManifest, verifyProfileArchive, withProfileArchive,
 } from "readium-desktop/common/readium/customization/profileArchive";
 
 function resourcePaths(manifest: ICustomizationManifest): string[] {
@@ -71,7 +73,65 @@ export async function verifyProfile(input: string, publicKey: KeyObject) {
     }
 }
 
-export async function packProfile(input: string, output: string, privateKeyFile: string, publicKeyFile: string) {
+interface IResource {
+    file: string;
+    entry: string;
+}
+
+async function currentContentHash(resources: IResource[]) {
+    const digests = new Map<string, IProfileResourceDigest>();
+    for (const resource of resources) {
+        if (digests.has(resource.entry)) {
+            throw new Error(`Duplicate ZIP entry: ${resource.entry}`);
+        }
+        digests.set(resource.entry, await profileResourceDigest(createReadStream(resource.file)));
+    }
+    return profileContentHash(digests);
+}
+
+// v3.5.1 extractCrc32OnZip("profile") uses unpadded hexadecimal CRCs in ZIP order.
+function hashChecksums(checksums: number[]) {
+    const hash = createHash("sha1").update("|");
+    for (const checksum of checksums) hash.update(checksum.toString(16) + "|");
+    return hash.digest("hex");
+}
+
+async function legacyContentHash(resources: IResource[]) {
+    const checksums: number[] = [];
+    for (const resource of resources) {
+        let checksum = 0;
+        for await (const chunk of createReadStream(resource.file)) {
+            checksum = crc32(chunk, checksum);
+        }
+        checksums.push(checksum);
+    }
+    return hashChecksums(checksums);
+}
+
+async function checkLegacyOutput(file: string, publicKey: KeyObject) {
+    await withProfileArchive(file, async (zip, entries) => {
+        const root = entries.get("manifest.json");
+        const bytes = await buffer(await zip.openReadStreamPromise(root));
+        const { signature, ...payload } = JSON.parse(bytes.toString("utf8"));
+        if (crc32(bytes) !== root.crc32 ||
+            !verify("SHA256", Buffer.from(JSON.stringify(payload)), publicKey, Buffer.from(signature.value, "hex"))) {
+            throw new Error("Invalid legacy manifest signature or CRC32");
+        }
+        const checksums: number[] = [];
+        for (const entry of entries.values()) {
+            if (entry === root) continue;
+            await profileResourceDigest(await zip.openReadStreamPromise(entry), entry);
+            checksums.push(entry.crc32);
+        }
+        if (hashChecksums(checksums) !== payload.contentHash) {
+            throw new Error("Legacy contentHash does not match archive resources");
+        }
+    });
+}
+
+export async function packProfile(
+    input: string, output: string, privateKeyFile: string, publicKeyFile: string, legacy = false,
+) {
     const publicKey = await readPublicKey(publicKeyFile);
     const privateKey = createPrivateKey(await fs.readFile(privateKeyFile));
     checkKey(privateKey);
@@ -85,7 +145,7 @@ export async function packProfile(input: string, output: string, privateKeyFile:
     const { signature: _signature, ...manifest } = validateProfileManifest(
         JSON.parse(await fs.readFile(path.join(inputDirectory, "manifest.json"), "utf8")),
     );
-    const resources: Array<{ file: string; entry: string }> = [];
+    const resources: IResource[] = [];
     const missing: string[] = [];
     for (const entry of resourcePaths(manifest)) {
         const file = path.resolve(inputDirectory, ...entry.split("/"));
@@ -112,22 +172,15 @@ export async function packProfile(input: string, output: string, privateKeyFile:
         throw new Error(`Missing local profile resources:\n${missing.join("\n")}`);
     }
 
-    const digests = new Map<string, IProfileResourceDigest>();
-    for (const resource of resources) {
-        if (digests.has(resource.entry)) {
-            throw new Error(`Duplicate ZIP entry: ${resource.entry}`);
-        }
-        digests.set(resource.entry, await profileResourceDigest(createReadStream(resource.file)));
-    }
     const payload = {
         ...manifest,
-        contentHashAlgorithm: profileContentHashAlgorithm,
-        contentHash: profileContentHash(digests),
+        contentHashAlgorithm: legacy ? undefined : profileContentHashAlgorithm,
+        contentHash: legacy ? await legacyContentHash(resources) : await currentContentHash(resources),
     } as const;
     const sign = createSign("SHA256");
     sign.update(JSON.stringify(payload));
     sign.end();
-    const signedManifest: ICustomizationManifest = {
+    const signedManifest = {
         ...payload,
         signature: {
             key: publicKey.export({ type: "spki", format: "pem" }).toString(),
@@ -153,7 +206,11 @@ export async function packProfile(input: string, output: string, privateKeyFile:
         const completion = pipeline(zip.outputStream, stream);
         zip.end();
         await completion;
-        await verifyProfile(temporaryFile, publicKey);
+        if (legacy) {
+            await checkLegacyOutput(temporaryFile, publicKey);
+        } else {
+            await verifyProfile(temporaryFile, publicKey);
+        }
         await fs.copyFile(temporaryFile, outputFile, constants.COPYFILE_EXCL);
     } finally {
         await fs.rm(temporaryDirectory, { recursive: true, force: true });

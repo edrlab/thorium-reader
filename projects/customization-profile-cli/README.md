@@ -22,9 +22,13 @@ Keys live under [resources/customization-profile-keys](../../resources/customiza
 
 ## Format compatibility
 
-Every signed manifest must declare `"contentHashAlgorithm": "sha256-v1"`. This identifier specifies the entire resource hashing procedure below. The top-level `version` describes the manifest schema and `signature.algorithm` identifies the signature scheme. Thorium and the CLI reject missing and unsupported hash identifiers without guessing from the digest. [Repack older profiles](../../docs/customization-profile-cli.md#upgrade-an-existing-profile) even if they already use SHA-256.
+Current signed manifests must declare `"contentHashAlgorithm": "sha256-v1"`. This identifier specifies the entire resource hashing procedure below. The top-level `version` describes the manifest schema and `signature.algorithm` identifies the signature scheme. Current Thorium and CLI verification reject missing and unsupported hash identifiers without guessing from the digest. [Repack older profiles](../../docs/customization-profile-cli.md#upgrade-an-existing-profile) even if they already use SHA-256.
 
-The CLI sets `contentHashAlgorithm` and `contentHash` before signing. It signs the UTF-8 bytes of `JSON.stringify(manifest)` with only the top-level `signature` omitted, using ECDSA P-521 with SHA-256. Preserve JSON property order when verifying. The `signature` object contains the public PEM, hex signature, and `ECKeyValue` identifier. The CLI verifies the temporary archive before creating the destination.
+By default the CLI sets `contentHashAlgorithm` and `contentHash` before signing. It signs the UTF-8 bytes of `JSON.stringify(manifest)` with only the top-level `signature` omitted, using ECDSA P-521 with SHA-256. Preserve JSON property order when verifying. The `signature` object contains the public PEM, hex signature, and `ECKeyValue` identifier. The CLI verifies the temporary archive before creating the destination.
+
+### Thorium v3.5.1
+
+`pack --legacy` omits `contentHashAlgorithm` and retains the same manifest signature scheme. Starting with `|`, append each ZIP entry's unsigned CRC32 in unpadded lowercase hex followed by `|`, in archive order, skipping the root `manifest.json`. The lowercase hex SHA-1 digest of that string is `contentHash`. A manifest-only archive hashes just `|`. CRC32 collisions allow resource substitutions, so use this format only for older readers. The `verify` command remains limited to current profiles.
 
 ### sha256-v1
 
