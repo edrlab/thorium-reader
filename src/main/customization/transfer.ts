@@ -35,10 +35,9 @@ export async function transferProfile(
         signal.throwIfAborted();
         let input: NodeJS.ReadableStream;
         if (remote) {
-            const response = await httpGet(source, {
-                headers: version ? { "If-None-Match": version } : undefined,
-                signal,
-            });
+            const response = await httpGet(source, version
+                ? { headers: { "If-None-Match": version }, signal, omitSession: true }
+                : { signal });
             if (!response.isSuccess || response.statusCode !== 200 || !response.body) {
                 if (response.body instanceof Readable) response.body.destroy();
                 signal.throwIfAborted();

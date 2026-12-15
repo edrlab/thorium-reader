@@ -20,3 +20,26 @@ test.each([
     await setLocale(locale);
     expect(translate("message.notifications.profileBusy")).toBe(expected);
 });
+
+const englishProfileMessages = [
+    "A newer version of this profile is already installed. Thorium is activating it.",
+    "The profile version is the same, but the content differs. Thorium kept the installed profile. Contact the profile provider.",
+    "Unable to remove this profile. Try again.",
+];
+
+test.each([
+    ["en", englishProfileMessages],
+    ["fr", [
+        "Une version plus récente de ce profil est déjà installée. Activation en cours.",
+        "La version du profil est identique, mais son contenu diffère. Thorium a conservé le profil installé. Contactez son fournisseur.",
+        "Impossible de supprimer ce profil. Réessayez.",
+    ]],
+    ["es", englishProfileMessages],
+] as const)("profile import and deletion notices use the locale or English fallback in %s", async (locale, expected) => {
+    await setLocale(locale);
+    expect([
+        translate("message.notifications.profileOlderVersion"),
+        translate("message.notifications.profileVersionConflict"),
+        translate("message.notifications.profileDeleteFailed"),
+    ]).toEqual(expected);
+});

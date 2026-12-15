@@ -12,6 +12,10 @@ Thorium and the CLI reject signed profiles with a missing or unknown `contentHas
 
 Rebuild the CLI, then pack and verify a new archive from the original trusted source files using your signing keys. Keep the profile identifier and manifest schema version. For an update, set `modified` to a later ISO 8601 timestamp so Thorium selects the new package. Update any readers that require the old CRC-based format.
 
+To offer automatic updates, include a link with `rel: "self"` in the installed manifest and publish the signed archive at its URL. Thorium checks that URL on activation, at most once every ten minutes per profile. The endpoint must work without the reader's OPDS credentials or session cookies. Thorium verifies the archive before replacing the installed file and requires the same identifier and a strictly later timestamp.
+
+Manual imports also keep the newest version. Importing an older copy or an identical copy activates the installed profile. If the timestamp is the same but the manifest or resources differ, Thorium reports a conflict and leaves the installed profile unchanged. Advance `modified` before signing any changed content.
+
 ## Sign and verify
 
 Supply both PEM key files when packing. The example uses public development keys for testing only. For distribution, use the signing key pair trusted by your target Thorium build.

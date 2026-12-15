@@ -8,7 +8,8 @@
 import { subscribeToOpdsAuthenticationRedirects } from "readium-desktop/main/opdsAuthenticationRedirect";
 import { app, powerMonitor, session } from "electron";
 import { URL_PROTOCOL_OPDS, URL_PROTOCOL_OPDS_MEDIA } from "readium-desktop/common/streamerProtocol";
-import { channel as channelSaga, eventChannel, buffers } from "redux-saga";
+import { channel as channelSaga, eventChannel, buffers, END } from "redux-saga";
+import * as path from "node:path";
 import { customizationStartFileWatcherFromWellKnownFolder, type TProfileFileEvent } from "readium-desktop/main/customization/watcher";
 
 import { SESSION_PARTITION_AUTH } from "readium-desktop/common/sessions";
@@ -18,47 +19,33 @@ const debug = debug_("readium-desktop:main#redux/sagas/getEventChannel");
 debug("_");
 
 export function getAndStartCustomizationWellKnownFileWatchingEventChannel(wellKnownFolder: string) {
-
-    const channel = eventChannel<[string, TProfileFileEvent]>(
+    return eventChannel<{ event: "ready" } | { event: TProfileFileEvent; fileName: string }>(
         (emit) => {
-
-            const handler = (filePath: string, event: TProfileFileEvent) => emit([filePath, event]);
-
-            const watcher = customizationStartFileWatcherFromWellKnownFolder(wellKnownFolder, handler);
-
+            let watcher: ReturnType<typeof customizationStartFileWatcherFromWellKnownFolder>;
+            try {
+                watcher = customizationStartFileWatcherFromWellKnownFolder(wellKnownFolder,
+                    (fileName, event) => emit({ fileName, event }));
+            } catch (error) {
+                debug("Cannot start customization profile watcher", error);
+            }
+            if (watcher) {
+                watcher.once("ready", () => emit({ event: "ready" }));
+                watcher.on("error", (error) => {
+                    debug("Customization profile watcher failed", error);
+                    emit(END);
+                });
+                watcher.on("unlinkDir", (folder) => {
+                    if (path.resolve(folder) === path.resolve(wellKnownFolder)) emit(END);
+                });
+            } else {
+                emit(END);
+            }
             return () => {
-                if (watcher) {
-                    // Notes about Promise callback vs. async/await programming:
-                    // The chained then() and catch() blocks can both return a value (by default they already return undefined)
-                    // that would become a settled/resolved Promise which would "replace" the original watcher.close() Promise at the end of the call chain.
-                    // (also note that the returned value in finally() does not chain into an override for the preceding catch())
-                    // if watcher.close() rejected, Promise.all() on watcher.close() would throw
-                    // (which would require explicit handling, for example in top-level NodeJS execution context)
-                    // whereas Promise.allSettled() would safely report all resolved/rejected status.
-                    // But Promise.all() on the chained callback execution after watcher.close() would always settle as resolved (no rejection), even with undefined.
-                    // Illustration:
-                    // const p1 = watcher.close();
-                    // const p2 = p1.then((v) => { debug(v); return "res1"; }).catch((err: unknown) => { debug(err); return "res2"; });
-                    // p2.then((v) => { debug(v); }); // ====> "res2"
-                    watcher.close().then?.(() => { /* noop */ }).catch((err: unknown) => { debug(err); }); // .finally(() => { /* noop */ })
-
-                    // void watcher.close();
-
-                    // void (async () => {
-                    // try {
-                    //     await watcher.close();
-                    // } catch (err) {
-                    //     // ignore promise rejection
-                    //     debug(err);
-                    // }
-                    // })();
-                }
+                void watcher?.close().catch((error) => debug("Could not close customization profile watcher", error));
             };
         },
-        buffers.sliding(10),
+        buffers.expanding(),
     );
-
-    return channel;
 }
 
 export function getWindowAllClosedEventChannel() {

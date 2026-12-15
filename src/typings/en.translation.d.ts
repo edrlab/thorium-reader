@@ -733,8 +733,11 @@ declare namespace typed_i18n {
     readonly "printLimit": string,
     readonly "profileActivationFailed": string,
     readonly "profileBusy": string,
+    readonly "profileDeleteFailed": string,
+    readonly "profileOlderVersion": string,
     readonly "profileProvisionFailed": string,
     readonly "profileTimeout": string,
+    readonly "profileVersionConflict": string,
     readonly "publicationUnavailable": string,
     readonly "readingPositionFailed": string,
     readonly "recoveryPartialFailure": string,
@@ -925,8 +928,11 @@ declare namespace typed_i18n {
   readonly "printLimit": string,
   readonly "profileActivationFailed": string,
   readonly "profileBusy": string,
+  readonly "profileDeleteFailed": string,
+  readonly "profileOlderVersion": string,
   readonly "profileProvisionFailed": string,
   readonly "profileTimeout": string,
+  readonly "profileVersionConflict": string,
   readonly "publicationUnavailable": string,
   readonly "readingPositionFailed": string,
   readonly "recoveryPartialFailure": string,
@@ -949,8 +955,11 @@ declare namespace typed_i18n {
   (_: "message.notifications.printLimit", __?: {}): string;
   (_: "message.notifications.profileActivationFailed", __?: {}): string;
   (_: "message.notifications.profileBusy", __?: {}): string;
+  (_: "message.notifications.profileDeleteFailed", __?: {}): string;
+  (_: "message.notifications.profileOlderVersion", __?: {}): string;
   (_: "message.notifications.profileProvisionFailed", __?: {}): string;
   (_: "message.notifications.profileTimeout", __?: {}): string;
+  (_: "message.notifications.profileVersionConflict", __?: {}): string;
   (_: "message.notifications.publicationUnavailable", __?: {}): string;
   (_: "message.notifications.readingPositionFailed", __?: {}): string;
   (_: "message.notifications.recoveryPartialFailure", __?: {}): string;

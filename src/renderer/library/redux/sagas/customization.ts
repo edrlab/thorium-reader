@@ -223,12 +223,12 @@ export function saga() {
 
         const customization = yield* selectTyped((state: ICommonRootState) => state.customization);
         const id = customization.activate.id;
-        if (customization.lock.state !== "IDLE" || !id) {
-            return ;
+        if (customization.lock.state === "ACTIVATING" && customization.lock.lockInfo.id === id) {
+            // Resume an interrupted activation after a renderer reload without polling again.
+            yield* callTyped(profileActivatingAction, customizationActions.activating.build(id));
+        } else if (customization.lock.state === "IDLE" && id) {
+            yield* putTyped(customizationActions.activating.build(id));
         }
-        // const action = customizationActions.activating.build(id);
-        // yield* callTyped(profileActivatingAction, action);
-        yield* putTyped(customizationActions.activating.build(id));
     }),
 ]);
 }

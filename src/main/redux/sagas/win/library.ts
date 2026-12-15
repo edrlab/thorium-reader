@@ -143,7 +143,6 @@ function* winOpen(action: winActions.library.openSucess.TAction) {
         settings: state.settings,
         lcp: state.lcp,
         noteExport: state.noteExport,
-        customization: state.customization,
     };
     try {
         debug("START REQUEST CATALOG FROM DATABASE");
@@ -153,6 +152,8 @@ function* winOpen(action: winActions.library.openSucess.TAction) {
     } catch (e) {
         error(filename_, e);
     }
+    // Profile reconciliation can finish while the catalog loads, before the renderer has a store.
+    payload.customization = yield* selectTyped((current: RootState) => current.customization);
     // Send the id to the new window
     webContents.send(winIpc.CHANNEL, {
         type: winIpc.EventType.IdResponse,

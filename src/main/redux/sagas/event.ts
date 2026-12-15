@@ -16,7 +16,11 @@ import {
     type TOpdsFeedColor,
 } from "readium-desktop/common/models/opds";
 
-import { customizationActions, historyActions, readerActions, toastActions } from "readium-desktop/common/redux/actions";
+import { customizationActions, historyActions, readerActions, toastActions, winCommonActions } from "readium-desktop/common/redux/actions";
+import { SenderType } from "readium-desktop/common/models/sync";
+import { winActions } from "../actions";
+import type { RootState } from "../states";
+import type { Channel } from "redux-saga";
 import { IOpdsLinkView } from "readium-desktop/common/views/opds";
 import { PublicationView } from "readium-desktop/common/views/publication";
 import {
@@ -26,7 +30,10 @@ import {
 } from "readium-desktop/main/event";
 // eslint-disable-next-line local-rules/typed-redux-saga-use-typed-effects
 import { all, put, spawn } from "redux-saga/effects";
-import { call as callTyped, take as takeTyped, /*select as selectTyped*/ put as putTyped /*race as raceTyped, delay as delayTyped*/ } from "typed-redux-saga/macro";
+import {
+    call as callTyped, delay as delayTyped, put as putTyped, race as raceTyped, select as selectTyped,
+    take as takeTyped, takeMaybe as takeMaybeTyped,
+} from "typed-redux-saga/macro";
 import { browse } from "./api/browser/browse";
 import { addFeed, downloadOpdsFeedIcon } from "./api/opds/feed";
 
@@ -34,16 +41,14 @@ import { importFromFs, importFromLink } from "./api/publication/import";
 import { search } from "./api/publication/search";
 import { appActivate } from "./win/library";
 import { getAndStartCustomizationWellKnownFileWatchingEventChannel } from "./getEventChannel";
-// import { ICommonRootState } from "readium-desktop/common/redux/states/commonRootState";
-// import { customizationPackageProvisioning, customizationPackageProvisioningCheckVersion, customizationWellKnownFolder } from "readium-desktop/main/customization/provisioning";
-// import { ICustomizationProfileError, ICustomizationProfileProvisioned, ICustomizationProfileProvisionedWithError } from "readium-desktop/common/redux/states/customization";
+import { fileProvisionning, reconcileProfiles } from "./customization";
 import { URL_HOST_CUSTOMPROFILE, URL_HOST_OPDS_AUTH, URL_DOMAIN_APP_HANDLER_THORIUM_READER, URL_PROTOCOL_APP_HANDLER_THORIUM, URL_PROTOCOL_APP_HANDLER_THORIUM_READER, URL_PROTOCOL_APP_HANDLER_THORIUM_READER_DESKTOP, URL_PROTOCOL_OPDS } from "readium-desktop/common/streamerProtocol";
 import { EXT_THORIUM } from "readium-desktop/common/extension";
 import { diMainGet } from "readium-desktop/main/di";
 import { getTranslator } from "readium-desktop/common/services/translator";
 
 import * as path from "node:path";
-import * as fs from "node:fs";import { fileProvisionning } from "./customization";
+import * as fs from "node:fs";
 import { customizationWellKnownFolder } from "readium-desktop/main/customization/provisioning";
 import { FORCE_PROD_DB_IN_DEV, USER_DATA_FOLDER } from "readium-desktop/common/constant";
 import { ToastType } from "readium-desktop/common/models/toast";
@@ -71,27 +76,55 @@ if (!fs.existsSync(folderPath)) {
     fs.mkdirSync(folderPath);
 };
 
-export function saga() {
-    return all([
-        spawn(function*() {
-
-            const chan = getAndStartCustomizationWellKnownFileWatchingEventChannel(customizationWellKnownFolder);
-
+export function* watchProfileChanges() {
+    while (true) {
+        const channel = getAndStartCustomizationWellKnownFileWatchingEventChannel(customizationWellKnownFolder);
+        try {
             while (true) {
-
-                try {
-                    const [packageFileName, event] = yield* takeTyped(chan);
-
-                    yield* callTyped(fileProvisionning, packageFileName, event);
-                } catch (e) {
-
-                    debug("ERROR to importFromFs and to open the publication");
-                    debug(e);
+                const change = yield* takeMaybeTyped(channel);
+                if ("fileName" in change) {
+                    yield* callTyped(fileProvisionning, change.fileName, change.event);
+                } else {
+                    // Both ready and END require a scan. Only a closed watcher needs restarting.
+                    yield* callTyped(reconcileProfiles);
+                    if (!("event" in change)) break;
                 }
             }
+        } catch (error) {
+            debug("Could not process customization profile changes", error);
+        } finally {
+            channel.close();
+        }
+        yield* delayTyped(30_000);
+    }
+}
 
+export function* watchProfileImports(requests: Channel<string>) {
+    while (true) {
+        const { sender } = yield* takeTyped(winCommonActions.initSuccess.build);
+        if (sender?.type !== SenderType.Renderer || !sender.identifier) continue;
+        const libraryId = yield* selectTyped((state: RootState) => state.win.session.library.identifier);
+        if (sender.identifier !== libraryId) continue;
 
-        }),
+        yield* raceTyped({
+            reset: takeTyped([winActions.library.openSucess.ID, winActions.session.unregisterLibrary.ID]),
+            imports: callTyped(function* () {
+                // The library may still be restoring its previously active profile.
+                while ((yield* selectTyped((state: RootState) => state.customization.lock.state)) !== "IDLE") {
+                    yield* takeTyped(customizationActions.lock.build);
+                }
+                while (true) {
+                    const source = yield* takeTyped(requests);
+                    yield* putTyped(customizationActions.acquire.build(source));
+                }
+            }),
+        });
+    }
+}
+
+export function saga(profileRequests: Channel<string>) {
+    return all([
+        spawn(watchProfileChanges),
         spawn(function*() {
 
             const chan = getOpenFileFromCliChannel();
@@ -115,7 +148,7 @@ export function saga() {
                         debug("AppActivate Thorium and acquire (provision/activate) the profile");
 
                         yield* callTyped(appActivate);
-                        yield put(customizationActions.acquire.build(filePath));
+                        yield* putTyped(profileRequests, filePath);
                         continue ;
                     }
 
@@ -197,7 +230,7 @@ export function saga() {
                     if (url.startsWith(`${URL_PROTOCOL_APP_HANDLER_THORIUM}://${URL_HOST_CUSTOMPROFILE}/`)) {
                         const profileUrl = url.replace(`${URL_PROTOCOL_APP_HANDLER_THORIUM}://${URL_HOST_CUSTOMPROFILE}/`, "http://");
                         debug("THORIUM customization-profile url", profileUrl);
-                        yield* putTyped(customizationActions.acquire.build(profileUrl));
+                        yield* putTyped(profileRequests, profileUrl);
                         continue ;
                     }
 
