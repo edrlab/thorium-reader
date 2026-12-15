@@ -78,24 +78,35 @@ if (!fs.existsSync(folderPath)) {
 
 export function* watchProfileChanges() {
     while (true) {
-        const channel = getAndStartCustomizationWellKnownFileWatchingEventChannel(customizationWellKnownFolder);
+        let scanning = false;
+        const channel = getAndStartCustomizationWellKnownFileWatchingEventChannel(customizationWellKnownFolder, () => scanning);
+        let sequence = 0;
+        let replaced = false;
         try {
             while (true) {
                 const change = yield* takeMaybeTyped(channel);
-                if ("fileName" in change) {
+                // Only the most recent event is buffered during verification. A gap requires
+                // checking the entire directory, including names omitted by the buffer.
+                if ("fileName" in change && change.sequence === sequence + 1) {
                     yield* callTyped(fileProvisionning, change.fileName, change.event);
                 } else {
-                    // Both ready and END require a scan. Only a closed watcher needs restarting.
+                    scanning = true;
                     yield* callTyped(reconcileProfiles);
+                    scanning = false;
                     if (!("event" in change)) break;
+                    if (change.event === "replace") {
+                        replaced = true;
+                        break;
+                    }
                 }
+                sequence = change.sequence;
             }
         } catch (error) {
             debug("Could not process customization profile changes", error);
         } finally {
             channel.close();
         }
-        yield* delayTyped(30_000);
+        if (!replaced) yield* delayTyped(30_000);
     }
 }
 
@@ -141,7 +152,7 @@ export function saga(profileRequests: Channel<string>) {
                     debug(`Receive ${filePath} from openFileFromCliChannel`);
 
                     const fileName = path.basename(filePath);
-                    const extension = path.extname(fileName);
+                    const extension = path.extname(fileName).toLowerCase();
                     if (extension === EXT_THORIUM) {
 
                         debug("It's a custom profile extension");

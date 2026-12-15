@@ -14,6 +14,7 @@ The automatic retry test takes ten minutes because it uses the real main-process
 ```sh
 npm run test:profile-e2e -- --grep-invert "@slow"
 npm run test:profile-e2e -- --grep "OPDS session isolation"
+npm run test:profile-e2e -- filesystem.e2e.ts
 ```
 
 ## What runs
@@ -23,10 +24,13 @@ npm run test:profile-e2e -- --grep "OPDS session isolation"
 | [Updates](updates.e2e.ts) | Startup with a damaged archive, interrupted transfer cleanup, manual checks, partial downloads, focus, identifier and version checks, signature verification, inactive failures, manual retry and cooldown |
 | [HTTP](http.e2e.ts) | ETag and Last-Modified revalidation, invalid 304 responses, variants, future dates, changed self URLs, redirects, large error responses and OPDS cookie isolation |
 | [Lifecycle](lifecycle.e2e.ts) | File import, identical reinstall, deletion and shutdown during transfer, restart and switching away before a retry |
+| [Filesystem](filesystem.e2e.ts) | Paused and abandoned copies, repair, rapid replacements during a download, case-only renames, directory recreation and rejection of linked directories |
 | [Live refresh](live.e2e.ts) | Welcome and custom screens, logo revision URLs, library and reader themes with an open EPUB, and matching imported books after a profile update |
 | [Automatic retry](retry.e2e.ts) | A transient failure followed by a successful automatic check after ten minutes |
 
 Each test builds its own manifest and signed editions with a distinct identifier. The publisher listens on a random loopback port. Cases that need a specific sequence hold the HTTP response until the UI or filesystem reaches the expected state.
+
+Run the filesystem cases on Windows, macOS and Linux to exercise each platform's native watcher. The linked-directory test creates a junction on Windows and a directory symlink on macOS and Linux. The recovery cases can each take a full 30-second scan interval.
 
 The [Electron entry point](electron.cjs) requires an isolated user data directory, suppresses system protocol registration and selects English for stable accessible names. The tests drive the built library and reader through the UI and check received HTTP requests and installed files. Teardown closes the app and removes the temporary user data.
 

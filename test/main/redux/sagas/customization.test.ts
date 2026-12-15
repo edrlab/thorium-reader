@@ -43,6 +43,8 @@ jest.mock("readium-desktop/main/customization/provisioning", () => ({
     ),
     customizationPackageProvisioning: jest.fn(),
     customizationPackageProvisioningFromFolder: jest.fn(),
+    isProfileDirectory: jest.fn(() => true),
+    capturePromotedRevision: jest.fn(() => true),
     isProfileFileCurrent: jest.fn(() => true),
     isProfileScanCurrent: jest.fn(() => true),
 }));
@@ -79,6 +81,10 @@ function delayVerification() {
     return finish;
 }
 
+function locked(code: string): never {
+    throw Object.assign(new Error("File is locked"), { code });
+}
+
 describe("asynchronous customization provisioning", () => {
     beforeEach(() => jest.clearAllMocks());
 
@@ -101,11 +107,23 @@ describe("asynchronous customization provisioning", () => {
         const store = profileStore();
         store.dispatch(customizationActions.provisioning.build([a, b], []));
         store.dispatch(customizationActions.activating.build(initial));
-        verify.mockResolvedValueOnce({ fileName: a.fileName, error: true, message: "Invalid signature" });
-        const task = store.run(fileProvisionning, a.fileName);
-        store.dispatch(customizationActions.activating.build(selected));
-        await task.toPromise();
-        expect(store.getState().customization).toMatchObject({ provision: [b], activate: { id: expected } });
+        const rejected = { fileName: a.fileName, error: true, message: "Invalid signature" } as const;
+        verify.mockResolvedValueOnce(rejected);
+        for (let i = 0; i < 4; i++) scan.mockResolvedValueOnce([[b], [rejected]]);
+        jest.useFakeTimers();
+        try {
+            const task = store.run(fileProvisionning, a.fileName);
+            await jest.advanceTimersByTimeAsync(6999);
+            expect(scan).toHaveBeenCalledTimes(3);
+            expect(store.getState().customization).toMatchObject({ provision: [a, b], activate: { id: initial } });
+            store.dispatch(customizationActions.activating.build(selected));
+            await jest.advanceTimersByTimeAsync(1);
+            await task.toPromise();
+            expect(scan).toHaveBeenCalledTimes(4);
+            expect(store.getState().customization).toMatchObject({ provision: [b], activate: { id: expected } });
+        } finally {
+            jest.useRealTimers();
+        }
     });
 
     it.each(["replacement", "removal"])("ignores an older verification after a %s of the same file", async (event) => {
@@ -170,6 +188,19 @@ describe("asynchronous customization provisioning", () => {
         expect(store.getState().customization).toMatchObject({ provision: [updated, b], activate: { id: b.id } });
     });
 
+    it("keeps a timed-out profile without blocking unrelated additions or their subsequent removal", async () => {
+        const store = profileStore();
+        store.dispatch(customizationActions.provisioning.build([a], []));
+        store.dispatch(customizationActions.activating.build(a.id));
+        const timeout = { fileName: a.fileName, error: true, timedOut: true, message: "timeout" };
+        scan.mockResolvedValueOnce([[b], [timeout]]).mockResolvedValueOnce([[], [timeout]]);
+        await store.run(reconcileProfiles).toPromise();
+        expect(store.getState().customization).toMatchObject({ provision: [a, b], activate: { id: a.id } });
+        await store.run(reconcileProfiles).toPromise();
+        expect(store.getState().customization).toMatchObject({ provision: [a], activate: { id: a.id } });
+        expect(scan).toHaveBeenCalledTimes(2);
+    });
+
     it("falls back to the default profile if the startup directory cannot be read", async () => {
         const store = profileStore();
         store.dispatch(customizationActions.activating.build(a.id));
@@ -189,7 +220,11 @@ describe("staged profile updates", () => {
         jest.clearAllMocks();
         transfer.mockReset().mockResolvedValue(downloadedProfile);
     });
-    afterEach(() => jest.useRealTimers());
+    afterEach(() => {
+        jest.useRealTimers();
+        jest.mocked(fs.renameSync).mockReset();
+        jest.mocked(fs.unlinkSync).mockReset();
+    });
 
     it("retries an offline startup once, preserves the deadline across unrelated changes and stops after another failure", async () => {
         const store = profileStore();
@@ -523,6 +558,121 @@ describe("staged profile updates", () => {
         expect(store.getState().customization.provision).toEqual([{ ...installed, version: 2 }]);
     });
 
+    it("retries locked promotion without another download and merges intervening changes", async () => {
+        const store = profileStore();
+        store.dispatch(provisioning.build([installed, b], []));
+        store.dispatch(activating.build(a.id));
+        const updated = { ...installed, version: 2, revision: "v2" };
+        const other = { ...b, version: 3, revision: "v3" };
+        verify.mockResolvedValueOnce({ ...updated, fileName: "test_update.part" });
+        const attempts: number[] = [];
+        const started = Date.now();
+        jest.mocked(fs.renameSync).mockImplementation(() => {
+            const code = ["EBUSY", "EPERM", "EACCES"][attempts.length];
+            attempts.push(Date.now() - started);
+            if (code) locked(code);
+        });
+        const update = store.run(updateProfile, a.id);
+        await jest.advanceTimersByTimeAsync(99);
+        expect(attempts).toEqual([0]);
+        expect(store.getState().customization.updates[0].status).toBe("checking");
+        store.dispatch(provisioning.build([installed, other], []));
+        store.dispatch(activating.build(b.id));
+        await jest.advanceTimersByTimeAsync(1201);
+        await expect(update.toPromise()).resolves.toBe("updated");
+        expect(attempts).toEqual([0, 100, 400, 1300]);
+        expect(transfer).toHaveBeenCalledTimes(1);
+        expect(verify).toHaveBeenCalledTimes(1);
+        expect(store.getState().customization).toMatchObject({ provision: [updated, other], activate: { id: b.id } });
+        expect(fs.rmSync).not.toHaveBeenCalled();
+    });
+
+    it.each(["installation", "staged archive"])("abandons a locked promotion if the %s changed before retry", async (changed) => {
+        const store = profileStore();
+        store.dispatch(provisioning.build([installed], []));
+        const candidate = { ...installed, fileName: "test_update.part", version: 3, revision: "v3" };
+        verify.mockResolvedValueOnce(candidate);
+        jest.mocked(fs.renameSync).mockImplementationOnce(() => locked("EBUSY"));
+        const update = store.run(updateProfile, a.id);
+        await jest.advanceTimersByTimeAsync(0);
+        expect(fs.renameSync).toHaveBeenCalledTimes(1);
+        const replacement = changed === "installation" ? { ...installed, version: 2, revision: "v2" } : installed;
+        if (changed === "installation") store.dispatch(provisioning.build([replacement], []));
+        else jest.mocked(isProfileFileCurrent).mockImplementation((profile) => profile !== candidate);
+        try {
+            await jest.advanceTimersByTimeAsync(1300);
+            await expect(update.toPromise()).resolves.toBe("superseded");
+            expect(fs.renameSync).toHaveBeenCalledTimes(1);
+            expect(store.getState().customization.provision[0]).toBe(replacement);
+            expect(store.getState().customization.updates).toEqual([]);
+        } finally {
+            jest.mocked(isProfileFileCurrent).mockReturnValue(true);
+        }
+    });
+
+    it("rescans after a blocked deletion, removing newly arrived copies and preserving unrelated changes", async () => {
+        const store = profileStore();
+        store.dispatch(provisioning.build([installed], []));
+        store.dispatch(activating.build(a.id));
+        jest.mocked(fs.unlinkSync).mockImplementationOnce(() => locked("EPERM"));
+        const deletion = store.run(deleteProfile, customizationActions.deleteProfile.build(a.fileName));
+        await jest.advanceTimersByTimeAsync(0);
+        expect(fs.unlinkSync).toHaveBeenCalledTimes(1);
+        const copy = { ...installed, fileName: "late.thorium", version: 0 };
+        scan.mockResolvedValueOnce([[installed, b], [copy]]);
+        store.dispatch(provisioning.build([installed, b], []));
+        store.dispatch(activating.build(b.id));
+        await jest.advanceTimersByTimeAsync(1300);
+        await deletion.toPromise();
+        expect(jest.mocked(fs.unlinkSync).mock.calls.map(([file]) => path.basename(String(file))))
+            .toEqual([a.fileName, copy.fileName, a.fileName]);
+        expect(store.getState()).toMatchObject({ toast: "", customization: { provision: [b], activate: { id: b.id } } });
+    });
+
+    it("refuses to delete an unrelated profile that replaced a locked target during backoff", async () => {
+        const store = profileStore();
+        store.dispatch(provisioning.build([installed], []));
+        jest.mocked(fs.unlinkSync).mockImplementationOnce(() => locked("EACCES"));
+        const deletion = store.run(deleteProfile, customizationActions.deleteProfile.build(a.fileName));
+        await jest.advanceTimersByTimeAsync(0);
+        expect(fs.unlinkSync).toHaveBeenCalledTimes(1);
+        const replacement = { ...b, fileName: a.fileName };
+        store.dispatch(provisioning.build([replacement], []));
+        store.dispatch(activating.build(b.id));
+        await jest.advanceTimersByTimeAsync(1300);
+        await deletion.toPromise();
+        expect(fs.unlinkSync).toHaveBeenCalledTimes(1);
+        expect(store.getState()).toMatchObject({
+            toast: "message.notifications.profileDeleteFailed", customization: { provision: [replacement], activate: { id: b.id } },
+        });
+    });
+
+    it.each(["promotion", "deletion"])("bounds %s retries on persistent access errors and keeps the original active", async (operation) => {
+        const store = profileStore();
+        store.dispatch(provisioning.build([installed], []));
+        store.dispatch(activating.build(a.id));
+        const deny = () => locked("EACCES");
+        if (operation === "promotion") {
+            verify.mockResolvedValueOnce({ ...installed, fileName: "test_update.part", version: 2, revision: "v2" });
+            jest.mocked(fs.renameSync).mockImplementation(deny);
+        } else {
+            jest.mocked(fs.unlinkSync).mockImplementation(deny);
+        }
+        const task = operation === "promotion" ? store.run(updateProfile, a.id) :
+            store.run(deleteProfile, customizationActions.deleteProfile.build(a.fileName));
+        await jest.advanceTimersByTimeAsync(5000);
+        expect(task.isRunning()).toBe(false);
+        await task.toPromise();
+        expect(operation === "promotion" ? fs.renameSync : fs.unlinkSync).toHaveBeenCalledTimes(4);
+        expect(store.getState().customization).toMatchObject({ provision: [installed], activate: { id: a.id } });
+        if (operation === "promotion") {
+            expect(fs.rmSync).toHaveBeenCalledWith(transfer.mock.calls[0][1], { force: true });
+            expect(store.getState().customization.updates).toMatchObject([{ outcome: "unavailable", nextRetry: undefined }]);
+        } else {
+            expect(store.getState().toast).toBe("message.notifications.profileDeleteFailed");
+        }
+    });
+
     it("keeps the active profile on failed deletion and tolerates a delayed duplicate unlink", async () => {
         const store = profileStore();
         store.dispatch(customizationActions.provisioning.build([installed, b], []));
@@ -638,16 +788,26 @@ describe("profile acquisition deadlines", () => {
         expect(jest.getTimerCount()).toBe(0);
     });
 
-    it("does not activate a late result or clear a different import's lock", async () => {
+    it.each(["verification", "promotion"])("abandons %s without clearing a different import's lock", async (stage) => {
         const store = profileStore();
         const finish = delayVerification();
         const acquire = store.run(acquireProvisionsActivates, customizationActions.acquire.build(url));
         await jest.advanceTimersByTimeAsync(10_000);
+        const result = { ...a, fileName: verify.mock.calls[0][0] };
+        if (stage === "promotion") {
+            jest.mocked(fs.renameSync).mockImplementationOnce(() => locked("EBUSY"));
+            finish(result);
+            await jest.advanceTimersByTimeAsync(0);
+            expect(fs.renameSync).toHaveBeenCalledTimes(1);
+        }
         store.dispatch(customizationActions.lock.build("COPY", { uuid: "another" }));
-        finish({ ...a, fileName: verify.mock.calls[0][0] });
+        if (stage === "verification") finish(result);
+        await jest.advanceTimersByTimeAsync(1300);
         await acquire.toPromise();
+        expect(fs.renameSync).toHaveBeenCalledTimes(stage === "promotion" ? 1 : 0);
+        expect(fs.rmSync).toHaveBeenCalledWith(transfer.mock.calls[0][1], { force: true });
         expect(store.getState()).toMatchObject({
-            toast: "", customization: { lock: { state: "COPY", lockInfo: { uuid: "another" } }, activate: { id: "" } },
+            toast: "", customization: { lock: { state: "COPY", lockInfo: { uuid: "another" } }, activate: { id: "" }, provision: [] },
         });
     });
 

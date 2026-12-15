@@ -42,7 +42,10 @@ describe("profile transfers", () => {
         controller = new AbortController();
     });
 
-    afterEach(() => fs.rmSync(directory, { recursive: true, force: true }));
+    afterEach(() => {
+        jest.restoreAllMocks();
+        fs.rmSync(directory, { recursive: true, force: true });
+    });
 
     it("publishes the local file only once all chunks have been written", async () => {
         const source = path.join(directory, "profile with spaces.thorium");
@@ -56,6 +59,26 @@ describe("profile transfers", () => {
         expect(fs.readFileSync(destination).equals(bytes)).toBe(true);
         expect(fs.readdirSync(directory).sort()).toEqual(["installed.thorium", "profile with spaces.thorium"]);
         expect(get).not.toHaveBeenCalled();
+    });
+
+    it("retries a locked rename without downloading again and cancels a later locked transfer", async () => {
+        const options = { signal: controller.signal, onProgress: jest.fn() };
+        const locked = Object.assign(new Error("File busy"), { code: "EBUSY" });
+        const rename = jest.spyOn(fs.promises, "rename").mockRejectedValueOnce(locked);
+        get.mockResolvedValueOnce({ ...success, body: Readable.from([Buffer.from("first")]) });
+        await expect(transferProfile(url, destination, options)).resolves.toMatchObject({ status: "downloaded" });
+        expect(rename).toHaveBeenCalledTimes(2);
+        expect(get).toHaveBeenCalledTimes(1);
+
+        rename.mockImplementationOnce(async () => {
+            setImmediate(() => controller.abort());
+            throw locked;
+        });
+        get.mockResolvedValueOnce({ ...success, body: Readable.from([Buffer.from("second")]) });
+        await expect(transferProfile(url, destination, options)).rejects.toMatchObject({ name: "AbortError" });
+        expect(rename).toHaveBeenCalledTimes(3);
+        expect(fs.readFileSync(destination, "utf8")).toBe("first");
+        expect(fs.readdirSync(directory)).toEqual(["installed.thorium"]);
     });
 
     it("reports download progress and leaves no file for an unchanged conditional request", async () => {

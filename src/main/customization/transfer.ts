@@ -11,7 +11,9 @@ import { open, rename, stat, unlink } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
+import { setTimeout as pause } from "node:timers/promises";
 import { httpGet } from "readium-desktop/main/network/http";
+import { isProfileDirectory, profileLockDelay } from "./filesystem";
 
 export class ProfileTimeoutError extends Error {}
 export class ProfileNetworkError extends Error {}
@@ -75,7 +77,9 @@ export async function transferProfile(
     signal.throwIfAborted();
 
     // Keep partial files invisible to the .thorium watcher until the writer has closed.
-    const temporary = join(dirname(destination), `${randomUUID()}.part`);
+    const folder = dirname(destination);
+    if (!isProfileDirectory(folder)) throw new Error("Expected a regular staging directory");
+    const temporary = join(folder, `${randomUUID()}.part`);
     const file = await open(temporary, "wx");
     let published = false;
     try {
@@ -131,14 +135,24 @@ export async function transferProfile(
             throw error;
         }
         if (!output.bytesWritten) throw new Error("Empty profile package");
-        signal.throwIfAborted();
-        await rename(temporary, destination);
+        for (let attempt = 0; ; attempt++) {
+            signal.throwIfAborted();
+            if (!isProfileDirectory(folder)) throw new Error("Profile directory changed during transfer");
+            try {
+                await rename(temporary, destination);
+                break;
+            } catch (error) {
+                const delay = profileLockDelay(error, attempt);
+                if (!delay) throw error;
+                await pause(delay, undefined, { signal });
+            }
+        }
         published = true;
         return { status: "downloaded", size: output.bytesWritten, validators: received };
     } finally {
         if (!published) {
             await file.close();
-            await unlink(temporary);
+            if (isProfileDirectory(folder)) await unlink(temporary);
         }
     }
 }

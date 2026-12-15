@@ -32,6 +32,12 @@ Use absolute URLs for remote publication links and covers. Thorium treats URLs b
 
 Manual imports also keep the newest version. Importing an older copy or an identical copy activates the installed profile. If the timestamp is the same but the manifest or resources differ, Thorium reports a conflict and leaves the installed profile unchanged. Advance `modified` before signing any changed content.
 
+## Replace an installed file externally
+
+If you manage profiles outside Thorium, write the complete signed archive to a temporary file ending in `.part` inside `custom-profiles`. Close it and rename it to the final `.thorium` name in the same directory. Use a regular directory and regular files. Thorium skips symbolic links and Windows directory junctions.
+
+Thorium watches for changes and checks the directory every 30 seconds to recover missed events. When an installed archive becomes invalid during a copy, Thorium rechecks it after one, three and seven seconds. During that time, Thorium keeps the previous selection and blocks reads from the changed archive. If the file remains invalid, Thorium falls back to the default profile when the affected profile was active. Repairing the file makes it available for selection again.
+
 ## Test self-updates in Electron
 
 The [Playwright suite](../test/customization/e2e/README.md) builds a signed profile for each scenario and runs the desktop app against a local publisher. From a development checkout with Node.js 24 or newer and dependencies installed, run `npm run build` and then `npm run test:profile-e2e`. One test waits for the full ten-minute automatic retry.

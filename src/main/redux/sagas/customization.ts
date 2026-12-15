@@ -15,8 +15,9 @@ import { ICommonRootState } from "readium-desktop/common/redux/states/commonRoot
 import {
     customizationPackageProvisioningFromFolder, customizationWellKnownFolder, customizationPackageProvisioning,
     compareProfileVersion, isProfileFileCurrent, isProfileScanCurrent, PROFILE_STAGE_LIMIT_MS, type ProfileScan,
-    sameVerifiedArchive, selectProfileVersion,
+    sameVerifiedArchive, selectProfileVersion, isProfileDirectory, capturePromotedRevision,
 } from "readium-desktop/main/customization/provisioning";
+import { profileLockDelay } from "readium-desktop/main/customization/filesystem";
 import { error } from "readium-desktop/main/tools/error";
 import * as fs from "node:fs";
 import { nanoid } from "nanoid";
@@ -145,6 +146,10 @@ export function* fileProvisionning(packageFileName: string, event: TProfileFileE
     const previous = provision.find(({ fileName }) => fileName === packageFileName);
     const remaining = provision.filter(({ fileName }) => fileName !== packageFileName);
     if ("error" in profile) {
+        if (previous) {
+            if (!profile.timedOut) yield* reconcileProfiles();
+            return;
+        }
         yield* putTyped(customizationActions.provisioning.build(remaining, [profile]));
     } else {
         const { id } = profile;
@@ -196,6 +201,7 @@ export function* sagaCustomizationProfileProvisioning(): SagaGenerator<void> {
 }
 
 export function* reconcileProfiles(): SagaGenerator<void> {
+    let attempt = 0;
     while (true) {
         const before = yield* selectTyped((state: ICommonRootState) => state.customization.provision);
         const scan = yield* scanProfiles(before);
@@ -203,10 +209,27 @@ export function* reconcileProfiles(): SagaGenerator<void> {
         const current = yield* selectTyped((state: ICommonRootState) => state.customization.provision);
         if (before !== current) continue;
         const [verified, rejected] = scan;
-        // Deletion owns its identifier until all of its copies have been checked.
-        const selected = deleting.size ? [
-            ...verified.filter(({ id }) => !deleting.has(id)),
-            ...current.filter(({ id }) => deleting.has(id)),
+        // A paused external copy can appear stable to the watcher. Keep the last
+        // verified presentation while retrying, but never read its changed file.
+        const retained = new Set(deleting);
+        let retry = false;
+        for (const entry of rejected) {
+            if (!("error" in entry)) continue;
+            const prior = current.find((profile) => profile.fileName === entry.fileName) ??
+                current.find((profile) => profile.fileName.toLowerCase() === entry.fileName.toLowerCase());
+            if (!prior || verified.includes(prior)) continue;
+            // An unreadable archive is inconclusive. Keep just that installation
+            // until the next scan, without delaying changes to unrelated profiles.
+            if (entry.timedOut || !isProfileFileCurrent(entry)) retained.add(prior.id);
+            else retry = true;
+        }
+        if (retry && attempt < 3) {
+            yield* delayTyped(1000 * 2 ** attempt++);
+            continue;
+        }
+        const selected = retained.size ? [
+            ...verified.filter(({ id }) => !retained.has(id)),
+            ...current.filter(({ id }) => retained.has(id)),
         ].sort((a, b) => a.id.localeCompare(b.id)) : verified;
         retireSuperseded(selected, rejected);
         if (selected.length === current.length && selected.every((profile, i) => profile === current[i])) return;
@@ -244,6 +267,7 @@ function* installProfile(source: string, check?: IProfileCheck, lockInfo?: ICust
     const started = generation;
     const stagedName = `${nanoid()}_${update ? "update" : "import"}.part`;
     const stagedPath = path.join(customizationWellKnownFolder, stagedName);
+    if (!isProfileDirectory(customizationWellKnownFolder)) throw new Error("Expected a regular profile directory");
     let pending: Promise<unknown> | undefined;
     try {
         const download = yield* runProfileStage((options) => {
@@ -281,7 +305,7 @@ function* installProfile(source: string, check?: IProfileCheck, lockInfo?: ICust
         }
         if ((update && candidate.id !== update.id) || !Number.isFinite(candidate.version)) return { outcome: "invalid" };
         if (lockInfo && !(yield* selectTyped(ownsLock, lockInfo))) return { outcome: "superseded" };
-        const profiles = yield* selectTyped((state: ICommonRootState) => state.customization.provision);
+        let profiles = yield* selectTyped((state: ICommonRootState) => state.customization.provision);
         const current = profiles.find((entry) => entry.id === candidate.id);
         if (invalidated(candidate.id, started) || (update && (current !== update || checks.get(update) !== check))) {
             return { outcome: "superseded" };
@@ -309,10 +333,30 @@ function* installProfile(source: string, check?: IProfileCheck, lockInfo?: ICust
 
         // No asynchronous gap between checking the selected archive and committing its replacement.
         const fileName = current?.fileName ?? lockInfo?.fileName ?? `${nanoid()}${EXT_THORIUM}`;
-        fs.renameSync(stagedPath, path.join(customizationWellKnownFolder, fileName));
+        for (let attempt = 0; ; attempt++) {
+            try {
+                fs.renameSync(stagedPath, path.join(customizationWellKnownFolder, fileName));
+                break;
+            } catch (error) {
+                const delay = profileLockDelay(error, attempt);
+                if (!delay) throw error;
+                yield* delayTyped(delay);
+            }
+            if (lockInfo && !(yield* selectTyped(ownsLock, lockInfo))) return { outcome: "superseded" };
+            profiles = yield* selectTyped((state: ICommonRootState) => state.customization.provision);
+            if (invalidated(candidate.id, started) || (update && checks.get(update) !== check) ||
+                profiles.find((entry) => entry.id === candidate.id) !== current ||
+                (current && !isProfileFileCurrent(current)) || !isProfileFileCurrent(candidate)) {
+                return { outcome: "superseded" };
+            }
+        }
         pending = undefined;
         cancelVerification(fileName);
         candidate.fileName = fileName;
+        if (!capturePromotedRevision(candidate)) {
+            yield* spawnTyped(reconcileProfiles);
+            return { outcome: "superseded" };
+        }
         const [selected] = selectProfileVersion(profiles, candidate);
         if (check) {
             checks.delete(update);
@@ -333,7 +377,7 @@ function* installProfile(source: string, check?: IProfileCheck, lockInfo?: ICust
             // Cancellation can leave a rename or ZIP read in flight until the aborted operation settles.
             const discard = () => {
                 try {
-                    fs.rmSync(stagedPath, { force: true });
+                    if (isProfileDirectory(customizationWellKnownFolder)) fs.rmSync(stagedPath, { force: true });
                 } catch (e) {
                     debug("Could not remove staged profile", stagedName, e);
                 }
@@ -347,7 +391,7 @@ export function* acquireProvisionsActivates(action: customizationActions.acquire
     const source = action.payload.httpUrlOrFilePath;
     if (!source) return;
     const remote = /^https?:\/\//i.test(source);
-    if (!remote && path.extname(source) !== EXT_THORIUM) return;
+    if (!remote && path.extname(source).toLowerCase() !== EXT_THORIUM) return;
     const fileName = nanoid(10) + (remote ? "_downloaded_profile.thorium" : "_" + path.basename(source));
     const lock = yield* selectTyped((state: ICommonRootState) => state.customization.lock);
     // Concurrent imports may install independently, but only the lock owner activates.
@@ -464,29 +508,41 @@ export function* deleteProfile(action: customizationActions.deleteProfile.TActio
     deleting.add(target.id);
     let checkedAllCopies = false;
     try {
-        // Find copies that the watcher may not have reported yet. Remove the selected file last.
-        const scan = yield* scanProfiles(profiles);
-        if (!scan || scan[1].some((entry) => "error" in entry && (entry.timedOut || !isProfileFileCurrent(entry)))) {
-            throw new Error("Cannot identify all copies of the profile");
-        }
-        checkedAllCopies = true;
-        const [selected, rejected] = scan;
-        const copies = [...selected, ...rejected].filter((entry): entry is ICustomizationProfileProvisioned =>
-            !("error" in entry) && entry.id === target.id && entry.fileName !== fileName);
-        const current = yield* selectTyped((state: ICommonRootState) => state.customization.provision);
-        if (!current.includes(target)) throw new Error("Profile changed during deletion");
-        if (!isProfileFileCurrent(target) && fs.existsSync(path.join(customizationWellKnownFolder, fileName))) {
-            throw new Error("Profile changed during deletion");
-        }
-        for (const profile of [...copies, target]) {
-            const file = path.join(customizationWellKnownFolder, profile.fileName);
-            if (!isProfileFileCurrent(profile) && fs.existsSync(file)) throw new Error("Profile changed during deletion");
+        let current: ICustomizationProfileProvisioned[];
+        for (let attempt = 0; ; attempt++) {
+            checkedAllCopies = false;
             try {
-                fs.unlinkSync(file);
-            } catch (e) {
-                if ((e as NodeJS.ErrnoException).code !== "ENOENT") throw e;
+                // Find copies that the watcher may not have reported yet. Remove the selected file last.
+                const scan = yield* scanProfiles(profiles);
+                if (!scan || scan[1].some((entry) => "error" in entry && (entry.timedOut || !isProfileFileCurrent(entry)))) {
+                    throw new Error("Cannot identify all copies of the profile");
+                }
+                checkedAllCopies = true;
+                const [selected, rejected] = scan;
+                const copies = [...selected, ...rejected].filter((entry): entry is ICustomizationProfileProvisioned =>
+                    !("error" in entry) && entry.id === target.id && entry.fileName !== fileName);
+                current = yield* selectTyped((state: ICommonRootState) => state.customization.provision);
+                if (!isProfileDirectory(customizationWellKnownFolder) || !current.includes(target)) throw new Error("Profile changed during deletion");
+                if (!isProfileFileCurrent(target) && fs.existsSync(path.join(customizationWellKnownFolder, fileName))) {
+                    throw new Error("Profile changed during deletion");
+                }
+                for (const profile of [...copies, target]) {
+                    const file = path.join(customizationWellKnownFolder, profile.fileName);
+                    if (!isProfileFileCurrent(profile) && fs.existsSync(file)) throw new Error("Profile changed during deletion");
+                    try {
+                        fs.unlinkSync(file);
+                    } catch (e) {
+                        if ((e as NodeJS.ErrnoException).code !== "ENOENT") throw e;
+                    }
+                    cancelVerification(profile.fileName);
+                }
+                break;
+            } catch (error) {
+                const delay = profileLockDelay(error, attempt);
+                if (!delay) throw error;
+                // Copies and the target may have changed while a file was locked.
+                yield* delayTyped(delay);
             }
-            cancelVerification(profile.fileName);
         }
         checks.delete(target);
         yield* putTyped(customizationActions.provisioning.build(current.filter((entry) => entry !== target), []));

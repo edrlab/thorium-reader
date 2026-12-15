@@ -5,7 +5,7 @@
 // that can be found in the LICENSE file exposed on Github (readium) in the project repository.
 // ==LICENSE-END=
 
-import chokidar, { type FSWatcher } from "chokidar";
+import chokidar from "chokidar";
 import * as fs from "node:fs";
 import path from "node:path";
 import { EXT_THORIUM } from "readium-desktop/common/extension";
@@ -14,22 +14,30 @@ export type TProfileFileEvent = "add" | "change" | "unlink";
 
 export function customizationStartFileWatcherFromWellKnownFolder(
     wellKnownFolder: string, callback: (fileName: string, event: TProfileFileEvent) => void,
-): FSWatcher | undefined {
+) {
     const folder = path.resolve(wellKnownFolder);
-    if (!fs.existsSync(folder)) return undefined;
+    const directory = fs.lstatSync(folder, { bigint: true, throwIfNoEntry: false });
+    if (!directory?.isDirectory()) return undefined;
 
     const watcher = chokidar.watch(folder, {
-        ignored: (file) => path.resolve(file) !== folder && path.extname(file) !== EXT_THORIUM,
+        ignored: (file) => !!path.relative(folder, file) && path.extname(file).toLowerCase() !== EXT_THORIUM,
         depth: 0,
+        followSymlinks: false,
         // Reconcile on ready to catch changes between the startup scan and subscription.
         ignoreInitial: true,
         awaitWriteFinish: true,
         atomic: true,
     });
     watcher.on("all", (event, file) => {
-        if ((event === "add" || event === "change" || event === "unlink") && path.extname(file) === EXT_THORIUM) {
+        if ((event === "add" || event === "change" || event === "unlink") && path.extname(file).toLowerCase() === EXT_THORIUM) {
             callback(path.basename(file), event);
         }
     });
-    return watcher;
+    return {
+        watcher,
+        isCurrent: () => {
+            const current = fs.lstatSync(folder, { bigint: true, throwIfNoEntry: false });
+            return current?.isDirectory() && current.dev === directory.dev && current.ino === directory.ino;
+        },
+    };
 }
