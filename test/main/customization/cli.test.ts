@@ -132,10 +132,11 @@ describe("standalone customization profile CLI", () => {
         });
     }
 
-    function pack(destination = output) {
+    function pack(destination = output, ...options: string[]) {
         fs.writeFileSync(path.join(input, "manifest.json"), JSON.stringify(manifest));
         return run(
             "pack",
+            ...options,
             "--input",
             input,
             "--output",
@@ -146,6 +147,26 @@ describe("standalone customization profile CLI", () => {
             publicKeyFile,
         );
     }
+
+    it.each([false, true])("packs v3.5.1 profiles with resources=%s only on explicit request", async (resources) => {
+        manifest.contentHashAlgorithm = "sha256-v1";
+        if (resources) {
+            manifest.images = [{ href: "z" }, { href: "a" }];
+            fs.writeFileSync(path.join(input, "a"), "123456789");
+            fs.writeFileSync(path.join(input, "z"), "");
+        }
+        const result = pack(output, "--legacy");
+        expect(result.stderr).toBe("");
+        expect(result.status).toBe(0);
+        const entries = await readEntries(output);
+        expect([...entries.keys()]).toEqual(resources ? ["a", "z", "manifest.json"] : ["manifest.json"]);
+        const { signature, ...payload } = JSON.parse(entries.get("manifest.json").toString("utf8"));
+        expect(payload).not.toHaveProperty("contentHashAlgorithm");
+        expect(payload.contentHash).toBe(createHash("sha1").update(resources ? "|cbf43926|0|" : "|").digest("hex"));
+        expect(signature.key).toBe(publicPem);
+        expect(signature.algorithm).toBe("https://www.w3.org/2008/xmlsec/namespaces.html#ECKeyValue");
+        expect(verify("sha256", Buffer.from(JSON.stringify(payload)), publicPem, Buffer.from(signature.value, "hex"))).toBe(true);
+    });
 
     it("runs outside the repository and produces a reader-compatible signed archive", async () => {
         fs.mkdirSync(path.join(input, "images"));
@@ -689,16 +710,18 @@ describe("standalone customization profile CLI", () => {
         expect(corrupt.stderr).toContain("CRC32 mismatch");
     });
 
-    it.each([
-        ["Thorium-University-Press_2025-11-28T14-37-37Z.thorium", "contentHashAlgorithm"],
-        ["Thorium-University-Press_2025-12-02T7-37-37Z_prod_signed.thorium", "data/modified"],
-    ])("rejects legacy signed profile %s for its invalid %s", async (name, reason) => {
-        const fixture = path.resolve("test/customization/profile", name);
-        const entries = await readEntries(fixture);
-        const signed = JSON.parse(entries.get("manifest.json").toString("utf8")) as ICustomizationManifest;
-        const keyFile = path.join(directory, "legacy-public.pem");
-        fs.writeFileSync(keyFile, signed.signature.key);
-        const result = run("verify", "--input", fixture, "--public-key", keyFile);
+    it.each(["contentHashAlgorithm", "data/modified"])("rejects legacy signed profiles for invalid %s", async (reason) => {
+        expect(pack(output, "--legacy").status).toBe(0);
+        if (reason === "data/modified") {
+            // v3.5.1 allowed single-digit hours. Re-sign because pack requires a current input timestamp.
+            const entries = await readEntries(output);
+            const { signature, ...payload } = JSON.parse(entries.get("manifest.json").toString("utf8"));
+            payload.modified = "2025-12-02T7:37:37Z";
+            signature.value = sign("sha256", Buffer.from(JSON.stringify(payload)), fs.readFileSync(privateKeyFile)).toString("hex");
+            entries.set("manifest.json", Buffer.from(JSON.stringify({ ...payload, signature })));
+            await writeEntries(output, entries);
+        }
+        const result = run("verify", "--input", output, "--public-key", publicKeyFile);
         expect(result.status).toBe(1);
         expect(result.stderr).toContain(reason);
     });
