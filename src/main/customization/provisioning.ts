@@ -79,8 +79,9 @@ export function isProfileFileCurrent(profile: ICustomizationProfileProvisionedWi
     return revision !== undefined && isDeepStrictEqual(revision, currentRevision(profile));
 }
 
-// A same-directory rename can advance ctime. Only the staged file may inherit its verification.
-export function capturePromotedRevision(profile: ICustomizationProfileProvisioned): boolean {
+// Renaming a file or removing one of its hard links can advance ctime.
+// Only retain verification when the underlying file, size and mtime still match.
+export function refreshProfileFileRevision(profile: ICustomizationProfileProvisioned): boolean {
     const revision = currentRevision(profile);
     if (!revision || revision.identity !== fileRevisions.get(profile)?.identity) return false;
     fileRevisions.set(profile, revision);

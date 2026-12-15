@@ -50,6 +50,17 @@ describe("installed customization profiles", () => {
         expect(restarted.getState().customization.provision).toEqual(provision);
     });
 
+    it("keeps the selected archive readable immediately after retiring hard links", async () => {
+        fs.linkSync(originalPath, path.join(folder, "second.thorium"));
+        fs.linkSync(originalPath, path.join(folder, "third.thorium"));
+        const store = await start();
+        const [selected] = store.getState().customization.provision;
+        expect(fs.readdirSync(folder)).toEqual([original]);
+        await expect(readProfileAsset(selected, "logo.svg")).resolves.toEqual(Buffer.from(installed));
+        await store.run(deleteProfile, customizationActions.deleteProfile.build(original)).toPromise();
+        expect(fs.readdirSync(folder)).toEqual([]);
+    });
+
     it("keeps the active archive when an earlier filename arrives with the same timestamp", async () => {
         const store = await start();
         const before = store.getState().customization.provision;

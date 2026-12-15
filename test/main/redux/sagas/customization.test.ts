@@ -35,6 +35,7 @@ jest.mock("@r2-opds-js/opds/opds2/opds2-publication", () => ({}));
 jest.mock("readium-desktop/common/constant", () => ({ USER_DATA_FOLDER: "test" }));
 jest.mock("node:fs", () => ({
     ...jest.requireActual<typeof import("node:fs")>("node:fs"),
+    existsSync: jest.fn(() => false), lstatSync: jest.fn(),
     mkdirSync: jest.fn(), renameSync: jest.fn(), rmSync: jest.fn(), unlinkSync: jest.fn(),
 }));
 jest.mock("readium-desktop/main/customization/provisioning", () => ({
@@ -44,7 +45,7 @@ jest.mock("readium-desktop/main/customization/provisioning", () => ({
     customizationPackageProvisioning: jest.fn(),
     customizationPackageProvisioningFromFolder: jest.fn(),
     isProfileDirectory: jest.fn(() => true),
-    capturePromotedRevision: jest.fn(() => true),
+    refreshProfileFileRevision: jest.fn(() => true),
     isProfileFileCurrent: jest.fn(() => true),
     isProfileScanCurrent: jest.fn(() => true),
 }));
@@ -199,6 +200,50 @@ describe("asynchronous customization provisioning", () => {
         await store.run(reconcileProfiles).toPromise();
         expect(store.getState().customization).toMatchObject({ provision: [a], activate: { id: a.id } });
         expect(scan).toHaveBeenCalledTimes(2);
+    });
+
+    it("accepts an updated archive beside an unreadable sibling differing only in case", async () => {
+        const store = profileStore();
+        store.dispatch(customizationActions.provisioning.build([a], []));
+        store.dispatch(customizationActions.activating.build(a.id));
+        const updated = { ...a, version: 2, revision: "v2" };
+        const sibling = { fileName: "A.thorium", error: true, message: "EACCES" };
+        scan.mockResolvedValueOnce([[updated], [sibling]]);
+        jest.mocked(fs.existsSync).mockReturnValue(true);
+        jest.mocked(isProfileFileCurrent).mockImplementation((profile) => profile === updated);
+        try {
+            await store.run(reconcileProfiles).toPromise();
+            expect(store.getState().customization).toMatchObject({ provision: [updated], activate: { id: a.id } });
+        } finally {
+            jest.mocked(fs.existsSync).mockReturnValue(false);
+            jest.mocked(isProfileFileCurrent).mockReturnValue(true);
+        }
+    });
+
+    it("gives a second partial copy its own grace period when the first copy finishes on its last retry", async () => {
+        const store = profileStore();
+        store.dispatch(customizationActions.provisioning.build([a, b], []));
+        store.dispatch(customizationActions.activating.build(b.id));
+        const updatedA = { ...a, version: 2, revision: "v2" };
+        const updatedB = { ...b, version: 2, revision: "v2" };
+        const partialA = { fileName: a.fileName, error: true, message: "Incomplete archive" };
+        const partialB = { ...partialA, fileName: b.fileName };
+        for (let i = 0; i < 3; i++) scan.mockResolvedValueOnce([[b], [partialA]]);
+        scan.mockResolvedValueOnce([[updatedA], [partialB]]);
+        jest.useFakeTimers();
+        try {
+            const task = store.run(reconcileProfiles);
+            await jest.advanceTimersByTimeAsync(7000);
+            expect(scan).toHaveBeenCalledTimes(4);
+            expect(store.getState().customization).toMatchObject({ provision: [updatedA, b], activate: { id: b.id } });
+            scan.mockResolvedValueOnce([[updatedA, updatedB], []]);
+            await jest.advanceTimersByTimeAsync(1000);
+            expect(scan).toHaveBeenCalledTimes(5);
+            await task.toPromise();
+            expect(store.getState().customization).toMatchObject({ provision: [updatedA, updatedB], activate: { id: b.id } });
+        } finally {
+            jest.useRealTimers();
+        }
     });
 
     it("falls back to the default profile if the startup directory cannot be read", async () => {
@@ -645,6 +690,27 @@ describe("staged profile updates", () => {
         expect(store.getState()).toMatchObject({
             toast: "message.notifications.profileDeleteFailed", customization: { provision: [replacement], activate: { id: b.id } },
         });
+    });
+
+    it("preserves a dangling symlink that replaced a locked archive before deletion retried", async () => {
+        const store = profileStore();
+        store.dispatch(provisioning.build([installed], []));
+        jest.mocked(fs.unlinkSync).mockImplementationOnce(() => locked("EBUSY"));
+        const deletion = store.run(deleteProfile, customizationActions.deleteProfile.build(a.fileName));
+        await jest.advanceTimersByTimeAsync(0);
+        expect(fs.unlinkSync).toHaveBeenCalledTimes(1);
+        scan.mockResolvedValueOnce([[], []]).mockResolvedValueOnce([[], []]);
+        jest.mocked(isProfileFileCurrent).mockReturnValue(false);
+        jest.mocked(fs.lstatSync).mockReturnValue({ isSymbolicLink: () => true } as fs.Stats);
+        try {
+            await jest.advanceTimersByTimeAsync(1300);
+            await deletion.toPromise();
+            expect(fs.unlinkSync).toHaveBeenCalledTimes(1);
+            expect(store.getState().toast).toBe("message.notifications.profileDeleteFailed");
+        } finally {
+            jest.mocked(fs.lstatSync).mockReset();
+            jest.mocked(isProfileFileCurrent).mockReturnValue(true);
+        }
     });
 
     it.each(["promotion", "deletion"])("bounds %s retries on persistent access errors and keeps the original active", async (operation) => {

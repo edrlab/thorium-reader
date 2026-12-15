@@ -15,7 +15,7 @@ import { ICommonRootState } from "readium-desktop/common/redux/states/commonRoot
 import {
     customizationPackageProvisioningFromFolder, customizationWellKnownFolder, customizationPackageProvisioning,
     compareProfileVersion, isProfileFileCurrent, isProfileScanCurrent, PROFILE_STAGE_LIMIT_MS, type ProfileScan,
-    sameVerifiedArchive, selectProfileVersion, isProfileDirectory, capturePromotedRevision,
+    sameVerifiedArchive, selectProfileVersion, isProfileDirectory, refreshProfileFileRevision,
 } from "readium-desktop/main/customization/provisioning";
 import { profileLockDelay } from "readium-desktop/main/customization/filesystem";
 import { error } from "readium-desktop/main/tools/error";
@@ -94,6 +94,15 @@ function cancelVerification(fileName: string) {
     pending?.abort();
 }
 
+function unlinkArchive(archive: ICustomizationProfileProvisioned, others: ICustomizationProfileProvisionedWithError[]) {
+    fs.unlinkSync(path.join(customizationWellKnownFolder, archive.fileName));
+    for (const other of others) {
+        if (other !== archive && !("error" in other) && sameVerifiedArchive(archive, other)) {
+            refreshProfileFileRevision(other);
+        }
+    }
+}
+
 function retireSuperseded(selected: ICustomizationProfileProvisioned[], rejected: ICustomizationProfileProvisionedWithError[]) {
     for (const archive of rejected) {
         if ("error" in archive || deleting.has(archive.id)) continue;
@@ -101,12 +110,12 @@ function retireSuperseded(selected: ICustomizationProfileProvisioned[], rejected
         if (!winner || winner.fileName === archive.fileName) continue;
         try {
             if (!isProfileFileCurrent(winner) || !isProfileFileCurrent(archive)) continue;
-            const file = path.join(customizationWellKnownFolder, archive.fileName);
             if (compareProfileVersion(winner, archive) === "conflict") {
                 // Preserve both conflicting archives, but keep only the selected one discoverable.
+                const file = path.join(customizationWellKnownFolder, archive.fileName);
                 fs.renameSync(file, path.join(customizationWellKnownFolder, `${nanoid()}.conflict`));
             } else {
-                fs.unlinkSync(file);
+                unlinkArchive(archive, [winner, ...rejected]);
             }
             cancelVerification(archive.fileName);
         } catch (e) {
@@ -201,7 +210,9 @@ export function* sagaCustomizationProfileProvisioning(): SagaGenerator<void> {
 }
 
 export function* reconcileProfiles(): SagaGenerator<void> {
-    let attempt = 0;
+    const failures = new WeakMap<ICustomizationProfileProvisioned, {
+        archive: ICustomizationProfileProvisionedWithError; since: number;
+    }>();
     while (true) {
         const before = yield* selectTyped((state: ICommonRootState) => state.customization.provision);
         const scan = yield* scanProfiles(before);
@@ -212,30 +223,46 @@ export function* reconcileProfiles(): SagaGenerator<void> {
         // A paused external copy can appear stable to the watcher. Keep the last
         // verified presentation while retrying, but never read its changed file.
         const retained = new Set(deleting);
-        let retry = false;
+        const names = new Set([...verified, ...rejected].map(({ fileName }) => fileName));
+        const now = performance.now();
+        let retryIn = Infinity;
         for (const entry of rejected) {
             if (!("error" in entry)) continue;
+            // Treat a case-only rename as an alias only when the old spelling
+            // still resolves and isn't a separate directory entry.
             const prior = current.find((profile) => profile.fileName === entry.fileName) ??
-                current.find((profile) => profile.fileName.toLowerCase() === entry.fileName.toLowerCase());
+                current.find(({ fileName }) => !names.has(fileName) && fileName.toLowerCase() === entry.fileName.toLowerCase() &&
+                    fs.existsSync(path.join(customizationWellKnownFolder, fileName)));
             if (!prior || verified.includes(prior)) continue;
             // An unreadable archive is inconclusive. Keep just that installation
             // until the next scan, without delaying changes to unrelated profiles.
-            if (entry.timedOut || !isProfileFileCurrent(entry)) retained.add(prior.id);
-            else retry = true;
-        }
-        if (retry && attempt < 3) {
-            yield* delayTyped(1000 * 2 ** attempt++);
-            continue;
+            if (entry.timedOut || !isProfileFileCurrent(entry)) {
+                retained.add(prior.id);
+                continue;
+            }
+            let failure = failures.get(prior);
+            if (!failure || (failure.archive !== entry && !isProfileFileCurrent(failure.archive))) {
+                failure = { archive: entry, since: now };
+                failures.set(prior, failure);
+            }
+            const elapsed = now - failure.since;
+            const next = [1000, 3000, 7000].find((time) => time > elapsed);
+            if (next !== undefined) {
+                retained.add(prior.id);
+                retryIn = Math.min(retryIn, next - elapsed);
+            }
         }
         const selected = retained.size ? [
             ...verified.filter(({ id }) => !retained.has(id)),
             ...current.filter(({ id }) => retained.has(id)),
         ].sort((a, b) => a.id.localeCompare(b.id)) : verified;
         retireSuperseded(selected, rejected);
-        if (selected.length === current.length && selected.every((profile, i) => profile === current[i])) return;
-        yield* putTyped(customizationActions.provisioning.build(selected, rejected));
-        yield* deactivateUnavailableProfile();
-        return;
+        if (selected.length !== current.length || selected.some((profile, i) => profile !== current[i])) {
+            yield* putTyped(customizationActions.provisioning.build(selected, rejected));
+            yield* deactivateUnavailableProfile();
+        }
+        if (!Number.isFinite(retryIn)) return;
+        yield* delayTyped(Math.ceil(retryIn));
     }
 }
 
@@ -353,7 +380,7 @@ function* installProfile(source: string, check?: IProfileCheck, lockInfo?: ICust
         pending = undefined;
         cancelVerification(fileName);
         candidate.fileName = fileName;
-        if (!capturePromotedRevision(candidate)) {
+        if (!refreshProfileFileRevision(candidate)) {
             yield* spawnTyped(reconcileProfiles);
             return { outcome: "superseded" };
         }
@@ -523,14 +550,19 @@ export function* deleteProfile(action: customizationActions.deleteProfile.TActio
                     !("error" in entry) && entry.id === target.id && entry.fileName !== fileName);
                 current = yield* selectTyped((state: ICommonRootState) => state.customization.provision);
                 if (!isProfileDirectory(customizationWellKnownFolder) || !current.includes(target)) throw new Error("Profile changed during deletion");
-                if (!isProfileFileCurrent(target) && fs.existsSync(path.join(customizationWellKnownFolder, fileName))) {
+                if (!isProfileFileCurrent(target) && fs.lstatSync(path.join(customizationWellKnownFolder, fileName), { throwIfNoEntry: false })) {
                     throw new Error("Profile changed during deletion");
                 }
-                for (const profile of [...copies, target]) {
+                const archives = [...copies, target];
+                for (const profile of archives) {
                     const file = path.join(customizationWellKnownFolder, profile.fileName);
-                    if (!isProfileFileCurrent(profile) && fs.existsSync(file)) throw new Error("Profile changed during deletion");
+                    if (!isProfileFileCurrent(profile)) {
+                        if (fs.lstatSync(file, { throwIfNoEntry: false })) throw new Error("Profile changed during deletion");
+                        cancelVerification(profile.fileName);
+                        continue;
+                    }
                     try {
-                        fs.unlinkSync(file);
+                        unlinkArchive(profile, archives);
                     } catch (e) {
                         if ((e as NodeJS.ErrnoException).code !== "ENOENT") throw e;
                     }
