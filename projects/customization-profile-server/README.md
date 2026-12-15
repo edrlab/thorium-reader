@@ -59,6 +59,20 @@ The publisher verifies a snapshot of the archive and pushes those bytes as a sin
 
 For example, `2025-02-03T04:05:06Z` produces `$PROFILE_REGISTRY/acme/books:1738555506`. The server chooses the largest valid timestamp across all tag pages on each request. Uploading an older build leaves the current release in place. To restore older content, sign it again with a newer `modified` value. No Cloud Run redeployment is needed.
 
+## Support Thorium 3.5.1
+
+For both installation and updates, the exact product token `EDRLab.ThoriumReader/3.5.1` anywhere in the User-Agent selects the legacy CRC32 archive. The server looks up the latest numeric release and appends `-legacy` to its tag in the same customer/profile repository. A missing companion returns HTTP 404, even if an older legacy release exists. All other clients receive the numeric release.
+
+The publisher above verifies only current archives. For legacy support, prepare a trusted legacy-signed archive with the same identifier, timestamp and self URL. Publish it with ORAS before publishing the matching numeric release. For the example above, run this from the directory containing the legacy archive.
+
+```bash
+TYPE=application/vnd.edrlab.thorium+zip
+oras push --image-spec v1.1 --artifact-type "$TYPE" \
+  "$PROFILE_REGISTRY/acme/books:1738555506-legacy" "books.legacy.thorium:$TYPE"
+```
+
+Responses include `Vary: User-Agent`. The legacy ETag is `"1738555506-legacy"`. The server also accepts the unquoted ISO timestamp that Thorium 3.5.1 sends in `If-None-Match` and compares it at Unix-second precision.
+
 ## Check downloads and updates
 
 ```bash

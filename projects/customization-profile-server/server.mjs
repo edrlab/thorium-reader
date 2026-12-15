@@ -2,9 +2,13 @@ import { createServer } from "node:http";
 import { pipeline } from "node:stream/promises";
 import { createRegistry, isValidName, PROFILE_MEDIA_TYPE } from "./registry.mjs";
 
-function isUnchanged(headers, timestamp, etag) {
+function isUnchanged(headers, timestamp, etag, legacy) {
     const match = headers["if-none-match"];
     if (match !== undefined) {
+        // Thorium 3.5.1 sends the installed manifest date instead of a quoted ETag.
+        if (legacy && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(match)) {
+            return Math.floor(Date.parse(match) / 1000) === timestamp;
+        }
         return match === "*" || match.split(",").some((tag) => tag.trim().replace(/^W\//, "") === etag);
     }
     const since = headers["if-modified-since"];
@@ -29,23 +33,30 @@ export function createProfileServer(options) {
             return;
         }
 
+        response.setHeader("Vary", "User-Agent");
+        const legacy = /(?:^|\s)EDRLab\.ThoriumReader\/3\.5\.1(?:\s|$)/.test(request.headers["user-agent"] ?? "");
         const controller = new AbortController();
         response.once("close", () => controller.abort());
         const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(240_000)]);
         try {
             const [, customer, profile] = route;
-            const artifact = await latestProfile(customer, profile, signal);
+            const artifact = await latestProfile(customer, profile, signal, legacy);
             if (!artifact) {
-                response.writeHead(404).end();
+                if (legacy) {
+                    response.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" })
+                        .end("Legacy CRC32 profile package unavailable");
+                } else {
+                    response.writeHead(404).end();
+                }
                 return;
             }
-            const etag = `"${artifact.timestamp}"`;
+            const etag = `"${artifact.tag}"`;
             const headers = {
                 "Cache-Control": "public, no-cache",
                 ETag: etag,
                 "Last-Modified": new Date(artifact.timestamp * 1000).toUTCString(),
             };
-            if (isUnchanged(request.headers, artifact.timestamp, etag)) {
+            if (isUnchanged(request.headers, artifact.timestamp, etag, legacy)) {
                 response.writeHead(304, headers).end();
                 return;
             }

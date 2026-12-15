@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { once } from "node:events";
+import { get } from "node:http";
+import { buffer } from "node:stream/consumers";
 import { test } from "node:test";
 import { PROFILE_MEDIA_TYPE } from "../../projects/customization-profile-server/registry.mjs";
 import { createProfileServer } from "../../projects/customization-profile-server/server.mjs";
@@ -18,6 +20,8 @@ const layer = {
     size: bytes.length,
 };
 const manifest = { artifactType: PROFILE_MEDIA_TYPE, layers: [layer] };
+const legacyAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) " +
+    "EDRLab.ThoriumReader/3.5.1 Chrome/146.0.7680.216 Electron/41.10.7 Safari/537.36";
 
 async function listen(t, request, accessToken) {
     const server = createProfileServer({ registry, request, accessToken });
@@ -26,6 +30,88 @@ async function listen(t, request, accessToken) {
     t.after(() => server.close());
     return `http://127.0.0.1:${server.address().port}`;
 }
+
+test("selects the matching legacy release for acquisition, HEAD and conditional updates", async (t) => {
+    const legacyBytes = Buffer.from("legacy archive");
+    const legacyLayer = {
+        mediaType: PROFILE_MEDIA_TYPE,
+        digest: "sha256:" + createHash("sha256").update(legacyBytes).digest("hex"),
+        size: legacyBytes.length,
+    };
+    let downloads = 0;
+    const origin = await listen(t, (url) => {
+        switch (String(url)) {
+            case `${image}/tags/list`:
+                return Response.json({ tags: [String(timestamp), `${timestamp}-legacy`, "1740000000-legacy"] });
+            case `${image}/manifests/${timestamp}-legacy`:
+                return Response.json({ ...manifest, layers: [legacyLayer] });
+            case `${image}/blobs/${legacyLayer.digest}`:
+                downloads++;
+                return new Response(legacyBytes);
+            default:
+                throw new Error("Unexpected registry request");
+        }
+    }, "reader");
+    const legacyTag = `"${timestamp}-legacy"`;
+    for (const [method, validator, status] of [
+        ["GET", undefined, 200],
+        ["HEAD", undefined, 200],
+        ["GET", "2025-02-03T04:05:05.000Z", 200],
+        ["GET", "2025-02-03T04:05:06.000Z", 304],
+        ["GET", legacyTag, 304],
+        ["GET", etag, 200],
+    ]) {
+        const headers = { "User-Agent": legacyAgent };
+        if (validator) headers["If-None-Match"] = validator;
+        const response = await fetch(origin + route, { headers, method });
+        assert.equal(response.status, status);
+        assert.equal(response.headers.get("vary"), "User-Agent");
+        assert.equal(response.headers.get("etag"), legacyTag);
+        assert.equal(response.headers.get("last-modified"), modified);
+        if (status === 200) assert.equal(response.headers.get("content-length"), String(legacyBytes.length));
+        assert.deepEqual(Buffer.from(await response.arrayBuffer()), method === "GET" && status === 200 ? legacyBytes : Buffer.alloc(0));
+    }
+    assert.equal(downloads, 3);
+});
+
+test("keeps current downloads and updates for missing or nonmatching agents", async (t) => {
+    const origin = await listen(t, (url) => {
+        if (String(url) === `${image}/tags/list`) return Response.json({ tags: [String(timestamp)] });
+        if (url === `${image}/manifests/${timestamp}`) return Response.json(manifest);
+        if (url === `${image}/blobs/${layer.digest}`) return new Response(bytes);
+        throw new Error("Unexpected registry request");
+    }, "reader");
+    // node:http leaves User-Agent absent, whereas fetch supplies a default.
+    for (const agent of [undefined, "thorium-desktop", "EDRLab.ThoriumReader/3.5.10", "EDRLab.ThoriumReader/3.5.1-beta.1"]) {
+        for (const validator of [undefined, etag, `"${timestamp}-legacy"`, "2025-02-03T04:05:06.000Z"]) {
+            const headers = {};
+            if (agent) headers["User-Agent"] = agent;
+            if (validator) headers["If-None-Match"] = validator;
+            const [response] = await once(get(origin + route, { headers }), "response");
+            assert.equal(response.statusCode, validator === etag ? 304 : 200);
+            assert.equal(response.headers.vary, "User-Agent");
+            assert.equal(response.headers.etag, etag);
+            assert.deepEqual(await buffer(response), validator === etag ? Buffer.alloc(0) : bytes);
+        }
+    }
+});
+
+test("reports a missing legacy release before evaluating validators without falling back", async (t) => {
+    const calls = [];
+    const origin = await listen(t, (url) => {
+        if (String(url) === `${image}/tags/list`) return Response.json({ tags: [String(timestamp), "1600000000-legacy"] });
+        calls.push(url);
+        return new Response(null, { status: 404 });
+    }, "reader");
+    for (const headers of [{}, { "If-None-Match": "2025-02-03T04:05:06.000Z" }]) {
+        const response = await fetch(origin + route, { headers: { "User-Agent": legacyAgent, ...headers } });
+        assert.equal(response.status, 404);
+        assert.equal(response.headers.get("vary"), "User-Agent");
+        assert.equal(response.headers.get("cache-control"), "no-store");
+        assert.match(await response.text(), /Legacy CRC32 profile package unavailable/);
+    }
+    assert.deepEqual(calls, Array(2).fill(`${image}/manifests/${timestamp}-legacy`));
+});
 
 test("selects the newest signed timestamp across pages and rechecks on every download", async (t) => {
     let tokens = 0;

@@ -84,7 +84,7 @@ export function createRegistry({ registry, accessToken, request = fetch }) {
         expiresAt = Date.now() + (credentials.expires_in - 60) * 1000;
     }
 
-    return async function latestProfile(customer, profile, signal) {
+    return async function latestProfile(customer, profile, signal, legacy = false) {
         if (Date.now() >= expiresAt) {
             refresh ??= refreshToken().finally(() => { refresh = undefined; });
             await refresh;
@@ -94,9 +94,14 @@ export function createRegistry({ registry, accessToken, request = fetch }) {
         const timestamp = await latestTimestamp(url, request, { headers, signal, redirect: "error" });
         if (!timestamp) return undefined;
 
-        const response = await request(`${url}/manifests/${timestamp}`, {
+        const tag = legacy ? `${timestamp}-legacy` : String(timestamp);
+        const response = await request(`${url}/manifests/${tag}`, {
             headers: { ...headers, Accept: manifestType }, signal, redirect: "error",
         });
+        if (legacy && response.status === 404) {
+            await response.body?.cancel();
+            return undefined;
+        }
         const manifest = await readJson(response, "Reading manifest");
         const layer = manifest.layers?.[0];
         if (manifest.artifactType !== PROFILE_MEDIA_TYPE || manifest.layers?.length !== 1 ||
@@ -105,6 +110,7 @@ export function createRegistry({ registry, accessToken, request = fetch }) {
             throw new Error("Expected a single Thorium profile layer");
         }
         return {
+            tag,
             timestamp,
             size: layer.size,
             async download() {
