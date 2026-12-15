@@ -23,6 +23,7 @@ jest.mock("readium-desktop/main/customization/provisioning", () => ({
     customizationWellKnownFolder: "profiles",
     PROFILE_STAGE_LIMIT_MS: 600_000,
     isProfileFileCurrent: () => true,
+    isProfileDirectory: () => true,
     customizationPackageProvisioning: jest.fn(),
     compareProfileVersion: () => "identical",
 }));

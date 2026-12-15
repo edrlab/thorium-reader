@@ -18,33 +18,52 @@ import debug_ from "debug";
 const debug = debug_("readium-desktop:main#redux/sagas/getEventChannel");
 debug("_");
 
-export function getAndStartCustomizationWellKnownFileWatchingEventChannel(wellKnownFolder: string) {
-    return eventChannel<{ event: "ready" } | { event: TProfileFileEvent; fileName: string }>(
+export function getAndStartCustomizationWellKnownFileWatchingEventChannel(wellKnownFolder: string, isScanning: () => boolean) {
+    type Change = { sequence: number } & ({ event: "scan" | "replace" } | { event: TProfileFileEvent; fileName: string });
+    return eventChannel<Change>(
         (emit) => {
-            let watcher: ReturnType<typeof customizationStartFileWatcherFromWellKnownFolder>;
+            let sequence = 0;
+            let subscription: ReturnType<typeof customizationStartFileWatcherFromWellKnownFolder>;
             try {
-                watcher = customizationStartFileWatcherFromWellKnownFolder(wellKnownFolder,
-                    (fileName, event) => emit({ fileName, event }));
+                subscription = customizationStartFileWatcherFromWellKnownFolder(wellKnownFolder,
+                    (fileName, event) => emit({ fileName, event, sequence: ++sequence }));
             } catch (error) {
                 debug("Cannot start customization profile watcher", error);
             }
-            if (watcher) {
-                watcher.once("ready", () => emit({ event: "ready" }));
-                watcher.on("error", (error) => {
-                    debug("Customization profile watcher failed", error);
-                    emit(END);
-                });
-                watcher.on("unlinkDir", (folder) => {
-                    if (path.resolve(folder) === path.resolve(wellKnownFolder)) emit(END);
-                });
-            } else {
+            if (!subscription) {
                 emit(END);
+                return () => undefined;
             }
+            const { watcher, isCurrent } = subscription;
+            const failed = (error: unknown) => {
+                debug("Customization profile watcher failed", error);
+                emit(END);
+            };
+            const replaced = () => {
+                emit({ event: "replace", sequence: ++sequence });
+                emit(END);
+            };
+            const check = (periodic = false) => {
+                try {
+                    if (!isCurrent()) replaced();
+                    else if (!periodic || !isScanning()) emit({ event: "scan", sequence: ++sequence });
+                } catch (error) {
+                    failed(error);
+                }
+            };
+            // A native watcher can silently miss updates or keep following a renamed directory.
+            const timer = setInterval(() => check(true), 30_000);
+            watcher.once("ready", check);
+            watcher.on("error", failed);
+            watcher.on("unlinkDir", (folder) => {
+                if (!path.relative(wellKnownFolder, folder)) replaced();
+            });
             return () => {
-                void watcher?.close().catch((error) => debug("Could not close customization profile watcher", error));
+                clearInterval(timer);
+                void watcher.close().catch((error) => debug("Could not close customization profile watcher", error));
             };
         },
-        buffers.expanding(),
+        buffers.sliding(1),
     );
 }
 

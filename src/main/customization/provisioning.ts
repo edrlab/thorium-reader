@@ -15,7 +15,9 @@ import {
 } from "readium-desktop/common/readium/customization/profileArchive";
 import * as path from "node:path";
 import * as fs from "node:fs";
-import { ICustomizationProfileProvisioned, ICustomizationProfileProvisionedWithError } from "readium-desktop/common/redux/states/customization";
+import {
+    ICustomizationProfileError, ICustomizationProfileProvisioned, ICustomizationProfileProvisionedWithError,
+} from "readium-desktop/common/redux/states/customization";
 import { _CUSTOMIZATION_PROFILE_PUB_KEY } from "readium-desktop/preprocessor-directives";
 import type { ICustomizationLink, ICustomizationManifestColor } from "readium-desktop/common/readium/customization/manifest";
 import { parseProfileAssetUrl, profileAssetUrl, profileBaseUrl } from "readium-desktop/common/readium/customization/profileUrl";
@@ -25,6 +27,9 @@ import { OPDSPublication } from "@r2-opds-js/opds/opds2/opds2-publication";
 import { EXT_THORIUM } from "readium-desktop/common/extension";
 import { USER_DATA_FOLDER } from "readium-desktop/common/constant";
 import { JsonStringifySortedKeys } from "readium-desktop/common/utils/json";
+import { isProfileDirectory } from "./filesystem";
+
+export { isProfileDirectory };
 
 // Logger
 const debug = debug_("readium-desktop:main#utils/customization/provisioning");
@@ -49,22 +54,42 @@ const verifiedArchives = new WeakMap<ICustomizationProfileProvisioned, {
     digests: ReadonlyMap<string, IProfileResourceDigest>;
     content: string;
 }>();
-// Only a completed read can establish that a rejected file is safe to ignore during deletion.
-const fileRevisions = new WeakMap<ICustomizationProfileProvisionedWithError, string>();
-
-function fileRevision(stat: fs.BigIntStats) {
-    return stat?.isFile() ? `${stat.dev}:${stat.ino}:${stat.size}:${stat.mtimeNs}` : undefined;
+interface IFileRevision {
+    identity: string;
+    changed: bigint;
 }
 
-export function isProfileFileCurrent(profile: ICustomizationProfileProvisionedWithError): boolean {
-    const revision = fileRevisions.get(profile);
-    return revision !== undefined && revision === fileRevision(fs.lstatSync(
+// Only a completed read can establish that a rejected file is safe to ignore during deletion.
+const fileRevisions = new WeakMap<ICustomizationProfileProvisionedWithError, IFileRevision>();
+let rejectedArchives = new Map<string, ICustomizationProfileError>();
+
+function fileRevision(stat: fs.BigIntStats): IFileRevision | undefined {
+    return stat?.isFile() ? { identity: `${stat.dev}:${stat.ino}:${stat.size}:${stat.mtimeNs}`, changed: stat.ctimeNs } : undefined;
+}
+
+function currentRevision(profile: ICustomizationProfileProvisionedWithError) {
+    if (!isProfileDirectory(customizationWellKnownFolder)) return undefined;
+    return fileRevision(fs.lstatSync(
         path.join(customizationWellKnownFolder, profile.fileName), { bigint: true, throwIfNoEntry: false },
     ));
 }
 
+export function isProfileFileCurrent(profile: ICustomizationProfileProvisionedWithError): boolean {
+    const revision = fileRevisions.get(profile);
+    return revision !== undefined && isDeepStrictEqual(revision, currentRevision(profile));
+}
+
+// Renaming a file or removing one of its hard links can advance ctime.
+// Only retain verification when the underlying file, size and mtime still match.
+export function refreshProfileFileRevision(profile: ICustomizationProfileProvisioned): boolean {
+    const revision = currentRevision(profile);
+    if (!revision || revision.identity !== fileRevisions.get(profile)?.identity) return false;
+    fileRevisions.set(profile, revision);
+    return true;
+}
+
 export function sameVerifiedArchive(a: ICustomizationProfileProvisioned, b: ICustomizationProfileProvisioned): boolean {
-    return verifiedArchives.has(a) && fileRevisions.get(a) === fileRevisions.get(b) &&
+    return verifiedArchives.has(a) && isDeepStrictEqual(fileRevisions.get(a), fileRevisions.get(b)) &&
         isDeepStrictEqual(verifiedArchives.get(a), verifiedArchives.get(b));
 }
 
@@ -89,6 +114,7 @@ export async function readProfileAsset(profile: ICustomizationProfileProvisioned
     if (!expected) {
         throw new Error("Unverified profile entry");
     }
+    if (!isProfileFileCurrent(profile)) throw new Error("Profile archive has changed since verification");
     return withProfileArchive(path.join(customizationWellKnownFolder, profile.fileName), async (zip, entries) => {
         const entry = entries.get(name);
         if (!entry || entry.uncompressedSize !== expected.size) {
@@ -155,9 +181,10 @@ const abandonedTransfer = /^(?:[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3
 export type ProfileScan = [ICustomizationProfileProvisioned[], ICustomizationProfileProvisionedWithError[]];
 
 export function isProfileScanCurrent([selected, rejected]: ProfileScan): boolean {
+    if (!isProfileDirectory(customizationWellKnownFolder)) return false;
     // Stat alone cannot distinguish the two spellings of a case-only rename.
     const names = new Set(fs.readdirSync(customizationWellKnownFolder, { withFileTypes: true })
-        .filter((entry) => entry.isFile() && path.extname(entry.name) === EXT_THORIUM)
+        .filter((entry) => entry.isFile() && path.extname(entry.name).toLowerCase() === EXT_THORIUM)
         .map((entry) => entry.name));
     for (const profile of [...selected, ...rejected]) {
         if (!names.delete(profile.fileName)) return false;
@@ -171,7 +198,8 @@ export async function customizationPackageProvisioningFromFolder(
     wellKnownFolder: string, known?: ICustomizationProfileProvisioned[],
 ): Promise<ProfileScan> {
     // The watcher may be recovering after the profile directory itself was removed.
-    if (!fs.existsSync(wellKnownFolder)) fs.mkdirSync(wellKnownFolder);
+    if (!fs.lstatSync(wellKnownFolder, { throwIfNoEntry: false })) fs.mkdirSync(wellKnownFolder);
+    if (!isProfileDirectory(wellKnownFolder)) throw new Error("Expected a regular profile directory");
     const entries = fs.readdirSync(wellKnownFolder, { withFileTypes: true });
     const byName = new Map(known?.map((profile) => [profile.fileName, profile]));
     const rejected: ICustomizationProfileProvisionedWithError[] = [];
@@ -190,11 +218,14 @@ export async function customizationPackageProvisioningFromFolder(
                 debug("Cannot remove abandoned profile transfer", fileName, e);
             }
         }
-        if (path.extname(fileName) !== EXT_THORIUM) continue;
+        if (path.extname(fileName).toLowerCase() !== EXT_THORIUM) continue;
         const previous = byName.get(fileName);
+        const invalid = known && rejectedArchives.get(fileName);
         let profile: ICustomizationProfileProvisionedWithError;
         if (previous && isProfileFileCurrent(previous)) {
             profile = previous;
+        } else if (invalid && isProfileFileCurrent(invalid)) {
+            profile = invalid;
         } else {
             const controller = new AbortController();
             let timer: NodeJS.Timeout;
@@ -217,14 +248,19 @@ export async function customizationPackageProvisioningFromFolder(
             if (obsolete) rejected.push(obsolete);
         }
     }
+    // Periodic scans must not repeatedly hash unchanged invalid archives. A timeout
+    // or an incomplete read has no verified revision and must be tried again.
+    rejectedArchives = new Map(rejected.filter((entry): entry is ICustomizationProfileError =>
+        "error" in entry && fileRevisions.has(entry)).map((entry) => [entry.fileName, entry]));
     return [selected, rejected];
 }
 
 export async function customizationPackageProvisioning(
     packageFileName: string, options?: IProfileVerificationOptions & { requireSignature?: boolean },
 ): Promise<ICustomizationProfileProvisionedWithError> {
-    let revision: string | undefined;
+    let revision: IFileRevision | undefined;
     try {
+        if (!isProfileDirectory(customizationWellKnownFolder)) throw new Error("Expected a regular profile directory");
         const file = path.join(customizationWellKnownFolder, packageFileName);
         revision = fileRevision(await fs.promises.lstat(file, { bigint: true }));
         if (!revision) throw new Error("Expected a regular profile archive");

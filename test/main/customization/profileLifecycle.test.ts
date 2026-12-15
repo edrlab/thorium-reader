@@ -50,6 +50,17 @@ describe("installed customization profiles", () => {
         expect(restarted.getState().customization.provision).toEqual(provision);
     });
 
+    it("keeps the selected archive readable immediately after retiring hard links", async () => {
+        fs.linkSync(originalPath, path.join(folder, "second.thorium"));
+        fs.linkSync(originalPath, path.join(folder, "third.thorium"));
+        const store = await start();
+        const [selected] = store.getState().customization.provision;
+        expect(fs.readdirSync(folder)).toEqual([original]);
+        await expect(readProfileAsset(selected, "logo.svg")).resolves.toEqual(Buffer.from(installed));
+        await store.run(deleteProfile, customizationActions.deleteProfile.build(original)).toPromise();
+        expect(fs.readdirSync(folder)).toEqual([]);
+    });
+
     it("keeps the active archive when an earlier filename arrives with the same timestamp", async () => {
         const store = await start();
         const before = store.getState().customization.provision;
@@ -114,6 +125,57 @@ describe("installed customization profiles", () => {
         const current = store.getState().customization.provision.find((profile) => profile.id === id);
         expect(current).toMatchObject({ fileName: original, version: Date.parse(newer) });
         await expect(readProfileAsset(current, "logo.svg")).resolves.toEqual(Buffer.from(newer));
+    });
+
+    it("retains activation but blocks changed assets while a paused copy overlaps a full scan", async () => {
+        const store = await start();
+        const previous = store.getState().customization.provision[0];
+        const bytes = await archive(newer);
+        const split = Math.floor(bytes.length / 2);
+        fs.writeFileSync(originalPath, bytes.subarray(0, split));
+        const scan = store.run(reconcileProfiles);
+        const change = store.run(fileProvisionning, original, "change");
+        await expect(readProfileAsset(previous, "logo.svg")).rejects.toThrow("changed since verification");
+        await new Promise((resolve) => setTimeout(resolve, 150));
+        expect(store.getState().customization.provision[0]).toBe(previous);
+        fs.appendFileSync(originalPath, bytes.subarray(split));
+        await Promise.all([scan.toPromise(), change.toPromise()]);
+        expect(store.getState().customization).toMatchObject({ activate: { id }, provision: [{ id, version: Date.parse(newer) }] });
+        await expect(readProfileAsset(store.getState().customization.provision[0], "logo.svg")).resolves.toEqual(Buffer.from(newer));
+    });
+
+    it("detects an in-place rewrite with the same size and restored modification time", async () => {
+        const fixed = new Date(installed);
+        fs.utimesSync(originalPath, fixed, fixed);
+        const store = await start();
+        const previous = store.getState().customization.provision[0];
+        const bytes = fs.readFileSync(originalPath);
+        fs.writeFileSync(originalPath, bytes);
+        fs.utimesSync(originalPath, fixed, fixed);
+        await expect(readProfileAsset(previous, "logo.svg")).rejects.toThrow("changed since verification");
+        await store.run(reconcileProfiles).toPromise();
+        const current = store.getState().customization.provision[0];
+        expect(current).not.toBe(previous);
+        await expect(readProfileAsset(current, "logo.svg")).resolves.toEqual(Buffer.from(installed));
+    });
+
+    it("skips unchanged corrupt archives between scans but retries a locked archive and a repaired copy", async () => {
+        const store = await start();
+        const damaged = path.join(folder, "damaged.thorium");
+        fs.writeFileSync(damaged, "invalid");
+        fs.writeFileSync(originalPath, await archive(newer));
+        onFirstRead(originalPath, () => { throw Object.assign(new Error("busy"), { code: "EBUSY" }); });
+        await store.run(reconcileProfiles).toPromise();
+        expect(store.getState().customization).toMatchObject({ activate: { id }, provision: [{ version: Date.parse(installed) }] });
+        jest.restoreAllMocks();
+        const reopened = onFirstRead(damaged, () => undefined);
+        await store.run(reconcileProfiles).toPromise();
+        expect(reopened).not.toHaveBeenCalled();
+        expect(store.getState().customization.provision[0].version).toBe(Date.parse(newer));
+        fs.writeFileSync(damaged, await archive(replacement, "different id"));
+        await store.run(reconcileProfiles).toPromise();
+        expect(reopened).toHaveBeenCalledTimes(1);
+        expect(store.getState().customization.provision).toHaveLength(2);
     });
 
     it("deletes unobserved signed versions of the same ID while preserving unrelated and rejected files", async () => {
