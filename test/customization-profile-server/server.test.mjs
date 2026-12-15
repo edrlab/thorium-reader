@@ -77,6 +77,25 @@ test("selects the matching legacy release for acquisition, HEAD and conditional 
     assert.equal(downloads, 5);
 });
 
+test("selects legacy downloads and ISO updates for Thorium release lines before 3.6", async (t) => {
+    const origin = await listen(t, (url) => {
+        if (String(url) === `${image}/tags/list`) return Response.json({ tags: [String(timestamp)] });
+        if (url === `${image}/manifests/${timestamp}-legacy`) return Response.json(manifest);
+        if (url === `${image}/blobs/${layer.digest}`) return new Response(bytes);
+        throw new Error("Unexpected registry request");
+    }, "reader");
+    for (const version of ["2.12.0", "3.0.0", "3.4.9", "3.5", "3.5.0", "3.5.10", "3.5.1-beta.1"]) {
+        const headers = { "User-Agent": legacyAgent.replace("3.5.1", version) };
+        const download = await fetch(origin + route, { headers });
+        assert.equal(download.status, 200, version);
+        assert.equal(download.headers.get("etag"), `"${timestamp}-legacy"`);
+        assert.deepEqual(Buffer.from(await download.arrayBuffer()), bytes);
+        headers["If-None-Match"] = "2025-02-03T04:05:06.000Z";
+        const update = await fetch(origin + route, { headers });
+        assert.equal(update.status, 304, version);
+    }
+});
+
 test("keeps current downloads and updates for missing or nonmatching agents", async (t) => {
     const origin = await listen(t, (url) => {
         if (String(url) === `${image}/tags/list`) return Response.json({ tags: [String(timestamp)] });
@@ -85,7 +104,11 @@ test("keeps current downloads and updates for missing or nonmatching agents", as
         throw new Error("Unexpected registry request");
     }, "reader");
     // node:http leaves User-Agent absent, whereas fetch supplies a default.
-    for (const agent of [undefined, "thorium-desktop", "EDRLab.ThoriumReader/3.5.10", "EDRLab.ThoriumReader/3.5.1-beta.1"]) {
+    for (const agent of [
+        undefined, "thorium-desktop", "OtherEDRLab.ThoriumReader/3.5.1", "EDRLab.ThoriumReader/3.5.1oops",
+        "EDRLab.ThoriumReader/3.6.0-beta.1", "EDRLab.ThoriumReader/3.6.0", "EDRLab.ThoriumReader/3.10.0",
+        "EDRLab.ThoriumReader/4.0.0",
+    ]) {
         for (const validator of [undefined, etag, `"${timestamp}-legacy"`, "2025-02-03T04:05:06.000Z"]) {
             const headers = {};
             if (agent) headers["User-Agent"] = agent;
@@ -163,6 +186,19 @@ test("selects the newest signed timestamp across pages and rechecks on every dow
     assert.equal(update.headers.has("last-modified"), false);
     await update.arrayBuffer();
     assert.equal(tokens, 1);
+});
+
+test("rejects pagination cycles before requesting a page twice", async (t) => {
+    const calls = [];
+    const origin = await listen(t, (url) => {
+        calls.push(String(url));
+        const next = ["?page=2", "?page=3", "?page=2"][calls.length - 1];
+        if (!next) throw new Error("Unexpected additional request");
+        return Response.json({ tags: [String(timestamp)] }, { headers: { Link: `<${next}>; rel="next"` } });
+    }, "reader");
+    const response = await fetch(origin + route);
+    assert.equal(response.status, 502);
+    assert.deepEqual(calls, ["", "?page=2", "?page=3"].map((page) => `${image}/tags/list${page}`));
 });
 
 test("HEAD and matching ETags avoid pulling the blob while dates cannot validate a format", async (t) => {

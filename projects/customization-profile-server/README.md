@@ -59,19 +59,23 @@ The publisher verifies a snapshot of the archive and pushes those bytes as a sin
 
 For example, `2025-02-03T04:05:06Z` produces `$PROFILE_REGISTRY/acme/books:1738555506`. The server chooses the largest valid timestamp across all tag pages on each request. Uploading an older build leaves the current release in place. To restore older content, sign it again with a newer `modified` value. No Cloud Run redeployment is needed.
 
-## Support Thorium 3.5.1
+## Support Thorium versions before 3.6
 
-For both installation and updates, the exact product token `EDRLab.ThoriumReader/3.5.1` anywhere in the User-Agent selects the legacy CRC32 archive. The server looks up the latest numeric release and appends `-legacy` to its tag in the same customer/profile repository. A missing companion returns HTTP 404, even if an older legacy release exists. All other clients receive the numeric release.
+For both installation and updates, the server reads the major and minor version of the `EDRLab.ThoriumReader/<version>` product token in the User-Agent. Release lines before 3.6, including `3.5.10` and `3.5.1-beta.1`, receive the legacy CRC32 archive. The 3.6 line (including prereleases), later versions and requests without a recognized version receive the current archive.
 
-The publisher above verifies only current archives. For legacy support, prepare a trusted legacy-signed archive with the same identifier, timestamp and self URL. Publish it with ORAS before publishing the matching numeric release. For the example above, run this from the directory containing the legacy archive.
+To publish both formats, use this command **instead of** the current-only command above. Supply a current archive and its legacy-signed companion.
 
 ```bash
-TYPE=application/vnd.edrlab.thorium+zip
-oras push --image-spec v1.1 --artifact-type "$TYPE" \
-  "$PROFILE_REGISTRY/acme/books:1738555506-legacy" "books.legacy.thorium:$TYPE"
+npm run publish:customization-profile -- --customer acme --profile books \
+  --input ./books.thorium --legacy-input ./books.legacy.thorium \
+  --public-key ./resources/customization-profile-keys/prod/public.pem
 ```
 
-Thorium 3.5.1 sends the installed manifest's unquoted ISO timestamp in `If-None-Match`. Only requests with the 3.5.1 product token can use this form. The server checks that the legacy companion exists before comparing the timestamp at Unix-second precision.
+Before uploading either snapshot, the publisher checks both signatures against the supplied public key, verifies each archive's content hash and requires matching profile identifiers, release timestamps and `self` URLs. The release time (`modified` or `created`) must match before rounding to seconds. Both profiles can omit `self` if updates are disabled.
+
+The publisher uploads `1738555506-legacy` first and then `1738555506` in the same customer/profile repository. Only the numeric tag makes the release visible. The two pushes are separate operations. If the second fails, the immutable companion can remain in the registry. Check the existing tags before retrying.
+
+A legacy request for a release with no matching companion returns HTTP 404, even if an older companion exists. Thorium 3.5.1 sends the installed manifest's unquoted ISO timestamp in `If-None-Match`. Only legacy requests can use this form. The server checks that the companion exists before comparing the timestamp at Unix-second precision.
 
 ## Check downloads and updates
 

@@ -25,9 +25,12 @@ async function readJson(response, operation) {
 
 async function latestTimestamp(url, request, options) {
     const now = Math.floor(Date.now() / 1000);
+    const visited = new Set();
     let timestamp = 0;
     let page = new URL(`${url}/tags/list`);
     for (;;) {
+        if (visited.has(page.href)) throw new Error("Repeated registry pagination URL");
+        visited.add(page.href);
         const response = await request(page, options);
         if (response.status === 404) {
             await response.body?.cancel();
@@ -40,7 +43,7 @@ async function latestTimestamp(url, request, options) {
         const next = response.headers.get("link")?.match(/<([^>]+)>;\s*rel="?next"?/i);
         if (!next) return timestamp;
         const target = new URL(next[1], page);
-        if (target.origin !== page.origin || target.pathname !== page.pathname || target.href === page.href) {
+        if (target.origin !== page.origin || target.pathname !== page.pathname || target.hash) {
             throw new Error("Unexpected registry pagination link");
         }
         page = target;

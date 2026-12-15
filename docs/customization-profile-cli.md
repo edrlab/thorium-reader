@@ -75,6 +75,8 @@ Packing prints `OUTPUT= <absolute filename>`; verification prints `VERIFIED= <fi
 
 Add `--print-timestamp` to `verify` to print only the verified manifest's `modified` timestamp, or `created` if `modified` is absent.
 
+For [paired publication](../projects/customization-profile-server/README.md#support-thorium-versions-before-36), add `--legacy-input ./books.legacy.thorium` to `verify`. The primary `--input` must still be a current archive. The CLI checks the companion's signature with the same public key, its legacy content hash, and the matching identifier, release timestamp and self URL.
+
 The output must end in `.thorium`, its parent directory must exist, and existing files are never overwritten. Choose a new filename when repeating the example. For all options, run `node "$cli" --help`.
 
 Only files referenced by the manifest's images, links, and publication images or links are packaged. Declare assets used only by HTML or CSS in the manifest as well. Remote URLs are preserved without downloading them. See [profile screens](customization-profile-screens.md) for HTML and CSS requirements.

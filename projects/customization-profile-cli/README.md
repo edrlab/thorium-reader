@@ -22,7 +22,9 @@ Keys live under [resources/customization-profile-keys](../../resources/customiza
 
 ## Format compatibility
 
-Every signed manifest must declare `"contentHashAlgorithm": "sha256-v1"`. This identifier specifies the entire resource hashing procedure below. The top-level `version` describes the manifest schema and `signature.algorithm` identifies the signature scheme. Thorium and the CLI reject missing and unsupported hash identifiers without guessing from the digest. [Repack older profiles](../../docs/customization-profile-cli.md#upgrade-an-existing-profile) even if they already use SHA-256.
+Every current signed manifest must declare `"contentHashAlgorithm": "sha256-v1"`. This identifier specifies the entire resource hashing procedure below. The top-level `version` describes the manifest schema and `signature.algorithm` identifies the signature scheme. Current Thorium and the CLI's primary verification input require this identifier. [Repack older profiles](../../docs/customization-profile-cli.md#upgrade-an-existing-profile) even if they already use SHA-256.
+
+For [paired publication](../customization-profile-server/README.md#support-thorium-versions-before-36), `verify --legacy-input <legacy.thorium>` additionally checks a signed CRC32 companion against the verified current archive. The companion must omit `contentHashAlgorithm` and use the legacy SHA-1 digest of the resource CRC32 values in ZIP order.
 
 The CLI sets `contentHashAlgorithm` and `contentHash` before signing. It signs the UTF-8 bytes of `JSON.stringify(manifest)` with only the top-level `signature` omitted, using ECDSA P-521 with SHA-256. Preserve JSON property order when verifying. The `signature` object contains the public PEM, hex signature, and `ECKeyValue` identifier. The CLI verifies the temporary archive before creating the destination.
 

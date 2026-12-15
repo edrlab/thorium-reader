@@ -2,6 +2,13 @@ import { createServer } from "node:http";
 import { pipeline } from "node:stream/promises";
 import { createRegistry, isValidName, PROFILE_MEDIA_TYPE } from "./registry.mjs";
 
+function needsLegacyProfile(userAgent = "") {
+    const version = /(?:^|\s)EDRLab\.ThoriumReader\/(\d+)\.(\d+)(?:\.\d+)?(?:-[\w.-]+)?(?:\+[\w.-]+)?(?=\s|$)/.exec(userAgent);
+    if (!version) return false;
+    const major = Number(version[1]);
+    return major < 3 || (major === 3 && Number(version[2]) < 6);
+}
+
 function isUnchanged(headers, timestamp, etag, legacy) {
     const match = headers["if-none-match"];
     if (match !== undefined) {
@@ -29,7 +36,7 @@ export function createProfileServer(options) {
             return;
         }
 
-        const legacy = /(?:^|\s)EDRLab\.ThoriumReader\/3\.5\.1(?:\s|$)/.test(request.headers["user-agent"] ?? "");
+        const legacy = needsLegacyProfile(request.headers["user-agent"]);
         const controller = new AbortController();
         response.once("close", () => controller.abort());
         const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(240_000)]);
