@@ -18,4 +18,7 @@ external-assets/*
 .env
 vendor/
 native-node-addon-windows-registry/build/
+pi-session-2*
 .pi
+.vera.lock
+.vera
