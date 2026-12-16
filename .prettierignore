@@ -16,6 +16,7 @@ src/resources/*
 src/renderer/assets/*
 src/renderer/reader/pdf/*
 .flox/*
+.vera/*
 .zed/*
 webpack.config.*
 package.json

@@ -86,6 +86,7 @@ async function processDir(folderPath) {
     if (
         path.basename(folderPath) === "node_modules" ||
         path.basename(folderPath) === ".flox" ||
+        path.basename(folderPath) === ".vera" ||
         path.basename(folderPath) === ".github" ||
         path.basename(folderPath) === ".git" ||
         path.basename(folderPath) === ".zed" ||

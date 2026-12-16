@@ -3,6 +3,7 @@
   "typescript.tsserver.trace": "off",
   "files.exclude": {
     "**/.flox": true,
+    "**/.vera": true,
     "**/.git": true,
     "**/.DS_Store": true,
     "**/.vscode": false,

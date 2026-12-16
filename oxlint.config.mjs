@@ -27,6 +27,7 @@ export default defineConfig({
     "src/renderer/reader/pdf/*",
     ".zed/*",
     ".flox/*",
+    ".vera/*",
     ".pi/*",
     "test/*", // no-unsafe-optional-chaining
     ".github_release/*",

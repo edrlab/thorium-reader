@@ -23,8 +23,6 @@ This project uses NPM (not PNPM, not Bun, not Yarn, etc.)
 * Read the ["taze" skill](./.agents/skills/taze/SKILL.md) (Taze to check for updates and apply them selectively once approved for the package lockfile).
 * Read the ["npx" skill](./.agents/skills/npx/SKILL.md) (NPM "exec" to safely run arbitrary code from the NPM registry, as part of this project's approved dependencies).
 
-Optionally, to learn about using Flox (Nix packages) for setting up the development environment, read the ["flox" skill](./.agents/skills/flox/SKILL.md).
-
 ## How to build and run the software, and how to create installers
 
 * Read the ["build" skill](./.agents/skills/build/SKILL.md)
@@ -40,7 +38,7 @@ Optionally, to learn about using Flox (Nix packages) for setting up the developm
 
 The Typescript source tree is located in the `./src` directory, the tests are not colocated, they are inside a separate `./test` folder.
 
-You must ignore the `./.flox/` and `./.git/` directories inside the current working directory, unless explicitly instructed by the user to do so.
+You must ignore the `./.git/` directories inside the current working directory, unless explicitly instructed by the user to do so.
 
 You are not allowed to read or write files outside the project folder. Your read/write access to the filesystem is strictly limited to the current working folder, and the operating system's temporary directory.
 

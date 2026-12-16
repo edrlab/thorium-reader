@@ -188,6 +188,7 @@ export default defineConfig([
     "src/renderer/reader/pdf/*",
     ".zed/*",
     ".flox/*",
+    ".vera/*",
     ".pi/*",
     // "test/*",
     ".github_release/*",
