@@ -11,6 +11,7 @@ import { archiveKey, isValidName, PROFILE_MEDIA_TYPE, validateRelease } from "./
 
 const cli = fileURLToPath(new URL("../../scripts/thorium-profile.cjs", import.meta.url));
 const usage = `Usage:
+  node publish.mjs --from-folder (--local | --remote) --customer <customer> --profile <profile> --input <directory> [--self-url <url>] --private-key <private.pem> --public-key <public.pem>
   node publish.mjs (--local | --remote) --customer <customer> --profile <profile> --input <file.thorium> [--legacy-input <legacy.thorium>] --public-key <public.pem>`;
 
 async function checksum(stream) {
@@ -38,24 +39,37 @@ async function uploadArchive(bucket, prefix, tag, file) {
     return sha256;
 }
 
-export async function publishProfile({ customer, profile, input, "legacy-input": legacyInput, "public-key": publicKey }, bucket) {
-    if (!isValidName(customer) || !isValidName(profile) || !publicKey ||
-        !input || extname(input).toLowerCase() !== ".thorium" ||
+export async function publishProfile({
+    customer, profile, input, "from-folder": fromFolder, "legacy-input": legacyInput,
+    "private-key": privateKey, "public-key": publicKey, "self-url": selfUrl,
+}, bucket) {
+    if (!isValidName(customer) || !isValidName(profile) || !publicKey || !input) throw new Error(usage);
+    if (fromFolder) {
+        if (!privateKey || legacyInput !== undefined) throw new Error(usage);
+    } else if (privateKey !== undefined || selfUrl !== undefined || extname(input).toLowerCase() !== ".thorium" ||
         (legacyInput !== undefined && extname(legacyInput).toLowerCase() !== ".thorium")) {
         throw new Error(usage);
     }
 
-    // Keep verified bytes stable even if a build replaces the originals during publication.
+    const paired = fromFolder || legacyInput !== undefined;
+    // Verify and upload the same temporary files even if a build replaces the originals.
     const directory = await mkdtemp(join(tmpdir(), "thorium-publish-"));
     try {
         const current = join(directory, "profile.thorium");
         const legacy = join(directory, "profile.legacy.thorium");
-        await copyFile(input, current);
-        const verify = [cli, "verify", "--input", current, "--public-key", resolve(publicKey), "--print-timestamp"];
-        if (legacyInput) {
-            await copyFile(legacyInput, legacy);
-            verify.push("--legacy-input", legacy);
+        if (fromFolder) {
+            const pack = [
+                cli, "pack", "--input", resolve(input), "--private-key", resolve(privateKey), "--public-key", resolve(publicKey),
+            ];
+            if (selfUrl !== undefined) pack.push("--self-url", selfUrl);
+            execFileSync(process.execPath, [...pack, "--output", current], { stdio: "pipe" });
+            execFileSync(process.execPath, [...pack, "--legacy", "--output", legacy], { stdio: "pipe" });
+        } else {
+            await copyFile(input, current);
+            if (paired) await copyFile(legacyInput, legacy);
         }
+        const verify = [cli, "verify", "--input", current, "--public-key", resolve(publicKey), "--print-timestamp"];
+        if (paired) verify.push("--legacy-input", legacy);
         const date = execFileSync(process.execPath, verify, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
         const modified = Date.parse(date.trim());
         if (!Number.isFinite(modified) || modified < 1000 || modified > Date.now()) {
@@ -70,7 +84,7 @@ export async function publishProfile({ customer, profile, input, "legacy-input":
         }
 
         const release = { timestamp };
-        if (legacyInput) release.legacy = await uploadArchive(bucket, prefix, `${timestamp}-legacy`, legacy);
+        if (paired) release.legacy = await uploadArchive(bucket, prefix, `${timestamp}-legacy`, legacy);
         release.current = await uploadArchive(bucket, prefix, timestamp, current);
 
         // Publish the entire pair in one conditional write. A concurrent publisher must never be overwritten.
@@ -91,6 +105,9 @@ async function main() {
             customer: { type: "string" },
             profile: { type: "string" },
             input: { type: "string" },
+            "from-folder": { type: "boolean" },
+            "self-url": { type: "string" },
+            "private-key": { type: "string" },
             "legacy-input": { type: "string" },
             "public-key": { type: "string" },
             local: { type: "boolean" },
@@ -123,7 +140,7 @@ async function main() {
 
 if (import.meta.main) {
     main().catch((error) => {
-        console.error(error.message);
+        console.error(error.stderr?.toString().trim() || error.message);
         process.exitCode = 1;
     });
 }

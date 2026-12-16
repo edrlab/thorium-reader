@@ -4,9 +4,10 @@ import { createHash, generateKeyPairSync, sign } from "node:crypto";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { buffer } from "node:stream/consumers";
+import { buffer, json } from "node:stream/consumers";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { openPromise } from "yauzl";
 import { ZipFile } from "yazl";
 import { publishProfile } from "../../projects/customization-profile-server/publish.mjs";
 import { remoteBucket } from "../../projects/customization-profile-server/r2.mjs";
@@ -38,7 +39,7 @@ function signedProfile(t, modified) {
         cli, "pack", "--input", directory, "--output", input, "--public-key", publicKey, "--private-key", privateKey,
     ]);
     const args = { customer: "acme", profile: "my-books", input, "public-key": publicKey };
-    return { args, input, publicKey, privateKey, manifest, legacy: join(directory, "legacy profile.thorium") };
+    return { args, directory, input, publicKey, privateKey, manifest, legacy: join(directory, "legacy profile.thorium") };
 }
 
 async function writeLegacy({ manifest, privateKey, publicKey, legacy }, changes = {}, resource = "123456789") {
@@ -58,6 +59,46 @@ async function writeLegacy({ manifest, privateKey, publicKey, legacy }, changes 
     zip.end();
     writeFileSync(legacy, await buffer(zip.outputStream));
 }
+
+test("publishes both signed formats from a folder and verifies the pair downloaded from the Worker", async (t) => {
+    const bucket = await mf.getR2Bucket("PROFILES");
+    const { directory, manifest, privateKey, publicKey } = signedProfile(t);
+    const url = "https://profiles.example.org/customer/press/profile/catalog/download";
+    const args = {
+        customer: "press", profile: "catalog", input: directory, "from-folder": true,
+        "private-key": privateKey, "public-key": publicKey, "self-url": url,
+    };
+    const unsafe = url.replace("https://", "https://user:password@");
+    await assert.rejects(publishProfile({ ...args, "self-url": unsafe }, bucket), /Invalid self URL/);
+    await assert.rejects(publishProfile({ ...args, "private-key": signedProfile(t).privateKey }, bucket), /keys do not match/);
+    assert.equal((await mf.dispatchFetch(url)).status, 404);
+
+    await publishProfile(args, bucket);
+    assert.equal(readFileSync(join(directory, "manifest.json"), "utf8"), JSON.stringify(manifest));
+    const current = join(directory, "downloaded.thorium");
+    const legacy = join(directory, "downloaded.legacy.thorium");
+    for (const [file, version] of [[current, "3.6.0"], [legacy, "3.5.1"]]) {
+        const response = await mf.dispatchFetch(url, { headers: { "User-Agent": `EDRLab.ThoriumReader/${version}` } });
+        assert.equal(response.status, 200);
+        writeFileSync(file, Buffer.from(await response.arrayBuffer()));
+        const zip = await openPromise(file, { autoClose: false });
+        try {
+            const selfUrls = [];
+            for await (const entry of zip.eachEntry()) {
+                if (entry.fileName !== "manifest.json") continue;
+                const { links } = await json(await zip.openReadStreamPromise(entry));
+                selfUrls.push(...links.filter((link) => link.rel === "self").map((link) => link.href));
+            }
+            assert.deepEqual(selfUrls, [url]);
+        } finally {
+            zip.close();
+        }
+    }
+    const date = execFileSync(process.execPath, [
+        cli, "verify", "--input", current, "--legacy-input", legacy, "--public-key", publicKey, "--print-timestamp",
+    ], { encoding: "utf8" });
+    assert.equal(date.trim(), created);
+});
 
 test("publishes only complete snapshots and cannot roll back or replace a release in the same second", async (t) => {
     const bucket = await mf.getR2Bucket("PROFILES");

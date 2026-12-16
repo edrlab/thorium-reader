@@ -149,6 +149,7 @@
     "start:customization-profile-server": "npm --prefix projects/customization-profile-server run dev",
     "deploy:cloudflare": "npm --prefix projects/customization-profile-server run deploy --",
     "deploy:customization-profile-server": "npm run deploy:cloudflare --",
+    "deploy:customization-profile": "npm run publish:customization-profile -- --from-folder",
     "test:customization-profile-server": "npm run build:customization-profile-cli && node --test test/customization-profile-server/*.test.mjs",
     "publish:customization-profile": "npm run build:customization-profile-cli && node projects/customization-profile-server/publish.mjs",
     "build:customization-profile-editor": "node ./projects/customization-profile-editor/build.mjs",
