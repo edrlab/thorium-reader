@@ -29,7 +29,7 @@ function signedProfile(t, modified) {
     const { theme } = JSON.parse(readFileSync(join(root, "test/customization/profile/thorium_university_press/manifest.json")));
     const manifest = {
         version: 1, title: "Books", description: "Test", identifier: "urn:example:books", created, modified, theme,
-        links: [{ rel: "self", href: "https://profiles.example.org/acme/my-books/download" }],
+        links: [{ rel: "self", href: "https://profiles.example.org/customer/acme/profile/my-books/download" }],
         images: [{ href: "logo.svg" }],
     };
     writeFileSync(join(directory, "logo.svg"), "123456789");

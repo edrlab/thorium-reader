@@ -8,7 +8,7 @@ import { mf } from "./local.mjs";
 
 const origin = "https://profiles.example.org";
 const prefix = "acme/my_books";
-const url = `${origin}/${prefix}/download`;
+const url = `${origin}/customer/acme/profile/my_books/download`;
 const input = fileURLToPath(new URL("../customization/profile/francis.thorium", import.meta.url));
 const legacyInput = fileURLToPath(new URL("../customization/profile/francis.legacy.thorium", import.meta.url));
 const current = readFileSync(input);
@@ -93,7 +93,7 @@ test("revalidates each format independently on GET and HEAD even when the releas
 
 test("only latest.json promotes a release and legacy clients never fall back to another release", async () => {
     const path = "another/my_books";
-    const download = `${origin}/${path}/download?version=${timestamp}`;
+    const download = `${origin}/customer/another/profile/my_books/download?version=${timestamp}`;
     const next = timestamp + 1;
     await bucket.put(`${path}/${timestamp}-${release.current}.thorium`, current, { sha256: release.current });
     await bucket.put(`${path}/${timestamp}-legacy-${release.legacy}.thorium`, legacy, { sha256: release.legacy });
@@ -117,8 +117,9 @@ test("only latest.json promotes a release and legacy clients never fall back to 
 });
 
 test("rejects ambiguous routes and client uploads, and never exposes R2 keys", async () => {
-    for (const path of ["/", "//acme/books/download", "/acme/a%2Fb/download", "/acme/books/download/extra",
-        "/acme/a..b/download", `/${prefix}/latest.json`, `/${prefix}/${timestamp}-${release.current}.thorium`]) {
+    for (const path of ["/", `/${prefix}/download`, "/customer//profile/my_books/download", "/customer/acme/profile//download",
+        "/customer/acme/profile/a%2Fb/download", "/customer/acme/profile/my_books/download/extra",
+        "/customer/acme/profile/a..b/download", `/${prefix}/latest.json`, `/${prefix}/${timestamp}-${release.current}.thorium`]) {
         const response = await mf.dispatchFetch(origin + path);
         assert.equal(response.status, 404, path);
         assert.equal(response.headers.get("cache-control"), "no-store");
@@ -136,7 +137,7 @@ test("fails closed on malformed release metadata and mismatched R2 checksums", a
         JSON.stringify(release),
     ]) {
         await bucket.put(`${path}/latest.json`, metadata);
-        const response = await mf.dispatchFetch(`${origin}/${path}/download`);
+        const response = await mf.dispatchFetch(`${origin}/customer/acme/profile/broken/download`);
         assert.equal(response.status, 502);
         assert.equal(response.headers.get("cache-control"), "no-store");
         assert.equal(response.headers.has("etag"), false);

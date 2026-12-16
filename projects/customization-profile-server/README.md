@@ -1,6 +1,6 @@
 # Thorium profile hosting on Cloudflare Workers
 
-The Worker serves the latest signed profile at `GET /<customer>/<profile-name>/download`. The same URL works for installation and automatic updates. Publishing a new release requires no Worker deployment.
+The Worker serves the latest signed profile at `GET /customer/<customer-id>/profile/<name>/download`. The same URL works for installation and automatic updates. Publishing a new release requires no Worker deployment.
 
 **Downloads are public.** Customer and profile names provide no access control. Keep the R2 bucket private. The Worker exposes only `GET` and `HEAD` on the download route. A separate Node.js publisher verifies signed archives and writes to the bucket.
 
@@ -26,9 +26,9 @@ npm run start:customization-profile-server
 In a second terminal, check the response headers for both formats and revalidate the current release.
 
 ```sh
-curl -I http://127.0.0.1:8787/edrlab/francis/download
-curl -I -A 'EDRLab.ThoriumReader/3.5.1' http://127.0.0.1:8787/edrlab/francis/download
-curl -I -H 'If-None-Match: "1764332280"' http://127.0.0.1:8787/edrlab/francis/download
+curl -I http://127.0.0.1:8787/customer/edrlab/profile/francis/download
+curl -I -A 'EDRLab.ThoriumReader/3.5.1' http://127.0.0.1:8787/customer/edrlab/profile/francis/download
+curl -I -H 'If-None-Match: "1764332280"' http://127.0.0.1:8787/customer/edrlab/profile/francis/download
 ```
 
 Expect `200` with `ETag: "1764332280"`, `200` with `ETag: "1764332280-legacy"` and `304` respectively. The publisher and Wrangler share `projects/customization-profile-server/.wrangler/state/v3`. Restarting Wrangler preserves the objects. Use a fresh profile name to repeat the example with the same timestamp.
@@ -47,8 +47,8 @@ Create the bucket only once. Use the HTTPS URL printed by Wrangler or a custom d
 
 ## Publish to R2
 
-1. Choose a customer and profile name. Each is 1–63 lowercase ASCII letters or digits, optionally separated by single hyphens, underscores or periods.
-2. For automatic updates, include the deployed URL in the manifest's `links` before signing. For example, use `{ "rel": "self", "href": "https://profiles.example.org/acme/books/download" }`. For initial installation use `thorium://customization-profile/profiles.example.org/acme/books/download` with your host.
+1. Choose a customer ID (`--customer`) and a profile name (`--profile`). Each is 1–63 lowercase ASCII letters or digits, optionally separated by single hyphens, underscores or periods.
+2. For automatic updates, include the deployed URL in the manifest's `links` before signing. For example, use `{ "rel": "self", "href": "https://profiles.example.org/customer/acme/profile/books/download" }`. For initial installation use `thorium://customization-profile/profiles.example.org/customer/acme/profile/books/download` with your host.
 3. [Pack the archive](../../docs/customization-profile-cli.md#sign-and-verify) with the key trusted by the target Thorium build. Keep the same profile identifier for updates. Never use development keys for distribution.
 4. Create [R2 S3 credentials](https://developers.cloudflare.com/r2/api/tokens/) scoped to **Object Read & Write** on this bucket. Supply `CLOUDFLARE_ACCOUNT_ID`, `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY` in the publisher's environment or CI secret store. Wrangler login is separate from these credentials.
 

@@ -19,7 +19,7 @@ function isUnchanged(headers, timestamp, etag, legacy) {
 
 export default {
     async fetch(request, { PROFILES: bucket }) {
-        const route = /^\/([^/]+)\/([^/]+)\/download$/.exec(new URL(request.url).pathname);
+        const route = /^\/customer\/([^/]+)\/profile\/([^/]+)\/download$/.exec(new URL(request.url).pathname);
         const noStore = { "Cache-Control": "no-store" };
         if (!route || !isValidName(route[1]) || !isValidName(route[2])) {
             return new Response(null, { status: 404, headers: noStore });
