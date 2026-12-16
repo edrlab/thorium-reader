@@ -312,7 +312,7 @@ const nodeStreamToWeb = (resultStream: Readable): ReadableStream => { // NodeJS.
 };
 
 // handler: (request: GlobalRequest) => (GlobalResponse) | (Promise<GlobalResponse>)
-const streamProtocolHandlerTunnel_NEW = async (req: GlobalRequest): Promise<GlobalResponse> => {
+const streamProtocolHandlerTunnel_NEW = async (req: GlobalRequest, fromWebView?: "webview" | "webviewPDF"): Promise<GlobalResponse> => {
 
     const headers: Record<string, string> = {};
     for (const entry of req.headers.entries()) {
@@ -368,18 +368,23 @@ const streamProtocolHandlerTunnel_NEW = async (req: GlobalRequest): Promise<Glob
             // addAbortSignal(signal, resData);
             resolve(resp);
         },
+        fromWebView,
         );
     });
+};
+const webview_streamProtocolHandlerTunnel_NEW = async (req: GlobalRequest): Promise<GlobalResponse> => {
+    return streamProtocolHandlerTunnel_NEW(req, "webview");
 };
 
 const streamProtocolHandlerTunnel = (
     req: ProtocolRequest,
     // callback: (stream: (NodeJS.ReadableStream) | (ProtocolResponse)) => void,
     callback: (res: ProtocolResponse) => void,
+    fromWebView?: "webview" | "webviewPDF",
 ) => {
     debug("............... streamProtocolHandlerTunnel req.url", req.url);
     req.url = convertCustomSchemeToHttpUrl(req.url);
-    streamProtocolHandler(req, callback).then((_v) => { /* noop */ }).catch((err) => {
+    streamProtocolHandler(req, callback, fromWebView).then((_v) => { /* noop */ }).catch((err) => {
         debug(err);
         const obj = {
             data: "ERROR!",
@@ -389,13 +394,20 @@ const streamProtocolHandlerTunnel = (
         callback(obj);
     });
 };
+const webview_streamProtocolHandlerTunnel = (
+    req: ProtocolRequest,
+    // callback: (stream: (NodeJS.ReadableStream) | (ProtocolResponse)) => void,
+    callback: (res: ProtocolResponse) => void,
+) => {
+    return streamProtocolHandlerTunnel(req, callback, "webview");
+};
 
 // super hacky!! :(
 // see usages of this boolean...
 let _customUrlProtocolSchemeHandlerWasCalled = false;
 
 // handler: (request: GlobalRequest) => (GlobalResponse) | (Promise<GlobalResponse>)
-const streamProtocolHandler_NEW = async (req: GlobalRequest): Promise<GlobalResponse> => {
+const streamProtocolHandler_NEW = async (req: GlobalRequest, fromWebView?: "webview" | "webviewPDF"): Promise<GlobalResponse> => {
 
     const headers: Record<string, string> = {};
     for (const entry of req.headers.entries()) {
@@ -450,6 +462,7 @@ const streamProtocolHandler_NEW = async (req: GlobalRequest): Promise<GlobalResp
             // addAbortSignal(signal, resData);
             resolve(resp);
         },
+        fromWebView,
         ).then((_v) => { /* noop */ }).catch((err) => {
             debug(err);
             // reject(err);
@@ -461,13 +474,20 @@ const streamProtocolHandler_NEW = async (req: GlobalRequest): Promise<GlobalResp
         });
     });
 };
+const webview_streamProtocolHandler_NEW = async (req: GlobalRequest): Promise<GlobalResponse> => {
+    return streamProtocolHandler_NEW(req, "webview");
+};
+const webviewPDF_streamProtocolHandler_NEW = async (req: GlobalRequest): Promise<GlobalResponse> => {
+    return streamProtocolHandler_NEW(req, "webviewPDF");
+};
 
 const streamProtocolHandler__ = (
     req: ProtocolRequest,
     // callback: (stream: (NodeJS.ReadableStream) | (ProtocolResponse)) => void,
     callback: (res: ProtocolResponse) => void,
+    fromWebView?: "webview" | "webviewPDF",
 ) => {
-    streamProtocolHandler(req, callback).then((_v) => { /* noop */ }).catch((err) => {
+    streamProtocolHandler(req, callback, fromWebView).then((_v) => { /* noop */ }).catch((err) => {
         debug(err);
         const obj = {
             data: "ERROR!",
@@ -477,11 +497,26 @@ const streamProtocolHandler__ = (
         callback(obj);
     });
 };
+const webview_streamProtocolHandler__ = (
+    req: ProtocolRequest,
+    // callback: (stream: (NodeJS.ReadableStream) | (ProtocolResponse)) => void,
+    callback: (res: ProtocolResponse) => void,
+) => {
+    return streamProtocolHandler__(req, callback, "webview");
+};
+const webviewPDF_streamProtocolHandler__ = (
+    req: ProtocolRequest,
+    // callback: (stream: (NodeJS.ReadableStream) | (ProtocolResponse)) => void,
+    callback: (res: ProtocolResponse) => void,
+) => {
+    return streamProtocolHandler__(req, callback, "webviewPDF");
+};
 
 const streamProtocolHandler = async (
     req: ProtocolRequest,
     // callback: (stream: (NodeJS.ReadableStream) | (ProtocolResponse)) => void,
     callback: (res: ProtocolResponse) => void,
+    fromWebView?: "webview" | "webviewPDF",
 ) => {
     _customUrlProtocolSchemeHandlerWasCalled = true;
 
@@ -573,17 +608,42 @@ const streamProtocolHandler = async (
 
     // headers["Content-Security-Policy"] = `default-src 'self' 'unsafe-inline' 'unsafe-eval' data: http: https: ${URL_PROTOCOL_THORIUMHTTPS}: ${READIUM2_ELECTRON_HTTP_PROTOCOL}:`;
 
-    // CORS everything!
-    headers["Access-Control-Allow-Origin"] = "*";
-    headers["Access-Control-Allow-Methods"] = "GET, HEAD, OPTIONS"; // POST, DELETE, PUT, PATCH
-    headers["Access-Control-Allow-Headers"] = "Content-Type, Content-Length, Accept-Ranges, Content-Range, Range, Link, Transfer-Encoding, X-Requested-With, Authorization, Accept, Origin, User-Agent, DNT, Cache-Control, Keep-Alive, If-Modified-Since";
-    headers["Access-Control-Expose-Headers"] = "Content-Type, Content-Length, Accept-Ranges, Content-Range, Range, Link, Transfer-Encoding, X-Requested-With, Authorization, Accept, Origin, User-Agent, DNT, Cache-Control, Keep-Alive, If-Modified-Since";
+    if (!fromWebView) {
+        // CORS everything!
+        headers["Access-Control-Allow-Origin"] = "*";
+        headers["Access-Control-Allow-Methods"] = "GET, HEAD, OPTIONS"; // POST, DELETE, PUT, PATCH
+        headers["Access-Control-Allow-Headers"] = "Content-Type, Content-Length, Accept-Ranges, Content-Range, Range, Link, Transfer-Encoding, X-Requested-With, Authorization, Accept, Origin, User-Agent, DNT, Cache-Control, Keep-Alive, If-Modified-Since";
+        headers["Access-Control-Expose-Headers"] = "Content-Type, Content-Length, Accept-Ranges, Content-Range, Range, Link, Transfer-Encoding, X-Requested-With, Authorization, Accept, Origin, User-Agent, DNT, Cache-Control, Keep-Alive, If-Modified-Since";
+    }
 
     if (isCustomProfileZipAssets) {
-
+        if (fromWebView) {
+            const buff = Buffer.from("ERROR isCustomProfileZipAssets");
+            headers["Content-Length"] = buff.length.toString();
+            const obj = {
+                // NodeJS.ReadableStream
+                data: bufferToStream(buff),
+                headers,
+                statusCode: 500,
+            } satisfies Electron.ProtocolResponse;
+            callback(obj);
+            return;
+        }
         const state = diMainGet("store").getState();
         callback(await profileAssetResponse(state.customization.provision, req.url, headers, isHead, req.headers.Range || req.headers.range));
     } else if (isNotesFromPublicationRequest) {
+        if (fromWebView) {
+            const buff = Buffer.from("ERROR isNotesFromPublicationRequest");
+            headers["Content-Length"] = buff.length.toString();
+            const obj = {
+                // NodeJS.ReadableStream
+                data: bufferToStream(buff),
+                headers,
+                statusCode: 500,
+            } satisfies Electron.ProtocolResponse;
+            callback(obj);
+            return;
+        }
 
         const publicationUUID = uPathname.substr(notesFromPublicationPrefix.length);
 
@@ -604,6 +664,18 @@ const streamProtocolHandler = async (
         callback(obj);
         return;
     } else if (isPdfjsAssets) {
+        if (fromWebView && fromWebView !== "webviewPDF") {
+            const buff = Buffer.from("ERROR isPdfjsAssets");
+            headers["Content-Length"] = buff.length.toString();
+            const obj = {
+                // NodeJS.ReadableStream
+                data: bufferToStream(buff),
+                headers,
+                statusCode: 500,
+            } satisfies Electron.ProtocolResponse;
+            callback(obj);
+            return;
+        }
 
         const pdfjsUrlPathname = uPathname.substr(pdfjsAssetsPrefix.length);
         debug("PDFJS request this file:", pdfjsUrlPathname);
@@ -1753,15 +1825,15 @@ export function initSessions() {
             // webViewSession.setCertificateVerifyProc(setCertificateVerifyProcCB);
 
             if (USE_NEW_PROTOCOL_HANDLER) {
-                webViewSession.protocol.handle(URL_PROTOCOL_THORIUMHTTPS, streamProtocolHandler_NEW);
-                webViewSession.protocol.handle(READIUM2_ELECTRON_HTTP_PROTOCOL, streamProtocolHandlerTunnel_NEW);
+                webViewSession.protocol.handle(URL_PROTOCOL_THORIUMHTTPS, webview_streamProtocolHandler_NEW);
+                webViewSession.protocol.handle(READIUM2_ELECTRON_HTTP_PROTOCOL, webview_streamProtocolHandlerTunnel_NEW);
             } else {
                 webViewSession.protocol.registerStreamProtocol(
                     URL_PROTOCOL_THORIUMHTTPS,
-                    streamProtocolHandler__);
+                    webview_streamProtocolHandler__);
                 webViewSession.protocol.registerStreamProtocol(
                     READIUM2_ELECTRON_HTTP_PROTOCOL,
-                    streamProtocolHandlerTunnel);
+                    webview_streamProtocolHandlerTunnel);
             }
         }
 
@@ -1772,15 +1844,15 @@ export function initSessions() {
             // pdfSession.setCertificateVerifyProc(setCertificateVerifyProcCB);
 
             if (USE_NEW_PROTOCOL_HANDLER) {
-                pdfSession.protocol.handle(URL_PROTOCOL_THORIUMHTTPS, streamProtocolHandler_NEW);
-                // pdfSession.protocol.handle(READIUM2_ELECTRON_HTTP_PROTOCOL, streamProtocolHandlerTunnel_NEW);
+                pdfSession.protocol.handle(URL_PROTOCOL_THORIUMHTTPS, webviewPDF_streamProtocolHandler_NEW);
+                // pdfSession.protocol.handle(READIUM2_ELECTRON_HTTP_PROTOCOL, webviewPDF_streamProtocolHandlerTunnel_NEW);
             } else {
                 pdfSession.protocol.registerStreamProtocol(
                     URL_PROTOCOL_THORIUMHTTPS,
-                    streamProtocolHandler__);
+                    webviewPDF_streamProtocolHandler__);
                 // pdfSession.protocol.registerStreamProtocol(
                 //     READIUM2_ELECTRON_HTTP_PROTOCOL,
-                //     streamProtocolHandlerTunnel);
+                //     webviewPDF_streamProtocolHandlerTunnel);
             }
         }
 
@@ -1811,15 +1883,15 @@ export function initSessions() {
             });
 
             if (USE_NEW_PROTOCOL_HANDLER) {
-                pdfExtractSession.protocol.handle(URL_PROTOCOL_THORIUMHTTPS, streamProtocolHandler_NEW);
-                // pdfExtractSession.protocol.handle(READIUM2_ELECTRON_HTTP_PROTOCOL, streamProtocolHandlerTunnel_NEW);
+                pdfExtractSession.protocol.handle(URL_PROTOCOL_THORIUMHTTPS, webviewPDF_streamProtocolHandler_NEW);
+                // pdfExtractSession.protocol.handle(READIUM2_ELECTRON_HTTP_PROTOCOL, webviewPDF_streamProtocolHandlerTunnel_NEW);
             } else {
                 pdfExtractSession.protocol.registerStreamProtocol(
                     URL_PROTOCOL_THORIUMHTTPS,
-                    streamProtocolHandler__);
+                    webviewPDF_streamProtocolHandler__);
                 // pdfExtractSession.protocol.registerStreamProtocol(
                 //     READIUM2_ELECTRON_HTTP_PROTOCOL,
-                //     streamProtocolHandlerTunnel);
+                //     webviewPDF_streamProtocolHandlerTunnel);
             }
         }
 
