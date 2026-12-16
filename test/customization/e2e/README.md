@@ -15,6 +15,7 @@ The automatic retry test takes ten minutes because it uses the real main-process
 npm run test:profile-e2e -- --grep-invert "@slow"
 npm run test:profile-e2e -- --grep "OPDS session isolation"
 npm run test:profile-e2e -- filesystem.e2e.ts
+npm run test:profile-e2e -- logos.e2e.ts
 ```
 
 ## What runs
@@ -26,6 +27,7 @@ npm run test:profile-e2e -- filesystem.e2e.ts
 | [Lifecycle](lifecycle.e2e.ts) | File import, identical reinstall, deletion and shutdown during transfer, restart and switching away before a retry |
 | [Filesystem](filesystem.e2e.ts) | Paused and abandoned copies, repair, rapid replacements during a download, case-only renames, directory recreation and rejection of linked directories |
 | [Live refresh](live.e2e.ts) | Welcome and custom screens, logo revision URLs, library and reader themes with an open EPUB, and matching imported books after a profile update |
+| [Logos](logos.e2e.ts) | Square and wide logos in settings and the sidebar, changes in window size and pixel density, SVG preference, partial dimensions, manifest order and live logo removal |
 | [Automatic retry](retry.e2e.ts) | A transient failure followed by a successful automatic check after ten minutes |
 
 Each test builds its own manifest and signed editions with a distinct identifier. The publisher listens on a random loopback port. Cases that need a specific sequence hold the HTTP response until the UI or filesystem reaches the expected state.

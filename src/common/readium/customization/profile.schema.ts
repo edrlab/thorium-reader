@@ -101,6 +101,10 @@ export const customizationManifestJsonSchemaMinimal = {
       "type": "array",
       "items": {
         "type": "object",
+        "properties": {
+          "width": { "type": "integer", "minimum": 1 },
+          "height": { "type": "integer", "minimum": 1 },
+        },
       },
     },
   },

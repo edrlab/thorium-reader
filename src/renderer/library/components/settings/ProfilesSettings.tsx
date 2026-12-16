@@ -26,6 +26,7 @@ import { convertMultiLangStringToString } from "readium-desktop/common/language-
 import moment from "moment";
 import * as ThoriumIcon from "readium-desktop/renderer/assets/icons/thorium.svg";
 import * as DeleteIcon from "readium-desktop/renderer/assets/icons/trash-icon.svg";
+import { ProfileLogo } from "../customization/ProfileLogo";
 
 const Profiles = () => {
 
@@ -93,7 +94,7 @@ const Profiles = () => {
                                     aria-label={profileTitle}
                                 />
                                 <label htmlFor={rowId} className={stylesSettings.profile_selection_label}>
-                                    { profile.logoUrl ? <img src={profile.logoUrl} alt="" /> : <></> }
+                                    { profile.logoUrl && <ProfileLogo profile={profile} /> }
                                     <div
                                         className={stylesSettings.profile_selection_description}
                                     >

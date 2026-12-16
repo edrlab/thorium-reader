@@ -73,7 +73,12 @@ describe("standalone offline profile editor", { timeout: 30000 }, () => {
         await page.locator("#title").fill("Offline library");
         await page.locator("#description").fill("A profile created without a server.");
         await page.locator("#dark-primary").fill("#AABBCC");
-        await addResource("images", "logo", "images/logo.svg");
+        const square = await addResource("images", "logo", "images/logo.svg");
+        await square.getByLabel("Width in pixels").fill("20");
+        await square.getByLabel("Height in pixels").fill("20");
+        const wide = await addResource("images", "logo", "images/wide.svg");
+        await wide.getByLabel("Width in pixels").fill("80");
+        await wide.getByLabel("Height in pixels").fill("20");
         await addResource("images", "image", "styles/profile.css");
         await addResource("links", "welcome-page", "welcome/en.html");
         const screen = await addResource("links", "screen", "screen/help.html");
@@ -102,7 +107,10 @@ describe("standalone offline profile editor", { timeout: 30000 }, () => {
         assert.ok(!Object.hasOwn(manifest, "contentHashAlgorithm"));
         assert.ok(!Object.hasOwn(manifest, "modified"));
         assert.ok(!Number.isNaN(Date.parse(manifest.created)));
-        assert.equal(manifest.images[0].rel, "logo");
+        assert.deepEqual(manifest.images.filter((image) => image.rel === "logo"), [
+            { rel: "logo", href: "images/logo.svg", type: "image/svg+xml", width: 20, height: 20 },
+            { rel: "logo", href: "images/wide.svg", type: "image/svg+xml", width: 80, height: 20 },
+        ]);
         assert.equal(manifest.links[0].rel, "welcome-screen");
         assert.equal(manifest.links[1].title, "Help");
         assert.equal(manifest.links[2].properties.authenticate.type, "application/opds-authentication+json");
@@ -114,6 +122,7 @@ describe("standalone offline profile editor", { timeout: 30000 }, () => {
         await mkdir(input);
         for (const folder of ["images", "styles", "welcome", "screen", "books"]) await mkdir(path.join(input, folder));
         await writeFile(path.join(input, "images/logo.svg"), '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"><rect width="20" height="20"/></svg>');
+        await writeFile(path.join(input, "images/wide.svg"), '<svg xmlns="http://www.w3.org/2000/svg" width="80" height="20"><rect width="80" height="20"/></svg>');
         await copyFile(path.join(input, "images/logo.svg"), path.join(input, "images/cover.svg"));
         await copyFile(path.join(root, "test/customization/profile/thorium_university_press/publications/moby.epub"), path.join(input, "books/story.epub"));
         await writeFile(path.join(input, "styles/profile.css"), ".custom-profile-screen { color: black; }");
@@ -121,7 +130,7 @@ describe("standalone offline profile editor", { timeout: 30000 }, () => {
         await writeFile(path.join(input, "screen/help.html"), "<h1>Help</h1>");
         await writeFile(path.join(input, "manifest.json"), JSON.stringify(manifest));
         await page.locator("#folder-files").setInputFiles(input);
-        await page.locator("#folder-status").filter({ hasText: "6 of 6 referenced local files found" }).waitFor();
+        await page.locator("#folder-status").filter({ hasText: "7 of 7 referenced local files found" }).waitFor();
         assert.equal(await page.locator(".file-missing").count(), 0);
         assert.match(await page.locator("#notice").textContent(), /Manifest downloaded/);
         const pair = generateKeyPairSync("ec", {
@@ -257,7 +266,7 @@ describe("standalone offline profile editor", { timeout: 30000 }, () => {
     it("edits, duplicates, reorders and removes resources while preserving nested fields", async () => {
         const source = JSON.parse(await readFile(path.join(root, "test/customization/profile/thorium_university_press/manifest.json"), "utf8"));
         source.images = [
-            { rel: "logo", href: "images/logo.svg", title: { en: "Logo", fr: "Logo français" }, extension: { nested: [1, 2] } },
+            { rel: "logo", href: "images/logo.svg", width: 256, height: 64, title: { en: "Logo", fr: "Logo français" }, extension: { nested: [1, 2] } },
             { rel: "asset", href: "assets/extra.css", properties: { custom: true } },
         ];
         source.links = [
@@ -274,6 +283,7 @@ describe("standalone offline profile editor", { timeout: 30000 }, () => {
         await images.nth(0).locator(".resource-title .translation textarea").nth(1).fill("Logo modifié");
         await images.nth(0).getByRole("button", { name: "Duplicate image", exact: true }).click();
         await images.nth(1).locator("[data-field=href]").fill("images/copy.svg");
+        await images.nth(1).getByLabel("Width in pixels").clear();
         await images.nth(1).locator(".resource-title .translation textarea").nth(1).fill("Copie");
         await images.nth(1).getByRole("button", { name: "Move image down" }).click();
         await images.nth(1).locator("summary").click();
@@ -290,6 +300,9 @@ describe("standalone offline profile editor", { timeout: 30000 }, () => {
         draft = await downloadManifest();
         assert.deepEqual(draft.images.map((image) => image.href), ["images/updated.svg", "images/copy.svg"]);
         assert.deepEqual(draft.images.map((image) => image.title.fr), ["Logo modifié", "Copie"]);
+        assert.equal(draft.images[0].width, 256);
+        assert.ok(!Object.hasOwn(draft.images[1], "width"));
+        assert.equal(draft.images[1].height, 64);
         assert.deepEqual(draft.images[1].extension, source.images[0].extension);
         assert.deepEqual(draft.links[0], source.links[1]);
         assert.deepEqual(draft.links[1].properties, {
@@ -315,6 +328,13 @@ describe("standalone offline profile editor", { timeout: 30000 }, () => {
             assert.equal(await image.locator("[data-field=href]").getAttribute("aria-invalid"), "true");
         }
         await image.locator("[data-field=href]").fill("images/valid.png");
+        await image.getByLabel("Width in pixels").fill("0");
+        await image.getByLabel("Height in pixels").fill("15.5");
+        await page.getByRole("button", { name: "Download manifest.json" }).click();
+        assert.equal(await image.getByLabel("Width in pixels").getAttribute("aria-invalid"), "true");
+        assert.equal(await image.getByLabel("Height in pixels").getAttribute("aria-invalid"), "true");
+        await image.getByLabel("Width in pixels").fill("64");
+        await image.getByLabel("Height in pixels").fill("16");
         const screen = await addResource("links", "screen", "https://example.org/help.html");
         await page.getByRole("button", { name: "Download manifest.json" }).click();
         assert.match(await screen.locator(".entry-error").textContent(), /relative to the profile folder/);

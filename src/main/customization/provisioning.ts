@@ -297,13 +297,15 @@ function presentationColor({ neutral, primary, secondary, border, background, ap
     return { neutral, primary, secondary, border, background, appName, scrollbarThumb, buttonsBorder };
 }
 
-function presentationLink({ href, rel, type, title, language }: ICustomizationLink): ICustomizationLink {
+function presentationLink({ href, rel, type, title, language, width, height }: ICustomizationLink): ICustomizationLink {
     const validTitle = typeof title === "string" || (title && typeof title === "object" &&
         !Array.isArray(title) && Object.values(title).every((text) => typeof text === "string"));
     return {
         href,
         ...(typeof rel === "string" && { rel }),
         ...(typeof type === "string" && { type }),
+        ...(Number.isInteger(width) && width > 0 && { width }),
+        ...(Number.isInteger(height) && height > 0 && { height }),
         ...(validTitle && { title }),
         ...(typeof language === "string" && { language }),
     };
@@ -315,16 +317,18 @@ function buildProvisionedProfile(
 ): ICustomizationProfileProvisioned {
     const version = Date.parse(manifest.modified ?? manifest.created);
     if (!Number.isFinite(version)) throw new Error("Invalid profile timestamp");
-    const logoObj = manifest.images?.find((ln) => ln?.rel === "logo");
-    if (logoObj && (typeof logoObj.href !== "string" || !logoObj.href.trim())) {
-        throw new Error("Missing or invalid profile logo href");
+    const logos = manifest.images?.filter((image) => image.rel === "logo") ?? [];
+    for (const { href } of logos) {
+        if (typeof href !== "string" || !href.trim()) {
+            throw new Error("Missing or invalid profile logo href");
+        }
+        const entry = profileEntryName(href);
+        if (entry === "manifest.json" || !digests.has(entry)) {
+            throw new Error("Missing profile logo resource");
+        }
     }
-    if (logoObj && !digests.has(profileEntryName(logoObj.href))) {
-        throw new Error("Missing profile logo resource");
-    }
-    debug("find manifest for this profile", manifest.identifier, manifest.version, " LOGO Obj:", logoObj);
     const baseUrl = profileBaseUrl(manifest.identifier, revision);
-    const logoUrl = logoObj ? profileAssetUrl(baseUrl, logoObj.href) : undefined;
+    const logoUrl = logos.length ? profileAssetUrl(baseUrl, logos[0].href) : undefined;
 
     const selfLinkUrl = manifest.links?.find(({ rel }) => rel === "self")?.href;
 

@@ -35,6 +35,7 @@ import {
 } from "../../customization/route";
 import { buildOpdsBrowserRoute } from "../../opds/route";
 import { resolveDisplayType } from "../../routing";
+import { ProfileLogo } from "../customization/ProfileLogo";
 import { Settings } from "../settings/Settings";
 // import { WizardModal } from "../Wizard";
 
@@ -272,8 +273,8 @@ const Header = () => {
         <nav className={stylesHeader.main_navigation_library} role="navigation" aria-label={__("header.home")}>
             {
                 customizationEnable ?
-                    <div className="logo" style={{ height: "60px", width: "calc(100% - 20px)", margin: " 20px auto", display: "flex", justifyContent: "center" }}>
-                        { activeProfile.logoUrl && <img src={activeProfile.logoUrl} alt="" style={{ objectFit: "contain", maxHeight: "100px", maxWidth: "100%", width: "fit-content" }} /> }
+                    <div className={stylesHeader.profile_logo}>
+                        { activeProfile.logoUrl && <ProfileLogo profile={activeProfile} /> }
                     </div>
                     : <></>
             }

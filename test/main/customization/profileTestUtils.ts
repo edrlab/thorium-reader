@@ -49,7 +49,8 @@ export const originalPath = path.join(folder, original);
 export const get = jest.mocked(httpGet);
 export const success = { url, statusCode: 200, isSuccess: true, isFailure: false };
 
-type Defect = "different id" | "unsigned" | "bad signature" | "modified resource" | "missing logo href" | "missing logo file";
+type Defect = "different id" | "unsigned" | "bad signature" | "modified resource" |
+    "missing logo href" | "missing logo file" | "missing alternate logo";
 
 export function archive(modified: string, defect?: Defect, self = url) {
     const logo = Buffer.from(modified);
@@ -58,7 +59,10 @@ export function archive(modified: string, defect?: Defect, self = url) {
         ...fixture, modified,
         identifier: defect === "different id" ? "https://example.org/another" : id,
         links: [{ rel: "self", href: self }],
-        images: [{ rel: "logo", href: defect === "missing logo href" ? undefined : href }],
+        images: [
+            { rel: "logo", href: defect === "missing logo href" ? undefined : href },
+            ...(defect === "missing alternate logo" ? [{ rel: "logo", href: "wide.svg", width: 240, height: 60 }] : []),
+        ],
         contentHashAlgorithm: profileContentHashAlgorithm,
         contentHash: profileContentHash(new Map([["logo.svg", {
             size: logo.length, digest: createHash("sha256").update(logo).digest(),

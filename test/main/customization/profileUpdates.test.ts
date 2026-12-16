@@ -226,6 +226,7 @@ describe("signed profile self-updates", () => {
         ["modified resource", newer, "invalid"],
         ["missing logo href", newer, "invalid"],
         ["missing logo file", newer, "invalid"],
+        ["missing alternate logo", newer, "invalid"],
         ["unsolicited 304", undefined, "unavailable"],
     ] as const)("keeps the original and discards the download for %s", async (reason, modified, outcome) => {
         const store = await start();

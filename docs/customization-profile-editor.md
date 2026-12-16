@@ -36,6 +36,23 @@ The JSON preview updates as you edit. Export reports missing metadata, invalid i
 
 The editor exports an unsigned draft without `contentHashAlgorithm`, `contentHash`, or `signature`. The [CLI](customization-profile-cli.md) checks the referenced local files, computes the `sha256-v1` content hash, and signs the manifest when you pack it.
 
+### Logo variants
+
+Add a **Logo** for each shape or resolution. For example, a profile can use a square logo in a compact space and a wide logo in a banner.
+
+```json
+{
+  "images": [
+    { "rel": "logo", "href": "images/square.png", "type": "image/png", "width": 256, "height": 256 },
+    { "rel": "logo", "href": "images/wide.png", "type": "image/png", "width": 512, "height": 128 }
+  ]
+}
+```
+
+**Width in pixels** and **Height in pixels** are optional for each profile image. Enter positive whole numbers for the image's original dimensions. For SVGs, use values that match the artwork's aspect ratio. Clear either field to omit it from the manifest.
+
+Thorium compares logos with both dimensions and chooses the aspect ratio closest to the available space. Among equally close matches it prefers SVG, then the smallest bitmap that needs no upscaling at the current display density. If every matching bitmap is too small, Thorium scales up the largest one. Manifest order breaks ties. If no logo has both dimensions or the available space cannot yet be measured, Thorium uses the first logo.
+
 ## Publications
 
 Select **Add publication**, then enter its book title and book file path or URL. The title supports translations. The guided form also edits the identifier, author, language, publisher, publication and modification dates, and description. Enter multiple book languages separated by commas, for example `en, fr-CA`.

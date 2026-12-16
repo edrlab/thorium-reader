@@ -1129,6 +1129,11 @@ div[data-radix-popper-content-wrapper] {
         svg {
             width: 75px;
         }
+
+        >img {
+            height: 75px;
+            flex-shrink: 0;
+        }
     }
 
     &_description {
