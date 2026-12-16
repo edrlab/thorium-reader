@@ -73,6 +73,8 @@ export interface ICustomizationLink {
 
     rel?: string;
     type?: string;
+    width?: number;
+    height?: number;
     title?: string | IStringMap;
     language?: string; // bcp47
 }
