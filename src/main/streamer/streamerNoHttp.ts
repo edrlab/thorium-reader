@@ -10,6 +10,7 @@ import { ReadableStream } from "node:stream/web";
 
 import debug_ from "debug";
 import * as crypto from "node:crypto";
+import * as yauzl from "yauzl";
 // BeforeSendResponse, HeadersReceivedResponse, OnBeforeSendHeadersListenerDetails, OnHeadersReceivedListenerDetails
 import { app, protocol, ProtocolRequest, ProtocolResponse, session } from "electron";
 import * as mime from "mime-types";
@@ -671,6 +672,23 @@ const streamProtocolHandler = async (
 
         debug("streamProtocolHandler b64Path", b64Path);
         debug("streamProtocolHandler pathInZip", pathInZip);
+
+        try {
+            pathInZip = path.posix.normalize(pathInZip.replace(/\\/g, "/")).normalize("NFC");
+            if (pathInZip === "." || pathInZip === "./" || pathInZip.startsWith("../") || pathInZip.includes("\0")) {
+                debug("normalized pathInZip ERROR:", pathInZip);
+                pathInZip = "";
+            } else {
+                const yzerr = yauzl.validateFileName(pathInZip);
+                if (yzerr) {
+                    debug("yauzl.validateFileName pathInZip ERROR:", yzerr);
+                    pathInZip = "";
+                }
+            }
+        } catch (err) {
+            debug(err);
+            pathInZip = "";
+        }
 
         if (!pathInZip) {
             const err = "PATH IN ZIP?? " + uPathname;
