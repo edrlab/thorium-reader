@@ -5,4 +5,5 @@ export declare const CSS_START_header: string;
 export declare const main_navigation_library: string;
 export declare const nav_secondary: string;
 export declare const preferences: string;
+export declare const profile_logo: string;
 export declare const skip_link: string;
