@@ -278,7 +278,7 @@ const Header = () => {
                     </div>
                     : <></>
             }
-            <h1 className={stylesHeader.appName} aria-label="Thorium"></h1>
+            <h1 className={customizationEnable ? stylesHeader.appName_profile : stylesHeader.appName} aria-label="Thorium"></h1>
             <ul style={{ paddingTop: "10px", height: customizationEnable ? "calc(100% - 180px)" : "" }}>
                 {
                     headerNav.map(
