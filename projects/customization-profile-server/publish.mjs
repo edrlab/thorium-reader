@@ -11,7 +11,8 @@ import { archiveKey, isValidName, PROFILE_MEDIA_TYPE, validateRelease } from "./
 
 const cli = fileURLToPath(new URL("../../scripts/thorium-profile.cjs", import.meta.url));
 const usage = `Usage:
-  node publish.mjs --from-folder (--local | --remote) --customer <customer> --profile <profile> --input <directory> [--self-url <url>] --private-key <private.pem> --public-key <public.pem>
+  node publish.mjs --from-folder (--local | --remote --base-url <url>) --customer <customer> --profile <profile> --input <directory> --private-key <private.pem> --public-key <public.pem>
+  Local deployments default to --base-url http://127.0.0.1:8787.
   node publish.mjs (--local | --remote) --customer <customer> --profile <profile> --input <file.thorium> [--legacy-input <legacy.thorium>] --public-key <public.pem>`;
 
 async function checksum(stream) {
@@ -41,12 +42,19 @@ async function uploadArchive(bucket, prefix, tag, file) {
 
 export async function publishProfile({
     customer, profile, input, "from-folder": fromFolder, "legacy-input": legacyInput,
-    "private-key": privateKey, "public-key": publicKey, "self-url": selfUrl,
+    "private-key": privateKey, "public-key": publicKey, "base-url": baseUrl, local,
 }, bucket) {
     if (!isValidName(customer) || !isValidName(profile) || !publicKey || !input) throw new Error(usage);
+    let selfUrl;
     if (fromFolder) {
         if (!privateKey || legacyInput !== undefined) throw new Error(usage);
-    } else if (privateKey !== undefined || selfUrl !== undefined || extname(input).toLowerCase() !== ".thorium" ||
+        const base = URL.parse(baseUrl ?? (local ? "http://127.0.0.1:8787" : ""));
+        if (!base || !["http:", "https:"].includes(base.protocol) || base.username || base.password || /[?#]/.test(base.href)) {
+            throw new Error("Provide --base-url as an HTTP(S) URL without credentials, query or fragment");
+        }
+        base.pathname = `${base.pathname.replace(/\/+$/, "")}/customer/${customer}/profile/${profile}/download`;
+        selfUrl = base.href;
+    } else if (privateKey !== undefined || baseUrl !== undefined || extname(input).toLowerCase() !== ".thorium" ||
         (legacyInput !== undefined && extname(legacyInput).toLowerCase() !== ".thorium")) {
         throw new Error(usage);
     }
@@ -60,8 +68,8 @@ export async function publishProfile({
         if (fromFolder) {
             const pack = [
                 cli, "pack", "--input", resolve(input), "--private-key", resolve(privateKey), "--public-key", resolve(publicKey),
+                "--self-url", selfUrl,
             ];
-            if (selfUrl !== undefined) pack.push("--self-url", selfUrl);
             execFileSync(process.execPath, [...pack, "--output", current], { stdio: "pipe" });
             execFileSync(process.execPath, [...pack, "--legacy", "--output", legacy], { stdio: "pipe" });
         } else {
@@ -106,7 +114,7 @@ async function main() {
             profile: { type: "string" },
             input: { type: "string" },
             "from-folder": { type: "boolean" },
-            "self-url": { type: "string" },
+            "base-url": { type: "string" },
             "private-key": { type: "string" },
             "legacy-input": { type: "string" },
             "public-key": { type: "string" },

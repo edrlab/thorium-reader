@@ -50,17 +50,17 @@ Create the bucket only once. Use the HTTPS URL printed by Wrangler or a custom d
 Run this command from the repository root with a folder containing `manifest.json` and its referenced files. This local example uses the development keys.
 
 ```sh
-npm run deploy:customization-profile -- --local --customer demo --profile books --input test/customization/profile/romanesco --self-url http://127.0.0.1:8787/customer/demo/profile/books/download --private-key resources/customization-profile-keys/dev/private.pem --public-key resources/customization-profile-keys/dev/public.pem
+npm run deploy:customization-profile -- --local --customer demo --profile books --input test/customization/profile/romanesco --private-key resources/customization-profile-keys/dev/private.pem --public-key resources/customization-profile-keys/dev/public.pem
 ```
 
 The command builds the CLI, signs both the current SHA-256 and legacy CRC32 archives, verifies them together and publishes both in one release. It removes the temporary archives after the run. With the local Worker running, use `http://127.0.0.1:8787/customer/demo/profile/books/download`.
 
-Use `--self-url` to add or replace the update link in both manifests before signing. The source folder stays unchanged. Omitting the option preserves the source manifest's links.
+Folder deployment appends `/customer/<customer-id>/profile/<name>/download` to `--base-url` and sets that URL as the only `self` link in both signed manifests. The source folder stays unchanged. The base URL defaults to `http://127.0.0.1:8787` with `--local` and is required with `--remote`. Use HTTP or HTTPS without credentials, a query or a fragment. A path prefix is preserved, so configure your proxy to strip it before forwarding requests to the Worker.
 
-For production, follow the [R2 setup](#publish-to-r2) below, replace the example URL with your deployed HTTPS download URL and use the key pair trusted by the target reader. Keep signing keys outside the profile folder.
+For production, follow the [R2 setup](#publish-to-r2) below, supply your Worker's HTTPS base URL and use the key pair trusted by the target reader. Keep signing keys outside the profile folder.
 
 ```sh
-npm run deploy:customization-profile -- --remote --customer acme --profile books --input ./books --self-url https://profiles.example.org/customer/acme/profile/books/download --private-key ./keys/private.pem --public-key ./keys/public.pem
+npm run deploy:customization-profile -- --remote --customer acme --profile books --input ./books --base-url https://profiles.example.org --private-key ./keys/private.pem --public-key ./keys/public.pem
 ```
 
 This publishes profile data only. Use `npm run deploy:cloudflare` to deploy the Worker code.
@@ -68,7 +68,7 @@ This publishes profile data only. Use `npm run deploy:cloudflare` to deploy the 
 ## Publish to R2
 
 1. Choose a customer ID (`--customer`) and a profile name (`--profile`). Each is 1–63 lowercase ASCII letters or digits, optionally separated by single hyphens, underscores or periods.
-2. For automatic updates, include the deployed URL in the manifest's `links` before signing. For example, use `{ "rel": "self", "href": "https://profiles.example.org/customer/acme/profile/books/download" }`. For initial installation use `thorium://customization-profile/profiles.example.org/customer/acme/profile/books/download` with your host.
+2. Folder deployment generates the update link. When packing separately, use `pack --self-url https://profiles.example.org/customer/acme/profile/books/download` to set it before signing. For initial installation use `thorium://customization-profile/profiles.example.org/customer/acme/profile/books/download` with your host.
 3. Keep the same profile identifier for updates. Use the folder command above or [pack the archive separately](../../docs/customization-profile-cli.md#sign-and-verify). Never use development keys for distribution.
 4. Create [R2 S3 credentials](https://developers.cloudflare.com/r2/api/tokens/) scoped to **Object Read & Write** on this bucket. Supply `CLOUDFLARE_ACCOUNT_ID`, `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY` in the publisher's environment or CI secret store. Wrangler login is separate from these credentials.
 

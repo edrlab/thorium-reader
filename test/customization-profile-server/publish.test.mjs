@@ -66,10 +66,11 @@ test("publishes both signed formats from a folder and verifies the pair download
     const url = "https://profiles.example.org/customer/press/profile/catalog/download";
     const args = {
         customer: "press", profile: "catalog", input: directory, "from-folder": true,
-        "private-key": privateKey, "public-key": publicKey, "self-url": url,
+        "private-key": privateKey, "public-key": publicKey, "base-url": "https://profiles.example.org/",
     };
-    const unsafe = url.replace("https://", "https://user:password@");
-    await assert.rejects(publishProfile({ ...args, "self-url": unsafe }, bucket), /Invalid self URL/);
+    for (const base of [undefined, "https://user:password@example.org", "https://example.org/?q=1", "https://example.org/#id", "file:///test"]) {
+        await assert.rejects(publishProfile({ ...args, "base-url": base }, bucket), /--base-url/);
+    }
     await assert.rejects(publishProfile({ ...args, "private-key": signedProfile(t).privateKey }, bucket), /keys do not match/);
     assert.equal((await mf.dispatchFetch(url)).status, 404);
 
