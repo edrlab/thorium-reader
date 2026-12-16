@@ -59,6 +59,8 @@ function state(version: number, enable = false) {
 let mockState = state(1);
 
 beforeAll(() => {
+    // Not implemented by jsdom.
+    dom.window.matchMedia = (() => ({ addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia;
     const browser: Record<string, unknown> = {
         fetch: request, IS_REACT_ACT_ENVIRONMENT: true, CSS: { escape: jest.requireActual("css.escape") },
         ResizeObserver: class { observe() {} unobserve() {} disconnect() {} },

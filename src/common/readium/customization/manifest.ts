@@ -75,4 +75,6 @@ export interface ICustomizationLink {
     type?: string;
     title?: string | IStringMap;
     language?: string; // bcp47
+    width?: number; // image size in pixels, used to select the logo
+    height?: number;
 }

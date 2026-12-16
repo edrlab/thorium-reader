@@ -383,7 +383,7 @@ describe("standalone customization profile CLI", () => {
         fs.writeFileSync(path.join(input, cover), "icon");
         fs.writeFileSync(path.join(input, "book.epub"), "first");
         Object.assign(manifest, { privateExtension: "omitted" });
-        manifest.images = [{ rel: "logo", href: cover, title: { en: "Our logo" } }];
+        manifest.images = [{ rel: "logo", href: cover, title: { en: "Our logo" }, width: 300, height: 100 }];
         manifest.links = [{ rel: "catalog", href: "https://example.org/", properties: {
             authenticate: { href: "https://example.org/auth", type: "application/opds-authentication+json" },
         } }];

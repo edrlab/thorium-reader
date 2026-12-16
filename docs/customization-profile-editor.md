@@ -19,8 +19,7 @@ Choose a preset, then select **Add image** or **Add link**. Open an entry to edi
 
 | Preset | Purpose |
 | --- | --- |
-| Logo | `images` entry with `rel: "logo"`; starts with `image/svg+xml`. Change the media type if your logo uses another format. |
-| Compact logo (optional) | No preset: add an **Additional image** with `rel: "logo-compact"` and a local path. Replaces the logo when the window is 800px wide or less (collapsed 50px navigation panel). |
+| Logo | `images` entry with `rel: "logo"`; starts with `image/svg+xml`. Change the media type if your logo uses another format. Add several logos to [support different display areas](#logo-variants). |
 | Welcome image | `images` entry with `rel: "welcome-screen"`; starts with `image/png`. |
 | Additional image / asset | Other resources, including files referenced only by HTML or CSS that must be included when packing. |
 | Welcome page | Local HTML link with `rel: "welcome-screen"` and `type: "text/html"`. Add separate entries by language. |
@@ -30,6 +29,21 @@ Choose a preset, then select **Add image** or **Add link**. Open an entry to edi
 | Additional link | Another link with an optional custom relation. |
 
 Paths use forward slashes, for example `images/logo.svg` or `screen/help-en.html`. Logos, welcome images, and HTML pages must use paths relative to the profile folder. Absolute filesystem paths, paths escaping the folder, and references to `manifest.json` are rejected. The editor does not read or preview resource files and does not fetch URLs.
+
+### Logo variants
+
+A profile can contain several `rel: "logo"` images, for example a wide logo for the navigation panel and a square one for the collapsed panel shown when the window is 800px wide or less. Declare the pixel size of each image with `width` and `height`:
+
+```json
+"images": [
+  { "rel": "logo", "href": "images/logo-wide.png", "type": "image/png", "width": 540, "height": 180 },
+  { "rel": "logo", "href": "images/logo-square.svg", "type": "image/svg+xml", "width": 100, "height": 100 }
+]
+```
+
+Thorium selects the logo with the aspect ratio closest to the available area. Among logos with the same ratio, it uses the smallest one that does not need upscaling on the current display, or the largest one if all are too small. SVG images suit any resolution, but still need `width` and `height` to declare their aspect ratio. Manifest order decides between equivalent logos.
+
+Logos without a size are ignored when another logo declares one. If none does, Thorium uses the first logo. The editor has no fields for `width` and `height`: add them to `manifest.json` directly. The editor preserves them on import.
 
 For catalogs, enable **Configure catalog authentication** to set `properties.authenticate`. The media type must be `application/opds-authentication+json`; leave its URL empty to let Thorium discover authentication. Turning it off removes only `authenticate`, preserving other properties. Catalog order matters: Thorium uses the first catalog for authentication when activating the profile.
 

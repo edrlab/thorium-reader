@@ -35,6 +35,7 @@ import {
 } from "../../customization/route";
 import { buildOpdsBrowserRoute } from "../../opds/route";
 import { resolveDisplayType } from "../../routing";
+import { ProfileLogo } from "../customization/ProfileLogo";
 import { Settings } from "../settings/Settings";
 // import { WizardModal } from "../Wizard";
 
@@ -162,12 +163,6 @@ const Header = () => {
     ];
 
     const customizationEnable = !!customizationManifest;
-    const customizationId = customizationManifest?.identifier;
-    const logoObj = customizationManifest?.images?.find((ln) => ln?.rel === "logo");
-    // Optional logo for the collapsed (50px wide) navigation panel, see header.scss.
-    const logoCompactObj = customizationManifest?.images?.find((ln) => ln?.rel === "logo-compact");
-    const customizationBaseUrl = customizationEnable ? `${URL_PROTOCOL_THORIUMHTTPS}://${URL_HOST_COMMON}/${URL_PATH_PREFIX_CUSTOMPROFILEZIP}/${encodeURIComponent_RFC3986(Buffer.from(customizationId).toString("base64"))}/` : "";
-    const customizationAssetUrl = (href: string) => customizationBaseUrl + encodeURIComponent_RFC3986(Buffer.from(href).toString("base64"));
 
     const screenZipLinks = React.useMemo(
         () => getLocalizedProfileScreenLinks(customizationManifest, locale),
@@ -278,15 +273,7 @@ const Header = () => {
         <nav className={stylesHeader.main_navigation_library} role="navigation" aria-label={__("header.home")}>
             {
                 customizationEnable ?
-                    <div className="logo" style={{ height: "60px", width: "calc(100% - 20px)", margin: " 20px auto 0", display: "flex", justifyContent: "center" }}>
-                        { logoObj ?
-                            <picture style={{ display: "contents" }}>
-                                {/* Same breakpoint as the collapsed navigation panel in header.scss */}
-                                { logoCompactObj ? <source media="(width <= 800px)" srcSet={customizationAssetUrl(logoCompactObj.href)} /> : <></> }
-                                <img src={customizationAssetUrl(logoObj.href)} alt="" style={{ objectFit: "contain", maxHeight: "100px", maxWidth: "100%", width: "fit-content" }} />
-                            </picture>
-                            : <></> }
-                    </div>
+                    <ProfileLogo profile={activeProfile} />
                     : <></>
             }
             <h1 className={customizationEnable ? stylesHeader.appName_profile : stylesHeader.appName} aria-label="Thorium"></h1>

@@ -183,6 +183,33 @@ test("Logo revision", async ({ profile }) => {
     expect(await available(old)).toBe(false);
 });
 
+test("Logo selection follows the display area", async ({ profile }) => {
+    const svg = (width: number, height: number) => `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="${width}" height="${height}"/></svg>`;
+    profile.holdDownload();
+    await profile.start(profile.pack(1, {
+        images: [
+            { rel: "logo", href: "square.svg", type: "image/svg+xml", width: 50, height: 50 },
+            { rel: "logo", href: "wide.svg", type: "image/svg+xml", width: 180, height: 60 },
+        ],
+        files: { "square.svg": svg(50, 50), "wide.svg": svg(180, 60) },
+    }));
+    await profile.activate();
+    await profile.dismissWelcome();
+    await profile.closeSettings();
+    const resize = (width: number) => profile.app.evaluate(({ BrowserWindow }, w) => {
+        const library = BrowserWindow.getAllWindows().find((win) => win.webContents.getURL().includes("index_library.html"));
+        library.setMinimumSize(400, 400);
+        library.setContentSize(w, 700);
+    }, width);
+    const image = profile.page.locator("nav img");
+    await resize(1100);
+    await expect(image).toHaveJSProperty("naturalWidth", 180);
+    await resize(700);
+    await expect(image).toHaveJSProperty("naturalWidth", 50);
+    await resize(1100);
+    await expect(image).toHaveJSProperty("naturalWidth", 180);
+});
+
 test("Reader theme", async ({ profile }) => {
     const second = profile.pack(2, { primary: "#CC8833" });
     const download = profile.holdDownload();
