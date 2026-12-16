@@ -8,6 +8,8 @@ export interface Resource extends Record<string, unknown> {
     type?: string;
     title?: LocalizedText;
     language?: string;
+    width?: number;
+    height?: number;
     properties?: Record<string, unknown> & { authenticate?: Resource };
 }
 interface ResourceCard {
@@ -91,6 +93,7 @@ export function makeResourceList(
     const add = scope.querySelector<HTMLButtonElement>(`#add-${prefix}`);
     const preset = scope.querySelector<HTMLSelectElement>(`#${prefix}-preset`);
     const noun = publication ? kind === "images" ? "cover" : "book link" : kind === "images" ? "image" : "link";
+    const dimensions: Array<"width" | "height"> = kind === "images" && !publication ? ["width", "height"] : [];
     let cards: ResourceCard[] = [];
     let present = false;
 
@@ -127,6 +130,11 @@ export function makeResourceList(
                     <div><label for="${id}-rel">Relation <span class="optional">(optional)</span></label><input id="${id}-rel" data-field="rel" type="text" spellcheck="false" list="${kind}-relations"></div>
                     <div><label for="${id}-type">Media type <span class="optional">(optional)</span></label><input id="${id}-type" data-field="type" type="text" placeholder="${kind === "images" ? "image/svg+xml" : "text/html"}" spellcheck="false"></div>
                 </div>
+                ${dimensions.length ? `<div class="resource-columns">
+                    <div><label for="${id}-width">Width in pixels <span class="optional">(optional)</span></label><input id="${id}-width" data-field="width" type="number" min="1" step="1"></div>
+                    <div><label for="${id}-height">Height in pixels <span class="optional">(optional)</span></label><input id="${id}-height" data-field="height" type="number" min="1" step="1"></div>
+                </div>
+                <p class="hint">Enter both dimensions to help Thorium choose between logos.</p>` : ""}
                 <label for="${id}-language">Language <span class="optional">(optional)</span></label>
                 <input id="${id}-language" data-field="language" type="text" placeholder="en or fr-CA" spellcheck="false">
                 <div class="resource-title"></div>
@@ -146,6 +154,7 @@ export function makeResourceList(
         const inputs = new Map<string, HTMLInputElement>();
         for (const input of element.querySelectorAll<HTMLInputElement>("[data-field]")) inputs.set(input.dataset.field, input);
         for (const key of ["href", "rel", "type", "language"]) inputs.get(key).value = source[key] as string || "";
+        for (const key of dimensions) inputs.get(key).value = String(source[key] ?? "");
         const readTitle = makeTextEditor(element.querySelector(".resource-title"), `${id}-title`, `${kind === "images" ? "Image" : "Link"} title`, source.title, false, onChange);
         const authEnabled = element.querySelector<HTMLInputElement>(".auth-enabled");
         const sourceAuth = source.properties?.authenticate;
@@ -160,7 +169,7 @@ export function makeResourceList(
             toggleAuth();
             authEnabled.addEventListener("change", () => { toggleAuth(); onChange(); });
         }
-        const extras = Object.keys(source).filter((key) => !["href", "rel", "type", "title", "language"].includes(key));
+        const extras = Object.keys(source).filter((key) => !["href", "rel", "type", "title", "language", ...dimensions].includes(key));
         element.querySelector(".resource-extras").textContent = extras.length ? `Additional fields preserved: ${extras.join(", ")}.` : "";
         const card: ResourceCard = {
             element,
@@ -170,6 +179,11 @@ export function makeResourceList(
                 for (const key of ["rel", "type", "language"] as const) {
                     const value = inputs.get(key).value;
                     if (value || original[key] === "") result[key] = value;
+                    else delete result[key];
+                }
+                for (const key of dimensions) {
+                    const input = inputs.get(key);
+                    if (input.value) result[key] = input.valueAsNumber;
                     else delete result[key];
                 }
                 const title = readTitle();
