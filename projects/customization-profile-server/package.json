@@ -1,0 +1,18 @@
+{
+  "name": "@edrlab/thorium-profile-server",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "wrangler": "wrangler",
+    "dev": "wrangler dev --local",
+    "deploy": "wrangler deploy",
+    "check": "wrangler deploy --dry-run"
+  },
+  "dependencies": {
+    "aws4fetch": "1.0.20"
+  },
+  "devDependencies": {
+    "miniflare": "5.20261208.1",
+    "wrangler": "4.173.1"
+  }
+}

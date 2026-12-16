@@ -1,8 +1,6 @@
-import { createServer } from "node:http";
-import { pipeline } from "node:stream/promises";
-import { createRegistry, isValidName, PROFILE_MEDIA_TYPE } from "./registry.mjs";
+import { archiveKey, isValidName, PROFILE_MEDIA_TYPE, validateRelease } from "./release.mjs";
 
-function needsLegacyProfile(userAgent = "") {
+function needsLegacyProfile(userAgent) {
     const version = /(?:^|\s)EDRLab\.ThoriumReader\/(\d+)\.(\d+)(?:\.\d+)?(?:-[\w.-]+)?(?:\+[\w.-]+)?(?=\s|$)/.exec(userAgent);
     if (!version) return false;
     const major = Number(version[1]);
@@ -10,84 +8,58 @@ function needsLegacyProfile(userAgent = "") {
 }
 
 function isUnchanged(headers, timestamp, etag, legacy) {
-    const match = headers["if-none-match"];
-    if (match !== undefined) {
-        // Thorium 3.5.1 sends the installed manifest date instead of a quoted ETag.
-        if (legacy && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(match)) {
-            return Math.floor(Date.parse(match) / 1000) === timestamp;
-        }
-        return match === "*" || match.split(",").some((tag) => tag.trim().replace(/^W\//, "") === etag);
+    const match = headers.get("If-None-Match");
+    if (match === null) return headers.get("If-Not-Modified") === etag;
+    // Thorium 3.5.1 sends the installed manifest date instead of a quoted ETag.
+    if (legacy && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(match)) {
+        return Math.floor(Date.parse(match) / 1000) === timestamp;
     }
-    return headers["if-not-modified"] === etag;
+    return match === "*" || match.split(",").some((tag) => tag.trim().replace(/^W\//, "") === etag);
 }
 
-export function createProfileServer(options) {
-    const latestProfile = createRegistry(options);
-    return createServer(async (request, response) => {
-        const path = request.url.split("?", 1)[0];
-        const route = /^\/([^/]+)\/([^/]+)\/download$/.exec(path);
-        response.setHeader("Cache-Control", "no-store");
+export default {
+    async fetch(request, { PROFILES: bucket }) {
+        const route = /^\/([^/]+)\/([^/]+)\/download$/.exec(new URL(request.url).pathname);
+        const noStore = { "Cache-Control": "no-store" };
         if (!route || !isValidName(route[1]) || !isValidName(route[2])) {
-            response.writeHead(404).end();
-            return;
+            return new Response(null, { status: 404, headers: noStore });
         }
-        if (request.method !== "GET" && request.method !== "HEAD") {
-            response.writeHead(405, { Allow: "GET, HEAD" }).end();
-            return;
+        const head = request.method === "HEAD";
+        if (!head && request.method !== "GET") {
+            return new Response(null, { status: 405, headers: { ...noStore, Allow: "GET, HEAD" } });
         }
 
-        const legacy = needsLegacyProfile(request.headers["user-agent"]);
-        const controller = new AbortController();
-        response.once("close", () => controller.abort());
-        const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(240_000)]);
+        const [, customer, profile] = route;
+        const prefix = `${customer}/${profile}`;
+        const legacy = needsLegacyProfile(request.headers.get("User-Agent"));
         try {
-            const [, customer, profile] = route;
-            const artifact = await latestProfile(customer, profile, signal, legacy);
-            if (!artifact) {
-                if (legacy) {
-                    response.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" })
-                        .end("Legacy CRC32 profile package unavailable");
-                } else {
-                    response.writeHead(404).end();
-                }
-                return;
+            const pointer = await bucket.get(`${prefix}/latest.json`);
+            const release = pointer && validateRelease(await pointer.json());
+            if (!release || (legacy && !release.legacy)) {
+                const message = legacy && !head ? "Legacy CRC32 profile package unavailable" : null;
+                return new Response(message, { status: 404, headers: noStore });
             }
-            const etag = `"${artifact.tag}"`;
-            // Both formats share a release date. Require revalidation with the selected format's ETag.
-            const headers = {
-                "Cache-Control": "public, no-cache",
-                ETag: etag,
-            };
-            if (isUnchanged(request.headers, artifact.timestamp, etag, legacy)) {
-                response.writeHead(304, headers).end();
-                return;
+
+            // Both formats share a date, so only a format-specific ETag can revalidate a response.
+            const tag = legacy ? `${release.timestamp}-legacy` : String(release.timestamp);
+            const digest = legacy ? release.legacy : release.current;
+            const key = archiveKey(prefix, tag, digest);
+            const headers = { "Cache-Control": "public, no-cache", ETag: `"${tag}"` };
+            const unchanged = isUnchanged(request.headers, release.timestamp, headers.ETag, legacy);
+            const archive = head || unchanged ? await bucket.head(key) : await bucket.get(key);
+            if (!archive || !archive.size || archive.checksums.toJSON().sha256 !== digest) {
+                await archive?.body?.cancel();
+                throw new Error("Missing or invalid profile archive");
             }
+            if (unchanged) return new Response(null, { status: 304, headers });
+
             headers["Content-Type"] = PROFILE_MEDIA_TYPE;
             headers["Content-Disposition"] = `attachment; filename="${profile}.thorium"`;
-            if (request.method === "HEAD") {
-                response.writeHead(200, { ...headers, "Content-Length": artifact.size }).end();
-                return;
-            }
-            const body = await artifact.download();
-            // Cloud Run requires streaming for HTTP/1 responses above 32 MiB.
-            if (artifact.size <= 32 * 1024 * 1024) headers["Content-Length"] = artifact.size;
-            response.writeHead(200, headers);
-            await pipeline(body, response, { signal });
+            headers["Content-Length"] = String(archive.size);
+            return new Response(head ? null : archive.body, { headers });
         } catch (error) {
-            if (controller.signal.aborted) return;
             console.error("Profile download failed", error.message);
-            if (response.headersSent) response.destroy();
-            else response.writeHead(error.name === "TimeoutError" ? 504 : 502).end();
+            return new Response(null, { status: 502, headers: noStore });
         }
-    });
-}
-
-if (import.meta.main) {
-    const port = Number(process.env.PORT ?? 8080);
-    const server = createProfileServer({
-        registry: process.env.PROFILE_REGISTRY,
-        accessToken: process.env.PROFILE_ACCESS_TOKEN,
-    });
-    server.listen(port, "0.0.0.0", () => console.log(`Listening on port ${port}`));
-    process.once("SIGTERM", () => server.close());
-}
+    },
+};

@@ -1,0 +1,9 @@
+{
+    "$schema": "./node_modules/wrangler/config-schema.json",
+    "name": "thorium-profiles",
+    "main": "server.mjs",
+    "compatibility_date": "2026-06-01",
+    "r2_buckets": [
+        { "binding": "PROFILES", "bucket_name": "thorium-profiles" }
+    ]
+}

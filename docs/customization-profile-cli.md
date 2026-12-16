@@ -4,7 +4,7 @@ The standalone CLI creates signed `.thorium` profiles. It requires Node.js 24 or
 
 To create or edit `manifest.json` before packing, use the [standalone offline profile editor](customization-profile-editor.md).
 
-To publish signed archives and serve updates from Google Cloud, see [Thorium profile hosting on Cloud Run](../projects/customization-profile-server/README.md).
+To publish signed archives and serve updates from R2, see [Thorium profile hosting on Cloudflare Workers](../projects/customization-profile-server/README.md).
 
 Start with an unsigned `manifest.json` and your local resources. By default, `pack` generates `contentHashAlgorithm`, `contentHash`, and `signature`. The signature covers the algorithm identifier and the digest. The default [content hash format](../projects/customization-profile-cli/README.md#format-compatibility) is `sha256-v1`.
 

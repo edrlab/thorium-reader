@@ -1,26 +1,100 @@
 import { execFileSync } from "node:child_process";
-import { copyFileSync, mkdtempSync, rmSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { openAsBlob } from "node:fs";
+import { copyFile, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { extname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { isValidName, PROFILE_MEDIA_TYPE, validateRegistry } from "./registry.mjs";
+import { remoteBucket } from "./r2.mjs";
+import { archiveKey, isValidName, PROFILE_MEDIA_TYPE, validateRelease } from "./release.mjs";
 
 const cli = fileURLToPath(new URL("../../scripts/thorium-profile.cjs", import.meta.url));
 const usage = `Usage:
-  node publish.mjs --customer <customer> --profile <profile> --input <file.thorium> [--legacy-input <legacy.thorium>] --public-key <public.pem>
+  node publish.mjs (--local | --remote) --customer <customer> --profile <profile> --input <file.thorium> [--legacy-input <legacy.thorium>] --public-key <public.pem>`;
 
-Set PROFILE_REGISTRY to LOCATION-docker.pkg.dev/PROJECT/REPOSITORY and authenticate ORAS before publishing.`;
+async function checksum(stream) {
+    const hash = createHash("sha256");
+    for await (const chunk of stream) hash.update(chunk);
+    return hash.digest("hex");
+}
 
-export function publishProfile(args, registry, runOras = execFileSync) {
+async function uploadArchive(bucket, prefix, tag, file) {
+    const body = await openAsBlob(file);
+    const sha256 = await checksum(body.stream());
+    const key = archiveKey(prefix, tag, sha256);
+    const stored = await bucket.put(key, body, {
+        sha256,
+        onlyIf: new Headers({ "If-None-Match": "*" }),
+        httpMetadata: { contentType: PROFILE_MEDIA_TYPE },
+    });
+    // Reuse an interrupted upload only when the stored bytes match this snapshot.
+    if (!stored) {
+        const existing = await bucket.get(key);
+        if (!existing || await checksum(existing.body) !== sha256) {
+            throw new Error(`Conflicting archive at ${key}`);
+        }
+    }
+    return sha256;
+}
+
+export async function publishProfile({ customer, profile, input, "legacy-input": legacyInput, "public-key": publicKey }, bucket) {
+    if (!isValidName(customer) || !isValidName(profile) || !publicKey ||
+        !input || extname(input).toLowerCase() !== ".thorium" ||
+        (legacyInput !== undefined && extname(legacyInput).toLowerCase() !== ".thorium")) {
+        throw new Error(usage);
+    }
+
+    // Keep verified bytes stable even if a build replaces the originals during publication.
+    const directory = await mkdtemp(join(tmpdir(), "thorium-publish-"));
+    try {
+        const current = join(directory, "profile.thorium");
+        const legacy = join(directory, "profile.legacy.thorium");
+        await copyFile(input, current);
+        const verify = [cli, "verify", "--input", current, "--public-key", resolve(publicKey), "--print-timestamp"];
+        if (legacyInput) {
+            await copyFile(legacyInput, legacy);
+            verify.push("--legacy-input", legacy);
+        }
+        const date = execFileSync(process.execPath, verify, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+        const modified = Date.parse(date.trim());
+        if (!Number.isFinite(modified) || modified < 1000 || modified > Date.now()) {
+            throw new Error("The signed profile timestamp must be a positive Unix second and cannot be in the future.");
+        }
+        const timestamp = Math.floor(modified / 1000);
+        const prefix = `${customer}/${profile}`;
+        const key = `${prefix}/latest.json`;
+        const previous = await bucket.get(key);
+        if (previous && timestamp <= validateRelease(await previous.json()).timestamp) {
+            throw new Error("Advance modified to a later Unix second before publishing");
+        }
+
+        const release = { timestamp };
+        if (legacyInput) release.legacy = await uploadArchive(bucket, prefix, `${timestamp}-legacy`, legacy);
+        release.current = await uploadArchive(bucket, prefix, timestamp, current);
+
+        // Publish the entire pair in one conditional write. A concurrent publisher must never be overwritten.
+        const updated = await bucket.put(key, JSON.stringify(release), {
+            onlyIf: new Headers(previous ? { "If-Match": previous.httpEtag } : { "If-None-Match": "*" }),
+            httpMetadata: { contentType: "application/json" },
+        });
+        if (!updated) throw new Error("Another publisher updated this profile. Check the latest release before retrying.");
+        return release;
+    } finally {
+        await rm(directory, { recursive: true, force: true });
+    }
+}
+
+async function main() {
     const { values } = parseArgs({
-        args,
         options: {
             customer: { type: "string" },
             profile: { type: "string" },
             input: { type: "string" },
             "legacy-input": { type: "string" },
             "public-key": { type: "string" },
+            local: { type: "boolean" },
+            remote: { type: "boolean" },
             help: { type: "boolean", short: "h" },
         },
     });
@@ -28,52 +102,28 @@ export function publishProfile(args, registry, runOras = execFileSync) {
         console.log(usage);
         return;
     }
-    const { customer, profile, input, "legacy-input": legacyInput } = values;
-    if (!isValidName(customer) || !isValidName(profile) || !values["public-key"] ||
-        !input || extname(input).toLowerCase() !== ".thorium" ||
-        (legacyInput !== undefined && extname(legacyInput).toLowerCase() !== ".thorium")) {
-        throw new Error(usage);
-    }
-    validateRegistry(registry);
-
-    // Keep the verified bytes stable even if a build replaces the original during publication.
-    const directory = mkdtempSync(join(tmpdir(), "thorium-publish-"));
+    if (values.local === values.remote) throw new Error(usage);
+    let proxy;
     try {
-        const current = "profile.thorium";
-        const legacy = "profile.legacy.thorium";
-        copyFileSync(input, join(directory, current));
-        const verify = [
-            cli, "verify", "--input", join(directory, current), "--public-key", resolve(values["public-key"]), "--print-timestamp",
-        ];
-        if (legacyInput) {
-            copyFileSync(legacyInput, join(directory, legacy));
-            verify.push("--legacy-input", join(directory, legacy));
+        if (values.local) {
+            const { getPlatformProxy } = await import("wrangler");
+            proxy = await getPlatformProxy({
+                configPath: join(import.meta.dirname, "wrangler.json"),
+                persist: { path: join(import.meta.dirname, ".wrangler/state/v3") },
+                remoteBindings: false,
+            });
         }
-        const timestamp = execFileSync(process.execPath, verify, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
-        const modified = Date.parse(timestamp.trim());
-        if (!Number.isFinite(modified) || modified < 1000 || modified > Date.now()) {
-            throw new Error("The signed profile timestamp must be a positive Unix second and cannot be in the future.");
-        }
-        const tag = Math.floor(modified / 1000);
-        function push(file, release) {
-            runOras("oras", [
-                "push", "--image-spec", "v1.1", "--artifact-type", PROFILE_MEDIA_TYPE,
-                `${registry}/${customer}/${profile}:${release}`, `${file}:${PROFILE_MEDIA_TYPE}`,
-            ], { cwd: directory, stdio: "inherit" });
-        }
-        // The numeric tag makes this release visible to both client generations.
-        if (legacyInput) push(legacy, `${tag}-legacy`);
-        push(current, tag);
+        const bucket = values.local ? proxy.env.PROFILES : remoteBucket(process.env);
+        const release = await publishProfile(values, bucket);
+        console.log(`Published ${values.customer}/${values.profile} at ${release.timestamp} (${values.local ? "local" : "remote"})`);
     } finally {
-        rmSync(directory, { recursive: true, force: true });
+        await proxy?.dispose();
     }
 }
 
 if (import.meta.main) {
-    try {
-        publishProfile(process.argv.slice(2), process.env.PROFILE_REGISTRY);
-    } catch (error) {
+    main().catch((error) => {
         console.error(error.message);
         process.exitCode = 1;
-    }
+    });
 }
