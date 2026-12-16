@@ -6,7 +6,7 @@
 // ==LICENSE-END==
 
 import { TAnalyticsEventParams } from "readium-desktop/common/api/interface/analyticsApi.interface";
-import { ICustomizationManifest } from "readium-desktop/common/readium/customization/manifest";
+import type { TProfilePresentation } from "readium-desktop/common/redux/states/customization";
 import { isProfileCatalogPathname } from "readium-desktop/renderer/library/customization/route";
 
 export type TLibraryPageTitle = "Home" | "Bookshelf" | "Catalog" | "Profile Page" | "Profile Catalog";
@@ -25,7 +25,7 @@ const PAGE_LOCATION_ORIGIN = "https://desktop.thoriumreader.com/analytics";
 
 export const libraryPageViewFromPathname = (
     pathname: string,
-    customizationManifest?: ICustomizationManifest,
+    customizationManifest?: TProfilePresentation,
 ): ILibraryPageView | undefined => {
     const normalizedPathname = pathname.replace(/\/+$/, "") || "/";
 
@@ -57,7 +57,7 @@ export const libraryPageViewFromPathname = (
 
 export const libraryPageTitleFromPathname = (
     pathname: string,
-    customizationManifest?: ICustomizationManifest,
+    customizationManifest?: TProfilePresentation,
 ): TLibraryPageTitle | undefined =>
     libraryPageViewFromPathname(pathname, customizationManifest)?.pageTitle;
 

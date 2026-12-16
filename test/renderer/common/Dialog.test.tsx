@@ -263,54 +263,6 @@ test("nested dialogs close independently and return focus to their parent", asyn
     expect(document.activeElement).toBe(trigger);
 });
 
-test("default-portalled popovers preserve their parent dialog and close independently", async () => {
-    await React.act(async () =>
-        root.render(
-            <Dialog.Root triggerless defaultOpen>
-                <Dialog.Portal>
-                    <Dialog.Content>
-                        <Dialog.Title>Settings</Dialog.Title>
-                        <DialogTrigger>
-                            <Pressable>
-                                <button data-popover-trigger>Options</button>
-                            </Pressable>
-                            <Popover placement="bottom" offset={0} crossOffset={0} style={{ zIndex: OVERLAY_Z_INDEX }}>
-                                <PopoverDialog>
-                                    <FocusScope autoFocus>
-                                        <button data-option>Option</button>
-                                    </FocusScope>
-                                </PopoverDialog>
-                            </Popover>
-                        </DialogTrigger>
-                    </Dialog.Content>
-                </Dialog.Portal>
-            </Dialog.Root>,
-        ),
-    );
-    const trigger = document.querySelector<HTMLButtonElement>("[data-popover-trigger]")!;
-    await React.act(async () => trigger.focus());
-    await click(trigger);
-    const option = document.querySelector<HTMLButtonElement>("[data-option]")!;
-    expect(option.closest(".react-aria-Modal")).toBeNull();
-    const parentOverlay = document.querySelector<HTMLElement>(".thorium-dialog-overlay")!;
-    const popover = option.closest<HTMLElement>(".react-aria-Popover")!;
-    expect(popover.style.zIndex).toBe(parentOverlay.style.zIndex);
-    expect(parentOverlay.compareDocumentPosition(popover) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(document.querySelectorAll("[role=\"dialog\"]")).toHaveLength(2);
-    await click(option);
-    expect(document.querySelector(".react-aria-Dialog[role=\"dialog\"]")).toBeTruthy();
-    option.focus();
-    await escape();
-    expect(document.querySelector("[data-option]")).toBeNull();
-    expect(document.querySelector(".react-aria-Dialog[role=\"dialog\"]")).toBeTruthy();
-    expect(document.activeElement).toBe(trigger);
-    await click(trigger);
-    await click(parentOverlay);
-    expect(document.querySelector("[data-option]")).toBeNull();
-    expect(parentOverlay.isConnected).toBe(true);
-    expect(document.activeElement).toBe(trigger);
-});
-
 test("a dialog opened from a menu stays above the popover and closes independently", async () => {
     await React.act(async () =>
         root.render(

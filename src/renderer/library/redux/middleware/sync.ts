@@ -90,7 +90,8 @@ const SYNCHRONIZABLE_ACTIONS: string[] = [
 
     noteExport.overrideHTMLTemplate.ID,
 
-    customizationActions.activating.ID,
+    customizationActions.requestActivation.ID,
+    customizationActions.checkUpdate.ID,
     customizationActions.acquire.ID,
     customizationActions.lock.ID,
     customizationActions.addHistory.ID,

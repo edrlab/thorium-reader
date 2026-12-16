@@ -3,24 +3,73 @@ jest.mock("readium-desktop/main/di", () => ({ getLibraryWindowFromDi: jest.fn(),
 jest.mock("readium-desktop/common/services/serializer", () => ({ ActionSerializer: { serialize: (action: unknown) => action } }));
 import { getLibraryWindowFromDi, getReaderWindowFromDi } from "readium-desktop/main/di";
 import { build } from "readium-desktop/common/redux/actions/toast/openRequest";
+import { customizationActions } from "readium-desktop/common/redux/actions";
+import { SenderType } from "readium-desktop/common/models/sync";
 import { ToastType } from "readium-desktop/common/models/toast";
 import { reduxSyncMiddleware } from "readium-desktop/main/redux/middleware/sync";
 
-const makeWindow = () => ({ isDestroyed: () => false, webContents: { isDestroyed: () => false, send: jest.fn() } });
+const makeWindow = () => ({
+    isDestroyed: () => false,
+    webContents: {
+        isDestroyed: () => false,
+        isCrashed: () => false,
+        mainFrame: { isDestroyed: () => false },
+        send: jest.fn(),
+    },
+});
 const windows = { library: makeWindow(), "reader-1": makeWindow(), "reader-2": makeWindow() };
 const store = {
     dispatch: jest.fn(),
-    getState: () => ({ win: { session: { library: { identifier: "library" }, reader: {
-        first: { identifier: "reader-1", publicationIdentifier: "book-1" },
-        second: { identifier: "reader-2", publicationIdentifier: "book-1" },
-    } } } }),
+    getState: () => ({
+        customization: { lock: { state: "ACTIVATING", lockInfo: { id: "profile", uuid: "current" } } },
+        win: { session: {
+            library: { identifier: "library" },
+            reader: {
+                first: { identifier: "reader-1", publicationIdentifier: "book-1" },
+                second: { identifier: "reader-2", publicationIdentifier: "book-1" },
+            },
+        } },
+    }),
 } as unknown as Parameters<typeof reduxSyncMiddleware>[0];
 
-describe("toast IPC synchronization", () => {
+describe("library and reader IPC synchronization", () => {
     beforeEach(() => {
         jest.clearAllMocks();
         jest.mocked(getLibraryWindowFromDi).mockReturnValue(windows.library as never);
         jest.mocked(getReaderWindowFromDi).mockImplementation((id) => windows[id as keyof typeof windows] as never);
+    });
+    it("only sends main-owned profile check results to the library", () => {
+        const next = jest.fn();
+        const send = reduxSyncMiddleware(store)(next);
+        const status = customizationActions.updateStatus.build({
+            id: "profile", requestId: "attempt", revision: "verified", status: "checking",
+        });
+        send({ ...status, sender: { type: SenderType.Renderer, identifier: "library" } });
+        expect(next).not.toHaveBeenCalled();
+        send(status);
+        expect(next).toHaveBeenCalledWith(status);
+        expect(windows.library.webContents.send).toHaveBeenCalledTimes(1);
+        expect(windows.library.webContents.send.mock.calls[0][1]).toMatchObject({ payload: { action: status } });
+        expect(getReaderWindowFromDi).not.toHaveBeenCalled();
+    });
+    it("drops a stale library acknowledgement before it can unlock the main process or either reader", () => {
+        const next = jest.fn();
+        const send = reduxSyncMiddleware(store)(next);
+        const sender = { type: SenderType.Renderer, identifier: "library" };
+        send({ ...customizationActions.activating.build("stale"), sender });
+        send({ ...customizationActions.lock.build("IDLE"), sender });
+        send({ ...customizationActions.lock.releaseActivation("old"), sender });
+        expect(next).not.toHaveBeenCalled();
+        for (const window of Object.values(windows)) expect(window.webContents.send).not.toHaveBeenCalled();
+
+        const current = { ...customizationActions.lock.releaseActivation("current"), sender };
+        send(current);
+        expect(next).toHaveBeenCalledWith(current);
+        expect(windows.library.webContents.send).not.toHaveBeenCalled();
+        for (const reader of [windows["reader-1"], windows["reader-2"]]) {
+            expect(reader.webContents.send).toHaveBeenCalledTimes(1);
+            expect(reader.webContents.send.mock.calls[0][1]).toMatchObject({ payload: { action: current } });
+        }
     });
     it.each([
         [build(ToastType.Error, "Failed"), "library"],

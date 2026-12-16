@@ -345,8 +345,11 @@
             "printLimit": "Print-tilladelsen for denne bog er udtømt.",
             "profileActivationFailed": "Kunne ikke aktivere profilen. Tjek profil-pakken eller kontakt dens udbyder.",
             "profileBusy": "En anden profils operation er i gang. Vent til den er færdig og prøv igen.",
+            "profileDeleteFailed": "",
+            "profileOlderVersion": "",
             "profileProvisionFailed": "Kunne ikke installere profilen. Tjek profil-pakken eller kontakt dens udbyder.",
             "profileTimeout": "Installation af profilen tog for længe. Tjek din internetforbindelse og prøv igen.",
+            "profileVersionConflict": "",
             "publicationUnavailable": "Denne bog er utilgængelig. Prøv at gen-importere den.",
             "readingPositionFailed": "Ude af stand til at genkende din læse-position. Prøv igen.",
             "recoveryPartialFailure": "Genskabte {{- recovered}} bøger; {{- failed}} bøger kunne ikke genskabes.",
@@ -1386,6 +1389,19 @@
             "thorium": {
                 "description": "Thorium Vanilla profilen er den originale profil, designet af EDRLab.",
                 "title": "Thorium vanilla"
+            },
+            "update": {
+                "check": "",
+                "checking": "",
+                "invalid": "",
+                "lastChecked": "",
+                "nextRetry": "",
+                "older": "",
+                "retry": "",
+                "timeout": "",
+                "unavailable": "",
+                "unchanged": "",
+                "updated": ""
             },
             "version": "Version: {{- version}}"
         },

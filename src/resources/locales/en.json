@@ -345,8 +345,11 @@
             "printLimit": "The print allowance for this publication has been exhausted.",
             "profileActivationFailed": "Unable to activate this profile. Check the profile package or contact its provider.",
             "profileBusy": "Another profile operation is in progress. Wait for it to finish, then try again.",
+            "profileDeleteFailed": "Unable to remove this profile. Try again.",
+            "profileOlderVersion": "A newer version of this profile is already installed. Thorium is activating it.",
             "profileProvisionFailed": "Unable to install this profile. Check the profile package or contact its provider.",
             "profileTimeout": "Profile installation timed out. Check your connection and try again.",
+            "profileVersionConflict": "The profile version is the same, but the content differs. Thorium kept the installed profile. Contact the profile provider.",
             "publicationUnavailable": "This publication is unavailable. Try re-importing it.",
             "readingPositionFailed": "Unable to determine your reading position. Try again.",
             "recoveryPartialFailure": "Recovered {{- recovered}} publications; {{- failed}} publications could not be recovered.",
@@ -1386,6 +1389,19 @@
             "thorium": {
                 "description": "The Thorium Vanilla profile is the original one, designed by EDRLab.",
                 "title": "Thorium vanilla"
+            },
+            "update": {
+                "check": "Check for updates",
+                "checking": "Checking for updates…",
+                "invalid": "Thorium could not verify the update. The installed profile is unchanged.",
+                "lastChecked": "Last checked on {{- date}}",
+                "nextRetry": "Thorium will try again on {{- date}}.",
+                "older": "The installed profile is newer than the available version.",
+                "retry": "Try again",
+                "timeout": "The update check timed out.",
+                "unavailable": "Could not check for updates. The installed profile is still available.",
+                "unchanged": "Up to date",
+                "updated": "Profile updated"
             },
             "version": "Version: {{- version}}"
         },

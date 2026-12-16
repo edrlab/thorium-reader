@@ -340,8 +340,11 @@ declare const data = {
       "printLimit": "",
       "profileActivationFailed": "",
       "profileBusy": "",
+      "profileDeleteFailed": "",
+      "profileOlderVersion": "",
       "profileProvisionFailed": "",
       "profileTimeout": "",
+      "profileVersionConflict": "",
       "publicationUnavailable": "",
       "readingPositionFailed": "",
       "recoveryPartialFailure": "{{recovered}}{{failed}}",
@@ -1379,6 +1382,19 @@ declare const data = {
       "thorium": {
         "description": "",
         "title": ""
+      },
+      "update": {
+        "check": "",
+        "checking": "",
+        "invalid": "",
+        "lastChecked": "{{date}}",
+        "nextRetry": "{{date}}",
+        "older": "",
+        "retry": "",
+        "timeout": "",
+        "unavailable": "",
+        "unchanged": "",
+        "updated": ""
       },
       "version": "{{version}}"
     },

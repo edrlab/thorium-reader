@@ -1,4 +1,6 @@
 
+export const profileContentHashAlgorithm = "sha256-v1";
+
 export const customizationManifestJsonSchemaMinimal = {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "Thorium Profile Manifest Json Schema (minimal)",
@@ -11,19 +13,28 @@ export const customizationManifestJsonSchemaMinimal = {
     "description",
     "theme",
   ],
+  "dependencies": {
+    "signature": ["contentHashAlgorithm", "contentHash"],
+  },
   "properties": {
     "version": {
       "type": "integer",
+    },
+    "contentHashAlgorithm": {
+      "const": profileContentHashAlgorithm,
+    },
+    "contentHash": {
+      "type": "string",
     },
     "identifier": {
       "type": "string",
       "format": "uri",
     },
     "created": {
-      "type": "string",
+      "$ref": "#/definitions/timestamp",
     },
     "modified": {
-      "type": "string",
+      "$ref": "#/definitions/timestamp",
     },
     "title": {
       "oneOf": [
@@ -94,6 +105,12 @@ export const customizationManifestJsonSchemaMinimal = {
     },
   },
   "definitions": {
+    "timestamp": {
+      "type": "string",
+      "format": "date-time",
+      // Require a complete offset and seconds that JavaScript Date can represent.
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:[0-5]\\d(?:\\.\\d+)?(?:Z|[+-]\\d{2}:\\d{2})$",
+    },
     "ICustomizationManifestThemeColor": {
       "$schema": "http://json-schema.org/draft-07/schema#",
       "title": "Theme color",

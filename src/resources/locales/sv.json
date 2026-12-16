@@ -345,8 +345,11 @@
             "printLimit": "Den här boken får inte skrivas ut fler gånger.",
             "profileActivationFailed": "Kunde inte aktivera den här profilen. Kontrollera profilens paket eller kontakta den som skapat den.",
             "profileBusy": "Det pågår redan en profiloperation. Vänta på att den blir klar, och försök sedan igen.",
+            "profileDeleteFailed": "",
+            "profileOlderVersion": "",
             "profileProvisionFailed": "Kunde inte installera den här profilen. Kontrollera profilens paket eller kontakta den som skapat den.",
             "profileTimeout": "Det tog för lång tid att installera profilen. Kontrollera din uppkoppling och försök igen.",
+            "profileVersionConflict": "",
             "publicationUnavailable": "Den här boken är inte tillgänglig. Försök importera den igen.",
             "readingPositionFailed": "Kunde inte bestämma din läsposition. Försök igen.",
             "recoveryPartialFailure": "Återskapade {{- recovered}} böcker; {{- failed}} böcker kunde inte återskapas.",
@@ -1386,6 +1389,19 @@
             "thorium": {
                 "description": "Thorium Vanilla-profilen är originalet, designad av EDRLab.",
                 "title": "Thorium vanilla"
+            },
+            "update": {
+                "check": "",
+                "checking": "",
+                "invalid": "",
+                "lastChecked": "",
+                "nextRetry": "",
+                "older": "",
+                "retry": "",
+                "timeout": "",
+                "unavailable": "",
+                "unchanged": "",
+                "updated": ""
             },
             "version": "Version: {{- version}}"
         },

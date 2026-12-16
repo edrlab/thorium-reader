@@ -7,23 +7,27 @@
 
 // import * as enable from "./enable";
 import * as activate from "./activate";
+import * as requestActivation from "./requestActivation";
 import * as provision from "./provision";
 import * as acquire from "./acquire";
 import * as lock from "./lock";
 import * as history from "./addHistory";
 import * as welcomeScreen from "./welcomeScreen";
-import * as manifest from "./manifest";
 import * as triggerOpdsAuth from "./triggerOpdsAuthentication";
 import * as deleteProfile from "./delete";
+import * as checkUpdate from "./checkUpdate";
+import * as updateStatus from "./updateStatus";
 
 export {
     activate as activating,
+    requestActivation,
     provision as provisioning,
     acquire,
     lock,
     history as addHistory,
     welcomeScreen,
-    manifest,
     triggerOpdsAuth,
     deleteProfile,
+    checkUpdate,
+    updateStatus,
 };

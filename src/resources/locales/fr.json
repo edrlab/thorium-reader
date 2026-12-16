@@ -350,8 +350,11 @@
             "printLimit": "Le quota d’impression de cette publication est épuisé.",
             "profileActivationFailed": "Impossible d’activer ce profil. Vérifiez le fichier du profil ou contactez son fournisseur.",
             "profileBusy": "Une autre opération sur un profil est en cours. Attendez qu’elle se termine, puis réessayez.",
+            "profileDeleteFailed": "Impossible de supprimer ce profil. Réessayez.",
+            "profileOlderVersion": "Une version plus récente de ce profil est déjà installée. Activation en cours.",
             "profileProvisionFailed": "Impossible d’installer ce profil. Vérifiez le fichier du profil ou contactez son fournisseur.",
             "profileTimeout": "Le délai d’installation du profil est dépassé. Vérifiez votre connexion et réessayez.",
+            "profileVersionConflict": "La version du profil est identique, mais son contenu diffère. Thorium a conservé le profil installé. Contactez son fournisseur.",
             "publicationUnavailable": "Cette publication est indisponible. Essayez de la réimporter.",
             "readingPositionFailed": "Impossible de déterminer votre position de lecture. Réessayez.",
             "recoveryPartialFailure": "{{- recovered}} publications récupérées ; {{- failed}} publications n’ont pas pu être récupérées.",
@@ -1393,6 +1396,19 @@
             "thorium": {
                 "description": "Le profil Thorium Vanilla est le profil original, développé par EDRLab.",
                 "title": "Thorium Vanilla"
+            },
+            "update": {
+                "check": "Rechercher des mises à jour",
+                "checking": "Recherche de mises à jour…",
+                "invalid": "Thorium n’a pas pu vérifier la mise à jour. Le profil installé reste inchangé.",
+                "lastChecked": "Dernière vérification le {{- date}}",
+                "nextRetry": "Thorium réessaiera le {{- date}}.",
+                "older": "Le profil installé est plus récent que la version disponible.",
+                "retry": "Réessayer",
+                "timeout": "Le délai de vérification des mises à jour a expiré.",
+                "unavailable": "Impossible de rechercher des mises à jour. Le profil installé reste disponible.",
+                "unchanged": "À jour",
+                "updated": "Profil mis à jour"
             },
             "version": "Version : {{- version}}"
         },

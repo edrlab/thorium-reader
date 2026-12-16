@@ -355,8 +355,11 @@
             "printLimit": "",
             "profileActivationFailed": "",
             "profileBusy": "",
+            "profileDeleteFailed": "",
+            "profileOlderVersion": "",
             "profileProvisionFailed": "",
             "profileTimeout": "",
+            "profileVersionConflict": "",
             "publicationUnavailable": "",
             "readingPositionFailed": "",
             "recoveryPartialFailure": "",
@@ -1400,6 +1403,19 @@
             "thorium": {
                 "description": "",
                 "title": ""
+            },
+            "update": {
+                "check": "",
+                "checking": "",
+                "invalid": "",
+                "lastChecked": "",
+                "nextRetry": "",
+                "older": "",
+                "retry": "",
+                "timeout": "",
+                "unavailable": "",
+                "unchanged": "",
+                "updated": ""
             },
             "version": ""
         },

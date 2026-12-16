@@ -2,19 +2,25 @@ import { parseArgs } from "node:util";
 import { packProfile, readPublicKey, verifyProfile } from "#profile-cli/profile";
 
 const usage = `Usage:
-  node thorium-profile.cjs pack --input <directory> --output <file.thorium> --private-key <private.pem> --public-key <public.pem>
-  node thorium-profile.cjs verify --input <file.thorium> --public-key <public.pem>
+  node thorium-profile.cjs pack [--legacy] --input <directory> --output <file.thorium> --private-key <private.pem> --public-key <public.pem>
+  node thorium-profile.cjs verify --input <file.thorium> --public-key <public.pem> [--legacy-input <legacy.thorium>] [--print-timestamp]
 
+Use pack --legacy only for Thorium v3.5.1 (CRC32). Verify requires a current primary archive.
 Requires Node.js 24 or newer. Keys must use EC P-521 (secp521r1).
+--legacy-input additionally verifies the matching legacy companion of a current archive.
+--print-timestamp prints only the verified manifest's modified or created timestamp.
 Output files are never overwritten. The output directory must already exist.`;
 
 async function main() {
     const { values, positionals } = parseArgs({
         options: {
             input: { type: "string" },
+            "legacy-input": { type: "string" },
             output: { type: "string" },
             "private-key": { type: "string" },
             "public-key": { type: "string" },
+            "print-timestamp": { type: "boolean" },
+            legacy: { type: "boolean" },
             help: { type: "boolean", short: "h" },
         },
         allowPositionals: true,
@@ -29,13 +35,15 @@ async function main() {
         throw new Error(usage);
     }
     if (command === "pack") {
-        if (!values.output || !values["private-key"]) throw new Error(usage);
-        const output = await packProfile(values.input, values.output, values["private-key"], values["public-key"]);
+        if (!values.output || !values["private-key"] || values["print-timestamp"] || values["legacy-input"] !== undefined) {
+            throw new Error(usage);
+        }
+        const output = await packProfile(values.input, values.output, values["private-key"], values["public-key"], values.legacy);
         console.log(`OUTPUT= ${output}`);
     } else if (command === "verify") {
-        if (values.output || values["private-key"]) throw new Error(usage);
-        await verifyProfile(values.input, await readPublicKey(values["public-key"]));
-        console.log(`VERIFIED= ${values.input}`);
+        if (values.legacy || values.output || values["private-key"] || values["legacy-input"] === "") throw new Error(usage);
+        const manifest = await verifyProfile(values.input, await readPublicKey(values["public-key"]), values["legacy-input"]);
+        console.log(values["print-timestamp"] ? manifest.modified ?? manifest.created : `VERIFIED= ${values.input}`);
     } else {
         throw new Error(usage);
     }

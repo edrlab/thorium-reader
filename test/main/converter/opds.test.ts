@@ -434,6 +434,26 @@ describe("inline HTTP authentication", () => {
         }, OPDSAuthenticationDoc), baseUrl);
         expect(view.auth.credentialsUrl).toBeUndefined();
     });
+
+    it("does not start a legacy login when the profile switches during an authentication body read", async () => {
+        const service = new OpdsService();
+        Object.assign(service, { opdsFeedViewConverter: createConverter() });
+        const login = jest.spyOn(service as unknown as { dispatchAuthenticationProcess: () => void }, "dispatchAuthenticationProcess")
+            .mockImplementation(() => undefined);
+        const controller = new AbortController();
+        const response = {
+            url: baseUrl, responseUrl: baseUrl, contentType: authenticationType,
+            response: { json: async () => ({
+                id: baseUrl, title: "Browser", authentication: [{ type: "http://librarysimplified.org/authtype/SAML-2.0" }],
+            }) },
+        } as unknown as IHttpGetResult<IOpdsResultView>;
+        const pending = service.opdsRequestTransformer(response, controller.signal);
+        controller.abort();
+        expect(await pending).toBeUndefined();
+        expect(login).not.toHaveBeenCalled();
+        await service.opdsRequestTransformer(response);
+        expect(login).toHaveBeenCalledTimes(1);
+    });
 });
 
 

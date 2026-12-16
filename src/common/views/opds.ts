@@ -31,8 +31,11 @@ export interface IOpdsCoverView {
     thumbnailLinks: IOpdsLinkView[];
 }
 
+export const OPDS_NAVIGATION_REQUEST_PREFIX = "opds-navigation:";
+
 export interface IOpdsPublicationView {
     baseUrl: string;
+    profileSource?: { id: string; revision: string };
     // r2OpdsPublicationJson?: JsonMap;
     // Legacy Base64 data blobs
     // r2OpdsPublicationBase64?: string;
@@ -188,6 +191,7 @@ export interface IOpdsContributorView extends IOpdsBaseLinkView {
 
 export interface IOpdsLinkView {
     url: string;
+    profileAssetDigest?: string;
     title?: string | undefined;
     type?: string | undefined;
     // length?: number | undefined;

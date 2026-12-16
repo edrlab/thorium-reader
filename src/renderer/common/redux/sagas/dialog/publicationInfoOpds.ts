@@ -7,18 +7,20 @@
 
 import debug_ from "debug";
 import { DialogTypeName } from "readium-desktop/common/models/dialog";
-import { dialogActions } from "readium-desktop/common/redux/actions";
+import { customizationActions, dialogActions } from "readium-desktop/common/redux/actions";
 import { takeSpawnLatest } from "readium-desktop/common/redux/sagas/takeSpawnLatest";
-import { IOpdsLinkView } from "readium-desktop/common/views/opds";
+import { selectActiveProfile } from "readium-desktop/common/redux/states/customization";
+import { IOpdsLinkView, OPDS_NAVIGATION_REQUEST_PREFIX } from "readium-desktop/common/views/opds";
+import { uuidv4 } from "readium-desktop/utils/uuid";
 // eslint-disable-next-line local-rules/typed-redux-saga-use-typed-effects
-import { call, delay, put, race, take } from "redux-saga/effects";
-import { race as raceTyped } from "typed-redux-saga/macro";
+import { call, delay, put } from "redux-saga/effects";
+import {
+    cancel as cancelTyped, fork as forkTyped, race as raceTyped, select as selectTyped, take as takeTyped,
+} from "typed-redux-saga/macro";
 
 import { opdsBrowse } from "../httpBrowser";
 
 // Test URL : http://readium2.herokuapp.com/opds-v1-v2-convert/http%3A%2F%2Fmanybooks.net%2Fopds%2Fnew_titles.php
-
-const REQUEST_ID = "PUBINFO_OPDS_REQUEST_ID";
 
 // Logger
 const filename_ = "readium-desktop:renderer:redux:saga:publication-info-opds";
@@ -35,7 +37,7 @@ function* updateOpdsInfoWithEntryLink(links: IOpdsLinkView[]) {
         if (typeof link?.url !== "string") continue;
         const { b: action } = yield* raceTyped({
             a: delay(20000),
-            b: call(opdsBrowse, link.url, REQUEST_ID),
+            b: call(opdsBrowse, link.url, OPDS_NAVIGATION_REQUEST_PREFIX + uuidv4()),
         });
 
         if (!action) {
@@ -102,7 +104,15 @@ function* checkOpdsPublicationWatcher(action: dialogActions.openRequest.TAction)
 
         const dataPayload = (action.payload as
             dialogActions.openRequest.Payload<DialogTypeName.PublicationInfoOpds>).data;
-        const publication = dataPayload?.publication;
+        const { publication } = dataPayload;
+        const { profileSource: source, workIdentifier } = publication;
+        const profile = source && (yield* selectTyped(selectActiveProfile));
+        if (source && (profile?.id !== source.id || profile.revision !== source.revision)) {
+            yield put(dialogActions.closeRequest.build());
+            return;
+        }
+        const card = profile?.opdsPublicationView.findIndex((book) => book.workIdentifier === workIdentifier);
+        let revision = source?.revision;
 
         debug("publication entryLinksArray", publication.entryLinks);
 
@@ -112,13 +122,33 @@ function* checkOpdsPublicationWatcher(action: dialogActions.openRequest.TAction)
             coverZoom: false,
         }));
 
-        // find the entry url even if all data is already load in publication
-        if (publication && Array.isArray(publication.entryLinks) && publication.entryLinks[0]) {
+        const details = publication.entryLinks?.length
+            ? yield* forkTyped(updateOpdsInfoWithEntryLink, publication.entryLinks) : undefined;
+        if (!source && !details) return;
+        try {
+            while (true) {
+                const event = yield* takeTyped([
+                    dialogActions.closeRequest.ID, customizationActions.activating.ID, customizationActions.provisioning.ID,
+                ]);
+                if (event.type === dialogActions.closeRequest.ID) return;
+                if (!source) continue;
+                const active = yield* selectTyped(selectActiveProfile);
+                if (active?.id === source.id && active.revision === revision) continue;
+                if (details?.isRunning()) yield* cancelTyped(details);
 
-            yield race({
-                a: call(updateOpdsInfoWithEntryLink, publication.entryLinks),
-                b: take(dialogActions.closeRequest.ID),
-            });
+                // The slider mounts each card by position. Never retarget a dialog to another book.
+                const next = active?.opdsPublicationView[card];
+                if (active?.id !== source.id || !workIdentifier || next?.workIdentifier !== workIdentifier ||
+                    profile.opdsPublicationView.some((book, index) => index !== card && book.workIdentifier === workIdentifier) ||
+                    active.opdsPublicationView.some((book, index) => index !== card && book.workIdentifier === workIdentifier)) {
+                    yield put(dialogActions.closeRequest.build());
+                    return;
+                }
+                revision = active.revision;
+                yield put(dialogActions.updateRequest.build<DialogTypeName.PublicationInfoOpds>({ publication: next, coverZoom: false }));
+            }
+        } finally {
+            if (details?.isRunning()) yield* cancelTyped(details);
         }
     }
 }

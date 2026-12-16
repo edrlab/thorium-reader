@@ -111,6 +111,7 @@ const SYNCHRONIZABLE_ACTIONS: string[] = [
     readerActions.print.ID,
 
     customizationActions.activating.ID,
+    customizationActions.updateStatus.ID,
     customizationActions.provisioning.ID,
     customizationActions.acquire.ID,
     customizationActions.lock.ID,
@@ -138,6 +139,21 @@ export const reduxSyncMiddleware: Middleware
                     return next(action);
                 }
 
+                const isProfileStatus = (action as ActionWithSender).type === customizationActions.updateStatus.ID;
+                if ((isProfileStatus || (action as ActionWithSender).type === customizationActions.activating.ID) &&
+                    (action as ActionWithSender).sender?.type === SenderType.Renderer) {
+                    return action;
+                }
+
+                // A renderer may acknowledge an old activation after another import has taken the lock.
+                if ((action as ActionWithSender).type === customizationActions.lock.ID) {
+                    const lock = action as customizationActions.lock.TAction;
+                    if (((action as ActionWithSender).sender?.type === SenderType.Renderer && !lock.payload.expectedActivation) ||
+                        customizationActions.lock.isStaleRelease(store.getState().customization.lock, lock)) {
+                        return action;
+                    }
+                }
+
                 // Send this action to all the registered renderer processes
 
                 // actually when a renderer process send an api action this middleware broadcast to all renderer
@@ -162,7 +178,7 @@ export const reduxSyncMiddleware: Middleware
 
                 const readers = store.getState().win.session.reader;
                 for (const key in readers) {
-                    if (readers[key]) {
+                    if (!isProfileStatus && readers[key]) {
                         try {
                             const readerWin = getReaderWindowFromDi(readers[key].identifier);
                             if (readerWin && !readerWin.isDestroyed() && !readerWin.webContents.isDestroyed() &&

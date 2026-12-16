@@ -323,7 +323,7 @@
                 "profileMissing": "Mukautettua profiilia ei löytynyt: {{- id}}",
                 "profileNotZip": "Mukautettu profiili ei ole ZIP-arkisto."
             },
-            "failed": "Julkaisua “{{- name}}” ei voitu tuoda.",
+            "failed": "Julkaisua \"{{- name}}\" ei voitu tuoda.",
             "invalidLicense": "Julkaisua ”{{- name}}” ei voitu tuoda. Julkaisun lisenssi ei ole voimassa.",
             "invalidPublication": "Julkaisua ”{{- name}}” ei voitu tuoda. Julkaisuluettelo puuttuu.",
             "lcpLicenseMalformed": "LCP-lisenssin muoto on virheellinen.",
@@ -345,8 +345,11 @@
             "printLimit": "Tämän julkaisun tulostusraja on tullut täyteen.",
             "profileActivationFailed": "Profiilia ei voitu aktivoida. Tarkista profiilipaketti tai ota yhteyttä sen tarjoajaan.",
             "profileBusy": "Käsitellään toista profiilia. Odota, että käsittely valmistuu ja yritä sitten uudelleen.",
+            "profileDeleteFailed": "",
+            "profileOlderVersion": "",
             "profileProvisionFailed": "Profiilia ei voitu asentaa. Tarkista profiilipaketti tai ota yhteyttä sen toimittajaan.",
             "profileTimeout": "Profiilin asennus aikakatkaistiin. Tarkista yhteytesi ja yritä uudelleen.",
+            "profileVersionConflict": "",
             "publicationUnavailable": "Julkaisu ei ole saatavilla. Yritä tuoda se uudelleen.",
             "readingPositionFailed": "Lukukohtaa ei voitu määrittää. Yritä uudelleen.",
             "recoveryPartialFailure": "Palautettu {{- recovered}} julkaisua; {{- failed}} julkaisun palautus ei onnistunut.",
@@ -1386,6 +1389,19 @@
             "thorium": {
                 "description": "Thorium Vanilla on alkuperäinen, EDRLabin suunnittelema profiili.",
                 "title": "Thorium vanilla"
+            },
+            "update": {
+                "check": "",
+                "checking": "",
+                "invalid": "",
+                "lastChecked": "",
+                "nextRetry": "",
+                "older": "",
+                "retry": "",
+                "timeout": "",
+                "unavailable": "",
+                "unchanged": "",
+                "updated": ""
             },
             "version": "Versio: {{- version}}"
         },

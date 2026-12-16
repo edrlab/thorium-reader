@@ -350,8 +350,11 @@
             "printLimit": "Dopušten ispis za ovo izdanje je iscrpljen.",
             "profileActivationFailed": "Nije moguće aktivirati ovaj profil. Provjeri paket profila ili se obrati njegovom pružatelju.",
             "profileBusy": "U tijeku je druga aktivnost profila. Pričekaj da završi, a zatim pokušaj ponovno.",
+            "profileDeleteFailed": "",
+            "profileOlderVersion": "",
             "profileProvisionFailed": "Nije moguće instalirati ovaj profil. Provjeri paket profila ili se obrati njegovom pružatelju.",
             "profileTimeout": "Vrijeme za instalaciju profila je isteklo. Provjeri vezu i pokušaj ponovno.",
+            "profileVersionConflict": "",
             "publicationUnavailable": "Izdanje nije dostupno. Pokušaj ga ponovno uvesti.",
             "readingPositionFailed": "Nije moguće odrediti poziciju čitanja. Pokušaj ponovno.",
             "recoveryPartialFailure": "Oporavljeno je {{- recovered}} izdanja; {{- failed}} izdanja nije bilo moguće oporaviti.",
@@ -1393,6 +1396,19 @@
             "thorium": {
                 "description": "Profil Thorium Vanilla izvorni je profil, koji je osmislio EDRLab.",
                 "title": "Thorium vanilla"
+            },
+            "update": {
+                "check": "",
+                "checking": "",
+                "invalid": "",
+                "lastChecked": "",
+                "nextRetry": "",
+                "older": "",
+                "retry": "",
+                "timeout": "",
+                "unavailable": "",
+                "unchanged": "",
+                "updated": ""
             },
             "version": "Verzija: {{- version}}"
         },

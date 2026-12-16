@@ -14,6 +14,7 @@ import { startMeasurementProtocolQueue } from "readium-desktop/main/analytics/me
 import { keyboardShortcuts } from "readium-desktop/main/keyboard";
 // eslint-disable-next-line local-rules/typed-redux-saga-use-typed-effects
 import { _APP_NAME, _APP_VERSION, _PACK_NAME } from "readium-desktop/preprocessor-directives";
+import { channel } from "redux-saga";
 // eslint-disable-next-line local-rules/typed-redux-saga-use-typed-effects
 import { all, call, put, take } from "redux-saga/effects";
 import { call as callTyped, delay as delayTyped, select as selectTyped, spawn as spawnTyped } from "typed-redux-saga/macro";
@@ -181,7 +182,9 @@ export function* rootSaga() {
     const disableKeyboardShortcutsTooltips = yield* selectTyped((state: RootState) => state.settings.disableKeyboardShortcutsTooltips);
     yield put(keyboardActions.disableKeyboardShortcutsTooltips.build(!!disableKeyboardShortcutsTooltips));
 
-    // enjoy the app !
+    // Listen for the library's renderer handshake before opening the window.
+    const profileRequests = channel<string>();
+    yield* spawnTyped(events.watchProfileImports, profileRequests);
     yield put(winActions.library.openRequest.build());
 
     // spawn telemetry after library window ready and initialized
@@ -195,7 +198,7 @@ export function* rootSaga() {
     yield take(winActions.library.openSucess.ID);
 
     // open reader from CLI or open-file event on MACOS
-    yield events.saga();
+    yield events.saga(profileRequests);
 
     // spawn appVersion update checker in background
     if (!process.windowsStore && _APP_NAME === "Thorium" && _PACK_NAME === "EDRLab.ThoriumReader") {

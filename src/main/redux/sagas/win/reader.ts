@@ -126,7 +126,6 @@ function* winOpen(action: winActions.reader.openSucess.TAction) {
     const creator = yield* selectTyped((_state: RootState) => _state.creator);
     const lcp = yield* selectTyped((state: RootState) => state.lcp);
     const noteExport = yield* selectTyped((state: RootState) => state.noteExport);
-    const customization = yield* selectTyped((state: RootState) => state.customization);
 
     const publicationRepository = diMainGet("publication-repository");
     let tag: string[] = [];
@@ -158,6 +157,8 @@ function* winOpen(action: winActions.reader.openSucess.TAction) {
         debug("readerWindow or webcontents distroyed -> exit on winId=${winId} -> pubId=${pubId}");
         return ;
     }
+    // The reader only subscribes to profile changes after receiving this snapshot.
+    const { updates: _updates, ...customization } = yield* selectTyped((state: RootState) => state.customization);
     webContents.send(readerIpc.CHANNEL, {
         type: readerIpc.EventType.request,
         payload: {
@@ -226,7 +227,7 @@ function* winOpen(action: winActions.reader.openSucess.TAction) {
             noteExport,
             customization,
         },
-    } as readerIpc.EventPayload);
+    } satisfies readerIpc.EventPayload);
 }
 
 function* trackOpdsProgressionLocatorChange(action: readerActions.setLocator.TAction) {

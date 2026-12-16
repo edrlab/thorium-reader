@@ -8,9 +8,9 @@
 import { encodeB64, decodeB64 } from "../../common/logics/base64";
 import {
     ICustomizationLink,
-    ICustomizationManifest,
     ICustomizationManifestLinkPropertiesExtension,
 } from "readium-desktop/common/readium/customization/manifest";
+import type { TProfilePresentation } from "readium-desktop/common/redux/states/customization";
 
 export type TProfileScreenLink = ICustomizationLink & {
     properties: ICustomizationManifestLinkPropertiesExtension;
@@ -33,7 +33,7 @@ export function decodeProfileRouteParam(hrefEncoded: string): string | undefined
 }
 
 export function getLocalizedProfileScreenLinks(
-    manifest: ICustomizationManifest | undefined,
+    manifest: TProfilePresentation | undefined,
     locale: string,
 ): TProfileScreenLink[] {
     const screenLinks = manifest?.links?.filter(
@@ -52,7 +52,7 @@ export function getLocalizedProfileScreenLinks(
 }
 
 export function resolveProfileScreenLink(
-    manifest: ICustomizationManifest | undefined,
+    manifest: TProfilePresentation | undefined,
     locale: string,
     screenId: string,
 ): TProfileScreenLink | undefined {
@@ -77,7 +77,7 @@ export function buildProfileCatalogRootIdentifier(href: string): string | undefi
 
 export function isProfileCatalogPathname(
     pathname: string,
-    manifest: ICustomizationManifest | undefined,
+    manifest: TProfilePresentation | undefined,
 ): boolean {
     const routeRootIdentifier = pathname.match(/^\/opds\/([^/]+)\/browse\//)?.[1];
     if (!routeRootIdentifier) {

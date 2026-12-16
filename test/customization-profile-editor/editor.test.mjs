@@ -99,6 +99,7 @@ describe("standalone offline profile editor", { timeout: 30000 }, () => {
         assert.equal(manifest.theme.color.dark.primary, "#AABBCC");
         assert.ok(!Object.hasOwn(manifest, "signature"));
         assert.ok(!Object.hasOwn(manifest, "contentHash"));
+        assert.ok(!Object.hasOwn(manifest, "contentHashAlgorithm"));
         assert.ok(!Object.hasOwn(manifest, "modified"));
         assert.ok(!Number.isNaN(Date.parse(manifest.created)));
         assert.equal(manifest.images[0].rel, "logo");
@@ -159,13 +160,15 @@ describe("standalone offline profile editor", { timeout: 30000 }, () => {
         source.links[6].properties.extra = "preserve me";
         source.links.push({ rel: "</summary><img src='https://example.invalid/link'>", href: "assets/extra.json", extension: true });
         source.signature = { key: "old", value: "old", algorithm: "old" };
-        source.contentHash = "old";
+        source.contentHashAlgorithm = "sha256-v1";
+        source.contentHash = "a".repeat(64);
         await importManifest("\uFEFF" + JSON.stringify(source));
         await page.getByRole("status").filter({ hasText: "Imported manifest.json" }).waitFor();
         assert.equal(await page.locator("img").count(), 0);
         await page.locator("#dark-primary").fill("rgb(240, 241, 242)");
         const result = await downloadManifest();
         delete source.signature;
+        delete source.contentHashAlgorithm;
         delete source.contentHash;
         source.theme.color.dark.primary = "rgb(240, 241, 242)";
         assert.deepEqual(result, source);
@@ -175,7 +178,10 @@ describe("standalone offline profile editor", { timeout: 30000 }, () => {
         await page.locator("#identifier").fill("thorium-manifest://org.example.keep");
         await page.locator("#title").fill("Keep this title");
         const draft = await page.locator("#json").inputValue();
+        const signed = { ...JSON.parse(draft), signature: { key: "key", value: "sig", algorithm: "alg" }, contentHash: "a".repeat(64) };
         for (const invalid of ["{bad json", "[]", "null", '{"version":1}',
+            JSON.stringify(signed),
+            JSON.stringify({ ...signed, contentHashAlgorithm: "sha256-v2" }),
             JSON.stringify({ ...JSON.parse(draft), version: 2 }),
             JSON.stringify({ ...JSON.parse(draft), identifier: "not a URI" }),
             JSON.stringify({ ...JSON.parse(draft), images: [{ href: { invalid: true } }] }),

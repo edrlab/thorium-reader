@@ -21,6 +21,7 @@ function customizationPackageActivatingLockReducer_(
 ): ICustomizationProfileLock {
     switch (action.type) {
         case customizationActions.lock.ID:
+            if (customizationActions.lock.isStaleRelease(state, action)) return state;
             return {
                 lockInfo: action.payload.lockInfo ? { ...action.payload.lockInfo } : state.lockInfo,
                 state: action.payload.state,

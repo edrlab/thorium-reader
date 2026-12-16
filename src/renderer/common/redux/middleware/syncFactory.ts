@@ -12,6 +12,9 @@ import { IRendererCommonRootState } from "readium-desktop/common/redux/states/re
 import { ActionSerializer } from "readium-desktop/common/services/serializer";
 import { UnknownAction, Dispatch, MiddlewareAPI } from "redux";
 import { IReaderRootState } from "readium-desktop/common/redux/states/renderer/readerRootState";
+import { customizationActions, toastActions } from "readium-desktop/common/redux/actions";
+import { ToastType } from "readium-desktop/common/models/toast";
+import { getTranslator } from "readium-desktop/common/services/translator";
 
 export function syncFactory(SYNCHRONIZABLE_ACTIONS: string[]) {
 
@@ -28,6 +31,12 @@ export function syncFactory(SYNCHRONIZABLE_ACTIONS: string[]) {
                 if ((action as ActionWithSender).sender && (action as ActionWithSender).sender.type === SenderType.Main) {
                     // Do not send in loop an action already sent by main process
                     return next(action);
+                }
+
+                if ((action as ActionWithSender).type === customizationActions.requestActivation.ID &&
+                    store.getState().customization.lock.state !== "IDLE") {
+                    return store.dispatch(toastActions.openRequest.build(ToastType.Info,
+                        getTranslator().translate("message.notifications.profileBusy")));
                 }
 
                 // Send this action to the main process
