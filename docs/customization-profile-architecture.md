@@ -8,7 +8,7 @@ A customization profile is a `.thorium` ZIP archive that lets a publisher or lib
 
 The Electron main process verifies packages, owns the installed files and checks asset reads against its verification results. The renderers receive display data and request operations through Electron inter-process communication (IPC). A publisher can distribute files offline or provide a download URL. The repository's Cloudflare service is optional.
 
-This guide describes the source in this checkout, [Desktop `3.6.0-beta.1`](../package.json), and manifest schema version `1`. It identifies inferred rationale, recommendations and open questions separately. For procedures, see the [offline editor](customization-profile-editor.md), [packaging and verification guide](customization-profile-cli.md), [screen requirements](customization-profile-screens.md) and [hosting guide](../projects/customization-profile-server/README.md).
+This guide describes the source in this checkout, [Desktop `3.6.0-beta.1`](../package.json), and manifest schema version `1`. It identifies inferred rationale, recommendations and open questions separately. For procedures, see the [customization profile guide](customization-profile.md).
 
 **Jump to** [Components](#3-technical-architecture) · [Execution flow](#4-execution-flow) · [Data ownership](#5-data-architecture) · [Contracts](#6-interface-contracts) · [Troubleshooting](#troubleshooting-by-symptom) · [Tests and extension points](#10-traceability) · [Consistency review](#architecture-consistency-review)
 
@@ -354,7 +354,7 @@ The [CLI's `resourcePaths`](../projects/customization-profile-cli/src/profile.ts
 
 [Webpack key selection](../webpack.config-preprocessor-directives.js) uses `resources/customization-profile-keys/prod/public.pem` only when both `THORIUM_TELEMETRY_SECRET` and `THORIUM_TELEMETRY_SECRET_DATA` are truthy. Otherwise it selects the public development key. [The main build](../webpack.config.main.js) excludes the key directory from copied assets. The development pair is public test data.
 
-Independently, `__TH__IS_DEV__` means `NODE_ENV !== "production"`. Development imports and scans may accept an **absent** signature. They still hash resources and check ZIP integrity. A supplied invalid signature fails. Self-updates always require a valid signature. Current Desktop and primary CLI verification reject signed archives lacking the current hash algorithm. The [legacy CRC32 format](../projects/customization-profile-cli/README.md#thorium-v351) is for older clients only.
+Independently, `__TH__IS_DEV__` means `NODE_ENV !== "production"`. Development imports and scans may accept an **absent** signature. They still hash resources and check ZIP integrity. A supplied invalid signature fails. Self-updates always require a valid signature. Current Desktop and primary CLI verification reject signed archives lacking the current hash algorithm. The [legacy CRC32 format](customization-profile.md#thorium-v351) is for older clients only.
 
 ### Link relations and document policy
 
@@ -462,7 +462,7 @@ The first choice is documented in the release notes. The remaining rationale and
 
 | Symptom | First checks and recovery |
 | --- | --- |
-| Profile absent or installation failed | Verify the actual archive against the target build's public key with the [CLI](customization-profile-cli.md#sign-and-verify). Check root manifest, timestamps, current hash algorithm, logo paths and directory permissions. Repack from trusted sources if verification fails. |
+| Profile absent or installation failed | Verify the actual archive against the target build's public key with the [CLI](customization-profile.md#sign-and-verify). Check root manifest, timestamps, current hash algorithm, logo paths and directory permissions. Repack from trusted sources if verification fails. |
 | No update button or unexpected full download | Inspect the **signed** first `self` link. Check credentials, redirects, `Vary` and ETag formatting. A restart loses validators. Test the endpoint without an OPDS session. |
 | Edition rejected or unchanged | Compare ID and parsed timestamps, then revision. For hosted rollback, re-sign the earlier content with a later `modified` second. Do not edit the signed JSON. |
 | Selection disappears after external deployment | Check archive validity, directory identity and file replacement timing. Write a complete `.part` beside the destination, close it and rename it to `.thorium`. After fallback, explicitly reselect a repaired profile. |

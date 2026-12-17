@@ -1,6 +1,6 @@
 # Standalone customization profile editor
 
-Open [`scripts/thorium-profile-editor.html`](../../scripts/thorium-profile-editor.html) directly in a browser. Copy that one file anywhere; it works offline without Node.js, Thorium, a server, or external assets. See the [user guide](../../docs/customization-profile-editor.md).
+Open [`scripts/thorium-profile-editor.html`](../../scripts/thorium-profile-editor.html) directly in a browser. Copy that one file anywhere; it works offline without Node.js, Thorium, a server, or external assets. See the [user guide](../../docs/customization-profile.md#create-a-manifest-offline).
 
 ## Build and check
 
@@ -24,7 +24,7 @@ This is a separate browser runtime under `projects/customization-profile-editor`
 
 The form edits metadata, the eight colors in each theme, and ordered images, links, and publications. `text.ts` supplies the shared plain/multilingual text editor. `resources.ts` owns resource cards, presets, optional catalog authentication, and resource validation. `publications.ts` supplies guided metadata, nested resource editors, and an advanced JSON mode. Unedited complex metadata is preserved. Contributor objects retain additional properties when changing their names. Unsupported guided structures remain editable in JSON. Invalid advanced JSON blocks export without replacing the last parseable preview.
 
-The preview and export omit `contentHashAlgorithm`, `contentHash`, and `signature`. The [CLI](../customization-profile-cli/README.md#format-compatibility) regenerates all three from the unsigned draft and local resources.
+The preview and export omit `contentHashAlgorithm`, `contentHash`, and `signature`. The [CLI](../../docs/customization-profile.md#format-compatibility) regenerates all three from the unsigned draft and local resources.
 
 Import uses the CLI's minimal schema and version check, then checks the types of editable resource fields before replacing the draft. Export also checks required text, duplicate language keys and language tag syntax, browser-supported CSS colors, resource paths, HTTP(S) catalog/authentication URLs, and media types. Path traversal checks follow the CLI's normalization rules. Logos, welcome images, and HTML pages require local paths because Thorium resolves them within the package. The CLI remains responsible for checking that local files exist and do not resolve outside the input folder during packaging.
 
