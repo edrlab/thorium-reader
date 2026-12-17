@@ -65,9 +65,11 @@ async function checkPublicationRanges(app: ElectronApplication, base: string,
                 expect(await request(entry, `bytes=${size}-`)).toMatchObject({
                     status: 416, range: `bytes */${size}`, body: "",
                 });
-                expect(await request(entry, "bytes=0-0", "HEAD")).toEqual({
-                    status: 200, length: String(size), range: null, body: "",
-                });
+                for (const range of ["bytes=0-0", `bytes=${size}-`]) {
+                    expect(await request(entry, range, "HEAD")).toEqual({
+                        status: 200, length: String(size), range: null, body: "",
+                    });
+                }
             });
         }
     }
@@ -80,11 +82,15 @@ test("Publication ranges match the served CSS and transformed XHTML bytes", asyn
     await checkPublicationRanges(profile.app, base, [{ href: "OPS/css/feedbooks.css" }, { href: "OPS/main0.xml" }]);
 
     // The main process can discard HEAD bodies that the renderer still receives.
-    const head = await profile.page.evaluate(async (url) => {
-        const response = await fetch(url, { method: "HEAD", headers: { Range: "bytes=0-0" }, cache: "no-store" });
-        return { status: response.status, bytes: (await response.arrayBuffer()).byteLength };
-    }, base + "OPS/css/feedbooks.css");
-    expect(head).toEqual({ status: 200, bytes: 0 });
+    for (const root of [base, convertHttpUrlToCustomScheme(base)]) {
+        for (const [entry, status] of [["OPS/css/feedbooks.css", 200], ["OPS/missing.css", 500]] as const) {
+            const head = await profile.page.evaluate(async (url) => {
+                const response = await fetch(url, { method: "HEAD", headers: { Range: "bytes=0-0" }, cache: "no-store" });
+                return { status: response.status, bytes: (await response.arrayBuffer()).byteLength };
+            }, root + entry);
+            expect(head, `HEAD ${root}${entry}`).toEqual({ status, bytes: 0 });
+        }
+    }
 });
 
 test("Native LCP ranges match the unlocked CSS and XHTML in The Waste Land @lcp", async ({ profile, request }) => {
