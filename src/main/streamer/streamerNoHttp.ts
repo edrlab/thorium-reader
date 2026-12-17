@@ -313,64 +313,7 @@ const nodeStreamToWeb = (resultStream: Readable): ReadableStream => { // NodeJS.
 
 // handler: (request: GlobalRequest) => (GlobalResponse) | (Promise<GlobalResponse>)
 const streamProtocolHandlerTunnel_NEW = async (req: GlobalRequest, fromWebView?: "webview" | "webviewPDF"): Promise<GlobalResponse> => {
-
-    const headers: Record<string, string> = {};
-    for (const entry of req.headers.entries()) {
-        headers[entry[0]] = entry[1];
-    }
-
-    return new Promise<GlobalResponse>((resolve) => {
-        streamProtocolHandlerTunnel({
-            headers,
-            method: req.method,
-            referrer: req.referrer,
-            url: req.url,
-        },
-        // (res: (NodeJS.ReadableStream) | (ProtocolResponse)) => {
-        (res: ProtocolResponse) => {
-            const arr: Array<[string, string]> = [];
-            const keys = Object.keys(res.headers as Record<string, string>);
-            for (const key of keys) {
-                const value = (res.headers as Record<string, string>)[key];
-                arr.push([key, value]);
-            }
-            const resHeaders = new Headers(arr);
-            if (__TH__IS_DEV__) {
-                debug("BEFORE NEW RESPONSE TUNNEL...", req.method, req.url, req.referrer, headers, typeof Response, res.statusCode, res.headers, typeof res.data, res.data instanceof ReadableStream, (res.data as any).readable, (res.data as any).writable, arr);
-            }
-            // as import("undici-types").Response
-            // typeof import("@types/node").Response
-            // eslint-disable-next-line @typescript-eslint/ban-ts-comment
-            // @ ts-expect-error TS 2345
-            // resolve(new global.Response(res.data as NodeJS.ReadableStream, {
-
-            const resData = res.data as NodeJS.ReadStream;
-            const resp = new Response(nodeStreamToWeb(resData) as BodyInit, {
-                status: res.statusCode,
-                headers: resHeaders,
-            });
-            const onAbort = () => {
-                try {
-                    if (!resData.destroyed) resData.destroy();
-                } catch (err) {
-                    debug(err);
-                }
-            };
-            if (req.signal.aborted) {
-                onAbort();
-            } else {
-                req.signal.addEventListener("abort", onAbort, { once: true });
-            }
-            resData.on("close", () => {
-                req.signal.removeEventListener("abort", onAbort);
-            });
-            // import { addAbortSignal } from 'node:stream';
-            // addAbortSignal(signal, resData);
-            resolve(resp);
-        },
-        fromWebView,
-        );
-    });
+    return streamProtocolHandler_NEW(req, fromWebView, convertCustomSchemeToHttpUrl(req.url));
 };
 const webview_streamProtocolHandlerTunnel_NEW = async (req: GlobalRequest): Promise<GlobalResponse> => {
     return streamProtocolHandlerTunnel_NEW(req, "webview");
@@ -407,7 +350,11 @@ const webview_streamProtocolHandlerTunnel = (
 let _customUrlProtocolSchemeHandlerWasCalled = false;
 
 // handler: (request: GlobalRequest) => (GlobalResponse) | (Promise<GlobalResponse>)
-const streamProtocolHandler_NEW = async (req: GlobalRequest, fromWebView?: "webview" | "webviewPDF"): Promise<GlobalResponse> => {
+const streamProtocolHandler_NEW = async (
+    req: GlobalRequest,
+    fromWebView?: "webview" | "webviewPDF",
+    url = req.url,
+): Promise<GlobalResponse> => {
 
     const headers: Record<string, string> = {};
     for (const entry of req.headers.entries()) {
@@ -419,7 +366,7 @@ const streamProtocolHandler_NEW = async (req: GlobalRequest, fromWebView?: "webv
             headers,
             method: req.method,
             referrer: req.referrer,
-            url: req.url,
+            url,
         },
         // (res: (NodeJS.ReadableStream) | (ProtocolResponse)) => {
         (res: ProtocolResponse) => {
@@ -429,20 +376,17 @@ const streamProtocolHandler_NEW = async (req: GlobalRequest, fromWebView?: "webv
                 const value = (res.headers as Record<string, string>)[key];
                 arr.push([key, value]);
             }
-            const resHeaders = new Headers(arr);
+            const init = { status: res.statusCode, headers: new Headers(arr) };
+            if (res.data === undefined) {
+                resolve(new Response(undefined, init));
+                return;
+            }
             if (__TH__IS_DEV__) {
                 debug("BEFORE NEW RESPONSE...", req.method, req.url, req.referrer, headers, typeof Response, res.statusCode, res.headers, typeof res.data, res.data instanceof ReadableStream, (res.data as any).readable, (res.data as any).writable, arr);
             }
-            // as import("undici-types").Response
-            // eslint-disable-next-line @typescript-eslint/ban-ts-comment
-            // @ ts-expect-error TS 2345
-            // resolve(new Response(res.data as NodeJS.ReadableStream, {
 
             const resData = res.data as NodeJS.ReadStream;
-            const resp = new Response(nodeStreamToWeb(resData) as BodyInit, {
-                status: res.statusCode,
-                headers: resHeaders,
-            });
+            const resp = new Response(nodeStreamToWeb(resData) as BodyInit, init);
             const onAbort = () => {
                 try {
                     if (!resData.destroyed) resData.destroy();
