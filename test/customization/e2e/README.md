@@ -16,6 +16,7 @@ npm run test:profile-e2e -- --grep-invert "@slow"
 npm run test:profile-e2e -- --grep "OPDS session isolation"
 npm run test:profile-e2e -- filesystem.e2e.ts
 npm run test:profile-e2e -- logos.e2e.ts
+npm run test:profile-e2e -- publicationRanges.e2e.ts
 ```
 
 ## What runs
@@ -28,9 +29,10 @@ npm run test:profile-e2e -- logos.e2e.ts
 | [Filesystem](filesystem.e2e.ts) | Paused and abandoned copies, repair, rapid replacements during a download, case-only renames, directory recreation and rejection of linked directories |
 | [Live refresh](live.e2e.ts) | Welcome and custom screens, logo revision URLs, library and reader themes with an open EPUB, and matching imported books after a profile update |
 | [Logos](logos.e2e.ts) | Profile asset GET and HEAD requests, missing entries, byte ranges, square and wide logos in settings and the sidebar, window size and pixel density changes, SVG preference, partial dimensions, manifest order and live logo removal |
+| [Publication ranges](publicationRanges.e2e.ts) | Byte ranges and HEAD requests for CSS and transformed XHTML in the bundled Moby Dick EPUB through `thoriumhttps` and `httpsr2` |
 | [Automatic retry](retry.e2e.ts) | A transient failure followed by a successful automatic check after ten minutes |
 
-Each test builds its own manifest and signed editions with a distinct identifier. The publisher listens on a random loopback port. Cases that need a specific sequence hold the HTTP response until the UI or filesystem reaches the expected state.
+Profile update tests build their own manifests and signed editions with distinct identifiers. The publisher listens on a random loopback port. Cases that need a specific sequence hold the HTTP response until the UI or filesystem reaches the expected state.
 
 Run the filesystem cases on Windows, macOS and Linux to exercise each platform's native watcher. The linked-directory test creates a junction on Windows and a directory symlink on macOS and Linux. The recovery cases can each take a full 30-second scan interval.
 
