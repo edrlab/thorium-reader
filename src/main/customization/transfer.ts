@@ -13,6 +13,7 @@ import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { setTimeout as pause } from "node:timers/promises";
 import { httpGet } from "readium-desktop/main/network/http";
+import { _APP_VERSION } from "readium-desktop/preprocessor-directives";
 import { isProfileDirectory, profileLockDelay } from "./filesystem";
 
 export class ProfileTimeoutError extends Error {}
@@ -41,6 +42,7 @@ async function fetchProfile(source: string, signal: AbortSignal, validators?: Pr
     const condition = validators && profileValidators(validators.etag, validators.lastModified);
     let url = new URL(source);
     if (!validators && url.protocol !== "https:") throw new Error("Remote profile imports require HTTPS");
+    url.searchParams.set("thoriumdesktop", _APP_VERSION);
     for (let redirects = 0; redirects <= 20; redirects++) {
         signal.throwIfAborted();
         if (url.username || url.password) throw new Error("Profile URLs cannot include credentials");

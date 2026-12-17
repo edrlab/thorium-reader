@@ -12,6 +12,9 @@ import { getProfileHttp } from "./profileHttp";
 
 jest.mock("readium-desktop/main/network/http", () => ({ httpGet: jest.fn() }));
 
+jest.mock("readium-desktop/preprocessor-directives", () => ({ _APP_VERSION: "3.6.0-beta.1+build.42" }));
+
+const query = "?thoriumdesktop=3.6.0-beta.1%2Bbuild.42";
 const get = jest.mocked(httpGet);
 const url = "https://example.org/profile.thorium";
 const success = { url, statusCode: 200, isSuccess: true, isFailure: false };
@@ -67,7 +70,8 @@ describe("profile transfers", () => {
         const locked = Object.assign(new Error("File busy"), { code: "EBUSY" });
         const rename = jest.spyOn(fs.promises, "rename").mockRejectedValueOnce(locked);
         get.mockResolvedValueOnce({ ...success, body: Readable.from([Buffer.from("first")]) });
-        await expect(transferProfile(url, destination, options)).resolves.toMatchObject({ status: "downloaded" });
+        await expect(transferProfile(url + "?edition=fr&thoriumdesktop=old", destination, options)).resolves.toMatchObject({ status: "downloaded" });
+        expect(get.mock.calls[0][0]).toBe(url + "?edition=fr&thoriumdesktop=3.6.0-beta.1%2Bbuild.42");
         expect(rename).toHaveBeenCalledTimes(2);
         expect(get).toHaveBeenCalledTimes(1);
 
@@ -110,7 +114,7 @@ describe("profile transfers", () => {
         const validators = { etag: "W/\"publisher-v1\"" };
         get.mockResolvedValueOnce({ ...failure, statusCode: 304 });
         await expect(transferProfile(url, destination, options, validators)).resolves.toEqual({ status: "unchanged", validators });
-        expect(get).toHaveBeenCalledWith(url, {
+        expect(get).toHaveBeenCalledWith(url + query, {
             headers: { "If-None-Match": validators.etag }, signal: controller.signal, omitSession: true,
             redirect: "manual", parseProblemDetails: false,
         });
@@ -171,7 +175,7 @@ describe("profile transfers", () => {
                 response.writeHead(200).end("new version");
             } else {
                 response.setHeader("Content-Type", "application/problem+json");
-                if (request.url === "/self") response.writeHead(302, { Location: "/profile" });
+                if (request.url === "/self" + query) response.writeHead(302, { Location: "/profile" });
                 else response.writeHead(404);
                 response.end(problem);
             }
@@ -179,7 +183,7 @@ describe("profile transfers", () => {
             const options = { signal: controller.signal, onProgress: jest.fn() };
             await expect(transferProfile(origin + "/self", destination, options, {})).resolves.toMatchObject({ status: "downloaded" });
             await expect(transferProfile(origin + "/missing", destination, options, {})).rejects.toThrow("Not Found");
-            expect(seen).toEqual(["/self", "/profile", "/missing"]);
+            expect(seen).toEqual(["/self" + query, "/profile", "/missing" + query]);
             expect(fs.readFileSync(destination, "utf8")).toBe("new version");
             expect(fs.readdirSync(directory)).toEqual(["installed.thorium"]);
         });
@@ -214,12 +218,12 @@ describe("profile transfers", () => {
         get.mockImplementation(getProfileHttp());
         await withPublisher((request, response) => {
             const date = "Sun, 06 Nov 1994 08:49:37 GMT";
-            if (request.url === "/future") {
+            if (request.url === "/future" + query) {
                 response.writeHead(200, { Date: date, "Last-Modified": "Mon, 07 Nov 1994 08:49:37 GMT" }).end("first");
-            } else if (request.url === "/wildcard") {
+            } else if (request.url === "/wildcard" + query) {
                 response.writeHead(200, { Vary: "*", ETag: "\"v1\"", "Last-Modified": date }).end("second");
             } else {
-                response.writeHead(304, { ETag: request.url === "/mismatch" ? "\"V1\"" : "\"v1\"", "Last-Modified": date }).end();
+                response.writeHead(304, { ETag: request.url === "/mismatch" + query ? "\"V1\"" : "\"v1\"", "Last-Modified": date }).end();
             }
         }, async (origin) => {
             const options = { signal: controller.signal, onProgress: jest.fn() };
@@ -241,7 +245,7 @@ describe("profile transfers", () => {
         get.mockResolvedValueOnce({ ...failure, statusCode: 304 })
             .mockResolvedValueOnce({ ...failure, statusCode: 304, responseUrl: url + "?other" });
         await expect(transferProfile(url, destination, options, { etag: "*", lastModified: "1998" })).rejects.toThrow("HTTP 304");
-        expect(get).toHaveBeenCalledWith(url, expect.objectContaining({ omitSession: true, headers: {} }));
+        expect(get).toHaveBeenCalledWith(url + query, expect.objectContaining({ omitSession: true, headers: {} }));
         await expect(transferProfile(url, destination, options, { etag: "\"ok\"" })).rejects.toThrow("HTTP 304");
         expect(fs.readdirSync(directory)).toEqual([]);
     });
@@ -283,7 +287,7 @@ describe("profile transfers", () => {
         const partial = Readable.from([Buffer.from("unexpected")]);
         get.mockResolvedValueOnce({ ...success, statusCode: 206, body: partial });
         await expect(transferProfile(url, destination, options)).rejects.toThrow("HTTP 206");
-        expect(get).toHaveBeenCalledWith(url, expect.objectContaining({ signal: controller.signal, omitSession: true, redirect: "manual" }));
+        expect(get).toHaveBeenCalledWith(url + query, expect.objectContaining({ signal: controller.signal, omitSession: true, redirect: "manual" }));
         expect(partial.destroyed).toBe(true);
         get.mockResolvedValueOnce({ ...failure, isTimeout: true });
         await expect(transferProfile(url, destination, options)).rejects.toBeInstanceOf(ProfileTimeoutError);

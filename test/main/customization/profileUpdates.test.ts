@@ -13,9 +13,11 @@ import {
 import { customizationActions } from "readium-desktop/common/redux/actions";
 import type { THttpResponse } from "readium-desktop/common/utils/http";
 
+const query = "?thoriumdesktop=3.6.0-beta.1";
+
 function download(bytes: Buffer, etag: string, source = url) {
     return {
-        ...success, url: source, responseUrl: source, body: Readable.from([bytes]),
+        ...success, url: source, responseUrl: source + query, body: Readable.from([bytes]),
         response: { headers: new Headers({ ETag: etag }) as unknown as THttpResponse["headers"] },
     };
 }
@@ -23,7 +25,7 @@ function download(bytes: Buffer, etag: string, source = url) {
 function expectUnconditionalSecondCheck(source = url) {
     expect(get).toHaveBeenCalledTimes(2);
     const [target, options] = get.mock.calls[1];
-    expect(target).toBe(source);
+    expect(target).toBe(source + query);
     expect(options.omitSession).toBe(true);
     const headers = new Headers(options.headers as HeadersInit);
     expect(headers.has("If-None-Match")).toBe(false);
@@ -239,7 +241,7 @@ describe("signed profile self-updates", () => {
             get.mockResolvedValueOnce(download(await archive(modified, defect), "\"rejected\""));
         }
         await expect(store.run(updateProfile, id).toPromise()).resolves.toBe(outcome);
-        expect(get).toHaveBeenCalledWith(url, expect.objectContaining({ omitSession: true }));
+        expect(get).toHaveBeenCalledWith(url + query, expect.objectContaining({ omitSession: true }));
         const current = store.getState().customization;
         expect(current.provision).toBe(before.provision);
         expect(current.activate).toBe(before.activate);

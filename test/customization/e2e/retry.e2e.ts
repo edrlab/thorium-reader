@@ -1,5 +1,5 @@
 import { expect } from "@playwright/test";
-import { test } from "./fixtures";
+import { test, versionQuery } from "./fixtures";
 
 test("Automatic retry", { tag: "@slow" }, async ({ profile }) => {
     // Exercise the real Electron main-process timer without shortening production deadlines.
@@ -20,7 +20,7 @@ test("Automatic retry", { tag: "@slow" }, async ({ profile }) => {
     await profile.assertInstalled(installed);
     await expect(profile.status).toContainText("Profile updated", { timeout: interval + 45_000 });
     await expect(profile.status).not.toContainText("try again on");
-    expect(profile.requests.map((req) => `${req.method} ${req.url}`)).toEqual(["GET /profile", "GET /profile"]);
+    expect(profile.requests.map((req) => `${req.method} ${req.url}`)).toEqual(["GET /profile" + versionQuery, "GET /profile" + versionQuery]);
     expect(times[1] - times[0]).toBeGreaterThanOrEqual(interval - 100);
     await expect(profile.radio).toBeChecked();
     await profile.assertInstalled(updated);

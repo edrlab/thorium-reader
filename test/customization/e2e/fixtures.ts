@@ -10,6 +10,8 @@ import type {
 } from "readium-desktop/common/readium/customization/manifest";
 
 const root = path.resolve(__dirname, "../../..");
+const { version } = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
+export const versionQuery = "?thoriumdesktop=" + encodeURIComponent(version);
 const devKeys = path.join(root, "resources/customization-profile-keys/dev");
 const sample = path.join(root, "test/customization/profile");
 const { theme }: ICustomizationManifest = JSON.parse(fs.readFileSync(path.join(sample, "troublion/manifest.json"), "utf8"));
@@ -106,7 +108,7 @@ class Publisher {
     holdDownload() {
         return new Promise<ServerResponse>((resolve) => {
             this.respond = (request, response) => {
-                if (request.method !== "GET" || request.url !== "/profile") return this.unexpectedRequest(request, response);
+                if (request.method !== "GET" || request.url !== "/profile" + versionQuery) return this.unexpectedRequest(request, response);
                 this.respond = this.unexpectedRequest;
                 resolve(response);
             };

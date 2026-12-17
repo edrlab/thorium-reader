@@ -32,7 +32,7 @@ export const root = fs.mkdtempSync(path.join(os.tmpdir(), "thorium-profile-updat
 const { privateKey, publicKey } = generateKeyPairSync("ec", { namedCurve: "secp521r1" });
 const key = publicKey.export({ type: "spki", format: "pem" });
 jest.doMock("readium-desktop/common/constant", () => ({ USER_DATA_FOLDER: root }));
-jest.doMock("readium-desktop/preprocessor-directives", () => ({ _CUSTOMIZATION_PROFILE_PUB_KEY: key }));
+jest.doMock("readium-desktop/preprocessor-directives", () => ({ _APP_VERSION: "3.6.0-beta.1", _CUSTOMIZATION_PROFILE_PUB_KEY: key }));
 export const { customizationWellKnownFolder: folder, readProfileAsset } =
     jest.requireActual<typeof import("readium-desktop/main/customization/provisioning")>("readium-desktop/main/customization/provisioning");
 export const { sagaCustomizationProfileProvisioning, updateProfile, deleteProfile, fileProvisionning, acquireProvisionsActivates, reconcileProfiles } =

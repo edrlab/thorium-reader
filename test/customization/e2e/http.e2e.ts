@@ -1,5 +1,5 @@
 import { expect } from "@playwright/test";
-import { test } from "./fixtures";
+import { test, versionQuery } from "./fixtures";
 
 const modified = "Sun, 06 Nov 1994 08:49:37 GMT";
 const etag = "W/\"edition-two\"";
@@ -60,7 +60,7 @@ test("New self URL", async ({ profile }) => {
     profile.respond = (_req, res) => res.writeHead(304).end();
     await profile.check.click();
     await expect(profile.status).toContainText("Could not check for updates");
-    expect(profile.requests.map(({ url }) => url)).toEqual(["/profile", "/next"]);
+    expect(profile.requests.map(({ url }) => url)).toEqual(["/profile" + versionQuery, "/next" + versionQuery]);
     expect(profile.requests[1].headers["if-none-match"]).toBeUndefined();
     await profile.assertInstalled(second);
 });
@@ -84,7 +84,7 @@ test("Redirect handling", async ({ profile }) => {
     const problem = JSON.stringify({ detail: "x".repeat(280_000) });
     profile.respond = (req, res) => {
         if (profile.requests.length === 1) res.writeHead(200, { ETag: "\"one\"" }).end(first);
-        else if (req.url === "/profile") {
+        else if (req.url === "/profile" + versionQuery) {
             res.writeHead(302, { Location: "/mirror", "Content-Type": "application/problem+json" }).end(problem);
         } else if (profile.requests.length === 3) {
             res.writeHead(404, { "Content-Type": "application/problem+json" }).end(problem);
@@ -101,8 +101,8 @@ test("Redirect handling", async ({ profile }) => {
     await profile.page.getByRole("button", { name: "Try again " + profile.title }).click();
     await expect(profile.status).toContainText("Profile updated");
     expect(profile.requests.map((req) => [req.url, req.headers["if-none-match"]])).toEqual([
-        ["/profile", undefined], ["/profile", "\"one\""], ["/mirror", undefined],
-        ["/profile", "\"one\""], ["/mirror", undefined],
+        ["/profile" + versionQuery, undefined], ["/profile" + versionQuery, "\"one\""], ["/mirror", undefined],
+        ["/profile" + versionQuery, "\"one\""], ["/mirror", undefined],
     ]);
     await profile.assertInstalled(second);
 });
@@ -121,8 +121,8 @@ test("OPDS session isolation", async ({ profile }) => {
             res.writeHead(200, { "Content-Type": "application/opds+json" }).end(JSON.stringify({
                 metadata: { title: "Test catalog" }, publications: [], links: [{ rel: "self", href: profile.origin + "/catalog" }],
             }));
-        } else if (req.url === "/profile") {
-            res.end(profile.requests.filter(({ url }) => url === "/profile").length === 1 ? first : second);
+        } else if (req.url === "/profile" + versionQuery) {
+            res.end(profile.requests.filter(({ url }) => url === "/profile" + versionQuery).length === 1 ? first : second);
         } else res.writeHead(404).end();
     };
     await profile.start(first);
@@ -132,7 +132,7 @@ test("OPDS session isolation", async ({ profile }) => {
     await expect.poll(() => profile.requests.find(({ url }) => url === "/catalog")?.headers.cookie).toContain("catalog=test-session");
     await profile.check.click();
     await expect(profile.status).toContainText("Profile updated");
-    const downloads = profile.requests.filter(({ url }) => url === "/profile");
+    const downloads = profile.requests.filter(({ url }) => url === "/profile" + versionQuery);
     expect(downloads).toHaveLength(2);
     for (const { headers } of downloads) {
         expect(headers.cookie).toBeUndefined();
