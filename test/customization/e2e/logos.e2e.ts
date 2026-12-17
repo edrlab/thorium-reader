@@ -11,6 +11,63 @@ function badge(width: number, height: number, label: string) {
     </svg>`;
 }
 
+test("Profile asset responses retain status and headers with and without a body", async ({ profile }) => {
+    const svg = badge(32, 32, "Logo");
+    const size = Buffer.byteLength(svg);
+    await profile.start(profile.pack(1, {
+        self: false,
+        images: [{ rel: "logo", href: "logo.svg", type: "image/svg+xml" }],
+        files: { "logo.svg": svg },
+    }));
+    const logo = await profile.page.getByRole("radiogroup").locator('label img[alt=""]').getAttribute("src");
+    expect(logo).toMatch(/^thoriumhttps:/);
+    const missing = new URL(Buffer.from("missing.svg").toString("base64url"), logo).href;
+
+    const responses = await profile.app.evaluate(async ({ session }, { logo, missing, size }) => {
+        const request = async (url: string, init?: RequestInit) => {
+            const response = await session.defaultSession.fetch(url, { cache: "no-store", ...init });
+            return {
+                status: response.status,
+                body: await response.text(),
+                length: response.headers.get("Content-Length"),
+                type: response.headers.get("Content-Type"),
+                range: response.headers.get("Content-Range"),
+                cache: response.headers.get("Cache-Control"),
+                contentTypeOptions: response.headers.get("X-Content-Type-Options"),
+            };
+        };
+        return {
+            head: await request(logo, { method: "HEAD" }),
+            missing: await request(missing),
+            unsatisfiable: await request(logo, { headers: { Range: `bytes=${size}-` } }),
+            full: await request(logo),
+            partial: await request(logo, { headers: { Range: "bytes=0-0" } }),
+        };
+    }, { logo, missing, size });
+
+    expect(responses).toMatchObject({
+        head: { status: 200, body: "", length: String(size), type: "image/svg+xml" },
+        missing: { status: 404, body: "" },
+        unsatisfiable: { status: 416, body: "", range: `bytes */${size}` },
+        full: { status: 200, body: svg, length: String(size) },
+        partial: { status: 206, body: svg[0], length: "1", range: `bytes 0-0/${size}` },
+    });
+    for (const response of Object.values(responses)) {
+        expect(response).toMatchObject({ cache: "no-store", contentTypeOptions: "nosniff" });
+    }
+
+    // Chromium can expose a HEAD body to the renderer even when session.fetch discards it.
+    const head = await profile.page.evaluate(async (url) => {
+        const response = await fetch(url, { method: "HEAD", cache: "no-store" });
+        return {
+            status: response.status,
+            length: response.headers.get("Content-Length"),
+            bytes: (await response.arrayBuffer()).byteLength,
+        };
+    }, logo);
+    expect(head).toEqual({ status: 200, length: String(size), bytes: 0 });
+});
+
 test("Profile logos adapt to the sidebar, display density and live updates", async ({ profile }) => {
     const square = { rel: "logo", href: "square.svg", type: "image/svg+xml" };
     const variants = [
