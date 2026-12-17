@@ -8,6 +8,28 @@ The Worker serves the latest signed profile at `GET /customer/<customer-id>/prof
 
 Download the EDRLab development profile at <https://profile.thoriumreader.com/customer/edrlab/profile/thorium-university-dev/download>. The Worker serves the legacy archive to Thorium versions before 3.6 and the current archive to newer versions and browsers.
 
+## Test profile updates with curl
+
+Run [test-update.sh](test-update.sh) from the repository root with Bash and curl. The default check reads the live `edrlab/thorium-university-prod` profile without publishing.
+
+```bash
+bash projects/customization-profile-server/test-update.sh --check
+```
+
+For a complete local test, start `npm run start:customization-profile-server` in another terminal. The script creates a separate local profile, publishes it twice with development keys and leaves the source folder unchanged.
+
+```bash
+bash projects/customization-profile-server/test-update.sh --local
+```
+
+**The following command publishes a real production update.** It requires a Wrangler session and the production key pair. It republishes the contents of `test/customization/profile/thorium_university_press` with the current UTC time in a temporary copy of the manifest. Check that the folder contains the intended production content before running it.
+
+```bash
+bash projects/customization-profile-server/test-update.sh --publish-prod
+```
+
+Both update modes check that each ETag returns 304 before publication, the old ETag returns 200 after publication, and the new ETag returns 304. The expected ETag is the signed `modified` timestamp in Unix seconds, with a `-legacy` suffix for Thorium 3.5.1.
+
 ## Run locally
 
 Use Node.js 24.2 or newer and the repository's npm version. Run the following commands at the repository root with its development dependencies installed. The Worker has its own lockfile to keep Wrangler and Miniflare separate from Electron.
