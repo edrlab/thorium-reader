@@ -10,23 +10,30 @@ Download the EDRLab development profile at <https://profile.thoriumreader.com/cu
 
 ## Test profile updates with curl
 
-Run [test-update.sh](test-update.sh) from the repository root with Bash and curl. The default check reads the live `edrlab/thorium-university-prod` profile without publishing.
+Run [test-update.sh](test-update.sh) from the repository root with Bash and curl. The default mode checks an existing live profile without publishing. Specify the full customer ID and profile name.
 
 ```bash
-bash projects/customization-profile-server/test-update.sh --check
+bash projects/customization-profile-server/test-update.sh --check \
+  --customer hiperkitap --profile hiperkitap-drm-dev
 ```
 
-For a complete local test, start `npm run start:customization-profile-server` in another terminal. The script creates a separate local profile, publishes it twice with development keys and leaves the source folder unchanged.
+For a complete local test, start `npm run start:customization-profile-server` in another terminal. The script creates the local profile if missing, then tests an update. Relative input paths resolve from your current directory.
 
 ```bash
-bash projects/customization-profile-server/test-update.sh --local
+bash projects/customization-profile-server/test-update.sh --local \
+  --customer edrlab --profile thorium-university-test \
+  --input test/customization/profile/thorium_university_press --env dev
 ```
 
-**The following command publishes a real production update.** It requires a Wrangler session and the production key pair. It republishes the contents of `test/customization/profile/thorium_university_press` with the current UTC time in a temporary copy of the manifest. Check that the folder contains the intended production content before running it.
+**The following command publishes a real update to an existing Cloudflare profile.** Sign in with Wrangler first. The script publishes the supplied folder with a new UTC timestamp in a temporary copy of its manifest. The source folder stays unchanged.
 
 ```bash
-bash projects/customization-profile-server/test-update.sh --publish-prod
+bash projects/customization-profile-server/test-update.sh --publish \
+  --customer hiperkitap --profile hiperkitap-drm-dev \
+  --input "../thorium-profile/hiperkitap-drm" --env dev
 ```
+
+`--env dev` and `--env prod` select the signing key pair under `resources/customization-profile-keys/`. The profile name is used verbatim. For a production release, supply both the production name and `--env prod`. This replaces the old hardcoded `--publish-prod` command.
 
 Both update modes check that each ETag returns 304 before publication, the old ETag returns 200 after publication, and the new ETag returns 304. The expected ETag is the signed `modified` timestamp in Unix seconds, with a `-legacy` suffix for Thorium 3.5.1.
 

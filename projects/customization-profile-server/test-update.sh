@@ -1,30 +1,68 @@
 #!/usr/bin/env bash
 set -euo pipefail
-cd "$(dirname "$0")/../.."
-
-mode=${1:---check}
-base=https://profile.thoriumreader.com
-profile=thorium-university-prod
-keys=resources/customization-profile-keys/prod
-target=--remote
-case "$mode" in
-    --check|--publish-prod) ;;
-    --local)
-        base=http://127.0.0.1:8787
-        profile="thorium-university-test-$$-$RANDOM"
-        keys=resources/customization-profile-keys/dev
-        target=--local ;;
-    *) echo "Usage: bash $0 [--check|--local|--publish-prod]" >&2; exit 2 ;;
-esac
-url="$base/customer/edrlab/profile/$profile/download"
-source_dir=test/customization/profile/thorium_university_press
-work=$(mktemp -d)
-trap 'rm -rf -- "$work"' EXIT
-
 fail() { echo "FAIL: $*" >&2; exit 1; }
 
+usage() {
+    cat <<'HELP'
+Usage: bash test-update.sh [--check] --customer ID --profile NAME
+       bash test-update.sh (--local|--publish) --customer ID --profile NAME --input DIR --env dev|prod
+
+--check    Read the live ETags without publishing (default).
+--local    Test with a local Worker on port 8787, creating the profile if missing.
+--publish  Update an existing live profile using Wrangler.
+--env      Select signing keys. The profile name is used exactly as supplied.
+HELP
+}
+
+mode='' customer='' profile='' source_dir='' env_name=''
+while (( $# )); do
+    case "$1" in
+        -h|--help) usage; exit 0 ;;
+        --check|--publish|--local)
+            [[ -z $mode ]] || fail "choose only one mode"
+            mode=$1 ;;
+        --customer|--profile|--input|--env)
+            [[ -n ${2:-} && $2 != --* ]] || fail "missing value for $1"
+            case "$1" in
+                --customer) customer=$2 ;;
+                --profile) profile=$2 ;;
+                --input) source_dir=$2 ;;
+                --env) env_name=$2 ;;
+            esac
+            shift ;;
+        *) usage >&2; fail "unknown option $1" ;;
+    esac
+    shift
+done
+mode=${mode:---check}
+for name in "$customer" "$profile"; do
+    [[ ${#name} -le 63 && $name =~ ^[a-z0-9]+([._-][a-z0-9]+)*$ ]] ||
+        fail "supply valid --customer and --profile names (see --help)"
+done
+if [[ $mode == --check ]]; then
+    [[ -z $source_dir && -z $env_name ]] || fail "use --local or --publish with --input and --env"
+else
+    [[ $env_name == dev || $env_name == prod ]] || fail "specify --env dev or --env prod"
+    [[ -n $source_dir && -f $source_dir/manifest.json && ! -L $source_dir/manifest.json ]] ||
+        fail "--input must contain a regular manifest.json"
+    source_dir=$(cd -- "$source_dir" && pwd -P)
+fi
+cd "$(dirname "$0")/../.."
+base=https://profile.thoriumreader.com
+keys=resources/customization-profile-keys/$env_name
+target=--remote
+if [[ $mode == --local ]]; then
+    base=http://127.0.0.1:8787
+    target=--local
+fi
+url="$base/customer/$customer/profile/$profile/download"
+scratch=projects/customization-profile-server/.wrangler
+mkdir -p "$scratch"
+work=$(mktemp -d "$scratch/update.XXXXXXXX")
+trap 'rm -rf -- "$work"' EXIT
+
 publish() {
-    npm run deploy:customization-profile -- "$target" --customer edrlab --profile "$profile" \
+    npm run deploy:customization-profile -- "$target" --customer "$customer" --profile "$profile" \
         --base-url "$base" --input "$1" --private-key "$keys/private.pem" --public-key "$keys/public.pem"
 }
 
@@ -57,15 +95,21 @@ check_pair() {
 }
 
 echo "Before: $url"
-if [[ $mode == --local ]]; then publish "$source_dir"; fi
+if [[ $mode != --check ]]; then
+    # Keep paths with spaces out of nested npm commands on Windows.
+    cp -R "$source_dir" "$work/profile"
+fi
+if [[ $mode == --local ]]; then
+    status=$(curl -sSI --max-time 10 -o /dev/null -w '%{http_code}' "$url")
+    if [[ $status == 404 ]]; then publish "$work/profile"; fi
+fi
 check_pair
 before=$timestamp
 if [[ $mode == --check ]]; then
-    echo "PASS: read-only checks. Use --publish-prod to publish a real update."
+    echo "PASS: read-only checks."
     exit 0
 fi
 
-cp -R "$source_dir" "$work/profile"
 next=$(node - "$work/profile/manifest.json" "$before" <<'NODE'
 const fs = require("node:fs");
 const [, , file, previous] = process.argv;
