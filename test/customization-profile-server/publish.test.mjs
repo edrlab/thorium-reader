@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 import { openPromise } from "yauzl";
 import { ZipFile } from "yazl";
 import { publishProfile } from "../../projects/customization-profile-server/publish.mjs";
-import { remoteBucket } from "../../projects/customization-profile-server/r2.mjs";
+import { withProfileBucket } from "../../projects/customization-profile-server/r2.mjs";
 import { mf } from "./local.mjs";
 
 after(() => mf.dispose());
@@ -167,31 +167,26 @@ test("a stale publisher cannot overwrite a concurrent first publication or updat
     }
 });
 
-test("signs conditional S3 requests for the private bucket and forwards the archive checksum", async (t) => {
-    const { args, input } = signedProfile(t);
-    const bytes = readFileSync(input);
-    const account = "a".repeat(32);
-    const bucket = remoteBucket({ CLOUDFLARE_ACCOUNT_ID: account, R2_ACCESS_KEY_ID: "test", R2_SECRET_ACCESS_KEY: "secret" });
-    const previous = { timestamp: 1600000000, current: "f".repeat(64) };
-    const calls = [];
-    t.mock.method(globalThis, "fetch", async (request) => {
-        const { method, headers, url } = request;
-        assert.match(headers.get("authorization"), /^AWS4-HMAC-SHA256 Credential=test\/\d+\/auto\/s3\/aws4_request,/);
-        assert.ok(url.startsWith(`https://${account}.r2.cloudflarestorage.com/thorium-profiles/acme/my-books/`));
-        calls.push(method);
-        if (method === "GET") return Response.json(previous, { headers: { ETag: '"previous"' } });
-        if (url.endsWith("/latest.json")) {
-            assert.equal(headers.get("If-Match"), '"previous"');
-            assert.equal((await request.json()).current, createHash("sha256").update(bytes).digest("hex"));
-            return new Response(null, { status: 412 });
-        }
-        assert.equal(headers.get("If-None-Match"), "*");
-        assert.equal(headers.get("x-amz-checksum-sha256"), createHash("sha256").update(bytes).digest("base64"));
-        assert.deepEqual(Buffer.from(await request.arrayBuffer()), bytes);
-        return new Response(null);
-    });
-    await assert.rejects(publishProfile(args, bucket), /Another publisher/);
-    assert.deepEqual(calls, ["GET", "PUT", "PUT"]);
+test("only remote publication connects to live R2 and a failed upload closes the session", async (t) => {
+    const { args } = signedProfile(t);
+    const bucket = { get: async () => null, put: async () => { throw new Error("Upload failed"); } };
+    const dispose = t.mock.fn();
+    let remotePath;
+    for (const remote of [true, false]) {
+        const connect = async ({ configPath, remoteBindings, persist }) => {
+            const config = JSON.parse(readFileSync(configPath, "utf8"));
+            const binding = config.r2_buckets.find((entry) => entry.binding === "PROFILES");
+            assert.equal(binding.bucket_name, "thorium-profile");
+            assert.equal(binding.remote ?? false, remote);
+            assert.equal(remoteBindings, remote);
+            assert.equal(persist === false, remote);
+            if (remote) remotePath = configPath;
+            return { env: { PROFILES: bucket }, dispose };
+        };
+        await assert.rejects(withProfileBucket(remote, (r2) => publishProfile(args, r2), connect), /Upload failed/);
+    }
+    assert.equal(dispose.mock.callCount(), 2);
+    assert.throws(() => readFileSync(remotePath), { code: "ENOENT" });
 });
 
 test("rejects mismatched, mislabeled and damaged companions before any upload", async (t) => {

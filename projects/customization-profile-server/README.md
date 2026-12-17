@@ -4,6 +4,10 @@ The Worker serves the latest signed profile at `GET /customer/<customer-id>/prof
 
 **Downloads are public.** Customer and profile names provide no access control. Keep the R2 bucket private. The Worker exposes only `GET` and `HEAD` on the download route. A separate Node.js publisher verifies signed archives and writes to the bucket.
 
+## Thorium University Press test profile
+
+Download the EDRLab development profile at <https://profile.thoriumreader.com/customer/edrlab/profile/thorium-university-dev/download>. The Worker serves the legacy archive to Thorium versions before 3.6 and the current archive to newer versions and browsers.
+
 ## Run locally
 
 Use Node.js 24.2 or newer and the repository's npm version. Run the following commands at the repository root with its development dependencies installed. The Worker has its own lockfile to keep Wrangler and Miniflare separate from Electron.
@@ -14,7 +18,7 @@ npm run test:customization-profile-server
 npm run deploy:cloudflare -- --dry-run
 ```
 
-Tests run the Worker in workerd with [Miniflare's local R2 storage](https://developers.cloudflare.com/r2/local-development/). Each test process gets an isolated bucket. The tests cover signed profile pairs, conditional downloads, invalid archives, interrupted uploads and concurrent releases. Remote S3 requests are signed locally and intercepted in tests. The dry run bundles the Worker without publishing it.
+Tests run the Worker in workerd with [Miniflare's local R2 storage](https://developers.cloudflare.com/r2/local-development/). Each test process gets an isolated bucket. The tests cover signed profile pairs, conditional downloads, invalid archives, interrupted uploads and concurrent releases. Tests mock the remote Wrangler connection and never contact the live bucket. The dry run bundles the Worker without publishing it.
 
 To try the tracked development fixtures without a Cloudflare account, publish the pair locally once, then start Wrangler.
 
@@ -35,11 +39,11 @@ Expect `200` with `ETag: "1764332280"`, `200` with `ETag: "1764332280-legacy"` a
 
 ## Deploy the Worker
 
-The [Wrangler configuration](wrangler.json) binds the private bucket `thorium-profiles` to `PROFILES`. If using a different bucket, edit `bucket_name` there and use the same name when creating it. Both the Worker and publisher read this configuration.
+The [Wrangler configuration](wrangler.json) binds the Worker `thorium-profile` to the private bucket `thorium-profile` as `PROFILES`. If using a different bucket, edit `bucket_name` there and use the same name when creating it. Both the Worker and publisher read this configuration.
 
 ```sh
 npm --prefix projects/customization-profile-server run wrangler -- login
-npm --prefix projects/customization-profile-server run wrangler -- r2 bucket create thorium-profiles
+npm --prefix projects/customization-profile-server run wrangler -- r2 bucket create thorium-profile
 npm run deploy:cloudflare
 ```
 
@@ -70,7 +74,7 @@ This publishes profile data only. Use `npm run deploy:cloudflare` to deploy the 
 1. Choose a customer ID (`--customer`) and a profile name (`--profile`). Each is 1–63 lowercase ASCII letters or digits, optionally separated by single hyphens, underscores or periods.
 2. Folder deployment generates the update link. When packing separately, use `pack --self-url https://profiles.example.org/customer/acme/profile/books/download` to set it before signing. For initial installation use `thorium://customization-profile/profiles.example.org/customer/acme/profile/books/download` with your host.
 3. Keep the same profile identifier for updates. Use the folder command above or [pack the archive separately](../../docs/customization-profile-cli.md#sign-and-verify). Never use development keys for distribution.
-4. Create [R2 S3 credentials](https://developers.cloudflare.com/r2/api/tokens/) scoped to **Object Read & Write** on this bucket. Supply `CLOUDFLARE_ACCOUNT_ID`, `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY` in the publisher's environment or CI secret store. Wrangler login is separate from these credentials.
+4. Sign in with `npm --prefix projects/customization-profile-server run wrangler -- login` and check the account with `npm --prefix projects/customization-profile-server run wrangler -- whoami`. The publisher uses the Wrangler session and a temporary remote R2 binding to `PROFILES`. Your account needs access to Worker preview sessions and the bucket. No S3 keys are required. The deployed Worker configuration stays unchanged.
 
 The following command publishes a prebuilt current archive without a legacy companion.
 

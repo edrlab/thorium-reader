@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { extname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { remoteBucket } from "./r2.mjs";
+import { withProfileBucket } from "./r2.mjs";
 import { archiveKey, isValidName, PROFILE_MEDIA_TYPE, validateRelease } from "./release.mjs";
 
 const cli = fileURLToPath(new URL("../../scripts/thorium-profile.cjs", import.meta.url));
@@ -128,22 +128,9 @@ async function main() {
         return;
     }
     if (values.local === values.remote) throw new Error(usage);
-    let proxy;
-    try {
-        if (values.local) {
-            const { getPlatformProxy } = await import("wrangler");
-            proxy = await getPlatformProxy({
-                configPath: join(import.meta.dirname, "wrangler.json"),
-                persist: { path: join(import.meta.dirname, ".wrangler/state/v3") },
-                remoteBindings: false,
-            });
-        }
-        const bucket = values.local ? proxy.env.PROFILES : remoteBucket(process.env);
-        const release = await publishProfile(values, bucket);
-        console.log(`Published ${values.customer}/${values.profile} at ${release.timestamp} (${values.local ? "local" : "remote"})`);
-    } finally {
-        await proxy?.dispose();
-    }
+    const { getPlatformProxy } = await import("wrangler");
+    const release = await withProfileBucket(!!values.remote, (bucket) => publishProfile(values, bucket), getPlatformProxy);
+    console.log(`Published ${values.customer}/${values.profile} at ${release.timestamp} (${values.local ? "local" : "remote"})`);
 }
 
 if (import.meta.main) {
