@@ -11,6 +11,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { Readable } from "node:stream";
 import { transferProfile } from "readium-desktop/main/customization/transfer";
+import { _APP_VERSION } from "readium-desktop/preprocessor-directives";
 
 jest.mock("timeout-signal", () => ({
     __esModule: true,
@@ -193,7 +194,10 @@ describe("authenticated HTTP GET redirects", () => {
             await transferProfile(source, destination, { signal, onProgress: jest.fn() });
             expect(fs.readFileSync(destination, "utf8")).toBe("profile");
             expect(fetchWithCookieMock).not.toHaveBeenCalled();
-            expect(nodeFetchMock.mock.calls.map(([target]) => target)).toEqual([source, mirror]);
+            expect(nodeFetchMock.mock.calls.map(([target]) => target)).toEqual([
+                `${source}?thoriumdesktop=${encodeURIComponent(_APP_VERSION)}`,
+                mirror,
+            ]);
             for (const [, options] of nodeFetchMock.mock.calls) {
                 expect(options.redirect).toBe("manual");
                 const headers = options.headers as { get(name: string): string | null };
