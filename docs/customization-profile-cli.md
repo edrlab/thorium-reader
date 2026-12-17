@@ -4,7 +4,11 @@ The standalone CLI creates signed `.thorium` profiles. It requires Node.js 24 or
 
 To create or edit `manifest.json` before packing, use the [standalone offline profile editor](customization-profile-editor.md).
 
-To publish signed archives and serve updates from Google Cloud, see [Thorium profile hosting on Cloud Run](../projects/customization-profile-server/README.md).
+Use [`npm run deploy:customization-profile`](../projects/customization-profile-server/README.md#deploy-both-formats-from-a-folder) to sign, verify and publish both current and legacy archives from one source folder to local or remote R2.
+
+Folder deployment requires `--base-url` with `--remote` and defaults to `http://127.0.0.1:8787` with `--local`. Use HTTP or HTTPS without credentials, a query or a fragment. The command preserves any path prefix and appends `/customer/<customer-id>/profile/<name>/download` to generate the update URL for both archives.
+
+For standalone packing, pass the full URL to `pack --self-url https://profiles.example.org/customer/acme/profile/books/download`. Use HTTP or HTTPS without credentials or a fragment. Both commands replace existing `rel: "self"` links with one signed link and leave the source `manifest.json` unchanged.
 
 Start with an unsigned `manifest.json` and your local resources. By default, `pack` generates `contentHashAlgorithm`, `contentHash`, and `signature`. The signature covers the algorithm identifier and the digest. The default [content hash format](../projects/customization-profile-cli/README.md#format-compatibility) is `sha256-v1`.
 

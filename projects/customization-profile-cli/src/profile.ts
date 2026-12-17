@@ -169,7 +169,7 @@ async function checkLegacyOutput(file: string, publicKey: KeyObject) {
 }
 
 export async function packProfile(
-    input: string, output: string, privateKeyFile: string, publicKeyFile: string, legacy = false,
+    input: string, output: string, privateKeyFile: string, publicKeyFile: string, legacy = false, selfUrl?: string,
 ) {
     const publicKey = await readPublicKey(publicKeyFile);
     const privateKey = createPrivateKey(await fs.readFile(privateKeyFile));
@@ -184,6 +184,16 @@ export async function packProfile(
     const { signature: _signature, ...manifest } = validateProfileManifest(
         JSON.parse(await fs.readFile(path.join(inputDirectory, "manifest.json"), "utf8")),
     );
+    if (selfUrl !== undefined) {
+        const url = URL.parse(selfUrl);
+        if (!url || !["http:", "https:"].includes(url.protocol) || url.username || url.password || url.hash) {
+            throw new Error("Invalid self URL. Use an HTTP(S) URL without credentials or a fragment.");
+        }
+        const links = manifest.links ?? [];
+        const self = links.find((link) => link.rel === "self");
+        manifest.links = links.filter((link) => link.rel !== "self");
+        manifest.links.push({ properties: {}, ...self, rel: "self", href: url.href });
+    }
     const resources: IResource[] = [];
     const missing: string[] = [];
     for (const entry of resourcePaths(manifest)) {

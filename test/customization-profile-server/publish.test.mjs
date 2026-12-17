@@ -1,17 +1,19 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { createHash, generateKeyPairSync, sign } from "node:crypto";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { buffer } from "node:stream/consumers";
-import { test } from "node:test";
+import { buffer, json } from "node:stream/consumers";
+import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { openPromise } from "yauzl";
 import { ZipFile } from "yazl";
 import { publishProfile } from "../../projects/customization-profile-server/publish.mjs";
-import { PROFILE_MEDIA_TYPE } from "../../projects/customization-profile-server/registry.mjs";
+import { withProfileBucket } from "../../projects/customization-profile-server/r2.mjs";
+import { mf } from "./local.mjs";
 
-const registry = "europe-west1-docker.pkg.dev/example-project/profiles";
+after(() => mf.dispose());
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const cli = join(root, "scripts/thorium-profile.cjs");
 const created = "2024-06-07T08:09:10Z";
@@ -28,7 +30,7 @@ function signedProfile(t, modified) {
     const { theme } = JSON.parse(readFileSync(join(root, "test/customization/profile/thorium_university_press/manifest.json")));
     const manifest = {
         version: 1, title: "Books", description: "Test", identifier: "urn:example:books", created, modified, theme,
-        links: [{ rel: "self", href: "https://profiles.example.org/acme/my-books/download" }],
+        links: [{ rel: "self", href: "https://profiles.example.org/customer/acme/profile/my-books/download" }],
         images: [{ href: "logo.svg" }],
     };
     writeFileSync(join(directory, "logo.svg"), "123456789");
@@ -36,8 +38,8 @@ function signedProfile(t, modified) {
     execFileSync(process.execPath, [
         cli, "pack", "--input", directory, "--output", input, "--public-key", publicKey, "--private-key", privateKey,
     ]);
-    const args = ["--customer", "acme", "--profile", "my-books", "--input", input, "--public-key", publicKey];
-    return { args, input, publicKey, privateKey, manifest, legacy: join(directory, "legacy profile.thorium") };
+    const args = { customer: "acme", profile: "my-books", input, "public-key": publicKey };
+    return { args, directory, input, publicKey, privateKey, manifest, legacy: join(directory, "legacy profile.thorium") };
 }
 
 async function writeLegacy({ manifest, privateKey, publicKey, legacy }, changes = {}, resource = "123456789") {
@@ -58,83 +60,166 @@ async function writeLegacy({ manifest, privateKey, publicKey, legacy }, changes 
     writeFileSync(legacy, await buffer(zip.outputStream));
 }
 
-test("publishes verified snapshots with the legacy tag first and the numeric release last", async (t) => {
+test("publishes both signed formats from a folder and verifies the pair downloaded from the Worker", async (t) => {
+    const bucket = await mf.getR2Bucket("PROFILES");
+    const { directory, manifest, privateKey, publicKey } = signedProfile(t);
+    const url = "https://profiles.example.org/customer/press/profile/catalog/download";
+    const args = {
+        customer: "press", profile: "catalog", input: directory, "from-folder": true,
+        "private-key": privateKey, "public-key": publicKey, "base-url": "https://profiles.example.org/",
+    };
+    for (const base of [undefined, "https://user:password@example.org", "https://example.org/?q=1", "https://example.org/#id", "file:///test"]) {
+        await assert.rejects(publishProfile({ ...args, "base-url": base }, bucket), /--base-url/);
+    }
+    await assert.rejects(publishProfile({ ...args, "private-key": signedProfile(t).privateKey }, bucket), /keys do not match/);
+    assert.equal((await mf.dispatchFetch(url)).status, 404);
+
+    await publishProfile(args, bucket);
+    assert.equal(readFileSync(join(directory, "manifest.json"), "utf8"), JSON.stringify(manifest));
+    const current = join(directory, "downloaded.thorium");
+    const legacy = join(directory, "downloaded.legacy.thorium");
+    for (const [file, version] of [[current, "3.6.0"], [legacy, "3.5.1"]]) {
+        const response = await mf.dispatchFetch(url, { headers: { "User-Agent": `EDRLab.ThoriumReader/${version}` } });
+        assert.equal(response.status, 200);
+        writeFileSync(file, Buffer.from(await response.arrayBuffer()));
+        const zip = await openPromise(file, { autoClose: false });
+        try {
+            const selfUrls = [];
+            for await (const entry of zip.eachEntry()) {
+                if (entry.fileName !== "manifest.json") continue;
+                const { links } = await json(await zip.openReadStreamPromise(entry));
+                selfUrls.push(...links.filter((link) => link.rel === "self").map((link) => link.href));
+            }
+            assert.deepEqual(selfUrls, [url]);
+        } finally {
+            zip.close();
+        }
+    }
+    const date = execFileSync(process.execPath, [
+        cli, "verify", "--input", current, "--legacy-input", legacy, "--public-key", publicKey, "--print-timestamp",
+    ], { encoding: "utf8" });
+    assert.equal(date.trim(), created);
+});
+
+test("publishes only complete snapshots and cannot roll back or replace a release in the same second", async (t) => {
+    const bucket = await mf.getR2Bucket("PROFILES");
+    const key = "acme/my-books/latest.json";
+    const first = signedProfile(t);
+    const previous = await publishProfile(first.args, bucket);
+    assert.equal(previous.timestamp, Date.parse(created) / 1000);
     const pair = signedProfile(t, "2025-02-03T04:05:06.789Z");
     await writeLegacy(pair, { modified: "2025-02-03T05:05:06.789+01:00" });
-    const args = [...pair.args, "--legacy-input", pair.legacy];
-    const calls = [];
-    assert.throws(() => publishProfile(args, registry, (_cmd, params) => {
-        calls.push(params.at(-2));
-        throw new Error("upload failed");
+    const args = { ...pair.args, "legacy-input": pair.legacy };
+    const original = readFileSync(pair.input);
+    const originalLegacy = readFileSync(pair.legacy);
+    await assert.rejects(publishProfile(args, {
+        get: (name) => bucket.get(name),
+        async put(name, body, options) {
+            if (!name.includes("-legacy-")) throw new Error("upload failed");
+            return bucket.put(name, body, options);
+        },
     }), /upload failed/);
-    assert.deepEqual(calls, [`${registry}/acme/my-books:1738555506-legacy`]);
+    assert.deepEqual(await (await bucket.get(key)).json(), previous);
 
-    const original = [readFileSync(pair.legacy), readFileSync(pair.input)];
-    const tags = [];
-    publishProfile(args, registry, (command, params, { cwd }) => {
-        const index = tags.length;
-        const name = index === 0 ? "profile.legacy.thorium" : "profile.thorium";
-        assert.equal(command, "oras");
-        assert.equal(params.at(-1), `${name}:${PROFILE_MEDIA_TYPE}`);
-        tags.push(params.at(-2));
-        writeFileSync(pair.legacy, "replacement");
-        writeFileSync(pair.input, "replacement");
-        assert.deepEqual(readFileSync(join(cwd, name)), original[index]);
+    const published = await publishProfile(args, {
+        async get(name) {
+            writeFileSync(pair.input, "replacement");
+            writeFileSync(pair.legacy, "replacement");
+            return bucket.get(name);
+        },
+        put: (...params) => bucket.put(...params),
     });
-    assert.deepEqual(tags, [`${registry}/acme/my-books:1738555506-legacy`, `${registry}/acme/my-books:1738555506`]);
+    assert.deepEqual(published, {
+        timestamp: 1738555506,
+        current: createHash("sha256").update(original).digest("hex"),
+        legacy: createHash("sha256").update(originalLegacy).digest("hex"),
+    });
+    const sameSecond = signedProfile(t, "2025-02-03T04:05:06.999Z");
+    for (const { args: older } of [first, sameSecond]) {
+        await assert.rejects(publishProfile(older, bucket), /later Unix second/);
+    }
+    assert.deepEqual(await (await bucket.get(key)).json(), published);
+});
+
+test("a conflicting object from a partial upload never becomes visible", async (t) => {
+    const bucket = await mf.getR2Bucket("PROFILES");
+    const { args, input } = signedProfile(t);
+    const digest = createHash("sha256").update(readFileSync(input)).digest("hex");
+    await bucket.put(`acme/partial/${Date.parse(created) / 1000}-${digest}.thorium`, "damaged");
+    await assert.rejects(publishProfile({ ...args, profile: "partial" }, bucket), /Conflicting archive/);
+    assert.equal(await bucket.get("acme/partial/latest.json"), null);
+});
+
+test("a stale publisher cannot overwrite a concurrent first publication or update", async (t) => {
+    const bucket = await mf.getR2Bucket("PROFILES");
+    const key = "acme/race/latest.json";
+    const { args } = signedProfile(t, "2025-02-03T04:05:06Z");
+    for (const timestamp of [1700000000, 1700000001]) {
+        const winner = { timestamp, current: "a".repeat(64) };
+        await assert.rejects(publishProfile({ ...args, profile: "race" }, {
+            get: (name) => bucket.get(name),
+            async put(name, body, options) {
+                if (name === key) await bucket.put(key, JSON.stringify(winner));
+                return bucket.put(name, body, options);
+            },
+        }), /Another publisher/);
+        assert.deepEqual(await (await bucket.get(key)).json(), winner);
+    }
+});
+
+test("only remote publication connects to live R2 and a failed upload closes the session", async (t) => {
+    const { args } = signedProfile(t);
+    const bucket = { get: async () => null, put: async () => { throw new Error("Upload failed"); } };
+    const dispose = t.mock.fn();
+    let remotePath;
+    for (const remote of [true, false]) {
+        const connect = async ({ configPath, remoteBindings, persist }) => {
+            const config = JSON.parse(readFileSync(configPath, "utf8"));
+            const binding = config.r2_buckets.find((entry) => entry.binding === "PROFILES");
+            assert.equal(binding.bucket_name, "thorium-profile");
+            assert.equal(binding.remote ?? false, remote);
+            assert.equal(remoteBindings, remote);
+            assert.equal(persist === false, remote);
+            if (remote) remotePath = configPath;
+            return { env: { PROFILES: bucket }, dispose };
+        };
+        await assert.rejects(withProfileBucket(remote, (r2) => publishProfile(args, r2), connect), /Upload failed/);
+    }
+    assert.equal(dispose.mock.callCount(), 2);
+    assert.throws(() => readFileSync(remotePath), { code: "ENOENT" });
 });
 
 test("rejects mismatched, mislabeled and damaged companions before any upload", async (t) => {
     const pair = signedProfile(t);
-    const push = t.mock.fn();
-    const publish = (legacy) => publishProfile([...pair.args, "--legacy-input", legacy], registry, push);
-    assert.throws(() => publish(pair.input), /Expected a legacy CRC32/);
+    const bucket = { get: t.mock.fn(), put: t.mock.fn() };
+    const publish = (legacy) => publishProfile({ ...pair.args, "legacy-input": legacy }, bucket);
+    await assert.rejects(publish(pair.input), /Expected a legacy CRC32/);
     for (const changes of [
         { identifier: "urn:example:other" },
         { modified: "2024-06-07T08:09:10.001Z" },
         { links: [{ rel: "self", href: "https://profiles.example.org/other" }] },
     ]) {
         await writeLegacy(pair, changes);
-        assert.throws(() => publish(pair.legacy), /same identifier, timestamp and self URL/);
+        await assert.rejects(publish(pair.legacy), /same identifier, timestamp and self URL/);
     }
     await writeLegacy(pair, {}, "changed resource");
-    assert.throws(() => publish(pair.legacy), /contentHash mismatch/);
+    await assert.rejects(publish(pair.legacy), /contentHash mismatch/);
     const other = signedProfile(t);
     await writeLegacy({ ...pair, privateKey: other.privateKey });
-    assert.throws(() => publish(pair.legacy), /Invalid legacy profile signature/);
+    await assert.rejects(publish(pair.legacy), /Invalid legacy profile signature/);
     await writeLegacy(other);
-    assert.throws(() => publish(other.legacy), /Invalid legacy profile signature/);
-    assert.equal(push.mock.callCount(), 0);
+    await assert.rejects(publish(other.legacy), /Invalid legacy profile signature/);
+    assert.equal(bucket.get.mock.callCount(), 0);
+    assert.equal(bucket.put.mock.callCount(), 0);
 });
 
-test("publishes the verified archive with the signed modification or creation time as its only tag", (t) => {
-    for (const modified of ["2025-02-03T04:05:06.789+02:00", undefined]) {
-        const { args, input } = signedProfile(t, modified);
-        const original = readFileSync(input);
-        let snapshot;
-        publishProfile(args, registry, (command, parameters, { cwd }) => {
-            assert.equal(command, "oras");
-            assert.deepEqual(parameters, [
-                "push", "--image-spec", "v1.1", "--artifact-type", PROFILE_MEDIA_TYPE,
-                `${registry}/acme/my-books:${Math.floor(Date.parse(modified ?? created) / 1000)}`,
-                `profile.thorium:${PROFILE_MEDIA_TYPE}`,
-            ]);
-            writeFileSync(input, "another build");
-            snapshot = join(cwd, "profile.thorium");
-            assert.deepEqual(readFileSync(snapshot), original);
-        });
-        assert.ok(snapshot);
-        assert.equal(existsSync(snapshot), false);
-    }
-});
-
-test("rejects unsafe routes, untrusted signatures and future releases before pushing", (t) => {
+test("rejects unsafe routes, untrusted signatures and future releases before writing", async (t) => {
     const { args, publicKey } = signedProfile(t, "2099-01-02T03:04:05Z");
-    const push = t.mock.fn();
-    assert.throws(() => publishProfile(args.with(1, "../other"), registry, push), /Usage/);
-    assert.throws(() => publishProfile(args, registry, push), /future/);
+    const bucket = { put: t.mock.fn() };
+    await assert.rejects(publishProfile({ ...args, customer: "../other" }, bucket), /Usage/);
+    await assert.rejects(publishProfile(args, bucket), /future/);
     const other = generateKeyPairSync("ec", { namedCurve: "secp521r1" });
     writeFileSync(publicKey, other.publicKey.export({ type: "spki", format: "pem" }));
-    assert.throws(() => publishProfile(args, registry, push), /public key does not match/);
-    assert.equal(push.mock.callCount(), 0);
+    await assert.rejects(publishProfile(args, bucket), /public key does not match/);
+    assert.equal(bucket.put.mock.callCount(), 0);
 });

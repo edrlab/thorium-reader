@@ -2,7 +2,7 @@ import { parseArgs } from "node:util";
 import { packProfile, readPublicKey, verifyProfile } from "#profile-cli/profile";
 
 const usage = `Usage:
-  node thorium-profile.cjs pack [--legacy] --input <directory> --output <file.thorium> --private-key <private.pem> --public-key <public.pem>
+  node thorium-profile.cjs pack [--legacy] [--self-url <url>] --input <directory> --output <file.thorium> --private-key <private.pem> --public-key <public.pem>
   node thorium-profile.cjs verify --input <file.thorium> --public-key <public.pem> [--legacy-input <legacy.thorium>] [--print-timestamp]
 
 Use pack --legacy only for Thorium v3.5.1 (CRC32). Verify requires a current primary archive.
@@ -19,6 +19,7 @@ async function main() {
             output: { type: "string" },
             "private-key": { type: "string" },
             "public-key": { type: "string" },
+            "self-url": { type: "string" },
             "print-timestamp": { type: "boolean" },
             legacy: { type: "boolean" },
             help: { type: "boolean", short: "h" },
@@ -38,10 +39,14 @@ async function main() {
         if (!values.output || !values["private-key"] || values["print-timestamp"] || values["legacy-input"] !== undefined) {
             throw new Error(usage);
         }
-        const output = await packProfile(values.input, values.output, values["private-key"], values["public-key"], values.legacy);
+        const output = await packProfile(
+            values.input, values.output, values["private-key"], values["public-key"], values.legacy, values["self-url"],
+        );
         console.log(`OUTPUT= ${output}`);
     } else if (command === "verify") {
-        if (values.legacy || values.output || values["private-key"] || values["legacy-input"] === "") throw new Error(usage);
+        if (values.legacy || values.output || values["private-key"] || values["legacy-input"] === "" || values["self-url"] !== undefined) {
+            throw new Error(usage);
+        }
         const manifest = await verifyProfile(values.input, await readPublicKey(values["public-key"]), values["legacy-input"]);
         console.log(values["print-timestamp"] ? manifest.modified ?? manifest.created : `VERIFIED= ${values.input}`);
     } else {
