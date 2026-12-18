@@ -670,6 +670,7 @@ jobs:
         path: |
           release/*.deb
           release/*.AppImage
+          release/*.rpm
         if-no-files-found: error
 ###########################
     - name: Upload Artifact (MacOS)
