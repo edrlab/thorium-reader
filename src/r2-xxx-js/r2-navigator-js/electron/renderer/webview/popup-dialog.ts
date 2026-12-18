@@ -258,7 +258,7 @@ export class PopupDialog {
                     // toInsert = outerHTML.replace(/>/, ` ${namespaces} >`);
                 }
 
-                const domparser = new DOMParser()​​;
+                const domparser = new DOMParser();
                 const xmlDoc = domparser.parseFromString(
                     toInsert,
                     "application/xhtml+xml");

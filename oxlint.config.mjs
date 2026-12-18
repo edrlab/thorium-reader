@@ -45,6 +45,7 @@ export default defineConfig({
         fixStyle: "separate-type-imports",
       },
     ],
+    "no-unused-private-class-members": 0,
     // --allow typescript/no-useless-default-assignment
     "typescript/no-useless-default-assignment": "off",
     "no-misused-spread": 0,
