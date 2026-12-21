@@ -8,7 +8,7 @@
     "audiobook"
   ],
   "engines": {
-    "node": ">=22.0.0",
+    "node": ">=22.12.0",
     "npm": ">=11.0.0"
   },
   "devEngines": {
@@ -161,10 +161,10 @@
     "package-customization-profile": "npm run build:customization-profile-cli && node ./scripts/thorium-profile.cjs",
     "_NOT_NEEDED_action-validator": "node node_modules/@action-validator/cli/cli.mjs .github/workflows/main.yml && echo \"SUCCESS\" || echo \"FAIL\"",
     "node-gyp-native-node-addon-windows-registry": "node-gyp --directory native-node-addon-windows-registry --verbose configure --target=44.13.2 --dist-url=https://electronjs.org/headers && node-gyp build --directory native-node-addon-windows-registry --loglevel=verbose --verbose --strip --target=44.13.2 --dist-url=https://electronjs.org/headers",
-    "taze:minor": "npm exec --no --offline --cache /tmp/empty-npm-cache -- taze --maturity-period 3 --fail-on-outdated --all --force --include-locked --concurrency 10 --loglevel debug --cwd .",
-    "taze:major": "npm exec --no --offline --cache /tmp/empty-npm-cache -- taze major --maturity-period 3 --fail-on-outdated --all --force --include-locked --concurrency 10 --loglevel debug --cwd .",
+    "taze:minor": "npm exec --no --offline --cache /tmp/empty-npm-cache -- taze --maturity-period 0 --fail-on-outdated --all --force --include-locked --concurrency 10 --loglevel debug --cwd .",
+    "taze:major": "npm exec --no --offline --cache /tmp/empty-npm-cache -- taze major --maturity-period 0 --fail-on-outdated --all --force --include-locked --concurrency 10 --loglevel debug --cwd .",
     "taze": "npm run taze:minor ; npm run taze:major",
-    "npmi": "sfw --verbose npm install --ignore-scripts --min-release-age=3 --allow-git=root --foreground-scripts"
+    "npmi": "sfw --verbose npm install --ignore-scripts --min-release-age=0 --allow-git=root --foreground-scripts"
   },
   "repository": {
     "type": "git",
@@ -602,7 +602,6 @@
     "eslint-plugin-oxlint": "^1.98.0",
     "eslint-plugin-prettier": "^5.5.7",
     "eslint-plugin-react-hooks": "^7.1.1",
-    "fork-ts-checker-webpack-plugin": "^9.2.4",
     "globals": "^17.15.0",
     "html-loader": "^5.1.0",
     "html-webpack-plugin": "^5.6.8",
@@ -632,7 +631,7 @@
     "svg-sprite-loader": "^6.0.11",
     "taze": "^21.3.0",
     "ts-jest": "^29.4.15",
-    "ts-loader": "^9.6.2",
+    "ts-loader": "^10.0.0",
     "ts-prune": "^0.10.3",
     "ts-unused-exports": "^11.0.1",
     "tsc-alias": "^1.9.12",
@@ -650,6 +649,9 @@
   "overrides": {
     "ts-jest": {
       "typescript": "^6.0.3"
+    },
+    "ts-loader": {
+      "typescript": "$typescript"
     },
     "builder-util": {
       "cross-spawn": "7.0.6"
