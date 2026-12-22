@@ -17,7 +17,7 @@ for (const kind of ["Bookmark", "Annotation"]) {
 
         const win = await app.browserWindow(reader);
         const downloads = await win.evaluateHandle((window, output) => {
-            const results: Array<{ name: string, file: string, state: string }> = [];
+            const results: Array<{ name: string, file: string, state: string, title?: string }> = [];
             window.webContents.session.on("will-download", (event: Electron.Event, item: Electron.DownloadItem, source: Electron.WebContents) => {
                 if (source !== window.webContents) {
                     event.preventDefault();
@@ -25,8 +25,8 @@ for (const kind of ["Bookmark", "Annotation"]) {
                 }
                 const name = item.getFilename();
                 const file = name.endsWith(".html") ? output.html : name.endsWith(".annotations") ? output.archive : output.json;
+                const record = { name, file, state: "started", title: item.getSaveDialogOptions().title };
                 item.setSavePath(file);
-                const record = { name, file, state: "started" };
                 results.push(record);
                 item.once("done", (_event, state) => { record.state = state; });
             });
@@ -108,6 +108,7 @@ for (const kind of ["Bookmark", "Annotation"]) {
             await expect.poll(async () => (await downloads.jsonValue()).map(item => item.state))
                 .toEqual(Array(index + 1).fill("completed"));
             const saved = (await downloads.jsonValue())[index];
+            expect(saved.title).toBe("Save as — " + saved.name);
             if (type === "html") {
                 expect(saved.name).toBe(exportTitle + ".html");
                 const html = await readFile(saved.file, "utf8");

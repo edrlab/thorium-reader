@@ -7,7 +7,8 @@ import { createMemoryHistory } from "history";
 import { setLocale, translate } from "readium-desktop/common/services/translator";
 import type { PublicationView } from "readium-desktop/common/views/publication";
 import { DisplayType } from "readium-desktop/renderer/library/routing";
-import { TableView } from "readium-desktop/renderer/library/components/searchResult/AllPublicationPage";
+
+let TableView: typeof import("readium-desktop/renderer/library/components/searchResult/AllPublicationPage").TableView;
 
 jest.mock("readium-desktop/renderer/library/routing", () => ({ DisplayType: { Grid: "grid", List: "list" } }));
 jest.mock("readium-desktop/renderer/library/apiAction", () => ({}));
@@ -32,6 +33,7 @@ jest.mock("readium-desktop/renderer/common/hooks/useSelector", () => ({
     useSelector: (select: (state: unknown) => unknown) => select({ i18n: { locale: "en" }, keyboard: { shortcuts: {} } }),
 }));
 jest.mock("readium-desktop/renderer/assets/styles/components/allPublicationsPage.scss", () => ({}));
+jest.mock("readium-desktop/renderer/assets/styles/components/alert.modals.scss", () => ({}));
 jest.mock("readium-desktop/renderer/assets/styles/components/annotations.scss", () => ({}));
 jest.mock("readium-desktop/renderer/assets/styles/components/buttons.scss", () => ({}));
 jest.mock("readium-desktop/renderer/assets/styles/components/dropdown.scss", () => ({}));
@@ -47,10 +49,20 @@ beforeAll(async () => {
         HTMLElement: dom.window.HTMLElement, Node: dom.window.Node, Element: dom.window.Element,
         SVGElement: dom.window.SVGElement, HTMLButtonElement: dom.window.HTMLButtonElement,
         HTMLInputElement: dom.window.HTMLInputElement, getComputedStyle: dom.window.getComputedStyle,
+        NodeFilter: dom.window.NodeFilter, MutationObserver: dom.window.MutationObserver,
+        HTMLSelectElement: dom.window.HTMLSelectElement, HTMLTextAreaElement: dom.window.HTMLTextAreaElement,
+        HTMLAnchorElement: dom.window.HTMLAnchorElement, HTMLIFrameElement: dom.window.HTMLIFrameElement,
+        Event: dom.window.Event, MouseEvent: dom.window.MouseEvent, KeyboardEvent: dom.window.KeyboardEvent,
+        CustomEvent: dom.window.CustomEvent, DocumentFragment: dom.window.DocumentFragment,
+        requestAnimationFrame: dom.window.requestAnimationFrame, cancelAnimationFrame: dom.window.cancelAnimationFrame,
+        CSS: { escape: jest.requireActual("css.escape") },
+        ResizeObserver: class { observe() {} unobserve() {} disconnect() {} },
     })) {
         globals.set(key, Object.getOwnPropertyDescriptor(globalThis, key));
         Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
     }
+    // Load React Aria after installing the browser environment.
+    ({ TableView } = await import("readium-desktop/renderer/library/components/searchResult/AllPublicationPage"));
 });
 afterAll(() => {
     dom.window.close();
@@ -93,9 +105,28 @@ test("covers target their own title even when identical titles change order or a
                 const description = document.getElementById(title.getAttribute("aria-describedby"));
                 expect(description?.textContent).toBe(book.isOpenable ? undefined : "Missing files");
                 openReader.mockClear();
-                cover.click();
-                expect(openReader).toHaveBeenCalledTimes(1);
-                expect(openReader).toHaveBeenCalledWith(book.identifier);
+                await React.act(async () => cover.click());
+                if (book.isOpenable) {
+                    expect(openReader).toHaveBeenCalledTimes(1);
+                    expect(openReader).toHaveBeenCalledWith(book.identifier);
+                } else {
+                    expect(openReader).not.toHaveBeenCalled();
+                    expect(title.getAttribute("aria-haspopup")).toBe("dialog");
+                    const dialog = document.querySelector<HTMLElement>('[role="alertdialog"]');
+                    expect(document.getElementById(dialog.getAttribute("aria-labelledby")).textContent).toBe("Missing files");
+                    const details = document.getElementById(dialog.getAttribute("aria-describedby"));
+                    expect(details.querySelector("bdi[lang=en]").textContent).toBe("Same book");
+                    expect(details.textContent).toContain(translate("catalog.missingUnavailableDescription"));
+                    expect(document.activeElement).toBe(dialog.querySelector("button"));
+                    await React.act(async () => {
+                        document.activeElement.dispatchEvent(new KeyboardEvent("keydown", {
+                            key: "Escape", bubbles: true, cancelable: true,
+                        }));
+                    });
+                    await React.act(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
+                    expect(document.querySelector('[role="alertdialog"]')).toBeNull();
+                    expect(document.activeElement).toBe(title);
+                }
             }
         }
     } finally {
@@ -129,6 +160,7 @@ test("sorting a paginated table preserves cover and missing file descriptions on
         await React.act(async () => titleSort.click());
         expect(document.activeElement).toBe(titleSort);
         expect(titleSort.closest("th").getAttribute("aria-sort")).toBe("ascending");
+        expect(titleSort.closest("th").getAttribute("aria-label")).toBe("Title");
         expect(titleSort.getAttribute("aria-label")).toBe("Title (ascending)");
         expect(page.getAttribute("aria-label")).toBe("Current page: 1/2");
         expect(document.querySelectorAll("tbody tr")).toHaveLength(50);
@@ -149,8 +181,11 @@ test("sorting a paginated table preserves cover and missing file descriptions on
             expect(cover.closest("label").control).toBe(missing);
             expect(document.getElementById(missing.getAttribute("aria-describedby")).textContent).toBe("Missing files");
             expect(missing.getAttribute("aria-description")).toBeNull();
-            cover.click();
-            expect(openReader).toHaveBeenLastCalledWith("id-51");
+            await React.act(async () => missing.click());
+            expect(openReader).not.toHaveBeenCalled();
+            const dialog = document.querySelector<HTMLElement>('[role="alertdialog"]');
+            expect(dialog.querySelector("bdi").textContent).toBe("Volume 52");
+            await React.act(async () => dialog.querySelector("button").click());
         }
     } finally {
         await React.act(async () => root.unmount());

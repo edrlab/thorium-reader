@@ -7,7 +7,6 @@
 
 import * as stylesPublications from "readium-desktop/renderer/assets/styles/components/publications.scss";
 import * as stylesButtons from "readium-desktop/renderer/assets/styles/components/buttons.scss";
-import * as stylesAlertModals from "readium-desktop/renderer/assets/styles/components/alert.modals.scss";
 
 import * as React from "react";
 import * as AlertDialog from "readium-desktop/renderer/common/components/AlertDialog";
@@ -28,6 +27,7 @@ import {
 import { TDispatch } from "readium-desktop/typings/redux";
 
 import CatalogMenu from "./menu/CatalogMenu";
+import { MissingPublicationDialog } from "./MissingPublicationDialog";
 
 import { convertMultiLangStringToLangString } from "readium-desktop/common/language-string";
 import { langStringIsRTL } from "@r2-shared-js/_utils/language-string";
@@ -233,25 +233,7 @@ class PublicationCard extends React.Component<IProps> {
                                         </div>
                                     </button>
                                 </AlertDialog.Trigger>
-                                <AlertDialog.Portal className={stylesAlertModals.AlertDialogOverlay}>
-                                    <AlertDialog.Content className={stylesAlertModals.AlertDialogContent}>
-                                        <AlertDialog.Title className={stylesAlertModals.AlertDialogTitle}>
-                                            {__("catalog.missing")}
-                                        </AlertDialog.Title>
-                                        <AlertDialog.Description className={stylesAlertModals.AlertDialogDescription}>
-                                            {publicationView.documentTitle}
-                                            <br />
-                                            {__("catalog.missingUnavailableDescription")}
-                                        </AlertDialog.Description>
-                                        <div className={stylesAlertModals.AlertDialogButtonContainer}>
-                                            <AlertDialog.Cancel asChild>
-                                                <button className={stylesButtons.button_secondary_blue} type="button">
-                                                    {__("dialog.cancel")}
-                                                </button>
-                                            </AlertDialog.Cancel>
-                                        </div>
-                                    </AlertDialog.Content>
-                                </AlertDialog.Portal>
+                                <MissingPublicationDialog __={__} title={pubTitleStr} titleLang={pubTitleLang} />
                             </AlertDialog.Root>
                 }
                 <div className={stylesPublications.publication_infos_wrapper}>

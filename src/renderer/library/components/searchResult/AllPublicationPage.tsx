@@ -95,6 +95,7 @@ import * as stylesButtons from "readium-desktop/renderer/assets/styles/component
 import * as stylesDropDown from "readium-desktop/renderer/assets/styles/components/dropdown.scss";
 import * as stylesInput from "readium-desktop/renderer/assets/styles/components/inputs.scss";
 import * as stylesPublications from "readium-desktop/renderer/assets/styles/components/publications.scss";
+import * as AlertDialog from "readium-desktop/renderer/common/components/AlertDialog";
 import { ComboBox, ComboBoxItem } from "readium-desktop/renderer/common/components/ComboBox";
 import {
     TranslatorProps, withTranslator,
@@ -120,6 +121,7 @@ import "regenerator-runtime/runtime"; // for react-table (useAsyncDebounce()) se
 import AboutThoriumButton from "../catalog/AboutThoriumButton";
 import Header from "../catalog/Header";
 import CatalogMenu from "../publication/menu/CatalogMenu";
+import { MissingPublicationDialog } from "../publication/MissingPublicationDialog";
 import PublicationCard from "../publication/PublicationCard";
 import { getNextPageIndex } from "./tablePagination";
 
@@ -1230,6 +1232,7 @@ interface ITableCellProps_Value_Actions {
 const CellTitle: React.FC<ITableCellProps_Column & ITableCellProps_GenericCell & ITableCellProps_Value_Title> = (props) => {
     const { title, titleLang, titleButtonId, isOpenable, publicationViewIdentifier } = props.value;
     const missingId = isOpenable ? undefined : `${titleButtonId}-missing`;
+    const [showMissing, setShowMissing] = React.useState(false);
     return (<div style={commonCellStyles}>
         <button type="button" id={titleButtonId}
             className={stylesPublication.cell_bookTitle}
@@ -1237,11 +1240,25 @@ const CellTitle: React.FC<ITableCellProps_Column & ITableCellProps_GenericCell &
             lang={titleLang || undefined}
             aria-label={title}
             aria-describedby={missingId}
-            onClick={() => props.openReader(publicationViewIdentifier)}
+            aria-haspopup={isOpenable ? undefined : "dialog"}
+            onClick={(event) => {
+                if (isOpenable) {
+                    props.openReader(publicationViewIdentifier);
+                } else {
+                    // A click forwarded by the cover label must also restore focus to the title.
+                    event.currentTarget.focus();
+                    setShowMissing(true);
+                }
+            }}
         >
             {title}
         </button>
-        {missingId && <span id={missingId} hidden>{props.__("catalog.missing")}</span>}
+        {!isOpenable && <>
+            <span id={missingId} hidden>{props.__("catalog.missing")}</span>
+            <AlertDialog.Root triggerless isOpen={showMissing} onOpenChange={setShowMissing}>
+                <MissingPublicationDialog __={props.__} title={title} titleLang={titleLang} />
+            </AlertDialog.Root>
+        </>}
     </div>);
 };
 
@@ -2686,7 +2703,7 @@ export const TableView: React.FC<ITableCellProps_TableView & ITableCellProps_Com
                                 return (
                                 <th
                                     scope="col"
-                                    aria-label={column.id === "colCover" ? __("publication.cover.img") : undefined}
+                                    aria-label={typeof column.Header === "string" ? column.Header : undefined}
                                     aria-sort={column.isSorted ? (column.isSortedDesc ? "descending" : "ascending") : undefined}
                                     key={`headtrth_${i}`}
                                     {...column.getHeaderProps(columnIsSortable ? ({
