@@ -63,7 +63,8 @@ for (const { kind, shortcut, tag } of [
         await reader.getByRole("button", { name: "Navigation", exact: true }).press("Enter");
         const tab = kind + "s";
         await reader.getByRole("tab", { name: tab, exact: true }).press("Enter");
-        const card = reader.getByRole("tabpanel", { name: tab }).locator("ol > li");
+        const panel = reader.getByRole("tabpanel", { name: tab });
+        const card = panel.locator("ol > li");
         await expect(card.getByRole("button", { name: "Tag " + tag, exact: true })).toBeVisible();
         await expect(card).toContainText(/Modification date\s+\d{2}\/\d{2}\/\d{4}/);
         await expect(card).toContainText(/Progression\s+\d+%/);
@@ -77,6 +78,13 @@ for (const { kind, shortcut, tag } of [
         const filter = card.getByRole("button", { name: "Tag " + tag, exact: true });
         await expect(filter).toBeFocused();
         await expect(filter).toHaveCSS("outline-style", "solid");
+        const feedback = panel.getByRole("status");
+        await expect(feedback).toBeEmpty();
+        await reader.keyboard.press("Space");
+        await expect(feedback).toHaveText(`Filter by Tag: ${tag}. 1 match`);
+        await expect(feedback).toHaveAttribute("aria-atomic", "true");
+        await expect(filter).toBeFocused();
+        await expect(panel.getByRole("button", { name: "Filter Options (1)", exact: true })).toBeVisible();
         const edit = card.getByRole("button", { name: "Edit", exact: true });
         for (const action of ["Cancel", "Save"]) {
             await edit.press("Enter");
@@ -110,7 +118,6 @@ for (const { kind, shortcut, tag } of [
         await reader.keyboard.press("Enter");
         await expect(dialog).toBeHidden();
         await expect(card).toHaveCount(0);
-        const panel = reader.getByRole("tabpanel", { name: tab });
         await expect(panel).toBeVisible();
         await expect.poll(() => panel.evaluate(el => el.contains(document.activeElement))).toBe(true);
     });
