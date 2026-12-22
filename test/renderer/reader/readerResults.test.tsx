@@ -91,8 +91,10 @@ test("note and bookmark metadata includes localized prefixes, including 0% progr
             expect(buttons).toContain("catalog.tag Algebra");
             expect(buttons).toContain("library.filter.filterBy Ada");
             expect(card.querySelector("a:not([href]), [tabindex='0'][role='button']")).toBeNull();
-            expect(card.querySelector('button[aria-haspopup="dialog"]')?.getAttribute("aria-describedby"))
-                .toBe(card.querySelector("button")?.id);
+            const remove = card.querySelector('button[aria-haspopup="dialog"]');
+            expect(remove?.getAttribute("aria-label")).toBe("reader.marks.delete");
+            expect(remove?.getAttribute("aria-describedby")).toBe(card.querySelector("button")?.id);
+            expect(remove?.getAttribute("aria-expanded")).toBe("false");
             expect(card.textContent).toContain("reader.annotations.date 03/02/2026");
             expect(card.textContent).toContain("publication.progression.title 0%");
         }

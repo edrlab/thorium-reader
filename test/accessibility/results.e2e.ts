@@ -77,13 +77,32 @@ for (const { kind, shortcut, tag } of [
             await expect(edit).toHaveAttribute("aria-describedby", await jump.getAttribute("id"));
         }
         const remove = card.getByRole("button", { name: "Delete", exact: true });
-        await remove.press("Enter");
-        const dialog = reader.getByRole("dialog", { name: "Delete", exact: true });
-        await expect(dialog.getByRole("button", { name: "Delete" })).toBeFocused();
-        await reader.keyboard.press("Escape");
+        await reader.keyboard.press("Tab");
         await expect(remove).toBeFocused();
+        const dialog = reader.getByRole("dialog", { name: "Delete", exact: true });
+        for (const dismiss of ["Escape", "Enter"]) {
+            await reader.keyboard.press("Enter");
+            await expect(dialog.getByRole("button", { name: "Cancel" })).toBeFocused();
+            await expect(dialog.getByRole("button", { name: "Delete" })).toBeVisible();
+            await reader.keyboard.press(dismiss);
+            await expect(dialog).toBeHidden();
+            await expect(remove).toBeFocused();
+        }
         await jump.press("Enter");
         await expect(card).toBeHidden();
         await expectFocusedChapter(app, "/pr01.xhtml");
+
+        await reader.getByRole("button", { name: "Navigation", exact: true }).press("Enter");
+        await reader.getByRole("tab", { name: tab, exact: true }).press("Enter");
+        await remove.press("Enter");
+        await expect(dialog.getByRole("button", { name: "Cancel" })).toBeFocused();
+        await reader.keyboard.press("Tab");
+        await expect(dialog.getByRole("button", { name: "Delete" })).toBeFocused();
+        await reader.keyboard.press("Enter");
+        await expect(dialog).toBeHidden();
+        await expect(card).toHaveCount(0);
+        const panel = reader.getByRole("tabpanel", { name: tab });
+        await expect(panel).toBeVisible();
+        await expect.poll(() => panel.evaluate(el => el.contains(document.activeElement))).toBe(true);
     });
 }

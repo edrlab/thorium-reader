@@ -6,15 +6,13 @@
 // ==LICENSE-END==
 
 import * as React from "react";
-import { FocusScope } from "react-aria";
-import { Button, DialogTrigger, Popover, Dialog as PopoverDialog, Pressable, VisuallyHidden } from "react-aria-components";
+import { VisuallyHidden } from "react-aria-components";
+import { DeleteNoteDialog } from "./DeleteNoteDialog";
 import FocusLock from "react-focus-lock";
 import * as stylesAnnotations from "readium-desktop/renderer/assets/styles/components/annotations.scss";
-import * as stylesDropDown from "readium-desktop/renderer/assets/styles/components/dropdown.scss";
 import * as stylesPopoverDialog from "readium-desktop/renderer/assets/styles/components/popoverDialog.scss";
 import * as stylesTags from "readium-desktop/renderer/assets/styles/components/tags.scss";
 import * as stylesMarkdown from "readium-desktop/renderer/assets/styles/github-markdown.scss";
-import { OVERLAY_Z_INDEX, PopoverArrow } from "readium-desktop/renderer/common/components/overlayHelpers";
 
 import SVG from "readium-desktop/renderer/common/components/SVG";
 
@@ -261,37 +259,10 @@ export const AnnotationCard: React.FC<{ annotation: INoteState, isEdited: boolea
                     <SVG ariaHidden={true} svg={DeleteIcon} />
                     { !dockedMode ? __("reader.marks.delete") : undefined}
                 </button> :
-                canDeleteAnnotation ? <DialogTrigger>
-                    <Pressable>
-                        <button type="button" aria-haspopup="dialog" aria-describedby={uuid} title={__("reader.marks.delete")}>
-                            <SVG ariaHidden={true} svg={DeleteIcon} />
-                        </button>
-                    </Pressable>
-                    <Popover
-                        placement="bottom"
-                        offset={5}
-                        crossOffset={-10}
-                        className={stylesPopoverDialog.delete_item}
-                        style={{ zIndex: OVERLAY_Z_INDEX }}
-                    >
-                        <PopoverDialog aria-label={__("reader.marks.delete")} aria-describedby={uuid}>
-                            <FocusScope autoFocus>
-                                <Button
-                                    slot="close"
-                                    onPress={() => {
-                                        triggerEdition(false);
-                                        dispatch(readerActions.note.remove.build(annotation));
-                                    }}
-                                    render={(buttonProps) => <button {...buttonProps} title={__("reader.marks.delete")} />}
-                                >
-                                    <SVG ariaHidden={true} svg={DeleteIcon} />
-                                    {__("reader.marks.delete")}
-                                </Button>
-                                <PopoverArrow className={stylesDropDown.PopoverArrow} aria-hidden />
-                            </FocusScope>
-                        </PopoverDialog>
-                    </Popover>
-                </DialogTrigger> : <></>
+                canDeleteAnnotation ? <DeleteNoteDialog noteId={uuid} onDelete={() => {
+                    triggerEdition(false);
+                    dispatch(readerActions.note.remove.build(annotation));
+                }} /> : <></>
                 }
             </div> : <></> }
         </div>
