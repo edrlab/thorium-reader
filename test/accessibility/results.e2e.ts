@@ -1,5 +1,6 @@
 import { expect, type ElectronApplication } from "@playwright/test";
 import { applyTextSpacing, selectPreface, setAppZoom, test } from "./fixtures";
+import { expectContrast } from "./contrast";
 
 async function expectFocusedChapter(app: ElectronApplication, href: string) {
     await expect.poll(() => app.evaluate(({ webContents }, chapter) => webContents.getAllWebContents()
@@ -26,6 +27,14 @@ test("the search panel marks just the matching text and Enter follows the result
     const href = await link.getAttribute("data-href");
     expect(href).toBeTruthy();
     await link.focus();
+    const backgrounds = new Set<string>();
+    for (const theme of ["light", "dark"]) {
+        await reader.evaluate(value => document.body.dataset.theme = value, theme);
+        await expectContrast(match);
+        backgrounds.add(await match.evaluate(el => getComputedStyle(el).backgroundColor));
+        await expect(link).toBeFocused();
+    }
+    expect(backgrounds.size).toBe(2);
     await link.press("Enter");
     await expect(results).toBeHidden();
     await expectFocusedChapter(app, href);

@@ -6,13 +6,17 @@ test("Arabic application controls reflow and keep the English publication direct
     await library.bringToFront();
     await library.getByRole("button", { name: "Application Settings" }).press("Enter");
     await library.getByRole("combobox", { name: "Language", exact: true }).fill("Arabic");
-    await library.getByRole("option", { name: /Arabic/ }).click();
+    const arabic = library.getByRole("option", { name: /Arabic/ });
+    await expect(arabic.locator("bdi[lang=ar]")).toHaveText("عَرَبِيّ");
+    await expect(arabic.locator("bdi[lang=en]")).toHaveText("(Arabic)");
+    await arabic.click();
     const html = library.locator("html");
     await expect(html).toHaveAttribute("lang", "ar");
     await expect(html).toHaveAttribute("dir", "rtl");
     await library.keyboard.press("Escape");
     const book = library.getByRole("button", { name: "Accessible EPUB 3 Matt Garrish", exact: true }).first();
     await expect(book).toBeVisible();
+    await expect(book.locator("bdi", { hasText: "Matt Garrish" })).toHaveAttribute("lang", /^en/);
     await applyTextSpacing(library);
     for (const zoom of [2, 4] as const) {
         await setAppZoom(app, library, zoom);
@@ -38,6 +42,10 @@ test("Arabic application controls reflow and keep the English publication direct
     await expect(opened.locator("html")).toHaveAttribute("dir", "rtl");
     await expect(opened.getByRole("group", { name: "Accessible EPUB 3" })).toBeVisible();
     await expect(opened.locator("webview").first()).toBeVisible();
+    const guestLanguage = () => app.evaluate(({ webContents }) => webContents.getAllWebContents()
+        .find(wc => wc.getType() === "webview" && !wc.isLoading() && wc.getURL().includes(".xhtml"))
+        ?.executeJavaScript("[document.documentElement.lang, getComputedStyle(document.documentElement).direction]"));
+    await expect.poll(guestLanguage).toEqual(["en", "ltr"]);
 
     // At 400% the theme choices can wrap to one radio per row.
     await setAppZoom(app, opened, 2);
@@ -58,4 +66,20 @@ test("Arabic application controls reflow and keep the English publication direct
     await opened.keyboard.press("ArrowRight");
     await expect(neutral).toBeFocused();
     await expect(neutral).toBeChecked();
+    await opened.keyboard.press("Escape");
+
+    await library.bringToFront();
+    await setAppZoom(app, library, 1);
+    await library.getByRole("button", { name: "إعدادات التطبيق" }).press("Enter");
+    await library.getByRole("combobox", { name: "اللغة", exact: true }).fill("English");
+    await library.getByRole("option", { name: "English", exact: true }).click();
+    for (const page of [library, opened]) {
+        await expect(page.locator("html")).toHaveAttribute("lang", "en");
+        await expect(page.locator("html")).toHaveAttribute("dir", "ltr");
+    }
+    await expect(opened.getByRole("button", { name: "Reader settings", exact: true })).toBeVisible();
+    await expect.poll(guestLanguage).toEqual(["en", "ltr"]);
+    await library.keyboard.press("Escape");
+    await expect(library.getByRole("button", { name: "Application Settings" })).toBeVisible();
+    await expect(book).toBeVisible();
 });

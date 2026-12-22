@@ -111,6 +111,26 @@ test("populated library shelves and grid wrap at 200% and 400% and only the data
         const table = main.getByRole("table");
         const row = table.getByRole("row").filter({ hasText: title });
         await expect(row).toBeVisible();
+        await expect(row.locator("td:first-child img")).toHaveAttribute("alt", "");
+        await expect(row.locator("td:first-child").getByRole("img")).toHaveCount(0);
+        const sort = table.getByRole("button", { name: /^Title \(/ });
+        const sortHeader = table.getByRole("columnheader").filter({ has: library.getByRole("button", { name: /^Title \(/ }) });
+        if (zoom === 2) {
+            await sort.press("Enter");
+            await expect(sortHeader).toHaveAttribute("aria-sort", "ascending");
+            await expect(sort).toHaveAccessibleName("Title (ascending)");
+            await expect(sort).toBeFocused();
+            await expect(table.locator("tbody tr").first()).toContainText("Accessible EPUB 3");
+        } else {
+            await expect(sortHeader).toHaveAttribute("aria-sort", "ascending");
+            await sort.press("Space");
+            await expect(sortHeader).toHaveAttribute("aria-sort", "descending");
+            await expect(sort).toHaveAccessibleName("Title (descending)");
+            await expect(sort).toBeFocused();
+            await expect(table.locator("tbody tr").first()).toContainText("Tidal pools");
+        }
+        expect(await row.locator("td:first-child label").evaluate(label =>
+            (label as HTMLLabelElement).control === label.closest("tr").querySelector("td:nth-child(2) button"))).toBe(true);
         await expect(row.getByRole("button", { name: title, exact: true })).toHaveAccessibleDescription("Read");
         await expect(row.getByRole("button", { name: author, exact: true })).toHaveAccessibleDescription("Filter by Author");
         await expectPublicationMenu(row, "Actions");

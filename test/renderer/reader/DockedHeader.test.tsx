@@ -441,3 +441,48 @@ test("Escape dismisses the filter without clearing the selection or resetting it
     expect(document.activeElement).toBe(trigger);
     expect(trigger.getAttribute("aria-label")).toBe("reader.annotations.filter.filterOptions (1)");
 });
+
+test.each(["tabpanel", "region"])("deletion in a %s skips disabled targets and falls back when the list empties", async role => {
+    const { DeleteNoteDialog } = require("readium-desktop/renderer/reader/components/ReaderMenu/DeleteNoteDialog") as
+        typeof import("readium-desktop/renderer/reader/components/ReaderMenu/DeleteNoteDialog");
+    const removed = jest.fn();
+    function Notes() {
+        const [ids, setIds] = React.useState(["first", "second", "third"]);
+        return <section role={role} aria-label="Annotations">
+            <button id="options">Sort</button>
+            <ol>
+                {ids.map(id => <li key={id}>
+                    <button id={id} disabled={id === "third"}>{id}</button>
+                    <button id={id + "-edit"}>Edit</button>
+                    <DeleteNoteDialog noteId={id} onDelete={() => {
+                        removed(id);
+                        setIds(previous => previous.filter(key => key !== id));
+                    }} />
+                </li>)}
+            </ol>
+        </section>;
+    }
+    await React.act(async () => root.render(<Notes />));
+    const open = async (id: string) => {
+        const trigger = host.querySelector<HTMLButtonElement>(`[aria-describedby="${id}"]`);
+        await React.act(async () => trigger.focus());
+        await press(" ", "Space");
+        const dialog = document.querySelector("[role=dialog]");
+        expect(dialog.getAttribute("aria-describedby")).toBe(id);
+        const [cancel, confirm] = Array.from(dialog.querySelectorAll("button"));
+        expect(document.activeElement).toBe(cancel);
+        expect(cancel.textContent).toBe("dialog.cancel");
+        return { trigger, confirm };
+    };
+    const { trigger } = await open("second");
+    await escape();
+    expect(removed).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(trigger);
+    for (const [id, focus] of [["second", "third-edit"], ["third", "first"], ["first", "options"]]) {
+        const { confirm } = await open(id);
+        await click(confirm);
+        expect(document.querySelector("[role=dialog]")).toBeNull();
+        expect(document.activeElement?.id).toBe(focus);
+    }
+    expect(removed.mock.calls).toEqual([["second"], ["third"], ["first"]]);
+});

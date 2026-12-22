@@ -1,4 +1,5 @@
 import { expect, type Locator } from "@playwright/test";
+import { expectContrast } from "./contrast";
 import { applyTextSpacing, openPreface, test } from "./fixtures";
 
 async function checkSection(container: Locator, role: "region" | "tabpanel", name: string) {
@@ -67,6 +68,7 @@ test("Text settings expose the font tooltip, spacing toggle and live values with
     const font = panel.getByRole("combobox", { name: "Font", exact: true });
     await expect(font).toBeFocused();
     await expect(font.locator("..")).toHaveCSS("outline-style", "solid");
+    await expectContrast(font.locator(".."), "outlineColor");
     await reader.keyboard.press("Tab");
     const info = panel.getByRole("button", { name: "Information", exact: true });
     await expect(info).toBeFocused();
@@ -124,8 +126,20 @@ test("Reader popovers have names and share one visibility setting for bookmarks 
         await trigger.press("Space");
         const dialog = reader.getByRole("dialog", { name, exact: true });
         const hide = dialog.getByRole("checkbox", { name: label, exact: true });
+        if (section === "Annotations") {
+            const names = ["Instant mode (auto create after select)", "Quick create (skip editor)", "Display in margins"];
+            await expect(dialog.getByRole("checkbox")).toHaveCount(names.length + 1);
+            for (const option of names) {
+                const checkbox = dialog.getByRole("checkbox", { name: option, exact: true });
+                await expect(checkbox).toBeFocused();
+                await expect(checkbox).toHaveCSS("outline-style", "solid");
+                await expectContrast(checkbox, "outlineColor");
+                await reader.keyboard.press("Tab");
+            }
+        }
+        await expect(hide).toBeFocused();
         await expect(hide).toBeChecked({ checked: section === "Annotations" });
-        await hide.press("Space");
+        await reader.keyboard.press("Space");
         await expect(hide).toBeChecked({ checked: section === "Bookmarks" });
         await expect(hide).toBeFocused();
         await reader.keyboard.press("Escape");

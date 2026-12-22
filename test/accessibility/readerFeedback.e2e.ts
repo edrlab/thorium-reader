@@ -1,19 +1,6 @@
-import { expect, type Locator } from "@playwright/test";
+import { expect } from "@playwright/test";
 import { selectPreface, test } from "./fixtures";
-
-async function textContrast(element: Locator) {
-    return element.evaluate(node => {
-        const luminance = (color: string) => {
-            const [r, g, b] = color.match(/[\d.]+/g)!.map(Number).map(value => value / 255)
-                .map(channel => channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4);
-            return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-        };
-        const style = getComputedStyle(node);
-        const fg = luminance(style.color);
-        const bg = luminance(style.backgroundColor);
-        return (Math.max(fg, bg) + 0.05) / (Math.min(fg, bg) + 0.05);
-    });
-}
+import { expectContrast } from "./contrast";
 
 for (const kind of ["Bookmark", "Annotation"]) {
     test(`${kind} sorting and filters survive Escape and docked deletion focuses the adjacent note`, async ({ app, reader }) => {
@@ -89,7 +76,7 @@ for (const kind of ["Bookmark", "Annotation"]) {
         await expect(notes.first()).toContainText(second);
         const badge = filter.locator("span[aria-hidden]");
         await expect(badge).toHaveText("1");
-        await expect.poll(() => textContrast(badge)).toBeGreaterThanOrEqual(4.5);
+        await expectContrast(badge);
 
         await filter.press("Enter");
         await expect(green).toHaveAttribute("aria-selected", "true");
@@ -102,7 +89,7 @@ for (const kind of ["Bookmark", "Annotation"]) {
         await all.hover();
         for (const theme of ["light", "dark"]) {
             await reader.evaluate(value => document.body.dataset.theme = value, theme);
-            await expect.poll(() => textContrast(all)).toBeGreaterThanOrEqual(4.5);
+            await expectContrast(all);
         }
         await none.press("Enter");
         await expect(status).toHaveText("Filter Options (0)");

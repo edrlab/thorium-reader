@@ -318,6 +318,30 @@ test("OPDS catalogs, shelves and paginated results reflow", async ({ app, librar
         await catalog.press("Enter");
         await expectCatalogHeader(main, title, "Mes catalogues", "Rechercher");
         await expect(main.getByRole("link", { name: category + " Nombre d'articles 12345", exact: true })).toBeVisible();
+        await setAppZoom(app, library, 4);
+        await expectReflow(main);
+        const options = main.getByRole("button", { name: "Options du catalogue" });
+        await options.press("Enter");
+        const menu = library.getByRole("menu", { name: "Options du catalogue" });
+        await expect(menu.getByRole("menuitem", { name: "Étagère" })).toBeFocused();
+        await library.keyboard.press("ArrowDown");
+        await expect(menu.getByRole("menuitem", { name: "Liste de souhaits" })).toBeFocused();
+        await expectReflow(menu);
+        await library.keyboard.press("Escape");
+        await expect(options).toBeFocused();
+        await main.getByRole("link", { name: "Loans and holds" }).press("Enter");
+        await expectCatalogHeader(main, "Loans and holds", "Mes catalogues", "Rechercher");
+        const trigger = main.getByRole("button", { name: "Reserved book " + author, exact: true });
+        await trigger.press("Enter");
+        const info = library.getByRole("dialog", { name: "À propos", exact: true });
+        await info.locator(".cover_zoom").press("Tab");
+        const action = info.getByRole("button", { name: "Annuler la réservation" });
+        await expect(action).toBeFocused();
+        await expect(action).toBeInViewport({ ratio: 0.98 });
+        expect(await action.evaluate(el => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
+        await expectReflow(info);
+        await library.keyboard.press("Escape");
+        await expect(trigger).toBeFocused();
     } finally {
         server.close();
     }
