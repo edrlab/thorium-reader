@@ -13,9 +13,9 @@ import { FocusScope } from "react-aria";
 import { DialogTrigger, Pressable, Popover, Dialog as PopoverDialog } from "react-aria-components";
 import classNames from "classnames";
 
-// eslint-disable-next-line @typescript-eslint/no-empty-interface
 interface IBaseProps {
     button: React.ReactElement;
+    label: string;
     noCollisionPadding?: boolean;
 }
 
@@ -26,7 +26,8 @@ const Menu = (props: React.PropsWithChildren<IBaseProps>) => {
     return (
         <DialogTrigger onOpenChange={setTriggerOpen}>
             <Pressable>
-                <button className={classNames(stylesDropDown.dropdown_trigger, triggerOpen ? "popover_open" : "")}>
+                <button type="button" aria-label={props.label} aria-haspopup="dialog"
+                    className={classNames(stylesDropDown.dropdown_trigger, triggerOpen ? "popover_open" : "")}>
                     {props.button}
                 </button>
             </Pressable>
@@ -38,11 +39,11 @@ const Menu = (props: React.PropsWithChildren<IBaseProps>) => {
                 crossOffset={0}
                 containerPadding={props.noCollisionPadding ? 0 : 12}
                 className={stylesDropDown.PopoverContent}
-                style={{ zIndex: OVERLAY_Z_INDEX }}
+                style={{ zIndex: OVERLAY_Z_INDEX, overflow: "auto", overscrollBehavior: "contain", maxWidth: "calc(100dvw - 24px)" }}
             >
-                <PopoverDialog>
+                <PopoverDialog aria-label={props.label}>
                     <FocusScope autoFocus>
-                        <div className={stylesDropDown.dropdown_menu}>{props.children}</div>
+                        <div className={stylesDropDown.dropdown_menu} data-publication-menu="">{props.children}</div>
                         <PopoverArrow className={stylesDropDown.PopoverArrow} aria-hidden />
                     </FocusScope>
                 </PopoverDialog>

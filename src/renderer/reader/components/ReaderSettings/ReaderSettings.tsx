@@ -37,7 +37,8 @@ import { AllowCustom } from "readium-desktop/renderer/reader/components/ReaderSe
 import { ModalControlButtons } from "readium-desktop/renderer/reader/components/ModalControlButtons";
 import { DockedHeader } from "readium-desktop/renderer/reader/components/DockedHeader";
 import * as AdvancedIcon from "readium-desktop/renderer/assets/icons/advanced-icon.svg";
-import { Button } from "react-aria-components";
+import { Button, VisuallyHidden } from "react-aria-components";
+import * as Dialog from "readium-desktop/renderer/common/components/Dialog";
 
 
 // eslint-disable-next-line @typescript-eslint/no-empty-interface
@@ -47,27 +48,6 @@ interface IBaseProps extends IReaderSettingsProps {
     // tabValue: string;
     // setTabValue: (value: string) => void;
 }
-
-const TabTitle = ({ value }: { value: string }) => {
-    const [__] = useTranslator();
-    const titleByTabValue: Record<string, string> = {
-        "tab-divina": __("reader.settings.disposition.title"),
-        "tab-pdfzoom": __("reader.settings.disposition.title"),
-        "tab-text": __("reader.settings.text"),
-        "tab-spacing": __("reader.settings.spacing"),
-        "tab-display": __("reader.settings.display"),
-        "tab-advanced": __("settings.tabs.advanced"),
-        "tab-audio": __("reader.media-overlays.title"),
-    };
-
-    const title = titleByTabValue[value] ?? "";
-
-    return (
-        <div className={stylesSettings.settings_tab_title}>
-            <h2>{title}</h2>
-        </div>
-    );
-};
 
 interface IRadioGroupItemProps {
     value: string;
@@ -115,7 +95,7 @@ export const ReaderSettings: React.FC<IBaseProps> = (props) => {
     const dockingMode = useReaderConfig("readerDockingMode");
     const dockedMode = dockingMode !== "full";
     const setReaderConfig = useSaveReaderConfig();
-    const section = useReaderConfig("readerSettingsSection");
+    const requestedSection = useReaderConfig("readerSettingsSection");
     const setSection = React.useCallback((value: string) => {
         setReaderConfig({ readerSettingsSection: value });
     }, [setReaderConfig]);
@@ -267,6 +247,9 @@ export const ReaderSettings: React.FC<IBaseProps> = (props) => {
     ], [__, isDivina, isEpub, isPdf]);
 
     const visibleTabs = React.useMemo(() => tabItems.filter((tab) => tab.show), [tabItems]);
+    const selected = visibleTabs.find(tab => tab.value === requestedSection && !tab.disabled)
+        ?? visibleTabs.find(tab => !tab.disabled);
+    const section = selected.value;
 
     const tabTriggers = React.useMemo(() => visibleTabs.map((tab) => (
         <Tab
@@ -287,109 +270,112 @@ export const ReaderSettings: React.FC<IBaseProps> = (props) => {
         visibleTabs.map(({ id, value, name, disabled, svg }) => ({ id, value, name, disabled, svg }))
     ), [visibleTabs]);
 
-    const optionLabelsByValue = React.useMemo(() => (
-        new Map(options.map((option) => [option.value, option.name]))
-    ), [options]);
-
-    const getOptionLabel = React.useCallback((value: string) => (
-        optionLabelsByValue.get(value) ?? ""
-    ), [optionLabelsByValue]);
-
-    const optionSelected = options.find(({ value }) => value === section)?.id;
     const optionDisabled = options.filter(({ disabled }) => disabled).map(({ id }) => id);
+    const panelProps = (id: string) => ({
+        id,
+        focusId: `readerSettings_tabs-${id}`,
+        selectedKey: section,
+        dockedMode,
+        label: options.find(tab => tab.value === id)?.name ?? "",
+        className: stylesSettings.settings_tab,
+    });
 
-    React.useEffect(() => {
-        if (optionSelected !== undefined && optionDisabled.includes(optionSelected)) {
-            setSection("tab-display");
-        }
-    }, [optionDisabled, optionSelected, setSection]);
-
-    // console.log("RENDER");
+    const panels = (
+        <div className={stylesSettings.settings_content} style={{ marginTop: dockedMode ? 0 : undefined }}>
+            <TabPanelsOrFragment dockedMode={dockedMode}>
+                {dockedMode ? <VisuallyHidden elementType="div"><h2>{selected.name}</h2></VisuallyHidden> :
+                    <div className={stylesSettings.settings_tab_title}><h2>{selected.name}</h2></div>}
+                <TabPanelOrRegion {...panelProps("tab-divina")}>
+                    <DivinaSetReadingMode handleDivinaReadingMode={handleDivinaReadingMode} divinaReadingMode={divinaReadingMode} divinaReadingModeSupported={divinaReadingModeSupported} />
+                </TabPanelOrRegion>
+                <TabPanelOrRegion {...panelProps("tab-pdfzoom")}>
+                    <PdfZoom pdfScale={props.pdfPlayerZoom} /*pdfView={pdfView}*/ />
+                </TabPanelOrRegion>
+                <TabPanelOrRegion {...panelProps("tab-text")}>
+                    <section className={stylesSettings.settings_display_section} style={{ padding: dockedMode ? "10px 20px 10px 0px" : "10px 20px" }} aria-labelledby="reader-settings-font">
+                        <h3 id="reader-settings-font">{__("reader.settings.font")}</h3>
+                        <FontSize overridePublisherDefault={overridePublisherDefault} />
+                        <FontFamily overridePublisherDefault={overridePublisherDefault} />
+                    </section>
+                    {!isPdf &&
+                        <>
+                            <section className={stylesSettings.settings_display_section} style={{ padding: dockedMode ? "10px 20px 10px 0px" : "10px 20px" }} aria-labelledby="reader-settings-justification">
+                                <h3 id="reader-settings-justification">{__("reader.settings.justification")}</h3>
+                                <ReadingDisplayAlign overridePublisherDefault={overridePublisherDefault} />
+                            </section>
+                        </>
+                    }
+                    <section className={stylesSettings.settings_display_section} style={{ padding: dockedMode ? "10px 20px 10px 0px" : "10px 20px" }} aria-labelledby="reader-settings-spacing">
+                        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", width: "100%" }}>
+                            <h3 id="reader-settings-spacing">
+                                {__("reader.settings.spacing")}
+                            </h3>
+                            <Button style={{ minWidth: "24px", minHeight: "24px" }} aria-label={__("reader.settings.spacingCustomButton")}
+                                aria-pressed={isSpacingAdvancedOpen} onPress={() => setIsSpacingAdvancedOpen(isOpen => !isOpen)}>
+                                <SVG ariaHidden svg={GuearIcon} />
+                            </Button>
+                        </div>
+                        {isSpacingAdvancedOpen ? <ReaderSpacingAdvanced overridePublisherDefault={overridePublisherDefault} /> : <ReaderSpacingPresets overridePublisherDefault={overridePublisherDefault} />}
+                    </section>
+                    <section className={stylesSettings.settings_display_section} style={{ padding: dockedMode ? "10px 20px 10px 0px" : "10px 20px" }} aria-labelledby="reader-settings-deactivate-text-formatting">
+                         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding:"0 10px" }}>
+                        <h3  style={{margin: "0"}} id="reader-settings-deactivate-text-formatting">{__("reader.settings.deactivateTextFormatting")}</h3>
+                        <div className={stylesSettings.allowCustom}>
+                            <AllowCustom />
+                        </div>
+                        </div>
+                    </section>
+                </TabPanelOrRegion>
+                <TabPanelOrRegion {...panelProps("tab-display")}>
+                    {!isPdf && (
+                        <>
+                            <h3>{__("reader.settings.theme.title")}</h3>
+                            <Theme dockedMode={dockedMode} />
+                        </>
+                    )}
+                    {!isPdf &&
+                        <>
+                            <h3>{__("reader.settings.disposition.title")}</h3>
+                            <ReadingDisplayLayout isFXL={props.isFXL} dockedMode={dockedMode} />
+                        </>
+                    }
+                    <h3>{__("reader.settings.column.title")}</h3>
+                    <ReadingDisplayCol isPdf={props.isPdf} pdfCol={props.pdfPlayerSpreadMode === 0 ? "1" : props.pdfPlayerSpreadMode > 0 ? "2" : "1" /* OR "auto" */} spreadModeEven={props.pdfPlayerSpreadMode === 2} dockedMode={dockedMode} />
+                </TabPanelOrRegion>
+                {!isPdf && (
+                    <TabPanelOrRegion {...panelProps("tab-advanced")}>
+                        <ReadingDisplayCheckboxSettings disableRTLFlip={props.disableRTLFlip} setDisableRTLFlip={props.setDisableRTLFlip} />
+                    </TabPanelOrRegion>
+                )}
+            </TabPanelsOrFragment>
+        </div>
+    );
 
     return (
         <div style={{ minHeight: "inherit" }}>
-            {dockedMode && (
-                <DockedHeader dockedMode={dockedMode} dockingMode={dockingMode} isEpub={isEpub} setSection={setSection} dockedModeRef={dockedModeRef} options={options} optionSelected={optionSelected} optionDisabled={optionDisabled} section={section} panel={"settings"} />
+            <VisuallyHidden elementType="div">
+                <Dialog.Title asChild>
+                    <h1>{__("reader.navigation.settingsTitle")}</h1>
+                </Dialog.Title>
+            </VisuallyHidden>
+            {dockedMode ? (
+                <>
+                    <DockedHeader dockedMode dockingMode={dockingMode} isEpub={isEpub} setSection={setSection}
+                        dockedModeRef={dockedModeRef} options={options} optionSelected={selected.id}
+                        optionDisabled={optionDisabled} section={section} panel="settings" />
+                    <div className={stylesSettings.settings_container}>{panels}</div>
+                </>
+            ) : (
+                <Tabs selectedKey={section} onSelectionChange={(key) => setSection(key.toString())}
+                    orientation="vertical" className={stylesSettings.settings_container}>
+                    <TabList aria-label={__("reader.navigation.settingsTitle")} ref={tabModeRef}
+                        className={stylesSettings.settings_tabslist} aria-orientation="vertical" data-orientation="vertical">
+                        {tabTriggers}
+                    </TabList>
+                    {panels}
+                    <ModalControlButtons dockedMode={false} />
+                </Tabs>
             )}
-            <Tabs selectedKey={section} onSelectionChange={(key) => dockedMode ? undefined : setSection(key.toString())} data-orientation="vertical" orientation="vertical" className={stylesSettings.settings_container}>
-                {!dockedMode && (
-                    <>
-                        <div className={stylesSettings.settings_tabslist}>
-                            <TabList aria-label={__("reader.navigation.settingsTitle")} ref={tabModeRef} aria-orientation="vertical" data-orientation="vertical">
-                                {tabTriggers}
-                            </TabList>
-                        </div>
-                        <TabTitle value={section} />
-                    </>
-                )}
-                <div className={stylesSettings.settings_content}
-                    style={{ marginTop: dockedMode && "0" }}>
-                    <TabPanelsOrFragment dockedMode={dockedMode}>
-                        <TabPanelOrRegion id="tab-divina" focusId="readerSettings_tabs-tab-divina" selectedKey={section} dockedMode={dockedMode} label={getOptionLabel("tab-divina")} className={classNames("R2_CSS_CLASS__FORCE_NO_FOCUS_OUTLINE", stylesSettings.settings_tab)}>
-                            <DivinaSetReadingMode handleDivinaReadingMode={handleDivinaReadingMode} divinaReadingMode={divinaReadingMode} divinaReadingModeSupported={divinaReadingModeSupported} />
-                        </TabPanelOrRegion>
-                        <TabPanelOrRegion id="tab-pdfzoom" focusId="readerSettings_tabs-tab-pdfzoom" selectedKey={section} dockedMode={dockedMode} label={getOptionLabel("tab-pdfzoom")} className={classNames("R2_CSS_CLASS__FORCE_NO_FOCUS_OUTLINE", stylesSettings.settings_tab)}>
-                            <PdfZoom pdfScale={props.pdfPlayerZoom} /*pdfView={pdfView}*/ />
-                        </TabPanelOrRegion>
-                        <TabPanelOrRegion id="tab-text" focusId="readerSettings_tabs-tab-text" selectedKey={section} dockedMode={dockedMode} label={getOptionLabel("tab-text")} className={classNames("R2_CSS_CLASS__FORCE_NO_FOCUS_OUTLINE", stylesSettings.settings_tab)}>
-                            <section className={stylesSettings.settings_display_section} style={{ padding: dockedMode ? "10px 20px 10px 0px" : "10px 20px" }} aria-labelledby="reader-settings-font">
-                                <h3 id="reader-settings-font">{__("reader.settings.font")}</h3>
-                                <FontSize overridePublisherDefault={overridePublisherDefault} />
-                                <FontFamily overridePublisherDefault={overridePublisherDefault} />
-                            </section>
-                            {!isPdf &&
-                                <>
-                                    <section className={stylesSettings.settings_display_section} style={{ padding: dockedMode ? "10px 20px 10px 0px" : "10px 20px" }} aria-labelledby="reader-settings-justification">
-                                        <h3 id="reader-settings-justification">{__("reader.settings.justification")}</h3>
-                                        <ReadingDisplayAlign overridePublisherDefault={overridePublisherDefault} />
-                                    </section>
-                                </>
-                            }
-                            <section className={stylesSettings.settings_display_section} style={{ padding: dockedMode ? "10px 20px 10px 0px" : "10px 20px" }} aria-labelledby="reader-settings-spacing">
-                                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", width: "100%" }}>
-                                    <h3 id="reader-settings-spacing">
-                                        {__("reader.settings.spacing")}
-                                    </h3>
-                                    <Button style={{ minWidth: "20px" }} aria-label={__("reader.settings.spacingCustomButton")} onClick={() => { setIsSpacingAdvancedOpen((isOpen) => !isOpen); }}>
-                                        <SVG aria-hidden svg={GuearIcon} />
-                                    </Button>
-                                </div>
-                                {isSpacingAdvancedOpen ? <ReaderSpacingAdvanced overridePublisherDefault={overridePublisherDefault} /> : <ReaderSpacingPresets overridePublisherDefault={overridePublisherDefault} />}
-                            </section>
-                            <section className={stylesSettings.settings_display_section} style={{ padding: dockedMode ? "10px 20px 10px 0px" : "10px 20px" }} aria-labelledby="reader-settings-deactivate-text-formatting">
-                                 <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding:"0 10px" }}>
-                                <h3  style={{margin: "0"}} id="reader-settings-deactivate-text-formatting">{__("reader.settings.deactivateTextFormatting")}</h3>
-                                <div className={stylesSettings.allowCustom}>
-                                    <AllowCustom />
-                                </div>
-                                </div>
-                            </section>
-                        </TabPanelOrRegion>
-                        <TabPanelOrRegion id="tab-display" focusId="readerSettings_tabs-tab-display" selectedKey={section} dockedMode={dockedMode} label={getOptionLabel("tab-display")} className={classNames("R2_CSS_CLASS__FORCE_NO_FOCUS_OUTLINE", stylesSettings.settings_tab)}>
-                            {!isPdf && (
-                                <>
-                                    <h3>{__("reader.settings.theme.title")}</h3>
-                                    <Theme dockedMode={dockedMode} />
-                                </>
-                            )}
-                            {!isPdf &&
-                                <>
-                                    <h3>{__("reader.settings.disposition.title")}</h3>
-                                    <ReadingDisplayLayout isFXL={props.isFXL} dockedMode={dockedMode} />
-                                </>
-                            }
-                            <h3>{__("reader.settings.column.title")}</h3>
-                            <ReadingDisplayCol isPdf={props.isPdf} pdfCol={props.pdfPlayerSpreadMode === 0 ? "1" : props.pdfPlayerSpreadMode > 0 ? "2" : "1" /* OR "auto" */} spreadModeEven={props.pdfPlayerSpreadMode === 2} dockedMode={dockedMode} />
-                        </TabPanelOrRegion>
-                        {!isPdf && (
-                            <TabPanelOrRegion id="tab-advanced" focusId="readerSettings_tabs-tab-advanced" selectedKey={section} dockedMode={dockedMode} label={getOptionLabel("tab-advanced")} className={classNames("R2_CSS_CLASS__FORCE_NO_FOCUS_OUTLINE", stylesSettings.settings_tab)}>
-                                <ReadingDisplayCheckboxSettings disableRTLFlip={props.disableRTLFlip} setDisableRTLFlip={props.setDisableRTLFlip} />
-                            </TabPanelOrRegion>
-                        )}
-                    </TabPanelsOrFragment>
-                </div>
-                <ModalControlButtons dockedMode={dockedMode} />
-            </Tabs>
         </div>
     );
 };

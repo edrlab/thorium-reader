@@ -120,7 +120,7 @@ const ReaderSpacingPresets = ({ overridePublisherDefault }: { overridePublisherD
     return (
         <div className={stylesSettings.display_options} style={{ marginBottom: "20px", height: "unset" }}>
             <RadioGroup
-                aria-label="Spacing presets"
+                aria-label={__("reader.settings.spacing")}
                 orientation="horizontal"
                 style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}
                 value={currentPreset}
@@ -143,6 +143,7 @@ export default ReaderSpacingPresets;
 export const ReaderSpacingAdvanced = ({ overridePublisherDefault }: { overridePublisherDefault: boolean }) => {
 
     const [__] = useTranslator();
+    const spacingId = React.useId();
 
     const setPublisherConfig = useSavePublisherReaderConfigDebounced();
     const setReaderConfig = useSaveReaderConfigDebounced();
@@ -228,13 +229,14 @@ export const ReaderSpacingAdvanced = ({ overridePublisherDefault }: { overridePu
                 const currentIndex = Math.max(0, optionValues.indexOf(currentValue));
                 const canDecrease = currentIndex > 0;
                 const canIncrease = currentIndex < optionValues.length - 1;
+                const outputId = `${spacingId}-${option.parameter}`;
 
                 return (
                     <div key={option.title} style={{ marginTop: "20px" }}>
                         <div className={stylesSettings.range_size_container}>
-                            <label>{option.title}</label>
+                            <label htmlFor={outputId}>{option.title}</label>
                             <div className={stylesSettings.size_range}>
-                                <span>{displayValue(currentValue).split("rem")[0]}</span>
+                                <output id={outputId}>{displayValue(currentValue).split("rem")[0]}</output>
                                 <button
                                     onClick={() => updateSpacingValue(option.parameter, option.altParameter)}
                                     className={stylesSettings.reset_button}

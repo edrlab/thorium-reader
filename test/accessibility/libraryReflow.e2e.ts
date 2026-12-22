@@ -6,6 +6,7 @@ import { applyTextSpacing, setAppZoom, test } from "./fixtures";
 
 const title = "The wildlife of coastal habitats and the changes in extraordinary ocean ecosystems over many seasons";
 const author = "Margaret Alexandra EdwardsLongUnbrokenSurname";
+const description = "The coastal sand dunes offer shelter for nesting birds. ".repeat(10).trim();
 
 async function writeBook(path: string, name: string, index: number) {
     const book = new ZipFile();
@@ -18,6 +19,7 @@ async function writeBook(path: string, name: string, index: number) {
         <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
             <dc:identifier id="id">urn:example:library-reflow:${index}</dc:identifier><dc:language>en</dc:language>
             <dc:title>${name}</dc:title><dc:creator>${author}</dc:creator>
+            <dc:description>${description}</dc:description>
             <meta property="dcterms:modified">2026-01-01T00:00:00Z</meta>
         </metadata>
         <manifest><item id="chapter" href="chapter.xhtml" media-type="application/xhtml+xml" properties="nav"/></manifest>
@@ -37,17 +39,38 @@ async function expectNoHorizontalOverflow(container: Locator) {
     await expect.poll(() => container.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
 }
 
+async function expectPublicationMenu(container: Locator, action: "Menu" | "Actions") {
+    const name = `${action} (${title})`;
+    const menu = container.getByRole("button", { name, exact: true });
+    await menu.focus();
+    await expect(menu).toBeInViewport({ ratio: 0.9 });
+    await expect(menu).toHaveAttribute("aria-haspopup", "dialog");
+    await menu.press("Enter");
+    const dialog = container.page().getByRole("dialog", { name, exact: true });
+    await expect(dialog.getByRole("button", { name: "About publication" })).toBeFocused();
+    const actions = dialog.getByRole("button");
+    for (let i = 0; i < await actions.count(); i++) {
+        if (i > 0) await container.page().keyboard.press("Tab");
+        const button = actions.nth(i);
+        await expect(button).toBeFocused();
+        await expect(button).toBeInViewport();
+        await expectNoHorizontalOverflow(button);
+        expect(await button.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
+    }
+    await expect(dialog.getByRole("button", { name: "Export notes" })).toBeFocused();
+    await container.page().keyboard.press("Escape");
+    await expect(menu).toBeFocused();
+}
+
 async function expectCards(main: Locator, container: Locator) {
     await expectNoHorizontalOverflow(main);
     await expectNoHorizontalOverflow(container);
     const metadata = container.locator(".publication_title_wrapper").filter({ hasText: title });
     await expect(metadata.getByText(author, { exact: true })).toBeVisible();
-    for (const text of [title, author]) {
-        await expectNoHorizontalOverflow(metadata.getByText(text, { exact: true }));
-    }
-    const menu = container.getByRole("button", { name: new RegExp("Menu.*" + title) });
-    await menu.focus();
-    await expect(menu).toBeInViewport({ ratio: 0.9 });
+    await expectNoHorizontalOverflow(metadata.getByText(title, { exact: true }));
+    await expectNoHorizontalOverflow(metadata.locator(".publication_authors"));
+    await expect(container.getByRole("button", { name: `${title} ${author}`, exact: true })).toHaveAccessibleDescription("Read");
+    await expectPublicationMenu(container, "Menu");
 }
 
 test("populated library shelves and grid wrap at 200% and 400% and only the data table scrolls sideways", async ({ app, library, reader }, info) => {
@@ -77,6 +100,8 @@ test("populated library shelves and grid wrap at 200% and 400% and only the data
         await expectCards(main, shelf);
         await library.getByRole("button", { name: "All publications", exact: true }).press("Enter");
         await main.getByRole("button", { name: "Grid", exact: true }).press("Enter");
+        await expect(main.getByRole("list", { name: "All publications" }).getByRole("listitem")).toHaveCount(4);
+        await expect(main.getByRole("table")).toHaveCount(0);
         await expectCards(main, main.locator(".allBook_table_wrapper"));
         const page = main.getByRole("combobox", { name: "Current page: 1/1" });
         await page.focus();
@@ -86,6 +111,21 @@ test("populated library shelves and grid wrap at 200% and 400% and only the data
         const table = main.getByRole("table");
         const row = table.getByRole("row").filter({ hasText: title });
         await expect(row).toBeVisible();
+        await expect(row.getByRole("button", { name: title, exact: true })).toHaveAccessibleDescription("Read");
+        await expect(row.getByRole("button", { name: author, exact: true })).toHaveAccessibleDescription("Filter by Author");
+        await expectPublicationMenu(row, "Actions");
+        const name = "Description: " + title;
+        const details = row.getByRole("button", { name, exact: true });
+        await details.press("Enter");
+        const dialog = library.getByRole("dialog", { name, exact: true });
+        await expect(dialog).toContainText(description);
+        const panel = library.locator(".libraryPopover").filter({ has: dialog });
+        await expectNoHorizontalOverflow(panel);
+        await expect(panel).toBeInViewport({ ratio: 0.95 });
+        await library.keyboard.press("PageDown");
+        await expect.poll(() => panel.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+        await library.keyboard.press("Escape");
+        await expect(details).toBeFocused();
         await expectNoHorizontalOverflow(main);
         await expect.poll(() => table.evaluate(({ parentElement }) => parentElement.scrollHeight - parentElement.clientHeight)).toBeLessThanOrEqual(1);
         for (const text of [title, author]) {

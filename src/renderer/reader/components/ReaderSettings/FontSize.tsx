@@ -45,10 +45,9 @@ export const FontSize = ({ overridePublisherDefault }: { overridePublisherDefaul
 
     return (
         <div className={stylesSettings.range_size_container}>
-            {/* <label htmlFor={labelId}>{__("reader.settings.fontSize")}</label> */}
-            <label htmlFor={labelId}>Size</label>
+            <label htmlFor={labelId}>{__("reader.settings.fontSize")}</label>
             <div className={stylesSettings.size_range}>
-                <span>{fontSize}</span>
+                <output id={labelId}>{fontSize}</output>
                 <button
                     disabled={fontSize === "100.0%" || !overridePublisherDefault}
                     onClick={() => {

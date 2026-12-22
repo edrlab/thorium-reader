@@ -30,6 +30,7 @@ const SaveCreatorSettings: React.FC<{}> = () => {
     const locale = useSelector((state: ICommonRootState) => state.i18n.locale);
     const isRTL = langStringIsRTL(locale);
     const dispatch = useDispatch();
+    const typeLabelId = React.useId();
     const creator = useSelector((state: ICommonRootState) => state.creator);
 
     const [name, setName] = React.useState(creator.name);
@@ -53,18 +54,18 @@ const SaveCreatorSettings: React.FC<{}> = () => {
                 <SVG ariaHidden svg={InfoIcon} />
                 <p dir={isRTL ? "rtl" : "ltr"}>{__("settings.annotationCreator.help")}</p>
             </div>
-            <div className={stylesInput.form_group} style={{ marginTop: "20px", width: "360px"}}>
-                <input dir={isRTL ? "rtl" : "ltr"} type="text" id='creator-name' aria-label={__("settings.annotationCreator.name")} name="creator-name" style={{ width: "100%", marginLeft: "10px" }} className="R2_CSS_CLASS__FORCE_NO_FOCUS_OUTLINE" title={name} value={name} onChange={(e) => {
+            <div className={stylesInput.form_group} style={{ marginTop: "20px", width: "min(360px, 100%)", boxSizing: "border-box" }}>
+                <input dir={isRTL ? "rtl" : "ltr"} type="text" id="creator-name" name="creator-name" style={{ width: "100%", marginLeft: "10px" }} className="R2_CSS_CLASS__FORCE_NO_FOCUS_OUTLINE" value={name} onChange={(e) => {
                     const v = e.target.value;
                     setName(v);
                 }} />
                 <label dir={isRTL ? "rtl" : "ltr"} htmlFor="creator-name">{__("settings.annotationCreator.name")}</label>
             </div>
-            <RadioGroup aria-label={__("settings.annotationCreator.type")} dir={isRTL ? "rtl" : "ltr"} orientation="horizontal" style={{ display: "flex", gap: "10px", marginTop: "20px", flexWrap: "wrap" }}
+            <RadioGroup aria-labelledby={typeLabelId} dir={isRTL ? "rtl" : "ltr"} orientation="horizontal" style={{ display: "flex", gap: "10px", marginTop: "20px", flexWrap: "wrap" }}
                 value={type}
                 onValueChange={(option) => setType(option as "Organization" | "Person")}
             >
-                 <p dir={isRTL ? "rtl" : "ltr"}>{__("settings.annotationCreator.type")}</p>
+                <p id={typeLabelId} dir={isRTL ? "rtl" : "ltr"}>{__("settings.annotationCreator.type")}</p>
                 <Radio value="Organization" description={`${__("settings.annotationCreator.organization")}`} className={stylesAnnotations.annotations_filter_tag} />
                 <Radio value="Person" description={`${__("settings.annotationCreator.person")}`} className={stylesAnnotations.annotations_filter_tag} />
             </RadioGroup>

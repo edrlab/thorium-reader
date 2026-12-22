@@ -186,13 +186,21 @@ test("OPDS catalogs, shelves and paginated results reflow", async ({ app, librar
             await catalogs.press("Space");
             await expectLibraryOutline(library, "Catalogs");
             await expect(main.getByRole("heading", { level: 2, name: "My catalogs" })).toBeVisible();
+            const list = main.getByRole("list", { name: "My catalogs" });
+            await expect(list.locator(":scope > :not(li)")).toHaveCount(0);
+            const card = list.getByRole("listitem").filter({ hasText: title });
+            await expect(card.getByRole("img")).toHaveCount(0);
+            await expect(card.getByRole("button", { name: "Favorite catalog: " + title, exact: true })).toHaveAttribute("aria-pressed", "false");
+            const edit = card.getByRole("button", { name: `Edit (${title})`, exact: true });
+            await expect(edit).toHaveAttribute("aria-haspopup", "dialog");
+            await expect(card.getByRole("button", { name: `Delete (${title})`, exact: true })).toHaveAttribute("aria-haspopup", "dialog");
             await expectReflow(main);
             await expect.poll(() => catalog.evaluate((link) => {
                 const label = link.querySelector("p")!;
                 const edit = link.parentElement.querySelector(".button_edit")!;
                 return label.scrollHeight <= label.clientHeight + 1 && label.getBoundingClientRect().bottom <= edit.getBoundingClientRect().top;
             })).toBe(true);
-            await main.getByRole("button", { name: "Edit", exact: true }).press("Enter");
+            await edit.press("Enter");
             const editDialog = library.getByRole("dialog", { name: "Edit OPDS feed" });
             await expect(editDialog).toBeInViewport({ ratio: 0.99 });
             await expectReflow(editDialog);

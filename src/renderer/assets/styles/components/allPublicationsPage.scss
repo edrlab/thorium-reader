@@ -393,22 +393,17 @@
     }
 
     &_description {
-        position: relative;
-
-        p {
-            margin-top: 0;
+        > div {
             max-height: 65px;
             overflow: hidden;
-            text-overflow: ellipsis;
         }
 
-        button {
-            position: absolute;
-            right: 0;
-            bottom: -20px;
+        > button {
+            display: block;
+            margin-inline-start: auto;
             color: var(--color-brand-primary);
-            width: 15px;
-            height: 15px;
+            width: 24px;
+            height: 24px;
         }
     }
 }
@@ -446,12 +441,13 @@
         overflow-wrap: anywhere;
     }
 
-    &[role="presentation"] {
-        display: block;
+    &.allBook_table_body {
+        display: grid;
         box-sizing: border-box;
+        list-style: none;
 
-        tr, td {
-            display: block;
+        > li {
+            min-width: 0;
         }
     }
 

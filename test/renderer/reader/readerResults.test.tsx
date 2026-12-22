@@ -33,7 +33,7 @@ function renderResults(content: React.ReactNode) {
     const href = "chapter.xhtml";
     const store = createStore(() => ({
         i18n: { locale: "en" },
-        reader: { info: { r2Publication: { Spine: [{ Href: href, Title: "Chapter" }] } } },
+        reader: { info: { r2Publication: { Metadata: { Language: ["he"] }, Spine: [{ Href: href, Title: "Chapter" }] } } },
         search: {
             foundArray: [
                 { href, cleanBefore: "prefix ", cleanText: "a < b", cleanAfter: " suffix" },
@@ -58,6 +58,7 @@ test("search marks only the matched text and preserves the surrounding excerpt i
         expect(doc.querySelector("li[aria-level]")).toBeNull();
         expect(Array.from(results, (result) => result.querySelector("mark")?.textContent)).toEqual(["a < b", "a & b"]);
         expect(results[0].textContent).toBe("...prefix a < b suffix...");
+        expect(results[0].querySelector('span[lang="he"][dir="auto"] mark')?.textContent).toBe("a < b");
     } finally {
         dom.window.close();
     }
@@ -66,6 +67,7 @@ test("search marks only the matched text and preserves the surrounding excerpt i
 test("note and bookmark metadata includes localized prefixes, including 0% progress, without repeating PDF page labels", () => {
     const note: INoteState = {
         uuid: "note", index: 1, group: "annotation", tags: ["Algebra"], created: new Date(2026, 1, 3).getTime(),
+        creator: { name: "Ada", id: "ada", urn: "urn:example:ada", type: "Person" },
         color: NOTE_DEFAULT_COLOR_OBJ, drawType: EDrawType.underline, locatorExtended: locatorInitialState,
     };
     const props = {
@@ -85,7 +87,12 @@ test("note and bookmark metadata includes localized prefixes, including 0% progr
         const [bookmark, annotation, pdf] = doc.querySelectorAll("li");
         expect(doc.querySelector("div[aria-label], svg:not([aria-hidden=true])")).toBeNull();
         for (const card of [bookmark, annotation]) {
-            expect(card.querySelector('[role="button"]')?.textContent).toBe("catalog.tag Algebra");
+            const buttons = Array.from(card.querySelectorAll("button"), button => button.textContent);
+            expect(buttons).toContain("catalog.tag Algebra");
+            expect(buttons).toContain("library.filter.filterBy Ada");
+            expect(card.querySelector("a:not([href]), [tabindex='0'][role='button']")).toBeNull();
+            expect(card.querySelector('button[aria-haspopup="dialog"]')?.getAttribute("aria-describedby"))
+                .toBe(card.querySelector("button")?.id);
             expect(card.textContent).toContain("reader.annotations.date 03/02/2026");
             expect(card.textContent).toContain("publication.progression.title 0%");
         }

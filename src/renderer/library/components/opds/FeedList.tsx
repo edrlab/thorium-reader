@@ -85,8 +85,8 @@ class FeedList extends React.Component<IProps, IState> {
 
         return (
             <section>
-                <h2>{__("header.myCatalogs")}</h2>
-                <ul className={stylesCatalogs.catalog_wrapper}>
+                <h2 id="my-catalogs">{__("header.myCatalogs")}</h2>
+                <ul className={stylesCatalogs.catalog_wrapper} aria-labelledby="my-catalogs">
                     {this.state.feedsResult.map((item) => {
                         return (
                             <FeedCard
@@ -95,9 +95,6 @@ class FeedList extends React.Component<IProps, IState> {
                                 location={this.props.location}
                             />
                         );
-                    })}
-                    {[...Array(6).keys()].map((n, _index) => {
-                        return <div key={"array-" + n}></div>;
                     })}
                 </ul>
             </section>

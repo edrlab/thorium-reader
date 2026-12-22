@@ -1,7 +1,13 @@
-import { expect } from "@playwright/test";
-import { selectPreface, test } from "./fixtures";
+import { expect, type ElectronApplication } from "@playwright/test";
+import { applyTextSpacing, selectPreface, setAppZoom, test } from "./fixtures";
 
-test("the search panel marks just the matching text in a flat results list", async ({ reader }) => {
+async function expectFocusedChapter(app: ElectronApplication, href: string) {
+    await expect.poll(() => app.evaluate(({ webContents }, chapter) => webContents.getAllWebContents()
+        .find(wc => wc.getType() === "webview" && wc.getURL().includes(chapter) && !wc.isLoading())
+        ?.executeJavaScript("document.hasFocus()"), href)).toBe(true);
+}
+
+test("the search panel marks just the matching text and Enter follows the result", async ({ reader, app }) => {
     await reader.getByRole("button", { name: "Search publication" }).click();
     const search = reader.getByRole("searchbox");
     await search.fill("Preface");
@@ -16,15 +22,21 @@ test("the search panel marks just the matching text in a flat results list", asy
     await expect(match).toHaveText(/^preface$/i);
     await expect(results.locator("li[aria-level]")).toHaveCount(0);
     await expect(excerpt).toContainText(/\.\.\..*preface.*\.\.\./i);
+    const link = excerpt.getByRole("link");
+    const href = await link.getAttribute("data-href");
+    expect(href).toBeTruthy();
+    await link.focus();
+    await link.press("Enter");
+    await expect(results).toBeHidden();
+    await expectFocusedChapter(app, href);
 });
 
-test("bookmark and annotation cards expose their date, progression and tag", async ({ reader, app }) => {
-    const { selection } = await selectPreface(reader, app);
-    const entries = [
-        { kind: "Annotation", shortcut: "Alt+Shift+a", tag: "Opening" },
-        { kind: "Bookmark", shortcut: "Alt+Shift+b", tag: "Introduction" },
-    ];
-    for (const { kind, shortcut, tag } of entries) {
+for (const { kind, shortcut, tag } of [
+    { kind: "Annotation", shortcut: "Alt+Shift+a", tag: "Opening" },
+    { kind: "Bookmark", shortcut: "Alt+Shift+b", tag: "Introduction" },
+]) {
+    test(`${kind} exposes its metadata, restores focus after cancelling deletion and reopens its chapter`, async ({ reader, app }) => {
+        const { selection } = await selectPreface(reader, app);
         await reader.keyboard.press(shortcut);
         const editor = reader.getByRole("dialog", { name: kind, exact: true });
         await editor.getByRole("textbox", { name: kind + " note" }).fill(kind + " on the preface");
@@ -34,12 +46,14 @@ test("bookmark and annotation cards expose their date, progression and tag", asy
         await editor.getByRole("button", { name: "Save", exact: true }).click();
         await expect(editor).toBeHidden();
         await expect.poll(selection).toMatchObject({ focused: true });
-    }
 
-    await reader.getByRole("button", { name: "Navigation", exact: true }).click();
-    for (const { kind, tag } of entries) {
+        await reader.keyboard.press("Control+PageDown");
+        await expectFocusedChapter(app, "/pr01s02.xhtml");
+        await applyTextSpacing(reader);
+        await setAppZoom(app, reader, 2);
+        await reader.getByRole("button", { name: "Navigation", exact: true }).press("Enter");
         const tab = kind + "s";
-        await reader.getByRole("tab", { name: tab, exact: true }).click();
+        await reader.getByRole("tab", { name: tab, exact: true }).press("Enter");
         const card = reader.getByRole("tabpanel", { name: tab }).locator("ol > li");
         await expect(card.getByRole("button", { name: "Tag " + tag, exact: true })).toBeVisible();
         await expect(card).toContainText(/Modification date\s+\d{2}\/\d{2}\/\d{4}/);
@@ -48,5 +62,28 @@ test("bookmark and annotation cards expose their date, progression and tag", asy
         expect(snapshot).toContain("Modification date");
         expect(snapshot).toContain("Progression");
         await expect(card.locator("svg:not([aria-hidden=true])")).toHaveCount(0);
-    }
-});
+        const jump = card.getByRole("button", { name: /^Go to the content/ });
+        await jump.focus();
+        await reader.keyboard.press("Tab");
+        const filter = card.getByRole("button", { name: "Tag " + tag, exact: true });
+        await expect(filter).toBeFocused();
+        await expect(filter).toHaveCSS("outline-style", "solid");
+        const edit = card.getByRole("button", { name: "Edit", exact: true });
+        for (const action of ["Cancel", "Save"]) {
+            await edit.press("Enter");
+            await expect(edit).not.toHaveAttribute("aria-describedby");
+            await card.getByRole("button", { name: action, exact: true }).press("Enter");
+            await expect(edit).toBeFocused();
+            await expect(edit).toHaveAttribute("aria-describedby", await jump.getAttribute("id"));
+        }
+        const remove = card.getByRole("button", { name: "Delete", exact: true });
+        await remove.press("Enter");
+        const dialog = reader.getByRole("dialog", { name: "Delete", exact: true });
+        await expect(dialog.getByRole("button", { name: "Delete" })).toBeFocused();
+        await reader.keyboard.press("Escape");
+        await expect(remove).toBeFocused();
+        await jump.press("Enter");
+        await expect(card).toBeHidden();
+        await expectFocusedChapter(app, "/pr01.xhtml");
+    });
+}

@@ -40,8 +40,17 @@ const LanguageSettings: React.FC<{}> = () => {
     };
     const selectedKey = options.find(({name}) => name === currentLanguageString);
     return (
-        <ComboBox label={__("settings.language.languageChoice")} defaultItems={options} defaultSelectedKey={selectedKey?.id} onSelectionChange={setLang} svg={LanguageIcon} style={{borderBottom: "2px solid var(--color-gray-50"}}>
-            {item => <ComboBoxItem>{item.name}</ComboBoxItem>}
+        <ComboBox label={__("settings.language.languageChoice")} defaultItems={options} defaultSelectedKey={selectedKey?.id} onSelectionChange={setLang} svg={LanguageIcon}>
+            {item => {
+                const separator = item.name.indexOf(" (");
+                const glossLanguage = item.iso === "hi" || item.iso === "sa" ? `${item.iso}-Latn` : "en";
+                return <ComboBoxItem textValue={item.name}>
+                    {separator < 0 ? <span lang="en">{item.name}</span> : <>
+                        <bdi lang={item.iso}>{item.name.slice(0, separator)}</bdi>
+                        <bdi lang={glossLanguage}>{item.name.slice(separator)}</bdi>
+                    </>}
+                </ComboBoxItem>;
+            }}
         </ComboBox>
     );
 };

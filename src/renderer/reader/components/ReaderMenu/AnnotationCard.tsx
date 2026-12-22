@@ -5,7 +5,6 @@
 // that can be found in the LICENSE file exposed on Github (readium) in the project repository.
 // ==LICENSE-END==
 
-import classNames from "classnames";
 import * as React from "react";
 import { FocusScope } from "react-aria";
 import { Button, DialogTrigger, Popover, Dialog as PopoverDialog, Pressable, VisuallyHidden } from "react-aria-components";
@@ -111,19 +110,22 @@ export const AnnotationCard: React.FC<{ annotation: INoteState, isEdited: boolea
     }, [r2Publication, annotation]);
 
     // const bname = (annotation?.locatorExtended?.selectionInfo?.cleanText ? `${annotation.locatorExtended.selectionInfo.cleanText.slice(0, 20)}` : `${__("reader.navigation.annotationTitle")} ${index}`);
-    const btext = getAnnotationCardText(annotation, `${__("reader.navigation.annotationTitle")} ${uuid}`);
+    const btext = getAnnotationCardText(annotation, `${__("reader.navigation.annotationTitle")} ${annotation.index}`);
     const selectionText = getAnnotationSelectionText(annotation);
     const pdfPageLabel = getPdfAnnotationPageLabel(annotation, __("reader.navigation.page"));
     const annotationPanelNavigation = getAnnotationPanelNavigation(annotation);
     const annotationButtonRef = React.useRef<HTMLButtonElement>();
 
+    const editButtonRef = React.useRef<HTMLButtonElement>();
+    const wasEditing = React.useRef(false);
     React.useEffect(() => {
-        if (isSelected && !isEditing) {
-            window.setTimeout(() => {
-                annotationButtonRef.current?.scrollIntoView({ block: "nearest" });
-                annotationButtonRef.current?.focus();
-            }, 0);
+        if (wasEditing.current && !isEditing) {
+            editButtonRef.current?.focus();
+        } else if (isSelected && !isEditing) {
+            annotationButtonRef.current?.scrollIntoView({ block: "nearest" });
+            annotationButtonRef.current?.focus();
         }
+        wasEditing.current = isEditing;
     }, [isSelected, isEditing]);
 
     const locationText = pdfPageLabel || (percentRounded >= 0 ? `${percentRounded}% ` : "");
@@ -138,21 +140,16 @@ export const AnnotationCard: React.FC<{ annotation: INoteState, isEdited: boolea
         className={stylesAnnotations.annotations_line}
         data-selected={isSelected ? "true" : undefined}
         style={{
-            backgroundColor: dockedEditAnnotation ? "var(--color-gray-50" : "",
+            backgroundColor: dockedEditAnnotation ? "var(--color-gray-50)" : "",
             borderLeft: dockedEditAnnotation ? "none" : `4px solid ${annotationColor}`,
             outline: isSelected && !isEditing ? "2px solid var(--color-brand-primary)" : undefined,
             outlineOffset: isSelected && !isEditing ? "2px" : undefined,
         }}
         onKeyDown={isEditing ? (e) => {
-            if (e.key === "Escape") {
+            if (e.key === "Escape" && !e.defaultPrevented && !e.nativeEvent.isComposing) {
                 e.preventDefault();
                 e.stopPropagation();
                 triggerEdition(false);
-                setTimeout(() => {
-                    const el = document.getElementById(`${uuid}_edit_button`);
-                    el?.blur();
-                    el?.focus();
-                }, 100);
             }
         } : undefined}
         aria-label={__("reader.annotations.note", {
@@ -163,9 +160,9 @@ export const AnnotationCard: React.FC<{ annotation: INoteState, isEdited: boolea
         <div className={stylesAnnotations.annotation_container}>
             {isEditing ?
                 <></>
-                : <button className={classNames(stylesAnnotations.annotation_name, "R2_CSS_CLASS__FORCE_NO_FOCUS_OUTLINE")}
+                : <button type="button" className={stylesAnnotations.annotation_name}
                     ref={annotationButtonRef}
-                    // title={bname}
+                    disabled={!annotationPanelNavigation}
                     aria-label={annotationPanelNavigation ? `${__("reader.goToContent")} (${btext})` : btext}
                     aria-current={isSelected ? "true" : undefined}
                     style={{ borderLeft: dockedEditAnnotation && "2px solid var(--color-brand-primary)" }}
@@ -182,28 +179,7 @@ export const AnnotationCard: React.FC<{ annotation: INoteState, isEdited: boolea
                                 pdfAnnotation: annotation.pdfAnnotation,
                             });
                         }
-                        // dispatch(readerLocalActionAnnotations.focus.build(annotation));
                     }}
-                    // does not work on button (works on 'a' link)
-                    // onDoubleClick={(_e) => {
-                    //     e.preventDefault();
-                    //     goToLocator(annotation.locatorExtended.locator, false);
-                    //     dispatch(readerLocalActionAnnotations.focus.build(annotation));
-                    // }}
-                    // not necessary (onClick works)
-                    // onKeyUp=
-                    // {
-                    //     (e) => {
-                    //         // SPACE does not work (only without key mods on button)
-                    //         // || e.key === "Space"
-                    //         if (e.key === "Enter") {
-                    ///            e.preventDefault();
-                    //             const closeNavAnnotation = !dockedMode && !(e.shiftKey && e.altKey);
-                    //             goToLocator(annotation.locatorExtended.locator, closeNavAnnotation);
-                    //             dispatch(readerLocalActionAnnotations.focus.build(annotation));
-                    //         }
-                    //     }
-                    // }
                     id={uuid}
                 >
                     <p>{btext}</p>
@@ -232,27 +208,9 @@ export const AnnotationCard: React.FC<{ annotation: INoteState, isEdited: boolea
                         {/* <HardWrapComment comment={textualValue} /> */}
                         {tagName ? <div className={stylesTags.tags_wrapper}>
                             <div className={stylesTags.tag}>
-                                <a role="button" onClick={() => setTagFilter(tagName)}
-                                    onKeyDown={(e) => {
-                                        // if (e.code === "Space") {
-                                        if (e.key === " " || e.altKey || e.ctrlKey) {
-                                            e.preventDefault(); // prevent scroll
-                                        }
-                                    }}
-                                    onKeyUp={(e) => {
-                                        // Includes screen reader tests:
-                                        // if (e.code === "Space") { WORKS
-                                        // if (e.key === "Space") { DOES NOT WORK
-                                        // if (e.key === "Enter") { WORKS
-                                        if (e.key === " " || e.key === "Enter") { // WORKS
-                                            e.preventDefault();
-                                            e.currentTarget.click();
-                                        }
-                                    }}
-                                    className="R2_CSS_CLASS__FORCE_NO_FOCUS_OUTLINE"
-                                    tabIndex={0}>
+                                <button type="button" onClick={() => setTagFilter(tagName)}>
                                     <VisuallyHidden>{__("catalog.tag")} </VisuallyHidden>{tagName}
-                                </a>
+                                </button>
                             </div>
                         </div>
                             : <></>}
@@ -273,26 +231,9 @@ export const AnnotationCard: React.FC<{ annotation: INoteState, isEdited: boolea
                     ?
                     <div>
                         <SVG ariaHidden svg={AvatarIcon} />
-                        <a onClick={() => setCreatorFilter(creatorName)}
-                            onKeyDown={(e) => {
-                                // if (e.code === "Space") {
-                                if (e.key === " " || e.altKey || e.ctrlKey) {
-                                    e.preventDefault(); // prevent scroll
-                                }
-                            }}
-                            onKeyUp={(e) => {
-                                // Includes screen reader tests:
-                                // if (e.code === "Space") { WORKS
-                                // if (e.key === "Space") { DOES NOT WORK
-                                // if (e.key === "Enter") { WORKS
-                                if (e.key === " " || e.key === "Enter") { // WORKS
-                                    e.preventDefault();
-                                    e.currentTarget.click();
-                                }
-                            }}
-                            tabIndex={0}>
-                            <p style={{ overflow: "hidden", textOverflow: "ellipsis", padding: "0" }} title={creatorName}>{creatorName}</p>
-                        </a>
+                        <button type="button" onClick={() => setCreatorFilter(creatorName)}>
+                            <VisuallyHidden>{__("library.filter.filterBy")} </VisuallyHidden>{creatorName}
+                        </button>
                     </div>
                     : <></>
                 }
@@ -300,6 +241,8 @@ export const AnnotationCard: React.FC<{ annotation: INoteState, isEdited: boolea
             {(canEditAnnotation || canDeleteAnnotation) ? <div className={stylesAnnotations.annotation_actions_buttons}>
                 {canEditAnnotation ? <button
                         id={`${uuid}_edit_button`}
+                        ref={editButtonRef}
+                        aria-describedby={isEditing ? undefined : uuid}
                         title={__("reader.marks.edit")}
                         disabled={isEditing}
                         onClick={() => triggerEdition(true)}
@@ -320,7 +263,7 @@ export const AnnotationCard: React.FC<{ annotation: INoteState, isEdited: boolea
                 </button> :
                 canDeleteAnnotation ? <DialogTrigger>
                     <Pressable>
-                        <button title={__("reader.marks.delete")}>
+                        <button type="button" aria-haspopup="dialog" aria-describedby={uuid} title={__("reader.marks.delete")}>
                             <SVG ariaHidden={true} svg={DeleteIcon} />
                         </button>
                     </Pressable>
@@ -331,7 +274,7 @@ export const AnnotationCard: React.FC<{ annotation: INoteState, isEdited: boolea
                         className={stylesPopoverDialog.delete_item}
                         style={{ zIndex: OVERLAY_Z_INDEX }}
                     >
-                        <PopoverDialog>
+                        <PopoverDialog aria-label={__("reader.marks.delete")} aria-describedby={uuid}>
                             <FocusScope autoFocus>
                                 <Button
                                     slot="close"

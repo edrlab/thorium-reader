@@ -13,6 +13,7 @@ import * as stylesButtons from "readium-desktop/renderer/assets/styles/component
 import * as stylesDropDown from "readium-desktop/renderer/assets/styles/components/dropdown.scss";
 import * as stylesPopoverDialog from "readium-desktop/renderer/assets/styles/components/popoverDialog.scss";
 import * as stylesGlobal from "readium-desktop/renderer/assets/styles/global.scss";
+import * as stylesSettings from "readium-desktop/renderer/assets/styles/components/settings.scss";
 import { OVERLAY_Z_INDEX, PopoverArrow } from "readium-desktop/renderer/common/components/overlayHelpers";
 import SVG from "readium-desktop/renderer/common/components/SVG";
 
@@ -89,6 +90,7 @@ export const AnnotationList: React.FC<{ /*annotationUUIDFocused: string, resetAn
     }, [needToFocusOnID]);
 
     const [__] = useTranslator();
+    const hideLabel = `${__("reader.annotations.hide")} — ${__("reader.marks.bookmarks")} / ${__("reader.marks.annotations")}`;
     const notes = useSelector((state: IReaderRootState) => state.reader.note);
     const annotationsListAll = React.useMemo(() => notes.filter(({ group }) => group === "annotation"), [notes]);
     const readiumAnnotationImportExportEnabled = canUseReadiumAnnotationImportExport(isPdf);
@@ -309,7 +311,7 @@ export const AnnotationList: React.FC<{ /*annotationUUIDFocused: string, resetAn
                         <Button
                             className={stylesAnnotations.annotations_filter_trigger_button}
                             render={(buttonProps) => <button {...buttonProps} title={__("reader.annotations.annotationsOptions")} />}
-                            aria-label={__("reader.annotations.annotationsOptions")}
+                            aria-label={__("reader.annotations.annotationsOptions")} aria-haspopup="dialog"
                         >
                             <SVG ariaHidden svg={OptionsIcon} />
                         </Button>
@@ -322,7 +324,7 @@ export const AnnotationList: React.FC<{ /*annotationUUIDFocused: string, resetAn
                             boundaryElement={popoverBoundary ?? undefined}
                             style={{ zIndex: OVERLAY_Z_INDEX }}
                         >
-                            <PopoverDialog>
+                            <PopoverDialog aria-label={__("reader.annotations.annotationsOptions")}>
                                 <FocusScope autoFocus>
                                     <div className={stylesAnnotations.annotations_checkbox}>
                                         <input
@@ -466,59 +468,17 @@ export const AnnotationList: React.FC<{ /*annotationUUIDFocused: string, resetAn
                                     ) : (
                                         <></>
                                     )}
-                                    <div className={stylesAnnotations.annotations_checkbox}>
-                                        <input
-                                            type="checkbox"
-                                            id="hideAnnotation"
-                                            name="hideAnnotation"
-                                            className={stylesGlobal.checkbox_custom_input}
+                                    <label className={stylesSettings.settings_checkbox}>
+                                        <input type="checkbox" id="hideAnnotation" name="hideAnnotation"
                                             checked={readerConfig.annotation_defaultDrawView === "hide"}
-                                            onChange={hideAnnotationOnChange}
-                                        />
-                                        <label htmlFor="hideAnnotation" className={stylesGlobal.checkbox_custom_label}>
-                                            <div
-                                                tabIndex={0}
-                                                role="checkbox"
-                                                aria-checked={readerConfig.annotation_defaultDrawView === "hide"}
-                                                aria-label={__("reader.annotations.hide")}
-                                                onKeyDown={(e) => {
-                                                    // if (e.code === "Space") {
-                                                    if (e.key === " ") {
-                                                        e.preventDefault(); // prevent scroll
-                                                    }
-                                                }}
-                                                onKeyUp={(e) => {
-                                                    // if (e.code === "Space") {
-                                                    if (e.key === " ") {
-                                                        e.preventDefault();
-                                                        hideAnnotationOnChange();
-                                                    }
-                                                }}
-                                                className={stylesGlobal.checkbox_custom}
-                                                style={{
-                                                    border:
-                                                        readerConfig.annotation_defaultDrawView === "hide"
-                                                            ? "2px solid transparent"
-                                                            : "2px solid var(--color-text-primary)",
-                                                    backgroundColor:
-                                                        readerConfig.annotation_defaultDrawView === "hide"
-                                                            ? "var(--color-brand-primary)"
-                                                            : "transparent",
-                                                }}
-                                            >
-                                                {readerConfig.annotation_defaultDrawView === "hide" ? (
-                                                    <SVG ariaHidden svg={CheckIcon} />
-                                                ) : (
-                                                    <></>
-                                                )}
-                                            </div>
-                                            <span aria-hidden>{__("reader.annotations.hide")}</span>
-                                        </label>
-                                    </div>
+                                            onChange={hideAnnotationOnChange} />
+                                        <span aria-hidden>{readerConfig.annotation_defaultDrawView === "hide" && <SVG ariaHidden svg={CheckIcon} />}</span>
+                                        <span>{hideLabel}</span>
+                                    </label>
                                     <PopoverArrow
                                         className={stylesDropDown.PopoverArrow}
                                         aria-hidden
-                                        style={{ fill: "var(--color-gray-50" }}
+                                        style={{ fill: "var(--color-gray-50)" }}
                                     />
                                 </FocusScope>
                             </PopoverDialog>

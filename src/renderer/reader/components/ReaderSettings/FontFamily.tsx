@@ -89,7 +89,7 @@ export const FontFamily = ({ overridePublisherDefault }: { overridePublisherDefa
     return (
         <div>
             <div style={{display: "flex", alignItems: "center", gap:"8px"}}>
-            <ComboBox className={stylesSettings.range_size_container} label="Family" defaultItems={options} selectedKey={defaultkey} placeholder={inputval} isDisabled={!overridePublisherDefault}
+            <ComboBox className={stylesSettings.range_size_container} label={__("reader.settings.font")} defaultItems={options} selectedKey={defaultkey} placeholder={inputval} isDisabled={!overridePublisherDefault}
                 onSelectionChange={
                     (key: React.Key) => {
                         // console.log("@@@@@");
@@ -115,25 +115,25 @@ export const FontFamily = ({ overridePublisherDefault }: { overridePublisherDefa
             </ComboBox>
             {labelInfos &&
                 <TooltipTrigger>
-                    <Button style={{ width: "15px", height: "15px", marginLeft: "3px" }} aria-label={labelInfos}>
+                    <Button style={{ width: "24px", height: "24px", flexShrink: 0 }} aria-label={__("reader.navigation.infoTitle")}>
                         <SVG ariaHidden svg={InfoIcon} />
                     </Button>
-                    <Tooltip aria-hidden offset={5} dir={isRTL ? "rtl" : "ltr"} placement='top' style={{ border: "1px solid var(--color-text-primary)", maxWidth: "300px", width: "fit-content", zIndex: "1000", backgroundColor: "var(--color-neutral-base)", borderRadius: "6px", padding: "5px", color: "var(--color-text-primary)", margin: "0", height: "fit-content" }}>
-                         <OverlayArrow><svg width={10} height={10} viewBox="0 0 8 8"><path d="M0 0 L4 4 L8 0" /></svg></OverlayArrow>
+                    <Tooltip offset={5} dir={isRTL ? "rtl" : "ltr"} placement="top" style={{ border: "1px solid var(--color-text-primary)", maxWidth: "min(300px, calc(100vw - 32px))", width: "fit-content", zIndex: "1000", backgroundColor: "var(--color-neutral-base)", borderRadius: "6px", padding: "5px", color: "var(--color-text-primary)", margin: "0", height: "fit-content" }}>
+                         <OverlayArrow aria-hidden><svg width={10} height={10} viewBox="0 0 8 8"><path d="M0 0 L4 4 L8 0" /></svg></OverlayArrow>
                         {labelInfos}
                     </Tooltip>
                 </TooltipTrigger>
             }
             </div>
             <div style={{ display: "flex", alignItems: "center", gap: "10px", justifyContent: "space-between", padding: "10px 20px 5px 0" }}>
-                <label style={{ flexGrow: 1, margin: "0" }}>{__("reader.settings.preview")}:</label>
+                <span style={{ flexGrow: 1 }}>{__("reader.settings.preview")}:</span>
                 {fontFamily ?
                     <span
-                        aria-hidden
                         style={{
                             fontSize: "1.4em",
                             lineHeight: "1.2em",
                             display: "block",
+                            overflowWrap: "anywhere",
                             fontFamily,
                             width: "160px",
                         }}>{fontName}

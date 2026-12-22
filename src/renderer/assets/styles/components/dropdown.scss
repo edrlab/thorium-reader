@@ -4,7 +4,9 @@
 
 .dropdown{
   &_description {
-    width: 400px;
+    box-sizing: border-box;
+    width: min(400px, calc(100dvw - 32px));
+    overflow-wrap: anywhere;
     height: fit-content;
     box-shadow: 0 3px 10px 5px var(--color-gray-50);
     border-width: 1px;
@@ -94,6 +96,23 @@
 
     > div {
       height: 1px;
+    }
+
+    &[data-publication-menu] {
+      width: min(16rem, calc(100dvw - 40px));
+      box-sizing: border-box;
+
+      > button {
+        height: auto;
+        min-height: 2.5rem;
+        white-space: normal;
+        overflow-wrap: anywhere;
+        text-align: start;
+
+        svg {
+          flex: none;
+        }
+      }
     }
 
     button {

@@ -43,7 +43,7 @@ class PublicationExportButton extends React.Component<IProps, undefined> {
                 onClick={this.onExport}
             >
                 <SVG ariaHidden svg={SaveIcon} />
-                <p>{ __("catalog.export")}</p>
+                {__("catalog.export")}
             </button>
         );
     }

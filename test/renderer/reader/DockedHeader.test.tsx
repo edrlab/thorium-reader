@@ -20,8 +20,11 @@ jest.mock("readium-desktop/renderer/assets/icons/chevron-down.svg", () => ({}));
 jest.mock("readium-desktop/renderer/common/components/SVG", () => ({ __esModule: true, default: () => <span /> }));
 jest.mock("readium-desktop/renderer/common/hooks/useReaderConfig", () => ({
     useSaveReaderConfig: () => () => {},
+    useSaveReaderConfigDebounced: () => jest.fn(),
     useReaderConfig: (key: keyof typeof mockConfig) => mockConfig[key],
 }));
+jest.mock("readium-desktop/renderer/common/analytics", () => ({}));
+jest.mock("readium-desktop/renderer/assets/styles/components/switch.scss", () => ({}));
 jest.mock("readium-desktop/renderer/common/hooks/useTranslator", () => ({
     useTranslator: () => [(key: string, values?: { count: number }) =>
         key === "reader.picker.search.founds" ? `${values.count} results` : key],
@@ -39,15 +42,18 @@ jest.mock("readium-desktop/renderer/common/hooks/useSelector", () => ({
 jest.mock("readium-desktop/renderer/common/hooks/useDispatch", () => ({ useDispatch: () => jest.fn() }));
 jest.mock("readium-desktop/common/redux/actions", () => ({}));
 jest.mock("readium-desktop/renderer/reader/redux/actions", () => ({}));
-jest.mock("readium-desktop/renderer/reader/pdf/driver", () => ({}));
+jest.mock("readium-desktop/renderer/reader/pdf/driver", () => ({
+    createOrGetPdfEventBus: () => ({ dispatch: mockPdfDispatch }),
+}));
 jest.mock("readium-desktop/renderer/reader/components/ReaderMenuSearch", () => ({}));
 jest.mock("readium-desktop/renderer/reader/components/ReaderMenu/BookmarkList", () => ({ BookmarkList: () => <></> }));
 jest.mock("readium-desktop/renderer/reader/components/ReaderMenu/AnnotationList", () => ({ AnnotationList: () => <></> }));
 jest.mock("readium-desktop/renderer/reader/components/ReaderMenu/GoToPageSection", () => ({ GoToPageSection: () => <></> }));
 
-const mockConfig = { readerDockingMode: "full", readerMenuSection: "tab-landmark" };
+const mockPdfDispatch = jest.fn();
+const mockConfig = { readerDockingMode: "full", readerMenuSection: "tab-landmark", readerSettingsSection: "tab-text" };
 const mockState = {
-    reader: { config: mockConfig, info: { r2Publication: {
+    reader: { config: mockConfig, allowCustomConfig: { state: true }, info: { r2Publication: {
         TOC: [{ Title: "Part", Children: [
             { Title: "Chapter", Href: "chapter.xhtml" },
             { Title: "Details", Href: "chapter.xhtml#d%C3%A9tail" },
@@ -288,6 +294,35 @@ test("TOC marks one matching link without focusing it or adding a tab stop to it
     await press("Enter", "Enter");
     expect(handleLinkClick).toHaveBeenCalledTimes(1);
     expect(handleLinkClick).toHaveBeenCalledWith(expect.anything(), "chapter.xhtml#d%C3%A9tail", false);
+});
+
+test.each(["full", "right"])("PDF settings replace an unavailable text tab with Zoom in %s mode", async mode => {
+    const { ReaderSettings } = require("readium-desktop/renderer/reader/components/ReaderSettings/ReaderSettings") as
+        typeof import("readium-desktop/renderer/reader/components/ReaderSettings/ReaderSettings");
+    mockConfig.readerDockingMode = mode;
+    mockConfig.readerSettingsSection = "tab-text";
+    const settings = <ReaderSettings isPdf isFXL={false} isDivina={false}
+        pdfPlayerZoom="page-fit" pdfPlayerSpreadMode={2} disableRTLFlip={false} setDisableRTLFlip={jest.fn()}
+        divinaReadingMode="single" divinaReadingModeSupported={[]} handleDivinaReadingMode={jest.fn()}
+        fxlZoomPercent={0} zenMode={false} setZenModeAndFXLZoom={jest.fn()} />;
+    await React.act(async () => root.render(settings));
+    const panel = host.querySelector('[data-focus-id="readerSettings_tabs-tab-pdfzoom"]');
+    expect(panel?.getAttribute("role")).toBe(mode === "full" ? "tabpanel" : "region");
+    expect(panel?.classList.contains("R2_CSS_CLASS__FORCE_NO_FOCUS_OUTLINE")).toBe(false);
+    expect(Array.from(host.querySelectorAll("h1, h2"), heading => heading.textContent)).toEqual([
+        "reader.navigation.settingsTitle", "reader.settings.pdfZoom.title",
+    ]);
+    expect(panel.querySelector("[role=radiogroup]")?.getAttribute("aria-label")).toBe("reader.settings.pdfZoom.title");
+    mockConfig.readerSettingsSection = "tab-display";
+    await React.act(async () => root.render(React.cloneElement(settings)));
+    expect(host.querySelector("h2")?.textContent).toBe("reader.settings.display");
+    expect(host.querySelectorAll('input[type="checkbox"], [role=checkbox]')).toHaveLength(1);
+    const spread = host.querySelector<HTMLInputElement>("#spreadModeEvenCheckbox");
+    expect(spread.checked).toBe(true);
+    mockPdfDispatch.mockClear();
+    await click(spread.labels[0]);
+    expect(mockPdfDispatch).toHaveBeenCalledTimes(1);
+    expect(mockPdfDispatch).toHaveBeenCalledWith("spreadModeEven", false);
 });
 
 test("Escape closes sort options, keeps the selected order and restores focus to its updated trigger", async () => {

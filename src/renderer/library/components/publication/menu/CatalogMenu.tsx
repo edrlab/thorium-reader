@@ -156,7 +156,7 @@ const CatalogMenu: React.FC<{ publicationView: PublicationView }> = (props) => {
                             className="R2_CSS_CLASS__FORCE_NO_FOCUS_OUTLINE"
                         >
                             <SVG ariaHidden svg={TrashIcon} />
-                            <p>{__("catalog.delete")}</p>
+                            {__("catalog.delete")}
                         </button>
                     )}
                     publicationView={props.publicationView}
@@ -180,7 +180,7 @@ const CatalogMenu: React.FC<{ publicationView: PublicationView }> = (props) => {
                         className="R2_CSS_CLASS__FORCE_NO_FOCUS_OUTLINE"
                     >
                         <SVG ariaHidden svg={InfoIcon} />
-                        <p>{__("catalog.bookInfo")}</p>
+                        {__("catalog.bookInfo")}
                     </button>
                 </PublicationInfoLibWithRACTrigger>
                 <PublicationInfoLibWithRACContent
@@ -209,7 +209,7 @@ const CatalogMenu: React.FC<{ publicationView: PublicationView }> = (props) => {
                         className="R2_CSS_CLASS__FORCE_NO_FOCUS_OUTLINE"
                     >
                         <SVG ariaHidden svg={TrashIcon} />
-                        <p>{__("catalog.delete")}</p>
+                        {__("catalog.delete")}
                     </button>
                 )}
                 publicationView={props.publicationView}

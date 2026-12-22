@@ -72,7 +72,6 @@ import { ILibraryRootState } from "readium-desktop/common/redux/states/renderer/
 import { ILibraryViewSettingsState } from "readium-desktop/common/redux/states/settings";
 import { availableLanguages, I18nFunction } from "readium-desktop/common/services/translator";
 import { formatTime } from "readium-desktop/common/utils/time";
-import { IOpdsPublicationView } from "readium-desktop/common/views/opds";
 import { canOpenPublication, PublicationView } from "readium-desktop/common/views/publication";
 import * as ArrowFirstIcon from "readium-desktop/renderer/assets/icons/arrowFirst-icon.svg";
 import * as ArrowLastIcon from "readium-desktop/renderer/assets/icons/arrowLast-icon.svg";
@@ -727,7 +726,7 @@ function applyCellFilter({ column, setShowColumnFilters }: ITableCellProps_Colum
 const CellFormat: React.FC<ITableCellProps_Column & ITableCellProps_GenericCell & ITableCellProps_StringValue> = (props) => {
     return (<div className={stylesPublication.cell_wrapper}>
         <button type="button" className={stylesButtons.button_nav_primary} style={{ padding: "2px" }}
-            title={`${props.value} (${props.__("header.searchPlaceholder")})`}
+            title={`${props.__("library.filter.filterBy")} ${props.column.Header}`}
             onClick={() => applyCellFilter(props, props.value)}>{props.value}</button>
     </div>);
 };
@@ -742,7 +741,7 @@ const CellLangs: React.FC<ITableCellProps_Column & ITableCellProps_GenericCell &
 
     const link = (t: string) => (
         <button type="button" className={stylesPublication.cell_link}
-            title={`${t} (${props.__("header.searchPlaceholder")})`}
+            title={`${props.__("library.filter.filterBy")} ${props.column.Header}`}
             onClick={() => applyCellFilter(props, t)}>{t}</button>
     );
 
@@ -795,7 +794,7 @@ const CellPublishers: React.FC<ITableCellProps_Column & ITableCellProps_GenericC
         return <button type="button"
             dir={textIsRTL ? "rtl" : undefined}
             lang={textLang ? textLang : undefined}
-            title={`${textStr} (${props.__("header.searchPlaceholder")})`}
+            title={`${props.__("library.filter.filterBy")} ${props.column.Header}`}
             onClick={() => applyCellFilter(props, textStr)}
             className={stylesPublication.cell_link}>{textStr}</button>;
     };
@@ -849,7 +848,7 @@ const CellAuthors: React.FC<ITableCellProps_Column & ITableCellProps_GenericCell
         return <button type="button"
             dir={textIsRTL ? "rtl" : undefined}
             lang={textLang ? textLang : undefined}
-            title={`${textStr} (${props.__("header.searchPlaceholder")})`}
+            title={`${props.__("library.filter.filterBy")} ${props.column.Header}`}
             onClick={() => applyCellFilter(props, textStr)}
             className={stylesPublication.cell_link}>{textStr}</button>;
     };
@@ -893,9 +892,9 @@ const CellTags: React.FC<ITableCellProps_Column & ITableCellProps_GenericCell & 
 
     const link = (t: string) => (
         <button type="button" className={stylesButtons.button_nav_primary} style={{ padding: "2px" }}
-            title={`${t} (${props.__("header.searchPlaceholder")})`}
+            title={`${props.__("library.filter.filterBy")} ${props.column.Header}`}
             onClick={() => applyCellFilter(props, t)}>
-            <span style={{ maxWidth: "100px", overflow: "hidden", textOverflow: "ellipsis", textWrap: "nowrap" }}>{t}</span>
+            <span style={{ overflowWrap: "anywhere", whiteSpace: "normal" }}>{t}</span>
         </button>
     );
 
@@ -949,19 +948,20 @@ const CellDescription: React.FC<ITableCellProps_Column & ITableCellProps_Generic
             // textAlign: props.displayType === DisplayType.Grid ? "justify" : "start",
             textAlign: "start",
         }}>
-        <p dangerouslySetInnerHTML={{ __html: dangerousInnerHTML_DescriptionSanitized }}></p>
+        <div dangerouslySetInnerHTML={{ __html: dangerousInnerHTML_DescriptionSanitized }} />
         {props.value ?
             <DialogTrigger onOpenChange={setIsOpen}>
-                <Button aria-label={detailsLabel} style={{ maxWidth: "15px" }}>
+                <Button aria-label={detailsLabel}>
                     {isOpen ? <SVG ariaHidden svg={CloseIcon} /> : <SVG ariaHidden svg={ChevronDown} />}
                 </Button>
-                <Popover placement="bottom end" offset={5} crossOffset={-10} containerPadding={0} style={{ zIndex: OVERLAY_Z_INDEX }}>
+                <Popover placement="bottom end" offset={5} containerPadding={8}
+                    className={stylesPublication.libraryPopover} style={{ zIndex: OVERLAY_Z_INDEX }}>
                     <PopoverDialog aria-label={detailsLabel}>
                         <FocusScope autoFocus>
-                            <p
+                            <div
                                 className={stylesDropDown.dropdown_description}
                                 dangerouslySetInnerHTML={{ __html: dangerousInnerHTML_DescriptionSanitized }}
-                            ></p>
+                            />
                             <PopoverArrow className={stylesDropDown.PopoverArrow} aria-hidden />
                         </FocusScope>
                     </PopoverDialog>
@@ -1160,7 +1160,7 @@ const CellDate: React.FC<ITableCellProps_Column & ITableCellProps_GenericCell & 
         props.value.label ?
             <div style={commonCellStyles}>
                 <button type="button"
-                    title={`${props.value.label} (${props.__("header.searchPlaceholder")})`}
+                    title={`${props.__("library.filter.filterBy")} ${props.column.Header}`}
                     onClick={() => {
                         const t = props.value.label.substring(0, props.column.id === "colLastReadTimestamp" ? 7 : 4); // YYYY or YYYY-MM
                         applyCellFilter(props, t);
@@ -1195,7 +1195,7 @@ const CellTitle: React.FC<ITableCellProps_Column & ITableCellProps_GenericCell &
     return (<div style={commonCellStyles}>
         <button ref={trigger} type="button" id={titleButtonId}
             className={stylesPublication.cell_bookTitle}
-            dir={langStringIsRTL(titleLang) ? "rtl" : undefined}
+            dir={langStringIsRTL(titleLang) ? "rtl" : "auto"}
             lang={titleLang || undefined}
             aria-label={title}
             aria-description={isOpenable ? props.__("catalog.readBook") : undefined}
@@ -1226,7 +1226,7 @@ const CellRemainingDays: React.FC<ITableCellProps_Column & ITableCellProps_Gener
 
     const link = (t: string) => (
         <button type="button"
-            title={`${t} (${props.__("header.searchPlaceholder")})`}
+            title={`${props.__("library.filter.filterBy")} ${props.column.Header}`}
             onClick={() => applyCellFilter(props, t)}>{t}</button>
     );
 
@@ -1250,7 +1250,7 @@ const CellReadingState: React.FC<ITableCellProps_Column & ITableCellProps_Generi
 
     const link = (t: string) => (
         <button type="button"
-            title={`${t} (${props.__("header.searchPlaceholder")})`}
+            title={`${props.__("library.filter.filterBy")} ${props.column.Header}`}
             onClick={() => applyCellFilter(props, t)}>{t}</button>
     );
 
@@ -1273,15 +1273,14 @@ const CellReadingState: React.FC<ITableCellProps_Column & ITableCellProps_Generi
 
 const CellActions: React.FC<ITableCellProps_Column & ITableCellProps_GenericCell & ITableCellProps_Value_Actions> = (props) => {
     const label = props.value.label;
-    const publication = props.value.publication as PublicationView;
+    const publication = props.value.publication;
 
     return (
         <div className={stylesPublication.cell_wrapper}
         >
             <Menu key={publication.identifier} noCollisionPadding={true}
-                button={(
-                    <SVG title={`${props.__("publication.actions")} (${label})`} svg={MenuIcon} />
-                )}
+                label={`${props.__("publication.actions")} (${label})`}
+                button={<SVG ariaHidden svg={MenuIcon} />}
             >
                 <CatalogMenu
                     publicationView={publication}
@@ -1315,7 +1314,7 @@ interface IColumnValue_Remain {
 interface IColumnValue_Actions {
     isReading: boolean;
     label: string;
-    publication: PublicationView | IOpdsPublicationView;
+    publication: PublicationView;
 }
 
 interface IColumns {
@@ -1593,7 +1592,7 @@ export const TableView: React.FC<ITableCellProps_TableView & ITableCellProps_Com
                 },
                 colTitle: {
                     ...book,
-                    label: documentTitle,
+                    label: book.title,
                     publicationViewIdentifier: identifier,
                     titleLang: knownLanguage?.toLowerCase() || "",
                 },
@@ -1669,7 +1668,7 @@ export const TableView: React.FC<ITableCellProps_TableView & ITableCellProps_Com
                 col_a11y_accessibilitySummary: strA11Summary,
                 colActions: { // IColumnValue_Actions
                     isReading: publicationView.lastReadingLocation ? true : false,
-                    label: publicationView.documentTitle,
+                    label: book.title,
                     publication: publicationView,
                 },
                 // col_a11y_accessMode: { // IColumnValue_A11y_StringArray
@@ -2244,7 +2243,7 @@ export const TableView: React.FC<ITableCellProps_TableView & ITableCellProps_Com
 
         const cb = () => {
             if (displayType === DisplayType.Grid) {
-                const body = document.getElementById("publicationsTableBody") as HTMLTableSectionElement;
+                const body = document.getElementById("publicationsTableBody");
                 const bodyWidth = body?.offsetWidth;
                 if (!bodyWidth) {
                     return;
@@ -2636,12 +2635,23 @@ export const TableView: React.FC<ITableCellProps_TableView & ITableCellProps_Com
                 <span
                     ref={scrollToViewRef}
                     style={{ visibility: "hidden" }}>{" "}</span>
+                {displayType === DisplayType.Grid ?
+                <ul id="publicationsTableBody" aria-labelledby={tableTitleId}
+                    className={classNames(stylesPublication.allBook_table, stylesPublication.allBook_table_body)}>
+                    {tableInstance.page.map(({ original }) => {
+                        const { publication, isReading } = original.colActions;
+                        return (
+                            <li key={publication.identifier}>
+                                <PublicationCard publicationViewMaybeOpds={publication} isReading={isReading} />
+                            </li>
+                        );
+                    })}
+                </ul>
+                :
                 <table {...tableInstance.getTableProps()}
                     className={stylesPublication.allBook_table}
-                    aria-labelledby={displayType === DisplayType.Grid ? undefined : tableTitleId}
-                    role= {displayType === DisplayType.Grid ? "presentation" : "table"}>
-                    {displayType === DisplayType.Grid ? ""
-                        :
+                    aria-labelledby={tableTitleId}
+                    role="table">
                         <thead>{tableInstance.headerGroups.map((headerGroup, index) =>
                         (<tr key={`headtr_${index}`} {...headerGroup.getHeaderGroupProps()}>{
                             headerGroup.headers.map((col, i) => {
@@ -2792,47 +2802,27 @@ export const TableView: React.FC<ITableCellProps_TableView & ITableCellProps_Com
                                 // </tr>
                             }
 
-                        </thead>}
+                        </thead>
                     <tbody {...tableInstance.getTableBodyProps()}
                         className={stylesPublication.allBook_table_body}
-                        id="publicationsTableBody"
-                        role= {displayType === DisplayType.Grid ? "presentation" : "rowgroup"}
-                        style={{
-                            display: displayType === DisplayType.Grid ? "grid" : "",
-                        }}
                     >
                         {tableInstance.page.map((row, index) => {
-
                             tableInstance.prepareRow(row);
-
-                            const pubView: PublicationView = row.values?.colActions?.publication || undefined;
-                            if (displayType === DisplayType.Grid && !pubView) {
-                                console.log("#### pubView !! not defined for row :");
-                                console.log(row);
-                                console.log("####");
-                                return (<tr key={index}></tr>);
-                            }
-
                             return (
-                                displayType === DisplayType.Grid ?
-                                    <tr key={pubView.identifier}>
-                                        <td><PublicationCard publicationViewMaybeOpds={pubView} isReading={pubView.lastReadingLocation ? true : false} /></td>
-                                    </tr>
-                                    :
-                                    <tr key={`bodytr_${index}`} {...row.getRowProps()}
-                                        style={{ backgroundColor: index % 2 ? "var(--color-gray-50)" : undefined }}>
-                                        {row.cells.map((cell) => {
-                                            const { key, ...cellProps } = cell.getCellProps();
-                                            const content = cell.render("Cell", renderProps_Cell);
-                                            return cell.column.id === "colTitle" ?
-                                                <th key={key} {...cellProps} role="rowheader" scope="row"
-                                                    lang={row.original.colTitle.titleLang || undefined}>{content}</th> :
-                                                <td key={key} {...cellProps}>{content}</td>;
-                                        })}
-                                    </tr>
+                                <tr key={`bodytr_${index}`} {...row.getRowProps()}
+                                    style={{ backgroundColor: index % 2 ? "var(--color-gray-50)" : undefined }}>
+                                    {row.cells.map((cell) => {
+                                        const { key, ...cellProps } = cell.getCellProps();
+                                        const content = cell.render("Cell", renderProps_Cell);
+                                        return cell.column.id === "colTitle" ?
+                                            <th key={key} {...cellProps} role="rowheader" scope="row"
+                                                lang={row.original.colTitle.titleLang || undefined}>{content}</th> :
+                                            <td key={key} {...cellProps}>{content}</td>;
+                                    })}
+                                </tr>
                             );
                         })}</tbody>
-                </table>
+                </table>}
                 {/* <AboutThoriumButton /> */}
             </div>
         </>

@@ -11,7 +11,6 @@ import * as stylesDropDown from "readium-desktop/renderer/assets/styles/componen
 import * as stylesTags from "readium-desktop/renderer/assets/styles/components/tags.scss";
 import * as stylesBookmarks from "readium-desktop/renderer/assets/styles/components/bookmarks.scss";
 import * as stylesMarkdown from "readium-desktop/renderer/assets/styles/github-markdown.scss";
-import classNames from "classnames";
 import * as React from "react";
 import { OVERLAY_Z_INDEX, PopoverArrow } from "readium-desktop/renderer/common/components/overlayHelpers";
 import { FocusScope } from "react-aria";
@@ -116,6 +115,15 @@ export const BookmarkCard: React.FC<{ bookmark: INoteState, isEdited: boolean, t
 
     const bprogression = (percentRounded >= 0 ? `${percentRounded}% ` : "");
 
+    const editButtonRef = React.useRef<HTMLButtonElement>();
+    const wasEditing = React.useRef(false);
+    React.useEffect(() => {
+        if (wasEditing.current && !isEdited) {
+            editButtonRef.current?.focus();
+        }
+        wasEditing.current = isEdited;
+    }, [isEdited]);
+
     if (!uuid) {
         return <></>;
     }
@@ -124,17 +132,12 @@ export const BookmarkCard: React.FC<{ bookmark: INoteState, isEdited: boolean, t
 
     return (<li
         className={stylesAnnotations.annotations_line}
-        style={{ backgroundColor: dockedEditBookmark ? "var(--color-gray-50" : "", borderLeft: dockedEditBookmark ? "none" : `4px solid ${rgbToHex(color)}` }}
+        style={{ backgroundColor: dockedEditBookmark ? "var(--color-gray-50)" : "", borderLeft: dockedEditBookmark ? "none" : `4px solid ${rgbToHex(color)}` }}
         onKeyDown={isEdited ? (e) => {
-            if (e.key === "Escape") {
+            if (e.key === "Escape" && !e.defaultPrevented && !e.nativeEvent.isComposing) {
                 e.preventDefault();
                 e.stopPropagation();
                 triggerEdition(false);
-                setTimeout(() => {
-                    const el = document.getElementById(`${uuid}_edit_button`);
-                    el?.blur();
-                    el?.focus();
-                }, 100);
             }
         } : undefined}
     >
@@ -142,10 +145,8 @@ export const BookmarkCard: React.FC<{ bookmark: INoteState, isEdited: boolean, t
         <div className={stylesAnnotations.annotation_container}>
             {isEdited ?
                 <></>
-                : <div>
-                    <button className={classNames(stylesAnnotations.annotation_name, "R2_CSS_CLASS__FORCE_NO_FOCUS_OUTLINE")}
-                    // title={bname}
-                    aria-label={`${__("reader.goToContent")} (${__("reader.bookmarks.index", {index: bookmark.index})})`}
+                : <button type="button" className={stylesAnnotations.annotation_name}
+                    disabled={!bookmark.locatorExtended?.locator}
                     style={{ borderLeft: dockedEditBookmark && "2px solid var(--color-brand-primary)" }}
                     onClick={(e) => {
                         e.preventDefault();
@@ -153,33 +154,14 @@ export const BookmarkCard: React.FC<{ bookmark: INoteState, isEdited: boolean, t
                         if (bookmark.locatorExtended) {
                             goToLocator(bookmark.locatorExtended.locator, closeNavAnnotation);
                         }
-                        // dispatch(readerLocalActionAnnotations.focus.build(annotation));
                     }}
-                    // does not work on button (works on 'a' link)
-                    // onDoubleClick={(_e) => {
-                    //     e.preventDefault();
-                    //     goToLocator(annotation.locatorExtended.locator, false);
-                    //     dispatch(readerLocalActionAnnotations.focus.build(annotation));
-                    // }}
-                    // not necessary (onClick works)
-                    // onKeyUp=
-                    // {
-                    //     (e) => {
-                    //         // SPACE does not work (only without key mods on button)
-                    //         // || e.key === "Space"
-                    //         if (e.key === "Enter") {
-                    ///            e.preventDefault();
-                    //             const closeNavAnnotation = !dockedMode && !(e.shiftKey && e.altKey);
-                    //             goToLocator(annotation.locatorExtended.locator, closeNavAnnotation);
-                    //             dispatch(readerLocalActionAnnotations.focus.build(annotation));
-                    //         }
-                    //     }
-                    // }
                     id={uuid}
                 >
-                        <p style={{ userSelect: "text" }}><BookmarkLocatorInfo fallback={__("reader.bookmarks.index", { index: bookmark.index })} locatorExtended={bookmark.locatorExtended} /></p>
+                    <p style={{ userSelect: "text" }}>
+                        {bookmark.locatorExtended?.locator && <VisuallyHidden>{__("reader.goToContent")} </VisuallyHidden>}
+                        <BookmarkLocatorInfo fallback={__("reader.bookmarks.index", { index: bookmark.index })} locatorExtended={bookmark.locatorExtended} />
+                    </p>
                 </button>
-                </div>
             }
             {
                 isEdited
@@ -202,29 +184,9 @@ export const BookmarkCard: React.FC<{ bookmark: INoteState, isEdited: boolean, t
                         <div className={(stylesMarkdown as any)["markdown-body"]} dangerouslySetInnerHTML={{ __html: dangerousInnerHTML_BookmarkTextSanitized }} />
                         {tag ? <div className={stylesTags.tags_wrapper}>
                             <div className={stylesTags.tag}>
-                                <a role="button" onClick={() => setTagFilter(tag)}
-                                    onKeyDown={(e) => {
-                                        // if (e.code === "Space") {
-                                        if (e.key === " " || e.altKey || e.ctrlKey) {
-                                            e.preventDefault(); // prevent scroll
-                                        }
-                                    }}
-                                    onKeyUp={(e) => {
-                                        // Includes screen reader tests:
-                                        // if (e.code === "Space") { WORKS
-                                        // if (e.key === "Space") { DOES NOT WORK
-                                        // if (e.key === "Enter") { WORKS
-                                        if (e.key === " " || e.key === "Enter") { // WORKS
-                                            e.preventDefault();
-                                            e.currentTarget.click();
-                                        }
-                                    }}
-                                    className="R2_CSS_CLASS__FORCE_NO_FOCUS_OUTLINE"
-                                    tabIndex={0}
-                                    style={{ userSelect: "text" }}
-                                >
+                                <button type="button" onClick={() => setTagFilter(tag)}>
                                     <VisuallyHidden>{__("catalog.tag")} </VisuallyHidden>{tag}
-                                </a>
+                                </button>
                             </div>
                         </div>
                             : <></>}
@@ -245,26 +207,9 @@ export const BookmarkCard: React.FC<{ bookmark: INoteState, isEdited: boolean, t
                     ?
                     <div>
                         <SVG ariaHidden svg={AvatarIcon} />
-                        <a onClick={() => setCreatorFilter(creatorName)}
-                            onKeyDown={(e) => {
-                                // if (e.code === "Space") {
-                                if (e.key === " " || e.altKey || e.ctrlKey) {
-                                    e.preventDefault(); // prevent scroll
-                                }
-                            }}
-                            onKeyUp={(e) => {
-                                // Includes screen reader tests:
-                                // if (e.code === "Space") { WORKS
-                                // if (e.key === "Space") { DOES NOT WORK
-                                // if (e.key === "Enter") { WORKS
-                                if (e.key === " " || e.key === "Enter") { // WORKS
-                                    e.preventDefault();
-                                    e.currentTarget.click();
-                                }
-                            }}
-                            tabIndex={0}>
-                            <p style={{ overflow: "hidden", textOverflow: "ellipsis", padding: "0", userSelect: "text" }} title={creatorName} >{creatorName}</p>
-                        </a>
+                        <button type="button" onClick={() => setCreatorFilter(creatorName)}>
+                            <VisuallyHidden>{__("library.filter.filterBy")} </VisuallyHidden>{creatorName}
+                        </button>
                     </div>
                     : <></>
                 }
@@ -272,6 +217,8 @@ export const BookmarkCard: React.FC<{ bookmark: INoteState, isEdited: boolean, t
             <div className={stylesBookmarks.bookmarks_actions_buttons}>
                 <button
                     id={`${uuid}_edit_button`}
+                    ref={editButtonRef}
+                    aria-describedby={isEdited ? undefined : uuid}
                     title={__("reader.marks.edit")}
                     disabled={isEdited}
                     onClick={() => triggerEdition(true)}
@@ -279,28 +226,6 @@ export const BookmarkCard: React.FC<{ bookmark: INoteState, isEdited: boolean, t
                     <SVG ariaHidden={true} svg={EditIcon} />
                 </button>
 
-                {/* <button>
-                    <SVG ariaHidden={true} svg={DuplicateIcon} />
-                </button> */}
-                {/* <DialogTriggerReactAria>
-                    <button title={__("reader.marks.delete")}
-                    >
-                        <SVG ariaHidden={true} svg={DeleteIcon} />
-                    </button>
-                    <PopoverReactAria>
-                        <DialogReactAria>
-                            <button onClick={() => {
-                                // setItemToEdit(-1);
-                                dispatch(readerActions.annotation.pop.build(annotation));
-                            }}
-                                title={__("reader.marks.delete")}
-                            >
-                                <SVG ariaHidden={true} svg={DeleteIcon} />
-                                {__("reader.marks.delete")}
-                            </button>
-                        </DialogReactAria>
-                    </PopoverReactAria>
-                </DialogTriggerReactAria> */}
                 {isEdited ?
                 <button title={__("reader.marks.delete")}
                 className={stylesPopoverDialog.delete_item_edition}
@@ -316,7 +241,7 @@ export const BookmarkCard: React.FC<{ bookmark: INoteState, isEdited: boolean, t
                 </button> :
                 <DialogTrigger>
                     <Pressable>
-                        <button title={__("reader.marks.delete")}>
+                        <button type="button" aria-haspopup="dialog" aria-describedby={uuid} title={__("reader.marks.delete")}>
                             <SVG ariaHidden={true} svg={DeleteIcon} />
                         </button>
                     </Pressable>
@@ -327,7 +252,7 @@ export const BookmarkCard: React.FC<{ bookmark: INoteState, isEdited: boolean, t
                         className={stylesPopoverDialog.delete_item}
                         style={{ zIndex: OVERLAY_Z_INDEX }}
                     >
-                        <PopoverDialog>
+                        <PopoverDialog aria-label={__("reader.marks.delete")} aria-describedby={uuid}>
                             <FocusScope autoFocus>
                                 <Button
                                     slot="close"
