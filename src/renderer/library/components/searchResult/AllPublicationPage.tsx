@@ -714,29 +714,25 @@ interface ITableCellProps_GenericCell extends ITableCellProps_Common {
     setSelectedTag: React.Dispatch<React.SetStateAction<string>>,
 }
 
-interface IColumnValue_Cover extends IColumnValue_BaseString {
-
-    title: string,
-    publicationViewIdentifier: string,
-    isOpenable?: boolean;
-};
+interface IColumnValue_Book extends IColumnValue_BaseString {
+    title: string;
+    titleButtonId: string;
+    isOpenable: boolean;
+}
 interface ITableCellProps_Value_Cover {
-    value: IColumnValue_Cover;
+    value: IColumnValue_Book;
 }
 const CellCoverImage: React.FC<ITableCellProps_Column & ITableCellProps_GenericCell & ITableCellProps_Value_Cover> = (props) => {
-    return (<div className={stylesPublication.cell_coverImg}>
-        <button type="button"
-            title={props.value.title}
-            aria-label={`${props.value.title} (${props.value.isOpenable === false ? props.__("catalog.missing") : props.__("publication.cover.img")})`}
-            onClick={() => props.openReader(props.value.publicationViewIdentifier)}
-        >
+    // Both columns are mandatory. The cover activates the title without adding a second tab stop.
+    return (
+        <label className={stylesPublication.cell_coverImg} htmlFor={props.value.titleButtonId} title={props.value.title}>
             {
                 props.value.isOpenable === false
-                    ? <div aria-hidden style={{ position: "absolute", width: "78px", height: "100px", display: "flex", alignItems: "center", justifyContent: "center", opacity: 0.7 }}>
-                        <div aria-hidden style={{ height: "40px", width: "40px", borderRadius: "50%", background: "var(--color-error-text)", padding: "10px" }}>
-                            <SVG aria-hidden svg={FileBroken} className={stylesPublications.publication_missing_icon} />
-                        </div>
-                    </div> : <></>
+                    ? <span aria-hidden style={{ position: "absolute", width: "78px", height: "100px", display: "flex", alignItems: "center", justifyContent: "center", opacity: 0.7 }}>
+                        <span style={{ height: "40px", width: "40px", borderRadius: "50%", background: "var(--color-error-text)", padding: "10px" }}>
+                            <SVG ariaHidden svg={FileBroken} className={stylesPublications.publication_missing_icon} />
+                        </span>
+                    </span> : <></>
             }
             <img
                 src={
@@ -747,10 +743,9 @@ const CellCoverImage: React.FC<ITableCellProps_Column & ITableCellProps_GenericC
                         :
                         "data:image/png;base64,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"
                 }
-                alt={""}
-                role="presentation" />
-        </button>
-    </div>);
+                alt={props.value.label ? `${props.value.title} (${props.__("publication.cover.img")})` : ""} />
+        </label>
+    );
 };
 
 interface IActiveFilter {
@@ -1217,12 +1212,10 @@ const CellDate: React.FC<ITableCellProps_Column & ITableCellProps_GenericCell & 
     );
 };
 
-interface IColumnValue_Title extends IColumnValue_BaseString {
-
-    pubTitle: string | IStringMap;
+interface IColumnValue_Title extends IColumnValue_Book {
+    titleLang: string;
     publicationViewIdentifier: string;
-    publicationViewLangs: Array<string> | undefined;
-};
+}
 interface ITableCellProps_Value_Title {
     value: IColumnValue_Title;
 }
@@ -1236,30 +1229,20 @@ interface ITableCellProps_Value_Actions {
 }
 
 const CellTitle: React.FC<ITableCellProps_Column & ITableCellProps_GenericCell & ITableCellProps_Value_Title> = (props) => {
-
-    const locale = useSelector((state: ICommonRootState) => state.i18n.locale);
-
-    // props.value.label
-
-    const textObj = props.value.pubTitle;
-    const pubLangs = props.value.publicationViewLangs;
-    const pubLang = pubLangs ? pubLangs[0] : undefined; // TODO: OPF xml:lang on title meta is actually the lang, not the declared pub lang(s)!
-    const textObj_ = pubLang && typeof textObj === "string" ? { [pubLang]: textObj } : textObj;
-    const pubTitleLangStr = convertMultiLangStringToLangString(textObj_, locale);
-    const pubTitleLang = pubTitleLangStr && pubTitleLangStr[0] ? pubTitleLangStr[0].toLowerCase() : "";
-    const pubTitleIsRTL = langStringIsRTL(pubTitleLang);
-    const pubTitleStr = pubTitleLangStr && pubTitleLangStr[1] ? pubTitleLangStr[1] : "";
-
-    return (<div style={commonCellStyles}
-        dir={pubTitleIsRTL ? "rtl" : undefined}
-        lang={pubTitleLang ? pubTitleLang : undefined}
-    >
-                <button type="button"
-                    className={stylesPublication.cell_bookTitle}
-                    onClick={() => props.openReader(props.value.publicationViewIdentifier)}
-                >
-                    {pubTitleStr || props.value.label}
-                </button>
+    const { title, titleLang, titleButtonId, isOpenable, publicationViewIdentifier } = props.value;
+    const missingId = isOpenable ? undefined : `${titleButtonId}-missing`;
+    return (<div style={commonCellStyles}>
+        <button type="button" id={titleButtonId}
+            className={stylesPublication.cell_bookTitle}
+            dir={langStringIsRTL(titleLang) ? "rtl" : undefined}
+            lang={titleLang || undefined}
+            aria-label={title}
+            aria-describedby={missingId}
+            onClick={() => props.openReader(publicationViewIdentifier)}
+        >
+            {title}
+        </button>
+        {missingId && <span id={missingId} hidden>{props.__("catalog.missing")}</span>}
     </div>);
 };
 
@@ -1360,7 +1343,7 @@ interface IColumnValue_Actions {
 }
 
 interface IColumns {
-    colCover: IColumnValue_Cover,
+    colCover: IColumnValue_Book,
     colTitle: IColumnValue_Title;
     colAuthors: IColumnValue_Authors;
     colReadingState: IColumnValue_BaseString;
@@ -1615,18 +1598,26 @@ export const TableView: React.FC<ITableCellProps_TableView & ITableCellProps_Com
 
             // r2PublicationJson: JsonMap;
             // lastReadingLocation?: LocatorExtended;
+            const { publicationTitle, documentTitle, identifier } = publicationView;
+            const lang = publicationView.languages?.[0];
+            const [titleLang, translatedTitle] = convertMultiLangStringToLangString(
+                lang && typeof publicationTitle === "string" ? { [lang]: publicationTitle } : publicationTitle, locale,
+            );
+            const book = {
+                titleButtonId: `${tableTitleId}-book-${identifier}`,
+                title: translatedTitle || documentTitle,
+                isOpenable: canOpenPublication(publicationView),
+            };
             const cols: IColumns = {
-                colCover: { // IColumnValue_Cover
+                colCover: {
+                    ...book,
                     label: publicationView.cover?.thumbnailUrl ?? publicationView.cover?.coverUrl ?? "",
-                    publicationViewIdentifier: publicationView.identifier,
-                    title: publicationView.documentTitle,
-                    isOpenable: canOpenPublication(publicationView),
                 },
-                colTitle: { // IColumnValue_Title
-                    label: publicationView.documentTitle,
-                    publicationViewIdentifier: publicationView.identifier,
-                    pubTitle: publicationView.publicationTitle,
-                    publicationViewLangs: publicationView.languages,
+                colTitle: {
+                    ...book,
+                    label: documentTitle,
+                    publicationViewIdentifier: identifier,
+                    titleLang: titleLang?.toLowerCase() || "",
                 },
                 colAuthors: { // IColumnValue_Authors
                     label: publicationView.authorsLangString ?
@@ -1746,7 +1737,7 @@ export const TableView: React.FC<ITableCellProps_TableView & ITableCellProps_Com
             };
             return cols;
         });
-    }, [locale, publicationViews, __]);
+    }, [locale, publicationViews, __, tableTitleId]);
 
     const sortFunction = (rowA: Row<IColumns>, rowB: Row<IColumns>, columnId: IdType<IColumns>, desc?: boolean) => {
         let res = 0;

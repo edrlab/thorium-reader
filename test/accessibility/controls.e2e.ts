@@ -1,6 +1,35 @@
 import { expect } from "@playwright/test";
 import { test } from "./fixtures";
 
+for (const viaCover of [false, true]) {
+    test("the library table opens the publication " + (viaCover ? "by clicking its cover" : "from a single title tab stop"), async ({ app, library, reader }) => {
+        await reader.getByRole("button", { name: /Close this reading window/ }).click();
+        await library.bringToFront();
+        await library.getByRole("button", { name: "All publications", exact: true }).press("Enter");
+        await library.getByRole("button", { name: "Table", exact: true }).press("Enter");
+
+        const table = library.getByRole("table", { name: "All publications" });
+        const row = table.getByRole("row").filter({ hasText: "Accessible EPUB 3" });
+        const title = row.getByRole("button", { name: "Accessible EPUB 3", exact: true });
+        const cover = row.getByRole("img", { name: "Accessible EPUB 3 (cover image)", exact: true });
+        if (!viaCover) {
+            await title.focus();
+            await library.keyboard.press("Shift+Tab");
+            await expect(row.locator(":focus")).toHaveCount(0);
+            await library.keyboard.press("Tab");
+            await expect(title).toBeFocused();
+        }
+        await expect(cover).toBeVisible();
+
+        const [opened] = await Promise.all([
+            app.waitForEvent("window"),
+            viaCover ? cover.click() : library.keyboard.press("Enter"),
+        ]);
+        await expect(opened).toHaveTitle(/Accessible EPUB 3/);
+        await expect(opened.locator("webview").first()).toBeVisible();
+    });
+}
+
 test("the keyboard shortcut editor has a labeled key selector and capture field", async ({ library, reader }) => {
     await reader.getByRole("button", { name: /Close this reading window/ }).click();
     await library.bringToFront();
