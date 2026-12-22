@@ -59,6 +59,7 @@ export const BookmarkEdit: React.FC<IProps> = (props) => {
     const displayFromReaderMenu = !!uuid;
     const [__] = useTranslator();
     const dispatch = useDispatch();
+    const colorLabelId = React.useId();
 
     const textAreaRef = React.useRef<HTMLTextAreaElement>();
     const bookmarkMaxLength = 1500;
@@ -115,9 +116,9 @@ export const BookmarkEdit: React.FC<IProps> = (props) => {
                 <div style={{ display: "flex" }}><span style={{ fontSize: "10px", color: "var(--color-gray-400)", marginLeft: "auto" }}>{textAreaValue.length}/{bookmarkMaxLength}</span></div>
             </div>
             <div className={stylesBookmarks.bookmarks_actions_container} style={{ marginTop: "-15px" }}>
-                <h4>{__("reader.annotations.Color")}</h4>
+                <h4 id={colorLabelId}>{__("reader.annotations.Color")}</h4>
                 <div className={stylesBookmarks.colorPicker}
-                    role="radiogroup">
+                    role="radiogroup" aria-labelledby={colorLabelId}>
                     {Object.entries(noteColorCodeToColorTranslatorKeySet).map(([colorHex, translatorKey]) => (
                         <div key={`${uuid}_color-${colorHex}`}>
                             <input type="radio" id={`${uuid}_color-${colorHex}`} name="colorpicker" value={colorHex}

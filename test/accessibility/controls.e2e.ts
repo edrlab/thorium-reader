@@ -1,5 +1,5 @@
 import { expect } from "@playwright/test";
-import { test } from "./fixtures";
+import { selectPreface, test } from "./fixtures";
 
 for (const viaCover of [false, true]) {
     test("the library table opens the publication " + (viaCover ? "by clicking its cover" : "from a single title tab stop"), async ({ app, library, reader }) => {
@@ -44,6 +44,34 @@ test("the keyboard shortcut editor has a labeled key selector and capture field"
     await library.getByRole("button", { name: /Edit .*Toggle caret browsing/i }).press("Enter");
     await expect(library.getByRole("combobox", { name: /Select a key/ })).toBeVisible();
     await expect(library.getByRole("textbox", { name: /Press a key combination/ })).toBeVisible();
+});
+
+test("the bookmark colour group is named and keeps the keyboard selection when reopened", async ({ reader, app }) => {
+    const { selection } = await selectPreface(reader, app);
+    await reader.keyboard.press("Alt+Shift+b");
+    const editor = reader.getByRole("dialog", { name: "Bookmark", exact: true });
+    const note = "Opening bookmark";
+    await editor.getByRole("textbox", { name: "Bookmark note" }).fill(note);
+    const colour = { name: "Color", exact: true };
+    await expect(editor.getByRole("heading", colour)).toBeVisible();
+    const group = editor.getByRole("radiogroup");
+    await expect(group).toHaveAccessibleName(colour.name);
+    const yellow = group.getByRole("radio", { name: "Yellow", exact: true });
+    const green = group.getByRole("radio", { name: "Green", exact: true });
+    await expect(yellow).toBeChecked();
+    await yellow.press("ArrowRight");
+    await expect(green).toBeFocused();
+    await expect(green).toBeChecked();
+    await editor.getByRole("button", { name: "Save", exact: true }).press("Enter");
+    await expect(editor).toBeHidden();
+    await expect.poll(selection).toMatchObject({ focused: true });
+
+    await reader.getByRole("button", { name: "Navigation", exact: true }).click();
+    await reader.getByRole("tab", { name: "Bookmarks", exact: true }).click();
+    const panel = reader.getByRole("tabpanel", { name: "Bookmarks" });
+    await panel.locator("ol > li").filter({ hasText: note }).getByRole("button", { name: "Edit", exact: true }).press("Enter");
+    await expect(panel.getByRole("textbox", { name: "Bookmark note" })).toHaveValue(note);
+    await expect(panel.getByRole("radiogroup", colour).getByRole("radio", { name: "Green", exact: true })).toBeChecked();
 });
 
 test("Navigation has a single heading and the TTS highlight groups have distinct names", async ({ reader }) => {
