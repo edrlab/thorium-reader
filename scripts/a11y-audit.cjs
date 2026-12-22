@@ -102,9 +102,23 @@ function candidate(page, level, title, criterion, element) {
         34: "readerFeedback", 35: "readerFeedback", 36: "results", 37: "readerSettings",
         38: "readerSettings", 39: "readerSettings",
     };
-    const suite = group === "Sprite metadata" || group === "Electron frame" ? "axe" : screens[page];
+    let suite = screens[page];
+    if (group === "Sprite metadata" || group === "Electron frame" || /<iframe>/i.test(title)) {
+        suite = "axe";
+    } else if (page === 9 && /^1\.4\.(4|10|12)$/.test(criterion)) {
+        suite = "libraryReflow";
+    } else if (page === 37 && criterion === "3.2.2") {
+        suite = "keyboard";
+    } else if (page === 19 && level === "high") {
+        suite = "controls";
+    } else if ([30, 31, 36].includes(page) && /<h1>/i.test(title)) {
+        suite = "navigation";
+    }
+    const candidateTest = page === 36 && level === "high" && criterion === "4.1.2"
+        ? "test/renderer/reader/highlightControls.test.tsx"
+        : suite && "test/accessibility/" + suite + ".e2e.ts";
     return { priority: "P" + priority, pr: 4245 + priority, group,
-        candidateTest: suite && "test/accessibility/" + suite + ".e2e.ts" };
+        candidateTest };
 }
 
 function reconcile(books, decisions = {}) {

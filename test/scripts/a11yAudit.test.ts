@@ -97,6 +97,21 @@ const details = { Summary: summary, "Page 3": page, "Page 999": [columns,
     ["AI2", "Not a valid HTML element", "", "", "<webview>", "", "", "low", "", "no"],
     ["AI3", "Nonstandard color", "", "", "", "", "", "low", "", "no"]] };
 
+test("issues on the same screen can point to different regressions without claiming verification", () => {
+    const report = reconcile([{ "List 1": [["9 - Books", "", "", "2"], ["36 - Notes", "", "", "2"]] }, {
+        Summary: [summary[0], ["9 - Books", "0", "0", "2", "2"], ["36 - Notes", "0", "0", "2", "2"]],
+        "Page 9": [columns, ["AI1", "Text reflow", "1.4.10", "", "", "", "", "high", "", "no"],
+            ["AI2", "Table name", "4.1.2", "", "", "", "", "high", "", "no"]],
+        "Page 36": [columns, ["AI1", "\n<h1> used for styling", "1.3.1", "", "", "", "", "high", "", "no"],
+            ["AI2", "Colour controls", "4.1.2", "", "", "", "", "high", "", "no"]],
+    }]);
+    expect(report.summary).toMatchObject({ discrepancies: [], status: { unverified: 4 } });
+    expect(report.rows.map((r: { candidateTest: string }) => r.candidateTest)).toEqual([
+        "test/accessibility/libraryReflow.e2e.ts", "test/accessibility/controls.e2e.ts",
+        "test/accessibility/navigation.e2e.ts", "test/renderer/reader/highlightControls.test.tsx",
+    ]);
+});
+
 test("equal aggregate counts still expose mismatched page totals and severity swaps with signed deltas", () => {
     const report = reconcile([index, { ...details, Summary: [summary[0],
         ["3 - Example", "0", "2", "1", "3"], ["999 - Unmapped", "1", "0", "0", "3"]] }]);
