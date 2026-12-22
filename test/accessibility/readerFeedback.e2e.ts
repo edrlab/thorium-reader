@@ -1,6 +1,62 @@
 import { expect } from "@playwright/test";
-import { selectPreface, test } from "./fixtures";
+import { openPreface, selectPreface, test } from "./fixtures";
 import { expectContrast } from "./contrast";
+
+test("filtering a card onto the previous page leaves focus on Filter Options", async ({ app, reader }) => {
+    const guest = await openPreface(reader, app);
+    await reader.keyboard.press("F7");
+    await expect.poll(() => app.evaluate(({ webContents }, id) => webContents.fromId(id)?.caretBrowsingEnabled, guest)).toBe(true);
+    const editor = reader.getByRole("dialog", { name: "Annotation", exact: true });
+    const heading = "Preface";
+    // The six tagged notes sort after the only untagged note in Last created order.
+    for (let index = 0; index < heading.length; index++) {
+        await expect.poll(() => app.evaluate(({ webContents }, id) =>
+            webContents.fromId(id)?.executeJavaScript("document.hasFocus()"), guest)).toBe(true);
+        await app.evaluate(({ webContents }, { id, offset }) => webContents.fromId(id)?.executeJavaScript(
+            `getSelection().collapse(document.getElementById("preface_h").firstChild, ${offset})`), { id: guest, offset: index });
+        // The guest reports selections to the reader asynchronously after the keystroke.
+        const selection = await reader.locator("webview").first().evaluateHandle((webview, letter) => ({
+            received: new Promise<void>(resolve => {
+                const receive = (event: Event) => {
+                    const { channel, args } = event as Electron.IpcMessageEvent;
+                    if (channel === "R2_EVENT_READING_LOCATION" && args[0].selectionInfo?.cleanText === letter) {
+                        webview.removeEventListener("ipc-message", receive);
+                        resolve();
+                    }
+                };
+                webview.addEventListener("ipc-message", receive);
+            }),
+        }), heading[index]);
+        await reader.keyboard.press("Shift+ArrowRight");
+        await selection.evaluate(update => update.received);
+        await selection.dispose();
+        await reader.keyboard.press("Alt+Shift+a");
+        await editor.getByRole("textbox", { name: "Annotation note" }).fill("Letter " + index);
+        if (index < 6) {
+            const tag = editor.getByRole("combobox", { name: "Tag" });
+            await tag.fill("Opening");
+            await tag.press("Tab");
+        }
+        await editor.getByRole("button", { name: "Save", exact: true }).press("Enter");
+        await expect(editor).toBeHidden();
+    }
+
+    await reader.getByRole("button", { name: "Navigation", exact: true }).press("Enter");
+    await reader.getByRole("tab", { name: "Annotations", exact: true }).press("Enter");
+    const panel = reader.getByRole("tabpanel", { name: "Annotations" });
+    const page = panel.getByRole("combobox", { name: "Page" });
+    await panel.getByRole("button", { name: "Next", exact: true }).press("Enter");
+    await expect(page).toHaveValue("2");
+    await expect(page).toBeFocused();
+    const cards = panel.locator("ol > li");
+    await expect(cards).toHaveCount(2);
+    await expect(cards.first()).toContainText("Letter 1");
+    await cards.first().getByRole("button", { name: /Opening$/ }).press("Space");
+    await expect(cards).toHaveCount(1);
+    await expect(cards.first()).toContainText("Letter 0");
+    await expect(panel.getByRole("status")).toHaveText("Filter by Tag: Opening. 6 matches");
+    await expect(panel.getByRole("button", { name: "Filter Options (1)", exact: true })).toBeFocused();
+});
 
 for (const kind of ["Bookmark", "Annotation"]) {
     test(`${kind} sorting and filters survive Escape and docked deletion focuses the adjacent note`, async ({ app, reader }) => {
