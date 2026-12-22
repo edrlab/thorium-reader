@@ -4,7 +4,7 @@ export default defineConfig({
     testDir: ".",
     testMatch: "*.e2e.ts",
     outputDir: "../../dist/accessibility-e2e",
-    reporter: [["list"], ["json", { outputFile: "dist/a11y-report.json" }]],
+    reporter: [["list"], ["json", { outputFile: "../../dist/a11y-report.json" }]],
     forbidOnly: !!process.env.CI,
     retries: process.env.CI ? 1 : 0,
     use: { trace: "retain-on-failure", screenshot: "only-on-failure" },
