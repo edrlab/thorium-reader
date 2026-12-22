@@ -1404,7 +1404,7 @@ type MyTableInstance<T extends object> =
     };
 
 const publicationRowId = (row: IColumns) => row.colTitle.publicationViewIdentifier;
-const hasOpenAlert = () => !!document.querySelector('[role="alertdialog"]');
+const hasOpenAlert = () => !!document.querySelector("[role=alertdialog]");
 
 type AllPublicationTableOptions =
     TableOptions<IColumns> &

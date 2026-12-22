@@ -106,7 +106,7 @@ test("a library refresh keeps the missing-file alert and its return focus with t
         expect(dialog.querySelector("bdi").textContent).toBe("Second");
         expect(document.activeElement).toBe(dialog.querySelector("button"));
         await React.act(async () => dialog.querySelector("button").click());
-        await React.act(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
+        await React.act(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
         expect(document.querySelector('[role="alertdialog"]')).toBeNull();
         expect(document.activeElement).toBe(title);
         expect(title.textContent).toBe("Second");
@@ -195,7 +195,7 @@ test("page shortcuts leave an open alert on the middle page and resume after dis
             expect(document.activeElement).toBe(dialog.querySelector("button"));
         }
         await React.act(async () => dialog.querySelector("button").click());
-        await React.act(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
+        await React.act(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
         expect(document.activeElement).toBe(title);
         await React.act(async () => nextPage());
         expect(page.getAttribute("aria-label")).toBe("Current page: 3/3");

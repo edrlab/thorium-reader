@@ -69,7 +69,7 @@ test("a missing publication's title and cover open recovery and return focus to 
         }
         await expect(recovery).toHaveAccessibleDescription(/Moby-Dick.*Re-import it, or go to Settings and then Storage/);
         await expect(recovery.getByRole("button", { name: "Cancel" })).toBeFocused();
-        await library.keyboard.press("Escape");
+        await library.keyboard.press(source === "title" ? "Escape" : "Enter");
         await expect(recovery).toBeHidden();
         await expect(title).toBeFocused();
     }
