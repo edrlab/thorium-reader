@@ -58,6 +58,7 @@ import {
     registerKeyboardListener, unregisterKeyboardListener,
 } from "readium-desktop/renderer/common/keyboard";
 import { NavigationAnnouncement, NavigationAnnouncementHandle } from "readium-desktop/renderer/reader/components/NavigationAnnouncement";
+import { getPageNavigationSource } from "./ReaderMenu/pageNavigation";
 import ReaderFooter from "readium-desktop/renderer/reader/components/ReaderFooter";
 import ReaderHeader from "readium-desktop/renderer/reader/components/ReaderHeader";
 import { normalizeLocatorProgressionForPublication } from "readium-desktop/renderer/reader/locatorProgression";
@@ -2353,7 +2354,7 @@ class Reader extends React.Component<IProps, IState> {
         // }
 
         // this.handleMenuButtonClick(true, this.state.openedSectionMenu, true);
-        this.props.toggleMenu({open: true, id: this.props.readerConfig.readerDockingMode === "full" ? `reader-menu-${this.props.readerConfig.readerMenuSection}-trigger` : "reader-menu-docked-trigger", focus: true });
+        this.props.toggleMenu({open: true, id: this.props.readerConfig.readerDockingMode === "full" ? "reader-menu-nav" : "reader-menu-docked-trigger", focus: true });
     };
     private onKeyboardFocusSettings = () => {
         if (!this.state.shortcutEnable) {
@@ -3105,7 +3106,9 @@ class Reader extends React.Component<IProps, IState> {
             return;
         }
 
-        this.props.toggleMenu({ open: true, section: "tab-annotation", id: "reader-menu-tab-annotation", focus: true });
+        if (!this.props.isAudioBook && !this.props.isDivina) {
+            this.props.toggleMenu({ open: true, section: "tab-annotation", id: "reader-menu-tab-annotation", focus: true });
+        }
     }
 
     private onKeyboardShowNavigationSearch() {
@@ -3116,9 +3119,7 @@ class Reader extends React.Component<IProps, IState> {
             return;
         }
 
-        if (this.props.isAudioBook || this.props.isDivina) {
-
-        } else {
+        if (!this.props.isAudioBook && !this.props.isDivina && !this.props.isPdf) {
             this.props.toggleMenu({ open: true, section: "tab-search", id: "reader-menu-tab-search", focus: true });
         }
     }
@@ -3132,7 +3133,10 @@ class Reader extends React.Component<IProps, IState> {
             return;
         }
 
-        // this.handleMenuButtonClick(true, "tab-gotopage", true);
+        const { r2Publication, isPdf, isDivina, isAudioBook } = this.props;
+        if (!getPageNavigationSource(r2Publication, { isPdf, isDivina, isAudiobook: isAudioBook })) {
+            return;
+        }
         this.props.toggleMenu({ open: true, section: "tab-gotopage", id: "reader-menu-tab-gotopage-input", focus: true });
     }
 

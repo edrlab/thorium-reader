@@ -45,6 +45,7 @@ import { IReaderRootState } from "readium-desktop/common/redux/states/renderer/r
 import { AnnotationList } from "./AnnotationList";
 import { BookmarkList } from "./BookmarkList";
 import { GoToPageSection } from "./GoToPageSection";
+import { getPageNavigationSource } from "./pageNavigation";
 import { createOrGetPdfEventBus } from "../../pdf/driver";
 import { ModalControlButtons } from "readium-desktop/renderer/reader/components/ModalControlButtons";
 import { DockedHeader } from "readium-desktop/renderer/reader/components/DockedHeader";
@@ -462,10 +463,6 @@ export const ReaderMenu: React.FC<IBaseProps> = (props) => {
     // const annotations = useSelector((state: IReaderRootState) => state.reader.annotation).map(([, v]) => v);
     const readerConfig = useSelector((state: IReaderRootState) => state.reader.config);
 
-    // const isFixedLayoutPublication = r2Publication.Metadata?.Rendition?.Layout === "fixed";
-    // const isFixedLayoutWithPageList = isFixedLayoutPublication && r2Publication.PageList;
-    // const isFixedLayoutNoPageList = isFixedLayoutPublication && !!r2Publication.PageList;
-
     const dispatch = useDispatch();
 
     const [serialAnnotator, setSerialAnnotatorMode] = React.useState(false);
@@ -522,12 +519,6 @@ export const ReaderMenu: React.FC<IBaseProps> = (props) => {
         return <>Critical Error no R2Publication available</>;
     }
 
-    // // currentLocation.docInfo.isFixedLayout
-
-    const isFixedLayoutPublication = r2Publication.Metadata?.Rendition?.Layout === "fixed";
-    // const isFixedLayoutWithPageList = isFixedLayoutPublication && r2Publication.PageList;
-    const isFixedLayoutNoPageList = isFixedLayoutPublication && !!r2Publication.PageList;
-
     const TabItem = [
         {
             id: 0,
@@ -557,7 +548,7 @@ export const ReaderMenu: React.FC<IBaseProps> = (props) => {
             id: 3,
             value: "tab-gotopage",
             name: __("reader.marks.goTo"),
-            disabled: !(isFixedLayoutNoPageList || r2Publication.PageList || isDivina || isPdf),
+            disabled: !getPageNavigationSource(r2Publication, props),
             svg: TargetIcon,
             show: isPdf || isEpub,
         },
@@ -581,12 +572,17 @@ export const ReaderMenu: React.FC<IBaseProps> = (props) => {
     ];
 
     const visibleTabs = TabItem.filter(tab => tab.show);
+    const options = visibleTabs.map(({ id, value, name, svg, disabled }) => ({ id, value, name, svg, disabled }));
+    const optionDisabled = options.filter(option => option.disabled).map(option => option.id);
+    const selected = options.find(option => option.value === requestedSection && !option.disabled)
+        ?? options.find(option => !option.disabled);
+    const section = selected.value;
 
     const TabTriggers = visibleTabs.map(tab => (
         <Tab
             key={tab.value}
             id={tab.value}
-            data-focus-id={`reader-menu-${tab.value}-trigger`}
+            data-focus-id={tab.value === section ? "reader-menu-nav" : undefined}
             data-separator-before={tab.separatorBefore || undefined}
             data-value={tab.value}
             isDisabled={tab.disabled}
@@ -596,11 +592,6 @@ export const ReaderMenu: React.FC<IBaseProps> = (props) => {
         </Tab>
     ));
 
-    const options = visibleTabs.map(({ id, value, name, svg, disabled }) => ({ id, value, name, svg, disabled }));
-    const optionDisabled = options.filter(option => option.disabled).map(option => option.id);
-    const selected = options.find(option => option.value === requestedSection && !option.disabled)
-        ?? options.find(option => !option.disabled);
-    const section = selected.value;
     const panelProps = (id: string, className?: string) => ({
         id,
         focusId: `reader-menu-${id}`,
