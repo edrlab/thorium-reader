@@ -16,7 +16,7 @@ async function textContrast(element: Locator) {
 }
 
 for (const kind of ["Bookmark", "Annotation"]) {
-    test(`${kind} sorting and filters retain their selections and report changes on Escape`, async ({ app, reader }) => {
+    test(`${kind} sorting and filters survive Escape and docked deletion focuses the adjacent note`, async ({ app, reader }) => {
         const { selection } = await selectPreface(reader, app);
         const editor = reader.getByRole("dialog", { name: kind, exact: true });
         const first = "First section note";
@@ -24,14 +24,19 @@ for (const kind of ["Bookmark", "Annotation"]) {
         for (const note of [first, second]) {
             if (note === second) {
                 await reader.keyboard.press("Control+PageDown");
-                await expect.poll(() => app.evaluate(({ webContents }) => webContents.getAllWebContents()
-                    .find(wc => wc.getType() === "webview" && wc.getURL().includes("/pr01s02.xhtml") && !wc.isLoading())
-                    ?.executeJavaScript("document.hasFocus() && getSelection().type"))).toBe("Caret");
+                const nextSelection = () => app.evaluate(({ webContents }) => webContents.getAllWebContents()
+                    .find(wc => wc.getType() === "webview" && wc.getURL().includes("/pr01s02.xhtml") &&
+                        !wc.isLoading() && wc.caretBrowsingEnabled)
+                    ?.executeJavaScript("document.hasFocus() && [getSelection().type, getSelection().toString()]"));
+                await expect.poll(nextSelection).toEqual(["Caret", ""]);
+                await expect.poll(() => reader.evaluate(() => document.activeElement?.tagName)).toBe("WEBVIEW");
                 for (let i = 0; i < 5; i++) {
                     await reader.keyboard.press("Shift+ArrowRight");
                 }
+                await expect.poll(nextSelection).toEqual(["Range", "Using"]);
             }
             await reader.keyboard.press(kind === "Bookmark" ? "Alt+Shift+b" : "Alt+Shift+a");
+            await expect(editor, `Open ${kind} for ${note}`).toBeVisible();
             await editor.getByRole("textbox", { name: `${kind} note` }).fill(note);
             if (note === second) {
                 await editor.getByRole("radio", { name: "Green", exact: true }).press("Space");
@@ -113,5 +118,26 @@ for (const kind of ["Bookmark", "Annotation"]) {
         await expect(filter).toBeFocused();
         await expect(filter).toHaveAccessibleName("Filter Options (0)");
         await expect(notes).toHaveCount(2);
+
+        await reader.getByRole("button", { name: "Dock panel to the right" }).press("Enter");
+        const dock = reader.getByRole("region", { name, exact: true });
+        const rows = dock.locator("ol > li").filter({ hasText: /section note/ });
+        await expect(rows).toHaveCount(2);
+        const deleteFirst = kind === "Bookmark";
+        const target = deleteFirst ? rows.first() : rows.last();
+        const remaining = await (deleteFirst ? rows.last() : rows.first())
+            .getByRole("button", { name: /^Go to the content/ }).getAttribute("id");
+        expect(remaining).toBeTruthy();
+        await target.getByRole("button", { name: "Delete", exact: true }).press("Enter");
+        const confirmation = reader.getByRole("dialog", { name: "Delete", exact: true });
+        await expect(confirmation.getByRole("button", { name: "Cancel" })).toBeFocused();
+        await reader.keyboard.press("Tab");
+        await expect(confirmation.getByRole("button", { name: "Delete" })).toBeFocused();
+        await reader.keyboard.press("Enter");
+        await expect(confirmation).toBeHidden();
+        await expect(rows).toHaveCount(1);
+        const destination = rows.getByRole("button", { name: /^Go to the content/ });
+        await expect(destination).toHaveAttribute("id", remaining);
+        await expect(destination).toBeFocused();
     });
 }
