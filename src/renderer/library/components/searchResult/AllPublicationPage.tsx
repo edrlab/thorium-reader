@@ -1239,6 +1239,7 @@ const CellTitle: React.FC<ITableCellProps_Column & ITableCellProps_GenericCell &
             dir={langStringIsRTL(titleLang) ? "rtl" : undefined}
             lang={titleLang || undefined}
             aria-label={title}
+            aria-description={isOpenable ? props.__("catalog.readBook") : undefined}
             aria-describedby={missingId}
             aria-haspopup={isOpenable ? undefined : "dialog"}
             onClick={(event) => {
