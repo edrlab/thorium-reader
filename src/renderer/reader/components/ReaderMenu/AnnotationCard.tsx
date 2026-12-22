@@ -8,7 +8,7 @@
 import classNames from "classnames";
 import * as React from "react";
 import { FocusScope } from "react-aria";
-import { Button, DialogTrigger, Popover, Dialog as PopoverDialog, Pressable } from "react-aria-components";
+import { Button, DialogTrigger, Popover, Dialog as PopoverDialog, Pressable, VisuallyHidden } from "react-aria-components";
 import FocusLock from "react-focus-lock";
 import * as stylesAnnotations from "readium-desktop/renderer/assets/styles/components/annotations.scss";
 import * as stylesDropDown from "readium-desktop/renderer/assets/styles/components/dropdown.scss";
@@ -127,7 +127,6 @@ export const AnnotationCard: React.FC<{ annotation: INoteState, isEdited: boolea
     }, [isSelected, isEditing]);
 
     const locationText = pdfPageLabel || (percentRounded >= 0 ? `${percentRounded}% ` : "");
-    const locationLabel = pdfPageLabel ? __("reader.navigation.page") : __("publication.progression.title");
 
     if (!uuid) {
         return <></>;
@@ -231,9 +230,9 @@ export const AnnotationCard: React.FC<{ annotation: INoteState, isEdited: boolea
                     <>
                         <div className={(stylesMarkdown as any)["markdown-body"]} dangerouslySetInnerHTML={{ __html: dangerousInnerHTML_AnnotationTextSanitized }} />
                         {/* <HardWrapComment comment={textualValue} /> */}
-                        {tagName ? <div className={stylesTags.tags_wrapper} aria-label={__("catalog.tags")}>
+                        {tagName ? <div className={stylesTags.tags_wrapper}>
                             <div className={stylesTags.tag}>
-                                <a onClick={() => setTagFilter(tagName)}
+                                <a role="button" onClick={() => setTagFilter(tagName)}
                                     onKeyDown={(e) => {
                                         // if (e.code === "Space") {
                                         if (e.key === " " || e.altKey || e.ctrlKey) {
@@ -252,7 +251,7 @@ export const AnnotationCard: React.FC<{ annotation: INoteState, isEdited: boolea
                                     }}
                                     className="R2_CSS_CLASS__FORCE_NO_FOCUS_OUTLINE"
                                     tabIndex={0}>
-                                    {tagName}
+                                    <VisuallyHidden>{__("catalog.tag")} </VisuallyHidden>{tagName}
                                 </a>
                             </div>
                         </div>
@@ -262,13 +261,13 @@ export const AnnotationCard: React.FC<{ annotation: INoteState, isEdited: boolea
         </div>
         <div className={stylesAnnotations.annotation_edit}>
             <div>
-                <div aria-label={__("reader.annotations.date")}>
+                <div>
                     <SVG ariaHidden svg={CalendarIcon} />
-                    <p>{dateStr}</p>
+                    <p><VisuallyHidden>{__("reader.annotations.date")} </VisuallyHidden>{dateStr}</p>
                 </div>
-                <div aria-label={locationLabel}>
+                <div>
                     <SVG ariaHidden svg={BookOpenIcon} />
-                    <p>{locationText}</p>
+                    <p>{locationText && !pdfPageLabel && <VisuallyHidden>{__("publication.progression.title")} </VisuallyHidden>}{locationText}</p>
                 </div>
                 {creatorName
                     ?

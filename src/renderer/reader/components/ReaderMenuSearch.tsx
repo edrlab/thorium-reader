@@ -124,12 +124,9 @@ function renderSearchLinks(label: string, foundArray: ISearchResult[], nMatchPag
 
                         k++;
                         const jsx = (
-                            <li
-                                key={`found_${k}`}
-                                aria-level={1}
-                                role={"listitem"}
-                            >
+                            <li key={`found_${k}`}>
                                 <a
+                                    role="link"
                                     className={
                                         classNames(stylesReader.line,
                                             stylesReader.active,
@@ -159,9 +156,9 @@ function renderSearchLinks(label: string, foundArray: ISearchResult[], nMatchPag
                                 >
                                     <span dir={isRTL ? "rtl" : "ltr"}>{
                                     `...${v.cleanBefore}`
-                                    }<span style={{backgroundColor: "var(--color-brand-primary)", color: "white", padding: "0 2px"}}>{
+                                    }<mark style={{backgroundColor: "var(--color-brand-primary)", color: "var(--color-neutral-base)", padding: "0 2px"}}>{
                                     `${v.cleanText}`
-                                    }</span>{
+                                    }</mark>{
                                     `${v.cleanAfter}...`
                                     }</span>
                                 </a>

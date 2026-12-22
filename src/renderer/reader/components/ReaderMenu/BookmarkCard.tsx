@@ -15,7 +15,7 @@ import classNames from "classnames";
 import * as React from "react";
 import { OVERLAY_Z_INDEX, PopoverArrow } from "readium-desktop/renderer/common/components/overlayHelpers";
 import { FocusScope } from "react-aria";
-import { DialogTrigger, Pressable, Popover, Dialog as PopoverDialog, Button } from "react-aria-components";
+import { DialogTrigger, Pressable, Popover, Dialog as PopoverDialog, Button, VisuallyHidden } from "react-aria-components";
 import FocusLock from "react-focus-lock";
 
 import SVG from "readium-desktop/renderer/common/components/SVG";
@@ -200,9 +200,9 @@ export const BookmarkCard: React.FC<{ bookmark: INoteState, isEdited: boolean, t
                     <>
                         {/* <HardWrapComment comment={bookmark.textualValue} /> */}
                         <div className={(stylesMarkdown as any)["markdown-body"]} dangerouslySetInnerHTML={{ __html: dangerousInnerHTML_BookmarkTextSanitized }} />
-                        {tag ? <div className={stylesTags.tags_wrapper} aria-label={__("catalog.tags")}>
+                        {tag ? <div className={stylesTags.tags_wrapper}>
                             <div className={stylesTags.tag}>
-                                <a onClick={() => setTagFilter(tag)}
+                                <a role="button" onClick={() => setTagFilter(tag)}
                                     onKeyDown={(e) => {
                                         // if (e.code === "Space") {
                                         if (e.key === " " || e.altKey || e.ctrlKey) {
@@ -223,7 +223,7 @@ export const BookmarkCard: React.FC<{ bookmark: INoteState, isEdited: boolean, t
                                     tabIndex={0}
                                     style={{ userSelect: "text" }}
                                 >
-                                    {tag}
+                                    <VisuallyHidden>{__("catalog.tag")} </VisuallyHidden>{tag}
                                 </a>
                             </div>
                         </div>
@@ -233,13 +233,13 @@ export const BookmarkCard: React.FC<{ bookmark: INoteState, isEdited: boolean, t
         </div>
         <div className={stylesAnnotations.annotation_edit}>
             <div>
-                <div aria-label={__("reader.annotations.date")}>
+                <div>
                     <SVG ariaHidden svg={CalendarIcon} />
-                    <p style={{userSelect: "text"}}>{dateStr}</p>
+                    <p style={{userSelect: "text"}}><VisuallyHidden>{__("reader.annotations.date")} </VisuallyHidden>{dateStr}</p>
                 </div>
-                <div aria-label={__("publication.progression.title")}>
+                <div>
                     <SVG ariaHidden svg={BookOpenIcon} />
-                    <p style={{userSelect: "text"}}>{bprogression}</p>
+                    <p style={{userSelect: "text"}}>{bprogression && <VisuallyHidden>{__("publication.progression.title")} </VisuallyHidden>}{bprogression}</p>
                 </div>
                 {creatorName
                     ?
