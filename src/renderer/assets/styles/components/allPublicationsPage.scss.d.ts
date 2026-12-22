@@ -29,6 +29,7 @@ export declare const filter_container: string;
 export declare const filterSelected: string;
 export declare const form_group: string;
 export declare const globalSearchInput: string;
+export declare const libraryPopover: string;
 export declare const my_combobox_container: string;
 export declare const notification_bubble: string;
 export declare const opds_publication_wrapper: string;

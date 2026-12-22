@@ -32,14 +32,13 @@ interface IProps extends TranslatorProps {
 export function Toast({ toast, close, __ }: IProps) {
     const [opened, setOpened] = React.useState(false);
     const [willLeave, setWillLeave] = React.useState(false);
-    const [copyFeedback, setCopyFeedback] = React.useState({ message: "", sequence: 0, failed: false });
+    const [copyFeedback, setCopyFeedback] = React.useState({ message: "", sequence: 0 });
     const announcementId = React.useId();
     const ref = React.useRef<HTMLDivElement>(undefined);
     const messageActionRef = React.useRef<HTMLButtonElement>(undefined);
     const closing = React.useRef(false);
     const removed = React.useRef(false);
     const { data: message, type } = toast.content;
-    const copied = !!copyFeedback.message && !copyFeedback.failed;
 
     React.useEffect(() => {
         // React Aria starts each timer on mount. Notices added to a region that
@@ -65,7 +64,7 @@ export function Toast({ toast, close, __ }: IProps) {
 
     const copyPending = React.useRef(false);
     React.useEffect(() => {
-        setCopyFeedback({ message: "", sequence: 0, failed: false });
+        setCopyFeedback({ message: "", sequence: 0 });
     }, [toast.content.copyText]);
 
     const copyAndExpand = async () => {
@@ -84,7 +83,7 @@ export function Toast({ toast, close, __ }: IProps) {
         // A newer failure may have replaced the diagnostic text while copying.
         if (copyText !== toast.content.copyText || closing.current) return;
         const feedback = failed ? __("accessibility.notificationCopyFailed") : __("accessibility.notificationCopied");
-        setCopyFeedback((value) => ({ message: feedback, sequence: value.sequence + 1, failed }));
+        setCopyFeedback((value) => ({ message: feedback, sequence: value.sequence + 1 }));
     };
 
     return (
@@ -116,8 +115,7 @@ export function Toast({ toast, close, __ }: IProps) {
                 <Button
                     ref={messageActionRef}
                     className={classNames(stylesToasts.content, stylesToasts.messageButton)}
-                    aria-label={__("accessibility.copyNotificationInstruction")}
-                    aria-disabled={copied ? true : false}
+                    aria-label={`${message} — ${__("accessibility.copyNotificationInstruction")}`}
                     onPress={() => { void copyAndExpand(); }}
                     onBlur={() => setOpened(false)}
                 >

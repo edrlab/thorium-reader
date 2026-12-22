@@ -12,17 +12,22 @@ jest.mock("readium-desktop/renderer/assets/styles/components/settings.scss", () 
 jest.mock("readium-desktop/renderer/assets/styles/components/alert.modals.scss", () => ({}));
 jest.mock("readium-desktop/renderer/common/components/SVG", () => () => <svg />);
 jest.mock("readium-desktop/renderer/common/components/AlertDialog", () => ({
-    Root: (): null => null, Portal: "div", Content: "div", Title: "h2", Description: "p", Cancel: "div", Action: "div",
+    Root: ({ isOpen, children }: React.PropsWithChildren<{ isOpen: boolean }>) => isOpen ? <div role="alertdialog">{children}</div> : null,
+    Portal: "div", Content: "div", Title: "h2", Description: "p",
+    Cancel: ({ children }: React.PropsWithChildren) => children,
+    Action: ({ children }: React.PropsWithChildren) => children,
 }));
 jest.mock("readium-desktop/renderer/common/hooks/useSelector", () => ({ useSelector: () => "en" }));
 jest.mock("readium-desktop/renderer/common/hooks/useTranslator", () => ({
     useTranslator: () => [(key: string, values?: { count: number }) => values ? `${key} ${values.count}` : key],
 }));
 const mockFind = jest.fn();
+const mockRecover = jest.fn();
 let mockResponse: { time: number; result?: readonly { identifier: string }[]; error?: boolean };
+let mockRecoverResponse: { time: number };
 jest.mock("readium-desktop/renderer/common/hooks/useApi", () => ({
     useApi: (_id: string, method: string) => method === "publication/findAllRecoverable" ?
-        [{ data: mockResponse }, mockFind] : [{}, jest.fn()],
+        [{ data: mockResponse }, mockFind] : [{ data: mockRecoverResponse }, mockRecover],
 }));
 
 const dom = new JSDOM("<!doctype html><main></main>");
@@ -38,6 +43,10 @@ beforeAll(() => {
     }
 });
 beforeEach(() => {
+    mockFind.mockClear();
+    mockRecover.mockClear();
+    mockResponse = undefined;
+    mockRecoverResponse = undefined;
     root = jest.requireActual<typeof import("react-dom/client")>("react-dom/client").createRoot(document.querySelector("main"));
 });
 afterEach(async () => { await React.act(async () => root.unmount()); });
@@ -68,6 +77,38 @@ test("keeps the recovery status mounted through empty, nonempty and failed check
         expect(status.textContent).toContain(expected);
         expect(document.activeElement).toBe(check);
     }
+});
+
+test("confirming recovery announces progress and preserves focus through the automatic recheck", async () => {
+    const render = () => React.act(async () => root.render(<SettingsRecovery defaultDirectory="library" userDirectory="" />));
+    await render();
+    const status = document.querySelector('[role="status"]');
+    const check = document.querySelector("button");
+    await React.act(async () => check.click());
+    mockResponse = { time: 1, result: [{ identifier: "a" }, { identifier: "b" }] };
+    await render();
+    const recover = document.querySelector<HTMLButtonElement>('button[aria-haspopup="dialog"]');
+    recover.focus();
+    await React.act(async () => recover.click());
+    const yes = document.querySelectorAll<HTMLButtonElement>('[role="alertdialog"] button')[1];
+    yes.focus();
+    await React.act(async () => yes.click());
+    expect(mockRecover).toHaveBeenCalledWith(["a", "b"]);
+    expect(status.textContent).toBe("settings.storage.recovery.actions.recovering");
+    expect(document.activeElement).toBe(check);
+    expect(check.getAttribute("aria-disabled")).toBe("true");
+    await React.act(async () => check.click());
+    expect(mockFind).toHaveBeenCalledTimes(1);
+    mockRecoverResponse = { time: 2 };
+    await render();
+    expect(mockFind).toHaveBeenCalledTimes(2);
+    expect(status.textContent).toBe("settings.storage.recovery.checking");
+    mockResponse = { time: 3, result: [] };
+    await render();
+    expect(status.textContent).toBe("settings.storage.recovery.none");
+    expect(recover.isConnected).toBe(false);
+    expect(check.getAttribute("aria-disabled")).toBe("false");
+    expect(document.activeElement).toBe(check);
 });
 
 test("exposes visible color names and keeps the selected indicator local to each catalog", async () => {

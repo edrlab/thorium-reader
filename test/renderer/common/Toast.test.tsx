@@ -186,7 +186,7 @@ test("F6 enters the native toast region without redirecting focus to a toast or 
     expect(messageAction().tagName).toBe("BUTTON");
     expect(messageAction().type).toBe("button");
     expect(messageAction().getAttribute("aria-label")).toBe(
-        "accessibility.copyNotificationInstruction",
+        "Download failed — accessibility.copyNotificationInstruction",
     );
     const alert = document.querySelector("[role=alert]")!;
     expect(alert.textContent).toBe("Download failed");
@@ -219,8 +219,8 @@ test("Enter, Space and clicking copy and expand with accessible confirmation whi
         "accessibility.notificationCopied",
     );
     expect(action.hasAttribute("aria-describedby")).toBe(false);
-    expect(action.getAttribute("aria-label")).toBe("accessibility.copyNotificationInstruction");
-    expect(action.getAttribute("aria-disabled")).toBe("true");
+    expect(action.getAttribute("aria-label")).toBe("Download failed — accessibility.copyNotificationInstruction");
+    expect(action.hasAttribute("aria-disabled")).toBe(false);
     expect(document.activeElement).toBe(action);
     await press(action, " ");
     expect(expanded()).toBe(false);
@@ -353,9 +353,9 @@ test("clipboard failures are announced without preventing expansion", async () =
         "accessibility.notificationCopyFailed",
     );
     expect(messageAction().getAttribute("aria-label")).toBe(
-        "accessibility.copyNotificationInstruction",
+        "Download failed — accessibility.copyNotificationInstruction",
     );
-    expect(messageAction().getAttribute("aria-disabled")).toBe("false");
+    expect(messageAction().hasAttribute("aria-disabled")).toBe(false);
     expect(document.querySelector("[role=status]")?.textContent).toBe(
         "accessibility.notificationCopyFailed",
     );
@@ -439,7 +439,7 @@ test("reports asynchronous clipboard rejection and permits retry", async () => {
     expect(document.querySelector("[role=status]")?.textContent).toBe(
         "accessibility.notificationCopyFailed",
     );
-    expect(messageAction().getAttribute("aria-disabled")).toBe("false");
+    expect(messageAction().hasAttribute("aria-disabled")).toBe(false);
     await press(messageAction(), "Enter");
     expect(write).toHaveBeenCalledTimes(2);
     expect(document.querySelector("[role=status]")?.textContent).toBe(

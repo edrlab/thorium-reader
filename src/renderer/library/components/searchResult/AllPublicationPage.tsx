@@ -2397,7 +2397,7 @@ export const TableView: React.FC<ITableCellProps_TableView & ITableCellProps_Com
 
     const removeFilter = (filterCol: string) => {
         setActiveFiltersArray(prev => prev.filter(f => f.filterCol !== filterCol));
-        tableInstance.setFilter(filterCol, []);
+        tableInstance.setFilter(filterCol, undefined);
     };
 
     const setShowColumnFiltersFunc = (show: boolean) => {
@@ -2419,6 +2419,7 @@ export const TableView: React.FC<ITableCellProps_TableView & ITableCellProps_Com
                     className={stylesPublication.allBooks_header_filter_trigger}
                     title={__("library.filter.addFilters")}
                     aria-label={__("library.filter.addFilters")}
+                    aria-haspopup="dialog"
                 >
                     <SVG ariaHidden={true} svg={FilterIcon} />
                 </button>
@@ -2426,10 +2427,9 @@ export const TableView: React.FC<ITableCellProps_TableView & ITableCellProps_Com
             <Popover
                 placement="bottom end"
                 offset={5}
-                crossOffset={-10}
-                containerPadding={0}
-                className={stylesAnnotations.annotation_form}
-                style={{ zIndex: OVERLAY_Z_INDEX, paddingTop: "20px" }}
+                containerPadding={8}
+                className={classNames(stylesAnnotations.annotation_form, stylesPublication.libraryPopover)}
+                style={{ zIndex: OVERLAY_Z_INDEX }}
             >
                 <PopoverDialog aria-label={__("library.filter.addFilters")}>
                     <FocusScope autoFocus>
@@ -2487,6 +2487,7 @@ export const TableView: React.FC<ITableCellProps_TableView & ITableCellProps_Com
                     className={stylesPublication.allBooks_header_filter_trigger}
                     title={__("library.sorting.addSorting")}
                     aria-label={__("library.sorting.addSorting")}
+                    aria-haspopup="dialog"
                 >
                     <SVG ariaHidden={true} svg={SortIcon} />
                     {/* <span className={stylesPublication.notification_bubble}></span> */}
@@ -2495,9 +2496,8 @@ export const TableView: React.FC<ITableCellProps_TableView & ITableCellProps_Com
             <Popover
                 placement="bottom end"
                 offset={5}
-                crossOffset={-10}
-                containerPadding={0}
-                className={stylesAnnotations.annotation_form}
+                containerPadding={8}
+                className={classNames(stylesAnnotations.annotation_form, stylesPublication.libraryPopover)}
                 style={{ zIndex: OVERLAY_Z_INDEX, width: "200px" }}
             >
                 <PopoverDialog aria-label={__("library.sorting.addSorting")}>
@@ -2590,6 +2590,7 @@ export const TableView: React.FC<ITableCellProps_TableView & ITableCellProps_Com
                     className={stylesPublication.allBooks_header_filter_trigger}
                     title={__("catalog.selectTableHeaders")}
                     aria-label={__("catalog.selectTableHeaders")}
+                    aria-haspopup="dialog"
                 >
                     <SVG ariaHidden={true} svg={EyeOpenIcon} />
                 </button>
@@ -2597,10 +2598,9 @@ export const TableView: React.FC<ITableCellProps_TableView & ITableCellProps_Com
             <Popover
                 placement="bottom end"
                 offset={5}
-                crossOffset={-10}
-                containerPadding={0}
-                className={stylesAnnotations.annotation_form}
-                style={{ zIndex: OVERLAY_Z_INDEX, paddingTop: "20px" }}
+                containerPadding={8}
+                className={classNames(stylesAnnotations.annotation_form, stylesPublication.libraryPopover)}
+                style={{ zIndex: OVERLAY_Z_INDEX }}
             >
                 <PopoverDialog aria-label={__("catalog.selectTableHeaders")}>
                     <FocusScope autoFocus>
@@ -2888,7 +2888,7 @@ const FilterComponent = ({ tableInstance, target, targetColName, targetList, sel
     const [__] = useTranslator();
 
     return (
-        <div className={stylesPublication.filter_container} style={{margin: "20px 0"}}>
+        <div className={stylesPublication.filter_container}>
             <ComboBox
                 label={`${__("library.filter.filterBy")} ${target}`}
                 defaultItems={targetList}

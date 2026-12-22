@@ -5,13 +5,11 @@
 // that can be found in the LICENSE file exposed on Github (readium) in the project repository.
 // ==LICENSE-END==
 
-import classNames from "classnames";
 import * as React from "react";
 import { FocusScope } from "react-aria";
 import * as stylesAlertModals from "readium-desktop/renderer/assets/styles/components/alert.modals.scss";
 import * as stylesAnnotations from "readium-desktop/renderer/assets/styles/components/annotations.scss";
 import * as stylesButtons from "readium-desktop/renderer/assets/styles/components/buttons.scss";
-import * as StylesCombobox from "readium-desktop/renderer/assets/styles/components/combobox.scss";
 import * as stylesDropDown from "readium-desktop/renderer/assets/styles/components/dropdown.scss";
 import * as stylesPopoverDialog from "readium-desktop/renderer/assets/styles/components/popoverDialog.scss";
 import * as stylesGlobal from "readium-desktop/renderer/assets/styles/global.scss";
@@ -26,14 +24,13 @@ import * as OptionsIcon from "readium-desktop/renderer/assets/icons/filter2-icon
 import * as HighLightIcon from "readium-desktop/renderer/assets/icons/highlight-icon.svg";
 import * as ImportIcon from "readium-desktop/renderer/assets/icons/import-icon.svg";
 import * as CheckIcon from "readium-desktop/renderer/assets/icons/singlecheck-icon.svg";
-import * as SortIcon from "readium-desktop/renderer/assets/icons/sort-icon.svg";
 import * as TextOutlineIcon from "readium-desktop/renderer/assets/icons/TextOutline-icon.svg";
 import * as TextStrikeThroughtIcon from "readium-desktop/renderer/assets/icons/TextStrikethrough-icon.svg";
 import * as TrashIcon from "readium-desktop/renderer/assets/icons/trash-icon.svg";
 import * as UnderLineIcon from "readium-desktop/renderer/assets/icons/underline-icon.svg";
 
 import type { Selection } from "react-aria-components";
-import { Button, DialogTrigger, ListBox, ListBoxItem, Popover, Dialog as PopoverDialog, Pressable } from "react-aria-components";
+import { Button, DialogTrigger, Popover, Dialog as PopoverDialog } from "react-aria-components";
 import * as AlertDialog from "readium-desktop/renderer/common/components/AlertDialog";
 
 import { IReaderMenuProps } from "../options-values";
@@ -54,6 +51,7 @@ import { ExportNotesDialog } from "./ExportNotesDialog";
 import { canUseReadiumAnnotationImportExport, compareAnnotationPanelProgression, filterDeletableAnnotationPanelNotes } from "../../pdf/pdfAnnotationPanel";
 import { AnnotationCard } from "../ReaderMenu/AnnotationCard";
 import FilterPopover from "./FilterPopover";
+import { SortPopover } from "./SortPopover";
 import { computeProgression } from "./ReaderMenu";
 
 export const AnnotationList: React.FC<{ /*annotationUUIDFocused: string, resetAnnotationUUID: () => void, doFocus: number,*/ isPdf: boolean, popoverBoundary: HTMLDivElement, advancedAnnotationsOnChange: () => void, quickAnnotationsOnChange: () => void, marginAnnotationsOnChange: () => void, hideAnnotationOnChange: () => void, serialAnnotator: boolean, START_PAGE: number, selectionIsSet: (a: Selection) => a is Set<string>, MAX_MATCHES_PER_PAGE: number } & Pick<IReaderMenuProps, "goToLocator" | "goToPdfAnnotation">> = (props) => {
@@ -228,87 +226,10 @@ export const AnnotationList: React.FC<{ /*annotationUUIDFocused: string, resetAn
         <>
             <div className={stylesAnnotations.annotations_filter_line}>
                 <div style={{ display: "flex", gap: "10px" }}>
-                    <DialogTrigger isOpen={sortingOpen} onOpenChange={(open) => setSortingOpen(open)}>
-                        <Pressable>
-                            <button
-                                aria-label={__("reader.annotations.sorting.sortingOptions")}
-                                className={stylesAnnotations.annotations_filter_trigger_button}
-                                title={__("reader.annotations.sorting.sortingOptions")}
-                            >
-                                <SVG svg={SortIcon} />
-                            </button>
-                        </Pressable>
-                        <Popover
-                            placement="bottom end"
-                            offset={5}
-                            crossOffset={-10}
-                            containerPadding={0}
-                            className={stylesAnnotations.annotations_sorting_container}
-                            style={{ zIndex: OVERLAY_Z_INDEX, maxHeight: Math.round(window.innerHeight / 2) }}
-                            boundaryElement={popoverBoundary ?? undefined}
-                        >
-                            <PopoverDialog aria-label={__("reader.annotations.sorting.sortingOptions")}>
-                                <FocusScope autoFocus>
-                                    <PopoverArrow
-                                        className={stylesDropDown.PopoverArrow}
-                                        aria-hidden
-                                        style={{ fill: "var(--color-gray-50" }}
-                                    />
-                                    <ListBox
-                                        autoFocus="first"
-                                        escapeKeyBehavior="none"
-                                        selectedKeys={sortType}
-                                        onSelectionChange={setSortType}
-                                        selectionMode="single"
-                                        disallowEmptySelection
-                                        aria-label={__("reader.annotations.sorting.sortingOptions")}
-                                    >
-                                        <ListBoxItem
-                                            id="progression"
-                                            key="progression"
-                                            className={({ isFocused, isSelected }) =>
-                                                classNames(
-                                                    StylesCombobox.my_item,
-                                                    isFocused ? StylesCombobox.focused : "",
-                                                    isSelected ? StylesCombobox.selected : "",
-                                                )
-                                            }
-                                            style={{ marginBottom: "5px" }}
-                                        >
-                                            {__("reader.annotations.sorting.progression")}
-                                        </ListBoxItem>
-                                        <ListBoxItem
-                                            id="lastCreated"
-                                            key="lastCreated"
-                                            className={({ isFocused, isSelected }) =>
-                                                classNames(
-                                                    StylesCombobox.my_item,
-                                                    isFocused ? StylesCombobox.focused : "",
-                                                    isSelected ? StylesCombobox.selected : "",
-                                                )
-                                            }
-                                            style={{ marginBottom: "5px" }}
-                                        >
-                                            {__("reader.annotations.sorting.lastcreated")}
-                                        </ListBoxItem>
-                                        <ListBoxItem
-                                            id="lastModified"
-                                            key="lastModified"
-                                            className={({ isFocused, isSelected }) =>
-                                                classNames(
-                                                    StylesCombobox.my_item,
-                                                    isFocused ? StylesCombobox.focused : "",
-                                                    isSelected ? StylesCombobox.selected : "",
-                                                )
-                                            }
-                                        >
-                                            {__("reader.annotations.sorting.lastmodified")}
-                                        </ListBoxItem>
-                                    </ListBox>
-                                </FocusScope>
-                            </PopoverDialog>
-                        </Popover>
-                    </DialogTrigger>
+                    <SortPopover isOpen={sortingOpen} onOpenChange={setSortingOpen}
+                        selectedKeys={sortType} onSelectionChange={setSortType} boundaryElement={popoverBoundary}
+                        buttonClass={stylesAnnotations.annotations_filter_trigger_button}
+                        popoverClass={stylesAnnotations.annotations_sorting_container} />
                     <FilterPopover
                         filterOpen={filterOpen}
                         setFilterOpen={setFilterOpen}

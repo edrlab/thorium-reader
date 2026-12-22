@@ -114,14 +114,15 @@ export class BrowserResult extends React.Component<IProps, undefined> {
                     !opds.navigation &&
                     !opds.groups) {
 
-                    const facetsRender = opds.facets?.map((facet, facetId) =>
-                        <section key={`facet-${facetId}`}>
-                            {facet.title?.trim() && <div className={stylesGlobal.heading}>
-                                <h2>{facet.title}</h2>
+                    const facetsRender = opds.facets?.map((facet, facetId) => {
+                        const headingId = facet.title?.trim() ? `opds-facet-${facetId}` : undefined;
+                        return <section key={`facet-${facetId}`} aria-labelledby={headingId}>
+                            {headingId && <div className={stylesGlobal.heading}>
+                                <h2 id={headingId}>{facet.title}</h2>
                             </div>}
                             <EntryList entries={facet.links}></EntryList>
-                        </section>,
-                    );
+                        </section>;
+                    });
 
                     content = (
                         <>
@@ -166,9 +167,11 @@ export class BrowserResult extends React.Component<IProps, undefined> {
                             {
                                 opds.groups?.map((group, i) => {
                                     const title = group.title?.trim() || group.selfLink?.title?.trim() || group.selfLink?.url;
-                                    return <section key={i}>
-                                        {title && (group.publications?.length > 0 || group.navigation?.length > 0) &&
-                                            <h2 className={stylesGlobal.heading_link}>
+                                    const headingId = title && (group.publications?.length || group.navigation?.length)
+                                        ? `opds-group-${i}` : undefined;
+                                    return <section key={i} aria-labelledby={headingId}>
+                                        {headingId &&
+                                            <h2 id={headingId} className={stylesGlobal.heading_link}>
                                                 {group.selfLink ?
                                                     <Entry level={this.props.level} entry={{ ...group.selfLink, title }} />
                                                     : title}

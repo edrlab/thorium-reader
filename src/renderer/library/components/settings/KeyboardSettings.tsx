@@ -81,6 +81,7 @@ interface IState {
     editKeyboardShortcutId: TKeyboardShortcutId | undefined;
     editKeyboardShortcutData: TKeyboardShortcut | undefined;
     tooltipOpen: TKeyboardShortcutId | undefined;
+    inlineHelp: boolean;
     searchItem: string | undefined;
     refresh: number;
 }
@@ -143,6 +144,8 @@ export const AdvancedTrigger = () => {
 
 class KeyboardSettings extends React.Component<IProps, IState> {
 
+    private readonly shortWindow = window.matchMedia?.("(max-height: 500px)");
+    private readonly onHelpLayoutChange = (event: MediaQueryListEvent) => this.setState({ inlineHelp: event.matches });
     private selectRef: React.RefObject<HTMLSelectElement>;
     private contentRef: React.RefObject<HTMLUListElement>;
     private _keyboardSinkIsActive: boolean;
@@ -155,6 +158,7 @@ class KeyboardSettings extends React.Component<IProps, IState> {
             editKeyboardShortcutId: undefined,
             editKeyboardShortcutData: undefined,
             tooltipOpen: undefined,
+            inlineHelp: this.shortWindow?.matches ?? false,
             searchItem: "",
             refresh: 0,
         };
@@ -172,6 +176,7 @@ class KeyboardSettings extends React.Component<IProps, IState> {
 
     public componentDidMount() {
         ensureKeyboardListenerIsInstalled();
+        this.shortWindow?.addEventListener("change", this.onHelpLayoutChange);
 
         document.addEventListener("keyup", this.onKeyUp, {
             once: false,
@@ -190,6 +195,7 @@ class KeyboardSettings extends React.Component<IProps, IState> {
 
     public componentWillUnmount() {
         document.removeEventListener("keyup", this.onKeyUp, true);
+        this.shortWindow?.removeEventListener("change", this.onHelpLayoutChange);
     }
 
     public render(): React.ReactElement<{}> {
@@ -448,11 +454,9 @@ class KeyboardSettings extends React.Component<IProps, IState> {
             },
         } satisfies TKeyboardShortcutsMapNameDescription) as TKeyboardShortcutsMapNameDescription;
 
-        const filteredShortcuts = isSearchEmpty
-        ? ObjectKeys(sortObject(this.props.keyboardShortcuts) as TKeyboardShortcutsMap)
-        : ObjectKeys(cleanNames).filter(key =>
-            cleanNames[key].name.toLowerCase().includes(searchItem)
-            ||
+        const shortcuts = ObjectKeys(sortObject(this.props.keyboardShortcuts) as TKeyboardShortcutsMap);
+        const filteredShortcuts = isSearchEmpty ? shortcuts : shortcuts.filter(key =>
+            cleanNames[key].name.toLowerCase().includes(searchItem) ||
             cleanNames[key].description?.toLowerCase().includes(searchItem),
         );
 
@@ -598,9 +602,9 @@ class KeyboardSettings extends React.Component<IProps, IState> {
                                 const descriptionId = `shortcut-description-${id}`;
                                 const shortcutLabel = <div style={{display: "flex", border: isDuplicated ? "2px solid red" : undefined}}>
                                     <strong className={stylesKeys.keyshortElement_title}>{cname}</strong>
-                                    {cdesc && <span id={descriptionId} hidden>{cdesc}</span>}
                                     {cdesc &&
                                         <TooltipTrigger
+                                            shouldCloseOnPress={!this.state.inlineHelp}
                                             isOpen={this.state.tooltipOpen === id}
                                             onOpenChange={(open) => this.setState({tooltipOpen: open ? id : undefined})}
                                             >
@@ -609,22 +613,22 @@ class KeyboardSettings extends React.Component<IProps, IState> {
                                                 onClick={() => {
                                                     this.setState({ tooltipOpen: id });
                                                 }}
-                                                style={{ width: "15px", height: "15px", marginLeft: "3px" }}
+                                                className={stylesKeys.shortcutHelpButton}
                                                 aria-label={`${__("publication.accessibility.moreInformation")} (${cname})`}
                                                 aria-describedby={descriptionId}>
                                                 <SVG ariaHidden svg={InfoIcon} />
                                             </Button>
-                                            <Tooltip
+                                            {/* A floating tooltip would dismiss the inline help as the command list scrolls. */}
+                                            {!this.state.inlineHelp && <Tooltip
                                                 aria-hidden
                                                 placement="top"
                                                 offset={0}
                                                 dir={isRTL ? "rtl" : "ltr"}
-                                                className={classNames("tooltipKeyboardShortcut")}
-                                                // style={{ border: "1px solid var(--color-text-primary)", maxWidth: "300px", width: "fit-content", zIndex: "1000", backgroundColor: "var(--color-neutral-base)", borderRadius: "6px", padding: "5px", color: "var(--color-text-primary)" }}
+                                                className={classNames("tooltipKeyboardShortcut", stylesKeys.shortcutTooltip)}
                                             >
                                             <OverlayArrow><svg width={10} height={10} viewBox="0 0 8 8"><path d="M0 0 L4 4 L8 0" /></svg></OverlayArrow>
                                             <p className={"tooltipKeyboardShortcut_p"}>{cdesc}</p>
-                                            </Tooltip>
+                                            </Tooltip>}
                                         </TooltipTrigger>
                                     }
                                     </div>;
@@ -711,6 +715,8 @@ class KeyboardSettings extends React.Component<IProps, IState> {
                                         }
                                     key={`key_${id}`}>
                                     {shortcutLabel}
+                                    {cdesc && <span id={descriptionId} className={stylesKeys.shortcutDescription}
+                                        hidden={!this.state.inlineHelp || this.state.tooltipOpen !== id}>{cdesc}</span>}
                                     {
                                     (hit ? <FocusLock
                                         disabled={false}

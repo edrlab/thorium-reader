@@ -26,14 +26,15 @@ test.use({
         </package>`), "package.opf");
         book.addBuffer(Buffer.from(`<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops">
             <head><title>Contents</title></head><body>
-                <nav epub:type="toc"><ol><li><a href="chapter.xhtml">Chapter</a>
-                    <ol><li><a href="chapter.xhtml#detail">Details</a></li></ol></li></ol></nav>
+                <nav epub:type="toc"><ol><li><a href="chapter.xhtml">Chapter</a></li>
+                    <li><span>Part One</span><ol><li><a href="chapter.xhtml#detail">Details</a></li></ol></li></ol></nav>
                 <nav epub:type="landmarks"><ol><li><a epub:type="bodymatter" href="chapter.xhtml">Start</a></li></ol></nav>
                 <nav epub:type="page-list"><ol><li><a href="chapter.xhtml#page">1</a></li></ol></nav>
             </body></html>`), "nav.xhtml");
         book.addBuffer(Buffer.from(`<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops">
             <head><title>Chapter</title></head><body><h1>Chapter</h1>
-                <span epub:type="pagebreak" id="page" title="1"/><h2 id="detail">Details</h2><p>A paragraph.</p>
+                <span epub:type="pagebreak" id="page" title="1"/><p>${"Opening text. ".repeat(600)}</p>
+                <h2 id="detail">Details</h2><p>A paragraph.</p>
             </body></html>`), "chapter.xhtml");
         book.end();
         await pipeline(book.outputStream, createWriteStream(path));
@@ -42,6 +43,35 @@ test.use({
 });
 
 const sections = ["Table of Contents", "Landmarks", "Search", "Go to page", "Bookmarks", "Annotations"];
+
+test("TOC skips plain headings, identifies the current target and follows links and landmarks by keyboard", async ({ app, reader }) => {
+    await expect(reader.locator("webview").first()).toBeVisible();
+    const trigger = reader.getByRole("button", { name: "Navigation", exact: true });
+    await trigger.press("Enter");
+    const toc = reader.getByRole("tabpanel", { name: "Table of Contents" });
+    const chapter = toc.getByRole("link", { name: "Chapter", exact: true });
+    const details = toc.getByRole("link", { name: "Details", exact: true });
+    await expect(toc.getByRole("heading", { name: "Part One", exact: true })).toBeVisible();
+    await expect(toc.getByRole("link")).toHaveCount(2);
+    await expect(chapter).toHaveAttribute("aria-current", "location");
+    await chapter.press("Tab");
+    await expect(details).toBeFocused();
+    await reader.keyboard.press("Enter");
+    await expect(toc).toBeHidden();
+    await expect.poll(() => app.evaluate(({ webContents }) => webContents.getAllWebContents()
+        .find(wc => wc.getType() === "webview" && wc.getURL().includes("chapter.xhtml"))
+        ?.executeJavaScript("document.hasFocus() && document.activeElement.id"))).toBe("detail");
+    await trigger.press("Enter");
+    await expect(toc.locator("[aria-current=location]")).toHaveCount(1);
+    await expect(details).toHaveAttribute("aria-current", "location");
+    await reader.getByRole("tab", { name: "Landmarks" }).press("Enter");
+    const start = reader.getByRole("link", { name: "Start", exact: true });
+    await start.press("Enter");
+    await expect(start).toBeHidden();
+    await trigger.press("Enter");
+    await reader.getByRole("tab", { name: "Table of Contents" }).press("Enter");
+    await expect(chapter).toHaveAttribute("aria-current", "location");
+});
 
 async function checkSection(container: Locator, role: "region" | "tabpanel", name: string) {
     const title = container.getByRole("heading", { level: 1, includeHidden: true });

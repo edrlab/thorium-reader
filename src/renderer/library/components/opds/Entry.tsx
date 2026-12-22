@@ -43,6 +43,8 @@ class Entry extends React.Component<IProps, undefined> {
         const { entry } = this.props;
 
         const { level, variant } = this.props;
+        const subtitle = entry.subtitle?.trim();
+        const title = entry.title.trim() || subtitle || entry.url;
 
         const rootFeedIdentifier = matchPath<keyof IOpdsBrowse, string>(
             routes["/opds/browse"].path,
@@ -51,7 +53,7 @@ class Entry extends React.Component<IProps, undefined> {
 
         const route = buildOpdsBrowserRoute(
             rootFeedIdentifier,
-            entry.title,
+            title,
             entry.url,
             level,
         );
@@ -94,14 +96,8 @@ class Entry extends React.Component<IProps, undefined> {
                 }}
             >
                 <span className={stylesCatalogs.entryTitle}>
-                    <span title={entry.subtitle ? entry.subtitle : entry.title}>{entry.title}</span>
-                    {
-                        (entry.subtitle && entry.subtitle !== entry.title) ?
-                            (<span title={entry.subtitle} aria-label={entry.subtitle}>
-                                <br />{entry.subtitle.substr(0, 40) + (entry.subtitle.length > 40 ? "..." : "")}
-                            </span>) :
-                            (<></>)
-                    }
+                    <span title={title}>{title}</span>
+                    {subtitle && subtitle !== title && <span title={subtitle}><br />{subtitle}</span>}
                 </span>
                 {variant === "list" && typeof entry.numberOfItems === "number" &&
                     <span className={stylesCatalogs.entryNumber}>

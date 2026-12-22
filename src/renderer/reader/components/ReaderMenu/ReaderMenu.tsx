@@ -27,6 +27,7 @@ import { type Selection, VisuallyHidden } from "react-aria-components";
 import * as Dialog from "readium-desktop/renderer/common/components/Dialog";
 
 import { MiniLocatorExtended } from "readium-desktop/common/redux/states/locatorInitialState";
+import { tryDecodeURIComponent } from "readium-desktop/common/utils/uri";
 import { Link } from "@r2-shared-js/models/publication-link";
 import { ILink, TToc } from "../../pdf/common/pdfReader.type";
 import { IReaderMenuProps } from "../options-values";
@@ -97,288 +98,102 @@ const isRTLFunction = (r2Publication: R2Publication) => (_link: ILink | undefine
     return isRTL;
 };
 
-const renderLinkList = (isRTLfn: (_link: ILink) => [rtl: boolean, lang: string], handleLinkClick: IBaseProps["handleLinkClick"], dockedMode: boolean) => {
-    const T = (label: string, links: Link[]) => {
-
-        const isRightToLeftTop = isRTLfn(undefined);
-
-        return <ul
-            dir={isRightToLeftTop[0] ? "rtl" : "ltr"}
-            lang={isRightToLeftTop[1] ? isRightToLeftTop[1] : undefined}
-
-            aria-label={label}
-            className={stylesPopoverDialog.chapters_content}
-            role={"list"}
-        >
-            {links.map((link, i: number) => {
-
-                const isRightToLeft = isRTLfn(link);
-
-                return (
-                    <li
-                        key={i}
-                        role={"listitem"}
-                    >
-                        <a
-                            className={
-                                classNames(stylesReader.line,
-                                    stylesReader.active,
-                                    link.Href ? " " : stylesReader.inert,
-                                    isRightToLeft[0] ? stylesReader.rtlDir : " ")
-                            }
-                            onClick=
-                            {link.Href ? (e) => {
-                                const closeNavTOCList = !dockedMode && !(e.shiftKey && e.altKey);
-                                handleLinkClick(e, link.Href, closeNavTOCList);
-                            } : undefined}
-                            onDoubleClick=
-                            {link.Href ? (e) => handleLinkClick(e, link.Href, false) : undefined}
-                            role={link.Href ? "link" : undefined}
-                            tabIndex={link.Href ? 0 : undefined}
-                            onKeyUp=
-                            {link.Href ?
-                                (e) => {
-                                    if (e.key === "Enter") {
-                                        const closeNavTOCList = !dockedMode && !(e.shiftKey && e.altKey);
-                                        handleLinkClick(e, link.Href, closeNavTOCList);
-                                    }
-                                }
-                                : undefined
-                            }
-                            data-href={link.Href}
-                        >
-                            <span
-                                dir={isRightToLeft[0] ? "rtl" : "ltr"}
-                                lang={isRightToLeft[1] ? isRightToLeft[1] : undefined}
-                            >{link.Title ? link.Title : `#${i} ${link.Href}`}</span>
-                        </a>
-                    </li>
-                );
-            })}
-        </ul>;
-    };
-    T.displayName = "LinkList";
-    return T;
-};
-
 interface IReaderLinkTreeProps {
-    currentLocation: MiniLocatorExtended;
+    currentLocation?: MiniLocatorExtended;
     isRTLfn: (_link: ILink) => [rtl: boolean, lang: string];
     handleLinkClick: IBaseProps["handleLinkClick"];
     dockedMode: boolean;
-    label?: string;
+    label: string;
     links: TToc;
-    level: number;
-    headingTrailLink?: ILink;
+    landmarks?: boolean;
 }
 
-const ReaderLinkTree = ({ currentLocation, isRTLfn, handleLinkClick, dockedMode, label, links, level, headingTrailLink }: IReaderLinkTreeProps): JSX.Element => {
-    // VoiceOver support breaks when using the propoer tree[item] ARIA role :(
-    const useTree = false;
-
-    const linkRef = React.useRef<HTMLAnchorElement>();
-
-    React.useEffect(() => {
-        setTimeout(() => {
-            if (linkRef.current) {
-                // no "structural" focus steal here, just visual scroll into view
-                // linkRef.current.focus();
-                linkRef.current.scrollIntoView({
-                    behavior: "instant",
-                    block: "nearest", // "center" | "end" | "nearest" | "start",
-                    inline: "nearest",
-                });
-            }
-        }, 1);
-    });
-
-    const treeReset = (t: TToc) => {
-        for (const link of t) {
-            if ((link as any).__inHeadingsTrail) {
-                delete (link as any).__inHeadingsTrail;
-            }
-            if (link.Children) {
-                treeReset(link.Children);
-            }
-        }
-    };
-    const headingsTrail: TToc = [];
-    const treePass = (t: TToc) => {
-        for (const link of t) {
-            if (currentLocation?.locator?.href && link.Href) {
-                let href1 = currentLocation.locator.href;
-                const i_href1 = href1.lastIndexOf("#");
-                if (i_href1 >= 0) {
-                    href1 = href1.substring(0, i_href1);
-                }
-                let href2 = link.Href;
-                const i_href2 = href2.lastIndexOf("#");
-                if (i_href2 >= 0) {
-                    href2 = href2.substring(0, i_href2);
-                }
-                if (href1 && href2) {
-                    if (href1 === href2) {
-                        (link as any).__inHeadingsTrail = true;
-                        headingsTrail.push(link);
+function currentTocLink(links: TToc, location: MiniLocatorExtended | undefined): ILink | undefined {
+    const [href, fragment] = (location?.locator?.href || "").split("#");
+    if (!href) {
+        return undefined;
+    }
+    const targets = new Map<string, ILink>();
+    function visit(items: TToc) {
+        for (const item of items) {
+            if (item.Href?.trim()) {
+                const [path, id = ""] = item.Href.trim().split("#");
+                if (path === href) {
+                    const key = tryDecodeURIComponent(id);
+                    if (!targets.has(key)) {
+                        targets.set(key, item);
                     }
                 }
             }
-            if (link.Children) {
-                treePass(link.Children);
-            }
-        }
-    };
-
-    if (level === 1 && headingTrailLink === undefined) {
-        treeReset(links);
-
-        // headingsTrail = [];
-        treePass(links);
-        headingsTrail.reverse();
-
-        if (currentLocation?.headings) {
-            let iH = -1;
-            for (const h of currentLocation.headings) {
-                iH++;
-                let iHH = -1;
-                for (const hh of headingsTrail) {
-                    iHH++;
-                    if (hh.Href) {
-                        const i_hash = hh.Href.lastIndexOf("#");
-                        const hash = i_hash >= 0 && i_hash < (hh.Href.length - 1) ?
-                            hh.Href.substring(i_hash + 1) :
-                            undefined;
-                        if (hash && h.id === hash ||
-                            iH === (currentLocation.headings.length - 1) &&
-                            iHH === (headingsTrail.length - 1)) {
-                            headingTrailLink = hh;
-                            break;
-                        }
-                    }
-                }
-                if (headingTrailLink) {
-                    break;
-                }
+            if (item.Children) {
+                visit(item.Children);
             }
         }
     }
+    visit(links);
+    const exact = fragment && targets.get(tryDecodeURIComponent(fragment));
+    if (exact) {
+        return exact;
+    }
+    // The navigator sends preceding headings in nearest-first order.
+    for (const heading of location.headings || []) {
+        if (heading.id && targets.has(heading.id)) {
+            return targets.get(heading.id);
+        }
+    }
+    return targets.get("") ?? targets.values().next().value;
+}
 
-    const isRightToLeftTop = isRTLfn(undefined);
+function ReaderLinkTree({ currentLocation, isRTLfn, handleLinkClick, dockedMode, label, links, landmarks }: IReaderLinkTreeProps) {
+    const current = currentTocLink(links, currentLocation);
+    const linkRef = React.useRef<HTMLAnchorElement>();
+    React.useEffect(() => {
+        linkRef.current?.scrollIntoView({ behavior: "instant", block: "nearest", inline: "nearest" });
+    }, [current]);
 
-    return <ul
-        dir={isRightToLeftTop[0] ? "rtl" : "ltr"}
-        lang={isRightToLeftTop[1] ? isRightToLeftTop[1] : undefined}
-
-        role={useTree ? (level <= 1 ? "tree" : "group") : undefined}
-        aria-label={label}
-        className={classNames(stylesPopoverDialog.chapters_content, stylesPopoverDialog.toc_container)}
-    >
-        {links.map((link, i: number) => {
-
-            const isRightToLeft = isRTLfn(link);
-
-            let emphasis = undefined;
-            if (link === headingTrailLink) {
-                emphasis = { backgroundColor: "var(--color-gray-50", borderLeft: "2px solid var(--color-brand-primary)" };
-            } else if ((link as any).__inHeadingsTrail) {
-                emphasis = { border: "1px dashed silver" };
-            }
-            const label = link.Title ? link.Title : `#${level}-${i} ${link.Href}`;
-            return (
-                <li key={`${level}-${i}`}
-                    role={useTree ? "treeitem" : undefined}
-                    aria-expanded={useTree ? "true" : undefined}
-                >
-                    {link.Children ? (
-                        <>
-                            <div role={"heading"} aria-level={level + 2}>
-                                <a
-                                    ref={link === headingTrailLink ? linkRef : undefined}
-                                    id={link === headingTrailLink ? "headingFocus" : undefined}
-                                    aria-current={link === headingTrailLink ? "location" : undefined}
-                                    style={emphasis}
-                                    className={
-                                        classNames(stylesReader.subheading,
-                                            link.Href ? " " : stylesReader.inert,
-                                            isRightToLeft[0] ? stylesReader.rtlDir : " ")
-                                    }
-                                    onClick=
-                                    {link.Href ? (e) => {
-                                        const closeNavTOCTree = !dockedMode && !(e.shiftKey && e.altKey);
-                                        handleLinkClick(e, link.Href, closeNavTOCTree);
-                                    } : undefined}
-                                    onDoubleClick=
-                                    {link.Href ? (e) => handleLinkClick(e, link.Href, false) : undefined}
-                                    role={link.Href ? "link" : undefined}
-                                    tabIndex={link.Href ? 0 : undefined}
-                                    onKeyUp=
-                                    {link.Href ?
-                                        (e) => {
-                                            if (e.key === "Enter") {
-                                                const closeNavTOCTree = !dockedMode && !(e.shiftKey && e.altKey);
-                                                handleLinkClick(e, link.Href, closeNavTOCTree);
-                                            }
-                                        }
-                                        : undefined
-                                    }
-                                    data-href={link.Href}
-                                >
-                                    <span
-                                        dir={isRightToLeft[0] ? "rtl" : "ltr"}
-                                        lang={isRightToLeft[1] ? isRightToLeft[1] : undefined}
-                                    >{label}</span>
-                                </a>
-                            </div>
-
-                            <ReaderLinkTree currentLocation={currentLocation} isRTLfn={isRTLfn} handleLinkClick={handleLinkClick} dockedMode={dockedMode} links={link.Children} level={level + 1} headingTrailLink={headingTrailLink} />
-                        </>
-                    ) : (
-                        <div role={"heading"} aria-level={level + 2}>
-                            <a
-                                ref={link === headingTrailLink ? linkRef : undefined}
-                                id={link === headingTrailLink ? "headingFocus" : undefined}
-                                aria-current={link === headingTrailLink ? "location" : undefined}
-                                style={emphasis}
-                                className={
-                                    classNames(stylesReader.line,
-                                        stylesReader.active,
-                                        link.Href ? " " : stylesReader.inert,
-                                        isRightToLeft[0] ? stylesReader.rtlDir : " ")
-                                }
-                                onClick=
-                                {link.Href ? (e) => {
-                                    const closeNavTOCTree = !dockedMode && !(e.shiftKey && e.altKey);
-                                    handleLinkClick(e, link.Href, closeNavTOCTree);
-                                } : undefined}
-                                onDoubleClick=
-                                {link.Href ? (e) => handleLinkClick(e, link.Href, false) : undefined}
-                                role={link.Href ? "link" : undefined}
-                                tabIndex={link.Href ? 0 : undefined}
-                                onKeyUp=
-                                {
-                                    link.Href ?
-                                        (e) => {
-                                            if (e.key === "Enter") {
-                                                const closeNavTOCTree = !dockedMode && !(e.shiftKey && e.altKey);
-                                                handleLinkClick(e, link.Href, closeNavTOCTree);
-                                            }
-                                        }
-                                        : undefined
-                                }
-                                data-href={link.Href}
-                            >
-                                    <span
-                                        dir={isRightToLeft[0] ? "rtl" : "ltr"}
-                                        lang={isRightToLeft[1] ? isRightToLeft[1] : undefined}
-                                    >{label}</span>
-                            </a>
-                        </div>
-                    )}
-                </li>
-            );
-        })}
-    </ul>;
-};
+    const [rtl, lang] = isRTLfn(undefined);
+    const chapter = current?.Href.split("#")[0];
+    const renderList = (items: TToc, level: number): JSX.Element => (
+        <ul dir={rtl ? "rtl" : "ltr"} lang={lang || undefined}
+            aria-label={level === 1 ? label : undefined}
+            className={classNames(stylesPopoverDialog.chapters_content, !landmarks && stylesPopoverDialog.toc_container)}>
+            {items.map((link, index) => {
+                const href = link.Href?.trim();
+                const children = !!link.Children?.length;
+                const currentLink = link === current;
+                const title = link.Title || `#${level}-${index + 1} ${href || ""}`;
+                const [linkRtl, linkLang] = isRTLfn(link);
+                const className = classNames(children ? stylesReader.subheading : stylesReader.line,
+                    !children && stylesReader.active, !href && stylesReader.inert, linkRtl && stylesReader.rtlDir);
+                const content = href ? (
+                    <a role="link" tabIndex={0} data-href={href} className={className}
+                        ref={currentLink ? linkRef : undefined} id={currentLink ? "headingFocus" : undefined}
+                        aria-current={currentLink ? "location" : undefined}
+                        style={currentLink ?
+                            { backgroundColor: "var(--color-gray-50)", borderLeft: "2px solid var(--color-brand-primary)" } :
+                            chapter && href.split("#")[0] === chapter ? { border: "1px dashed silver" } : undefined}
+                        onClick={e => handleLinkClick(e, href, !dockedMode && !(e.shiftKey && e.altKey))}
+                        onDoubleClick={e => handleLinkClick(e, href, false)}
+                        onKeyUp={e => {
+                            if (e.key === "Enter") {
+                                handleLinkClick(e, href, !dockedMode && !(e.shiftKey && e.altKey));
+                            }
+                        }}
+                    >
+                        <span dir={linkRtl ? "rtl" : "ltr"} lang={linkLang || undefined}>{title}</span>
+                    </a>
+                ) : <span className={className}>{title}</span>;
+                return (
+                    <li key={index}>
+                        {landmarks ? content : <div role="heading" aria-level={level + 2}>{content}</div>}
+                        {children && renderList(link.Children, level + 1)}
+                    </li>
+                );
+            })}
+        </ul>
+    );
+    return renderList(links, 1);
+}
 
 // const HardWrapComment: React.FC<{ comment: string | undefined }> = (props) => {
 //     const { comment } = props;
@@ -603,8 +418,8 @@ export const ReaderMenu: React.FC<IBaseProps> = (props) => {
         className: classNames(dockedMode ? stylesSettings.docked_settings_tab : stylesSettings.settings_tab, className),
     });
 
-    const isRTLFunction_ = isRTLFunction(r2Publication);
-    const renderLinkList_ = renderLinkList(isRTLFunction_, handleLinkClick, dockedMode);
+    const linkProps = { isRTLfn: isRTLFunction(r2Publication), handleLinkClick, dockedMode };
+    const toc = isPdf ? pdfToc : (r2Publication.TOC?.length ? r2Publication.TOC : r2Publication.Spine);
 
     const advancedAnnotationsOnChange = () => {
         setSerialAnnotatorMode(!serialAnnotator);
@@ -638,14 +453,12 @@ export const ReaderMenu: React.FC<IBaseProps> = (props) => {
             <TabPanelsOrFragment dockedMode={dockedMode}>
                 <TabTitle value={section} name={selected.name} docked={dockedMode} />
                 <TabPanelOrRegion {...panelProps("tab-toc")}>
-                    {(isPdf && pdfToc?.length && <ReaderLinkTree currentLocation={currentLocation} isRTLfn={isRTLFunction_} handleLinkClick={handleLinkClick} dockedMode={dockedMode} label={__("reader.marks.toc")} links={pdfToc} level={1} />) ||
-                        (isPdf && !pdfToc?.length && <p>{__("reader.toc.publicationNoToc")}</p>) ||
-                        (!isPdf && r2Publication.TOC?.length && <ReaderLinkTree currentLocation={currentLocation} isRTLfn={isRTLFunction_} handleLinkClick={handleLinkClick} dockedMode={dockedMode} label={__("reader.marks.toc")} links={r2Publication.TOC} level={1} />) ||
-                        (!isPdf && r2Publication.Spine && renderLinkList_(__("reader.marks.toc"), r2Publication.Spine))}
+                    {toc?.length ? <ReaderLinkTree {...linkProps} currentLocation={currentLocation} label={__("reader.marks.toc")} links={toc} /> :
+                        <p>{__("reader.toc.publicationNoToc")}</p>}
                 </TabPanelOrRegion>
 
                 <TabPanelOrRegion {...panelProps("tab-landmark")}>
-                    {r2Publication.Landmarks && renderLinkList_(__("reader.marks.landmarks"), r2Publication.Landmarks)}
+                    {r2Publication.Landmarks && <ReaderLinkTree {...linkProps} landmarks label={__("reader.marks.landmarks")} links={r2Publication.Landmarks} />}
                 </TabPanelOrRegion>
 
                 <TabPanelOrRegion {...panelProps("tab-bookmark", stylesBookmarks.bookmarks_tab)}>

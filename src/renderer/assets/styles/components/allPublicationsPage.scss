@@ -220,6 +220,12 @@
                 transition: 200ms;
                 gap: 5px;
 
+                button {
+                    flex: none;
+                    width: 24px;
+                    height: 24px;
+                }
+
                 svg {
                     height: 10px;
                     color: var(--color-brand-primary);
@@ -511,28 +517,40 @@
     }
 }
 
+.libraryPopover[data-trigger] {
+    box-sizing: border-box;
+    max-width: min(450px, calc(100dvw - 16px));
+    overflow: auto;
+    overscroll-behavior: contain;
+    overflow-wrap: anywhere;
+    scroll-padding: 6px;
+}
+
 .filter_container {
+    margin: 10px 0;
+
     .react_aria_ComboBox {
         position: relative;
         padding: 0;
         margin: 0;
 
         .react_aria_Label {
-            position: absolute;
-            top: -20px;
+            margin: 0;
         }
 
         .react_aria_Input {
-            width: inherit;
+            min-width: 0;
+            flex: 1;
             padding-left: 5px;
         }
 
         .my_combobox_container {
-            // min-width: 150px;
+            box-sizing: border-box;
             background-color: var(--color-neutral-base);
             padding: 2px 0;
             width: 264px;
-            height: 30px;
+            max-width: 100%;
+            min-height: 30px;
 
             button span {
                 width: fit-content;
@@ -542,6 +560,7 @@
             }
 
             .react_aria_Button {
+                flex: none;
                 margin-left: unset;
                 margin-right: 5px;
                 height: 24px;
@@ -570,6 +589,10 @@
 
     button {
         width: 100%;
+        min-height: 24px;
+        height: auto;
+        white-space: normal;
+        text-align: start;
         transition: 200ms;
         display: flex;
         align-items: center;

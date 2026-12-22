@@ -127,6 +127,8 @@ beforeEach(async () => {
                         { title: "Mystery", url: childUrl, numberOfItems: 12345 },
                         { title: "Empty", url: "https://example.org/empty", numberOfItems: 0 },
                         { title: "Unknown", url: "https://example.org/unknown" },
+                        { title: "  ", subtitle: "Recently acquired publications for young readers", url: "https://example.org/new" },
+                        { title: "", url: "https://example.org/untitled" },
                     ]} />
                 </HistoryRouter>
             </Provider>,
@@ -152,8 +154,18 @@ test("exposes category totals including zero, without fabricating a count when t
         "Mystery catalog.opds.info.numberOfItems 12345",
         "Empty catalog.opds.info.numberOfItems 0",
         "Unknown",
+        "Recently acquired publications for young readers",
+        "https://example.org/untitled",
     ]);
     expect(links[0].querySelector('[aria-hidden="true"]')).toBeNull();
+});
+
+test("untitled OPDS links use their full visible fallback in the destination breadcrumb", async () => {
+    const links = host.querySelectorAll<HTMLAnchorElement>("section a");
+    for (const link of [links[3], links[4]]) {
+        await click(link);
+        expect(currentTitle()).toBe(link.textContent);
+    }
 });
 
 test("keeps two visible levels through deep list navigation, pagination, home, and repeated history back", async () => {

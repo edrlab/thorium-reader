@@ -1,13 +1,19 @@
-import { expect } from "@playwright/test";
-import { test } from "./fixtures";
+import { expect, type Locator } from "@playwright/test";
+import { applyTextSpacing, setAppZoom, test } from "./fixtures";
 
-test("shortcut search announces empty results and restores the commands", async ({ reader, library }) => {
+async function expectReadable(control: Locator) {
+    await expect(control).toBeInViewport({ ratio: 0.9 });
+    await expect.poll(() => control.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+}
+
+test("shortcut help stays available on focus and hover and Escape dismisses only the explanation", async ({ reader, library, app }) => {
     await reader.getByRole("button", { name: /Close this reading window/ }).click();
     await library.bringToFront();
     await library.getByRole("button", { name: "Application Settings" }).click();
     await library.getByRole("tab", { name: "Keyboard shortcuts" }).click();
     const search = library.getByPlaceholder("Type to search a shortcut");
-    const status = library.getByRole("tabpanel", { name: "Keyboard shortcuts" }).getByRole("status");
+    const panel = library.getByRole("tabpanel", { name: "Keyboard shortcuts" });
+    const status = panel.getByRole("status");
     await expect(status).toHaveCount(1);
     await search.fill("absent-command-4244");
     await expect(status).toHaveText("No shortcut found with this label");
@@ -16,4 +22,120 @@ test("shortcut search announces empty results and restores the commands", async 
     await expect(status).toBeEmpty();
     await expect(library.getByRole("button", { name: /Edit .*Toggle caret browsing/i })).toHaveAccessibleDescription("F7");
     await expect(library.locator("svg metadata > *")).toHaveCount(0);
+    const help = panel.getByRole("button", { name: "More information (Toggle caret browsing)", exact: true });
+    const tooltip = library.locator(".tooltipKeyboardShortcut_p");
+    // Approach the trigger from another control so React Aria sees pointer movement before entry.
+    await search.hover();
+    await help.hover();
+    await expect(tooltip).toBeVisible();
+    await expect(help).toHaveAccessibleDescription(await tooltip.innerText());
+    await library.keyboard.press("Escape");
+    await expect(tooltip).toBeHidden();
+    await expect(panel).toBeVisible();
+
+    await search.fill("Go to Previous Chapter");
+    await applyTextSpacing(library);
+    for (const zoom of [2, 4] as const) {
+        await setAppZoom(app, library, zoom);
+        await panel.getByRole("button", { name: "Export to HTML" }).press("Tab");
+        const info = panel.getByRole("button", { name: "More information (Go to Previous Chapter)", exact: true });
+        await expect(info).toBeFocused();
+        const explanation = panel.locator("#shortcut-description-NavigatePreviousChapter");
+        await expect(explanation).toBeVisible();
+        await explanation.scrollIntoViewIfNeeded();
+        await expect(explanation).toBeInViewport();
+        await expect(info).toHaveAccessibleDescription(await explanation.innerText());
+        await expect.poll(() => explanation.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+        await library.keyboard.press("Escape");
+        await expect(explanation).toBeHidden();
+        await expect(info).toBeFocused();
+        await expect(info).toHaveAccessibleDescription(/navigate to the previous document/);
+    }
+});
+
+test("checking storage twice updates the same recovery status and keeps keyboard focus", async ({ reader, library, app }) => {
+    await reader.getByRole("button", { name: /Close this reading window/ }).click();
+    await library.bringToFront();
+    await library.getByRole("button", { name: "Application Settings" }).press("Enter");
+    await library.getByRole("tab", { name: "Storage" }).click();
+    const panel = library.getByRole("tabpanel", { name: "Storage" });
+    const status = panel.getByRole("status");
+    await expect(status).toBeEmpty();
+    await setAppZoom(app, library, 4);
+    const check = panel.getByRole("button", { name: /^Check / });
+    for (const key of ["Enter", "Space"]) {
+        await check.press(key);
+        await expect(status).toHaveText("No recoverable publications were found.");
+        await expect(check).toHaveAccessibleName("Check again");
+        await expect(check).toBeFocused();
+        await expectReadable(check);
+    }
+});
+
+test("grid filters and sorting stay reachable and restore focus at 200% and 400%", async ({ reader, library, app }) => {
+    await reader.getByRole("button", { name: /Close this reading window/ }).click();
+    await library.bringToFront();
+    await library.getByRole("button", { name: "All publications", exact: true }).press("Enter");
+    const main = library.getByRole("main");
+    await main.getByRole("button", { name: "Grid", exact: true }).press("Enter");
+    await applyTextSpacing(library);
+    const filters = main.getByRole("button", { name: "Add filters" });
+    const dialog = library.getByRole("dialog", { name: "Add filters" });
+    const format = dialog.getByRole("combobox", { name: "Filter by Format" });
+    const book = main.getByRole("button", { name: /Menu.*Accessible EPUB 3/ });
+    for (const zoom of [2, 4] as const) {
+        await setAppZoom(app, library, zoom);
+        await expect(filters).toHaveAttribute("aria-haspopup", "dialog");
+        await filters.press("Enter");
+        await expect(format).toBeFocused();
+        await expectReadable(format);
+        await format.press("ArrowDown");
+        await expect(library.getByRole("listbox")).toBeVisible();
+        await library.keyboard.press("Escape");
+        await expect(library.getByRole("listbox")).toBeHidden();
+        await expect(format).toBeFocused();
+        await format.press("ArrowDown");
+        await library.keyboard.press("ArrowDown");
+        await library.keyboard.press("ArrowDown");
+        await library.keyboard.press("Enter");
+        await expect(format).toHaveValue("PDF");
+        for (const name of ["Language", "Progression", "Tags"]) {
+            await library.keyboard.press("Tab");
+            const field = dialog.getByRole("combobox", { name: "Filter by " + name });
+            await expect(field).toBeFocused();
+            await expectReadable(field);
+            if (name === "Language") {
+                await field.press("ArrowDown");
+                await library.keyboard.press("Enter");
+                await expect(field).toHaveValue("EN");
+            }
+        }
+        await library.keyboard.press("Escape");
+        await expect(filters).toBeFocused();
+        await expect(book).toHaveCount(0);
+        await main.getByRole("button", { name: "Remove filter (Format: PDF)" }).press("Enter");
+        const language = main.getByRole("button", { name: "Remove filter (Language: EN)" });
+        await expect(language).toBeFocused();
+        await expect(book).toBeVisible();
+        await language.press("Space");
+        await expect(main.getByRole("searchbox")).toBeFocused();
+        const sorting = main.getByRole("button", { name: "Add sorting" });
+        await sorting.press("Space");
+        const sort = library.getByRole("dialog", { name: "Add sorting" });
+        const title = sort.getByRole("button", { name: /^Title/ });
+        await expect(title).toBeFocused();
+        for (const state of ["Title (ascending)", "Title (descending)", "Title"]) {
+            await library.keyboard.press("Space");
+            await expect(title).toHaveAccessibleName(state);
+            await expect(title).toBeFocused();
+        }
+        for (const name of ["Author", "Language", "Reading State"]) {
+            await library.keyboard.press("Tab");
+            const option = sort.getByRole("button", { name });
+            await expect(option).toBeFocused();
+            await expectReadable(option);
+        }
+        await library.keyboard.press("Escape");
+        await expect(sorting).toBeFocused();
+    }
 });

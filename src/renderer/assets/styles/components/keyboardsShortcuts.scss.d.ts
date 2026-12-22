@@ -11,3 +11,7 @@ export declare const keyshortElement_shortcut_container_edit: string;
 export declare const keyshortElement_shortcut_container_edit_input: string;
 export declare const keyshortElement_title: string;
 export declare const outline: string;
+export declare const shortcutDescription: string;
+export declare const shortcutHelpButton: string;
+export declare const shortcutTooltip: string;
+export declare const tooltipKeyboardShortcut_p: string;

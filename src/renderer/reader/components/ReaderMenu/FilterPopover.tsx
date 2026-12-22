@@ -17,7 +17,7 @@ import SVG from "readium-desktop/renderer/common/components/SVG";
 
 import * as MenuIcon from "readium-desktop/renderer/assets/icons/filter3-icon.svg";
 
-import { DialogTrigger, Pressable, Popover, Dialog as PopoverDialog, TagGroup, TagList, Tag, Label, Selection, VisuallyHidden } from "react-aria-components";
+import { Button, DialogTrigger, Popover, Dialog as PopoverDialog, TagGroup, TagList, Tag, Label, Selection, VisuallyHidden } from "react-aria-components";
 import { useTranslator } from "readium-desktop/renderer/common/hooks/useTranslator";
 
 interface FilterPopoverProps {
@@ -47,29 +47,15 @@ const FilterPopover = (props: FilterPopoverProps) => {
     const filterCount = `${label} (${props.nbOfFilters})`;
     return (
         <DialogTrigger isOpen={props.filterOpen} onOpenChange={(open) => props.setFilterOpen(open)}>
-            <Pressable>
-                <button
-                    type="button"
-                    aria-label={filterCount}
-                    className={stylesAnnotations.annotations_filter_trigger_button}
-                    title={__("reader.annotations.filter.filterOptions")}
-                >
-                    <SVG ariaHidden svg={MenuIcon} />
-                    {props.nbOfFilters > 0 ? (
-                        <p
-                            className={stylesAnnotations.annotations_filter_nbOfFilters}
-                            style={{
-                                fontSize: props.nbOfFilters > 9 ? "10px" : "12px",
-                                paddingLeft: props.nbOfFilters > 9 ? "3px" : "4px",
-                            }}
-                        >
-                            {props.nbOfFilters}
-                        </p>
-                    ) : (
-                        <></>
-                    )}
-                </button>
-            </Pressable>
+            <Button aria-label={filterCount} className={stylesAnnotations.annotations_filter_trigger_button} aria-haspopup="dialog"
+                render={(buttonProps) => <button {...buttonProps} title={label} />}>
+                <SVG ariaHidden svg={MenuIcon} />
+                {props.nbOfFilters > 0 && (
+                    <span aria-hidden className={stylesAnnotations.annotations_filter_nbOfFilters}>
+                        {props.nbOfFilters}
+                    </span>
+                )}
+            </Button>
             <Popover
                 placement="bottom end"
                 offset={5}
@@ -85,11 +71,12 @@ const FilterPopover = (props: FilterPopoverProps) => {
                         <PopoverArrow
                             className={stylesDropDown.PopoverArrow}
                             aria-hidden
-                            style={{ fill: "var(--color-gray-50" }}
+                            style={{ fill: "var(--color-gray-50)" }}
                         />
 
                         <TagGroup
                             selectionMode="multiple"
+                            escapeKeyBehavior="none"
                             selectedKeys={props.tagArrayFilter}
                             onSelectionChange={props.setTagArrayFilter}
                             aria-label={__("reader.annotations.filter.filterByTag")}
@@ -100,8 +87,8 @@ const FilterPopover = (props: FilterPopoverProps) => {
                                     className={stylesAnnotations.annotations_filter_tagGroup}
                                     style={{
                                         pointerEvents: !props.selectTagOption.length ? "none" : "auto",
-                                        opacity: !props.selectTagOption.length ? "0.5" : "1",
                                     }}
+                                    aria-disabled={!props.selectTagOption.length}
                                     tabIndex={!props.selectTagOption.length ? -1 : 0}
                                 >
                                     <Label style={{ fontSize: "13px" }}>
@@ -161,6 +148,7 @@ const FilterPopover = (props: FilterPopoverProps) => {
                         </TagGroup>
                         <TagGroup
                             selectionMode="multiple"
+                            escapeKeyBehavior="none"
                             selectedKeys={props.colorArrayFilter}
                             onSelectionChange={props.setColorArrayFilter}
                             aria-label={__("reader.annotations.filter.filterByColor")}
@@ -217,6 +205,7 @@ const FilterPopover = (props: FilterPopoverProps) => {
                         {props.selectDrawtypesOptions && props.setDrawTypeArrayFilter ? (
                             <TagGroup
                                 selectionMode="multiple"
+                                escapeKeyBehavior="none"
                                 selectedKeys={props.drawTypeArrayFilter}
                                 onSelectionChange={props.setDrawTypeArrayFilter}
                                 aria-label={__("reader.annotations.filter.filterByDrawtype")}
@@ -266,7 +255,8 @@ const FilterPopover = (props: FilterPopoverProps) => {
                                                 className={stylesAnnotations.annotations_filter_drawtype}
                                                 textValue={item.textValue}
                                             >
-                                                <SVG svg={item.svg} />
+                                                <SVG ariaHidden svg={item.svg} />
+                                                <VisuallyHidden>{item.textValue}</VisuallyHidden>
                                             </Tag>
                                         )}
                                     </TagList>
@@ -277,6 +267,7 @@ const FilterPopover = (props: FilterPopoverProps) => {
                         )}
                         <TagGroup
                             selectionMode="multiple"
+                            escapeKeyBehavior="none"
                             selectedKeys={props.creatorArrayFilter}
                             onSelectionChange={props.setCreatorArrayFilter}
                             aria-label={__("reader.annotations.filter.filterByCreator")}
@@ -287,8 +278,8 @@ const FilterPopover = (props: FilterPopoverProps) => {
                                     className={stylesAnnotations.annotations_filter_tagGroup}
                                     style={{
                                         pointerEvents: !props.selectCreatorOptions.length ? "none" : "auto",
-                                        opacity: !props.selectCreatorOptions.length ? "0.5" : "1",
                                     }}
+                                    aria-disabled={!props.selectCreatorOptions.length}
                                     tabIndex={!props.selectCreatorOptions.length ? -1 : 0}
                                 >
                                     <Label style={{ fontSize: "13px" }}>

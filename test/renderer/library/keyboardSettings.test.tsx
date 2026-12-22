@@ -4,6 +4,7 @@ import os from "node:os";
 import * as React from "react";
 import { Provider } from "react-redux";
 import { createStore } from "redux";
+import { defaultKeyboardShortcuts, TKeyboardShortcutId, TKeyboardShortcutsMap } from "readium-desktop/common/keyboard";
 import { setLocale, translator } from "readium-desktop/common/services/translator";
 import { TranslatorContext } from "readium-desktop/renderer/common/translator.context";
 import en from "readium-desktop/resources/locales/en.json";
@@ -45,18 +46,44 @@ afterAll(() => {
     }
 });
 
-test("shortcut help describes the command, all modifiers are spoken once and search updates the existing status", async () => {
+async function renderShortcuts(shortcuts: Partial<TKeyboardShortcutsMap>) {
     const KeyboardSettings = jest.requireActual<typeof import("readium-desktop/renderer/library/components/settings/KeyboardSettings")>(
         "readium-desktop/renderer/library/components/settings/KeyboardSettings").default;
     const root = jest.requireActual<typeof import("react-dom/client")>("react-dom/client").createRoot(document.querySelector("main"));
     const store = createStore(() => ({
         i18n: { locale: "en" }, settings: { disableKeyboardShortcutsTooltips: false },
-        keyboard: { shortcuts: { FocusSearch: { key: "F8", shift: true, control: true, alt: true, meta: true } } },
+        keyboard: { shortcuts },
     }));
+    await React.act(async () => root.render(
+        <Provider store={store}><TranslatorContext.Provider value={translator}><KeyboardSettings /></TranslatorContext.Provider></Provider>,
+    ));
+    return root;
+}
+
+test("each configured command exposes its own description and Shift exactly when assigned", async () => {
+    const root = await renderShortcuts(defaultKeyboardShortcuts);
     try {
-        await React.act(async () => root.render(
-            <Provider store={store}><TranslatorContext.Provider value={translator}><KeyboardSettings /></TranslatorContext.Provider></Provider>,
-        ));
+        for (const id of Object.keys(defaultKeyboardShortcuts) as TKeyboardShortcutId[]) {
+            const command = en.settings.keyboard.list[id];
+            const edit = document.getElementById("keyEditButt_" + id);
+            const row = edit.closest("li");
+            const help = row.querySelector("button");
+            const description = document.getElementById(help.getAttribute("aria-describedby"));
+            const keys = document.getElementById(edit.getAttribute("aria-describedby"));
+            expect(help.getAttribute("aria-label")).toBe(`${en.publication.accessibility.moreInformation} (${command.name})`);
+            expect(row.contains(description)).toBe(true);
+            expect(description.textContent).toBe(command.description);
+            expect(row.contains(keys)).toBe(true);
+            expect(keys.textContent.match(/\bSHIFT\b/g) || []).toHaveLength(defaultKeyboardShortcuts[id].shift ? 1 : 0);
+        }
+    } finally {
+        await React.act(async () => root.unmount());
+    }
+});
+
+test("shortcut help describes configured modifiers and search updates the existing status", async () => {
+    const root = await renderShortcuts({ FocusSearch: { key: "F8", shift: true, control: true, alt: true, meta: true } });
+    try {
         const command = en.settings.keyboard.list.FocusSearch;
         const edit = document.getElementById("keyEditButt_FocusSearch");
         const row = edit.closest("li");
@@ -76,7 +103,7 @@ test("shortcut help describes the command, all modifiers are spoken once and sea
             Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(search, value);
             search.dispatchEvent(new Event("input", { bubbles: true }));
         });
-        await searchFor("does-not-exist");
+        await searchFor(en.settings.keyboard.list.ToggleCaretBrowsing.name);
         expect(status.textContent).toBe(en.settings.keyboard.noShortcutFound);
         expect(row.isConnected).toBe(false);
         await searchFor("");

@@ -1277,6 +1277,9 @@ class Reader extends React.Component<IProps, IState> {
                                 >
                                 <div
                                     id="publication_viewport"
+                                    role="group"
+                                    aria-label={convertMultiLangStringToString(this.props.publicationView?.publicationTitle, this.props.locale)
+                                        || this.props.publicationView?.documentTitle}
                                     // className={stylesReader.publication_viewport}
                                     className={classNames(stylesReader.publication_viewport, (!this.state.zenMode && (this.props.settingsOpen || this.props.menuOpen)) ?
                                         (!this.props.isPdf ?
