@@ -155,9 +155,13 @@ for (const scrollable of [false, true]) {
             x: 0, y: 0, type: "Range", text: expect.stringContaining("But although"),
         });
         await reader.keyboard.press("Shift+ArrowLeft");
+        const selected = (await state()).text;
+        expect(selected).toContain("is a difficult concept to define");
         await reader.keyboard.press("Alt+Shift+a");
         const dialog = reader.getByRole("dialog", { name: "Annotation", exact: true });
-        await expect(dialog).toContainText("Accessibility is a difficult concept");
+        // The word under the caret can wrap differently. Compare the preview with the guest's actual range.
+        const preview = await dialog.locator("form p").first().innerText();
+        expect(preview.replace(/\s+/g, " ").trim().slice(0, 100)).toBe(selected.slice(0, 100));
         await dialog.getByRole("textbox", { name: "Annotation note" }).fill("Across paragraphs");
         await dialog.getByRole("button", { name: "Save", exact: true }).press("Enter");
         await expect(dialog).toBeHidden();
