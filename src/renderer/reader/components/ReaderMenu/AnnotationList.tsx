@@ -233,6 +233,7 @@ export const AnnotationList: React.FC<{ /*annotationUUIDFocused: string, resetAn
                         buttonClass={stylesAnnotations.annotations_filter_trigger_button}
                         popoverClass={stylesAnnotations.annotations_sorting_container} />
                     <FilterPopover
+                        triggerRef={cardFilters.triggerRef}
                         filterOpen={filterOpen}
                         setFilterOpen={setFilterOpen}
                         colorSet={annotationsColors}

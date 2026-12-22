@@ -21,6 +21,7 @@ import { Button, DialogTrigger, Popover, Dialog as PopoverDialog, TagGroup, TagL
 import { useTranslator } from "readium-desktop/renderer/common/hooks/useTranslator";
 
 interface FilterPopoverProps {
+    triggerRef?: React.RefObject<HTMLButtonElement>;
     filterOpen: boolean;
     setFilterOpen: (open: boolean) => void;
     nbOfFilters: number;
@@ -46,6 +47,15 @@ export function useCardFilters(
 ) {
     const [__] = useTranslator();
     const [label, setLabel] = React.useState<string>();
+    const triggerRef = React.useRef<HTMLButtonElement>(null);
+    const source = React.useRef<Element>();
+    React.useLayoutEffect(() => {
+        // Filtering can move the focused card to a different results page.
+        if (source.current && !source.current.isConnected) {
+            triggerRef.current?.focus();
+        }
+        source.current = undefined;
+    });
     React.useEffect(() => {
         if (filterOpen || !nbOfFilters) {
             setLabel(undefined);
@@ -53,14 +63,17 @@ export function useCardFilters(
     }, [filterOpen, nbOfFilters]);
 
     return {
+        triggerRef,
         status: <VisuallyHidden><span role="status" aria-atomic="true">
             {label && !filterOpen && nbOfFilters > 0 && `${label}. ${__("reader.picker.search.founds", { count: resultCount })}`}
         </span></VisuallyHidden>,
         setTagFilter: (tag: string) => {
+            source.current = document.activeElement;
             setTags(new Set([tag]));
             setLabel(`${__("reader.annotations.filter.filterByTag")}: ${tag}`);
         },
         setCreatorFilter: (creator: string) => {
+            source.current = document.activeElement;
             setCreators(new Set([creator]));
             setLabel(`${__("reader.annotations.filter.filterByCreator")}: ${creator}`);
         },
@@ -74,7 +87,7 @@ const FilterPopover = (props: FilterPopoverProps) => {
     const filterCount = `${label} (${props.nbOfFilters})`;
     return (
         <DialogTrigger isOpen={props.filterOpen} onOpenChange={(open) => props.setFilterOpen(open)}>
-            <Button aria-label={filterCount} className={stylesAnnotations.annotations_filter_trigger_button} aria-haspopup="dialog"
+            <Button ref={props.triggerRef} aria-label={filterCount} className={stylesAnnotations.annotations_filter_trigger_button} aria-haspopup="dialog"
                 render={(buttonProps) => <button {...buttonProps} title={label} />}>
                 <SVG ariaHidden svg={MenuIcon} />
                 {props.nbOfFilters > 0 && (

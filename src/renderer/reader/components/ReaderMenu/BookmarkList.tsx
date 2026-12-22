@@ -222,6 +222,7 @@ export const BookmarkList: React.FC<{ popoverBoundary: HTMLDivElement, hideBookm
                         buttonClass={stylesBookmarks.bookmarks_filter_trigger_button}
                         popoverClass={stylesBookmarks.bookmarks_sorting_container} />
                     <FilterPopover
+                        triggerRef={cardFilters.triggerRef}
                         filterOpen={filterOpen}
                         setFilterOpen={setFilterOpen}
                         colorSet={bookmarksColors}

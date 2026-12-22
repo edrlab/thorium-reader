@@ -645,7 +645,7 @@ class KeyboardSettings extends React.Component<IProps, IState> {
                                             <PrettifyKeyboardShortcut def={def} descriptionId={`keyShortcut_${id}`} />
                                             <button
                                                 id={`keyEditButt_${id}`}
-                                                aria-describedby={`keyShortcut_${id}${isDuplicated ? " " + conflictId : ""}`}
+                                                aria-describedby={`keyShortcut_${id}${isDuplicated && !hit ? " " + conflictId : ""}`}
                                                 disabled={!!this.state.editKeyboardShortcutId && !hit}
                                                 onClick={(_ev) => {
                                                     const id_ = id;

@@ -160,8 +160,10 @@ test("capturing a shortcut reports the key and overlapping commands only, then u
         ToggleScreenReaderOptimize: { key: "F7" },
     });
     try {
-        const row = document.getElementById("keyEditButt_FocusMainDeep").closest("li");
-        await openShortcutEditor(document.getElementById("keyEditButt_FocusMainDeep"));
+        const edit = document.getElementById("keyEditButt_FocusMainDeep");
+        const row = edit.closest("li");
+        const savedKeys = edit.getAttribute("aria-describedby");
+        await openShortcutEditor(edit);
         const status = row.querySelector("[role=status]");
         const capture = row.querySelector<HTMLInputElement>("input[type=text]");
         expect(status.textContent).toBe("");
@@ -173,6 +175,8 @@ test("capturing a shortcut reports the key and overlapping commands only, then u
         const warning = "This shortcut is also assigned to Toggle caret browsing.";
         expect(status.textContent.trim()).toBe("F7 " + warning);
         expect(document.activeElement).toBe(capture);
+        expect(edit.getAttribute("aria-describedby")).toBe(savedKeys);
+        expect(document.getElementById(savedKeys).textContent.trim().replace(/\s+/g, " ")).toBe("SHIFT CTRL F10");
         const save = row.querySelector("button[aria-label^=Save]");
         expect(document.getElementById(save.getAttribute("aria-describedby")).textContent).toBe(warning);
         const shift = row.querySelector<HTMLInputElement>("input[aria-label=Shift]");

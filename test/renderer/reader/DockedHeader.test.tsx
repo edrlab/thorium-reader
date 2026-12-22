@@ -347,6 +347,37 @@ test("the card status distinguishes equal result counts, then stays silent when 
     expect(status.textContent).toBe("");
 });
 
+test.each(["tag", "creator"])("a card %s filter restores focus only when the source leaves the results page", async kind => {
+    const { default: FilterPopover, useCardFilters } = require("readium-desktop/renderer/reader/components/ReaderMenu/FilterPopover") as
+        typeof import("readium-desktop/renderer/reader/components/ReaderMenu/FilterPopover");
+    function Cards() {
+        const [selected, setSelected] = React.useState<Selection>(new Set());
+        const count = selected === "all" ? 1 : selected.size;
+        const options = [{ name: "Intro" }];
+        const cards = useCardFilters(count ? 6 : 7, count, false, setSelected, setSelected);
+        const filter = kind === "tag" ? cards.setTagFilter : cards.setCreatorFilter;
+        return <>
+            <FilterPopover triggerRef={cards.triggerRef} filterOpen={false} setFilterOpen={jest.fn()} nbOfFilters={count}
+                colorSet={[]} colorArrayFilter={new Set()} setColorArrayFilter={jest.fn()}
+                selectTagOption={options} tagArrayFilter={selected} setTagArrayFilter={setSelected}
+                selectCreatorOptions={options} creatorArrayFilter={selected} setCreatorArrayFilter={setSelected} />
+            {cards.status}
+            {!count && <button onClick={() => filter("Intro")}>Sixth</button>}
+            <button onClick={() => filter("Intro")}>Seventh</button>
+        </>;
+    }
+    await React.act(async () => root.render(<Cards />));
+    const [trigger, sixth, seventh] = Array.from(host.querySelectorAll("button"));
+    await React.act(async () => sixth.focus());
+    await click(sixth);
+    expect(sixth.isConnected).toBe(false);
+    expect(document.activeElement).toBe(trigger);
+    expect(trigger.getAttribute("aria-label")).toBe("reader.annotations.filter.filterOptions (1)");
+    await React.act(async () => seventh.focus());
+    await click(seventh);
+    expect(document.activeElement).toBe(seventh);
+});
+
 test("Escape dismisses the filter without clearing the selection or resetting its accessible count", async () => {
     const { default: FilterPopover } = require("readium-desktop/renderer/reader/components/ReaderMenu/FilterPopover") as
         typeof import("readium-desktop/renderer/reader/components/ReaderMenu/FilterPopover");
