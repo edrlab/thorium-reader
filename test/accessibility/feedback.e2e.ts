@@ -9,6 +9,7 @@ async function expectReadable(control: Locator) {
 test("shortcut help stays available on focus and hover and Escape dismisses only the explanation", async ({ reader, library, app }) => {
     await reader.getByRole("button", { name: /Close this reading window/ }).click();
     await library.bringToFront();
+    await setAppZoom(app, library, 1);
     await library.getByRole("button", { name: "Application Settings" }).click();
     await library.getByRole("tab", { name: "Keyboard shortcuts" }).click();
     const search = library.getByPlaceholder("Type to search a shortcut");
@@ -24,9 +25,12 @@ test("shortcut help stays available on focus and hover and Escape dismisses only
     await expect(library.locator("svg metadata > *")).toHaveCount(0);
     const help = panel.getByRole("button", { name: "More information (Toggle caret browsing)", exact: true });
     const tooltip = library.locator(".tooltipKeyboardShortcut_p");
-    // Approach the trigger from another control so React Aria sees pointer movement before entry.
+    // Move into the trigger from outside it so React Aria sees a pointer interaction.
+    await help.scrollIntoViewIfNeeded();
     await search.hover();
-    await help.hover();
+    const box = await help.boundingBox();
+    await library.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 10 });
+    await expect.poll(() => help.evaluate(el => el.matches(":hover"))).toBe(true);
     await expect(tooltip).toBeVisible();
     await expect(help).toHaveAccessibleDescription(await tooltip.innerText());
     await library.keyboard.press("Escape");
