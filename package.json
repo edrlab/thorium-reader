@@ -158,6 +158,8 @@
     "check:customization-profile-cli": "tsc --project ./projects/customization-profile-cli/tsconfig.json",
     "test:customization-profile-cli": "npm run testFile -- test/main/customization",
     "test:a11y-e2e": "playwright test --config=test/accessibility/playwright.config.ts",
+    "test:a11y-packaged": "node test/accessibility/package.cjs",
+    "test:a11y-audit": "node scripts/a11y-audit.cjs",
     "test:profile-e2e": "npm run build:customization-profile-cli && playwright test --config=test/customization/e2e/playwright.config.ts",
     "package-customization-profile": "npm run build:customization-profile-cli && node ./scripts/thorium-profile.cjs",
     "_NOT_NEEDED_action-validator": "node node_modules/@action-validator/cli/cli.mjs .github/workflows/main.yml && echo \"SUCCESS\" || echo \"FAIL\"",

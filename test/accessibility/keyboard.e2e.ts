@@ -1,6 +1,48 @@
 import { expect, type Page } from "@playwright/test";
 import { applyTextSpacing, openPreface, selectPreface, setAppZoom, test } from "./fixtures";
 
+for (const viaInfo of [true, false]) {
+    test("the keyboard can confirm deletion from " + (viaInfo ? "publication details" : "the card menu"), async ({ library, reader }) => {
+        await reader.getByRole("button", { name: /Close this reading window/ }).click();
+        await library.bringToFront();
+        await library.getByRole("button", { name: "All publications", exact: true }).press("Enter");
+        const menu = library.getByRole("button", { name: /Menu.*Accessible EPUB 3/ }).first();
+        await expect(menu).toBeVisible();
+        await menu.press("Enter");
+        const info = library.getByRole("button", { name: "About publication" });
+        await expect(info).toBeFocused();
+        if (viaInfo) {
+            await library.keyboard.press("Enter");
+            const details = library.getByRole("dialog", { name: "About publication" });
+            await details.getByRole("button", { name: "Delete", exact: true }).press("Enter");
+        } else {
+            await library.keyboard.press("Tab");
+            const remove = library.getByRole("button", { name: "Delete", exact: true });
+            if (!await remove.evaluate((el) => el === document.activeElement)) {
+                // A previously opened publication also has a Mark as read action.
+                await library.keyboard.press("Tab");
+            }
+            await expect(remove).toBeFocused();
+            await library.keyboard.press("Enter");
+            const confirmation = library.getByRole("alertdialog", { name: "Delete publication?" });
+            await expect(confirmation.getByRole("button", { name: "Cancel" })).toBeFocused();
+            await library.keyboard.press("Escape");
+            await expect(remove).toBeFocused();
+            await library.keyboard.press("Enter");
+        }
+        const dialog = library.getByRole("alertdialog", { name: "Delete publication?" });
+        await expect(dialog.getByRole("button", { name: "Cancel" })).toBeFocused();
+        const confirm = dialog.getByRole("button", { name: "Yes" });
+        await expect(confirm).toBeEnabled();
+        await library.keyboard.press("Tab");
+        await expect(confirm).toBeFocused();
+        await library.keyboard.press(viaInfo ? "Space" : "Enter");
+        await expect(dialog).toBeHidden();
+        await expect(menu).toHaveCount(0);
+        await expect(library.getByRole("main").getByRole("button", { name: "Import publication" })).toBeFocused();
+    });
+}
+
 test("the library grid and table fit the main area at 400% zoom", async ({ library, reader, app }) => {
     await reader.getByRole("button", { name: /Close this reading window/ }).click();
     await library.bringToFront();
