@@ -59,7 +59,7 @@ test("the accessibility tree keeps the shortcut separate from its command across
     await expect(capture).toBeFocused();
     const save = panel.getByRole("button", { name: /^Save .*Deep Focus on Main Content/ });
     await expect(save).toHaveAccessibleDescription(conflict);
-    await expect(edit).toHaveAccessibleDescription("SHIFT CTRL F8");
+    await expect(edit).toBeHidden();
     await capture.press("F8");
     await expect(status).toHaveText("F8");
     await expect(save).not.toHaveAttribute("aria-describedby");
