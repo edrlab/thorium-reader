@@ -1013,6 +1013,70 @@ div[data-radix-popper-content-wrapper] {
     }
 }
 
+.settings_checkbox {
+    position: relative;
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    cursor: pointer;
+    margin-bottom: 10px;
+    font-weight: 600;
+    font-size: 14px;
+
+    input {
+        position: absolute;
+        margin: 0;
+        width: 16px;
+        height: 16px;
+        opacity: 0;
+        cursor: inherit;
+    }
+
+    input + span {
+        display: flex;
+        color: var(--color-neutral-base);
+        border: 2px solid var(--color-text-primary);
+        border-radius: 3px;
+        flex: none;
+        width: 12px;
+        height: 12px;
+        margin-top: 1px;
+    }
+
+    input:checked + span {
+        background-color: var(--color-brand-primary);
+        border-color: transparent;
+    }
+
+    input:focus-visible + span {
+        outline: 2px solid var(--color-brand-primary);
+        outline-offset: 2px;
+    }
+
+    &:has(input:disabled) {
+        cursor: not-allowed;
+        opacity: 0.65;
+    }
+
+    small {
+        display: block;
+        font-weight: normal;
+        font-size: 12px;
+    }
+
+    @media (forced-colors: active) {
+        input {
+            position: static;
+            opacity: 1;
+            flex: none;
+        }
+
+        input + span {
+            display: none;
+        }
+    }
+}
+
 .profile_selection {
     &_form {
         margin: 0 20px 20px 0;
@@ -1141,14 +1205,8 @@ div[data-radix-popper-content-wrapper] {
         flex-direction: column;
         align-items: start;
         text-align: start;
-        gap: 10px;
 
-        p,
-        h3 {
-            margin: 0;
-        }
-
-        h3 {
+        strong {
             font-size: 0.83em;
         }
     }

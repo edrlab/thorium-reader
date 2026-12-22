@@ -223,7 +223,6 @@
         "allBooks": "Alle Bücher",
         "catalogs": "Kataloge",
         "downloads": "Downloads",
-        "fitlerTagTitle": "Nach Tag filtern",
         "gridTitle": "Bücher in einem Raster präsentieren",
         "home": "Hauptmenü",
         "homeTitle": "Start",
@@ -241,6 +240,7 @@
         "filter": {
             "addFilters": "Filter hinzufügen",
             "filterBy": "Filtern nach",
+            "remove": "",
             "selectOption": "Wählen Sie einen Eintrag aus"
         },
         "lcp": {
@@ -1121,6 +1121,7 @@
         "keyboard": {
             "advancedMenu": "Menü",
             "cancel": "Abbrechen",
+            "captureShortcut": "",
             "disableTooltips": "",
             "disclaimer": "Tastenkombinationen orientieren sich am QWERTY-Tastaturlayout.",
             "editUserJson": "Benutzerdatei bearbeiten ...",
@@ -1376,7 +1377,8 @@
             "noShortcutFound": "",
             "resetDefaults": "Zurücksetzen (auf Standard)",
             "save": "Speichern",
-            "searchPlaceholder": ""
+            "searchPlaceholder": "",
+            "selectKey": ""
         },
         "language": {
             "languageChoice": "Sprachauswahl"

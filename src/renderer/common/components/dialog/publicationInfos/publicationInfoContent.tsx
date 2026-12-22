@@ -56,7 +56,7 @@ export interface IProps {
     manifestUrlR2Protocol: string | null;
     handleLinkUrl: ((url: string) => void) | undefined;
     // toggleCoverZoomCb: (coverZoom: boolean) => void;
-    ControlComponent?: React.ComponentType<any>;
+    controls?: React.ReactNode;
     TagManagerComponent: React.ComponentType<any>;
     // coverZoom: boolean;
     focusWhereAmI: boolean;
@@ -390,7 +390,7 @@ const ProgressionDetails: React.FC<{summary: React.ReactElement[], details: Reac
 
 export const PublicationInfoContent: React.FC<React.PropsWithChildren<IProps>> = (props) => {
 
-    const { closeDialogCb, readerReadingLocation, pdfPlayerNumberOfPages, divinaNumberOfPages, divinaContinousEqualTrue, r2Publication: r2Publication_, manifestUrlR2Protocol, handleLinkUrl, publicationViewMaybeOpds, ControlComponent, TagManagerComponent, onClickLinkCb, focusWhereAmI } = props;
+    const { closeDialogCb, readerReadingLocation, pdfPlayerNumberOfPages, divinaNumberOfPages, divinaContinousEqualTrue, r2Publication: r2Publication_, manifestUrlR2Protocol, handleLinkUrl, publicationViewMaybeOpds, controls, TagManagerComponent, onClickLinkCb, focusWhereAmI } = props;
 
     const r2Publication = React.useMemo(() => {
         if (!r2Publication_ && publicationViewMaybeOpds.r2PublicationJson) {
@@ -450,7 +450,7 @@ export const PublicationInfoContent: React.FC<React.PropsWithChildren<IProps>> =
                         </Dialog.Root>
                     </div>
                     <div className={stylePublication.publicationInfo_leftSide_buttonsWrapper}>
-                        {ControlComponent ? <ControlComponent /> : <></>}
+                        {controls}
                     </div>
                 </div>
                 <div className={stylePublication.publicationInfo_rightSide}>

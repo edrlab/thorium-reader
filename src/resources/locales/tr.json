@@ -223,7 +223,6 @@
         "allBooks": "Tüm eserler",
         "catalogs": "Kataloglar",
         "downloads": "İndirilenler",
-        "fitlerTagTitle": "Etikete göre filtrele",
         "gridTitle": "Izgara",
         "home": "Kitaplık menüsü",
         "homeTitle": "Anasayfa",
@@ -241,6 +240,7 @@
         "filter": {
             "addFilters": "Filtreler ekle",
             "filterBy": "Filtrele:",
+            "remove": "",
             "selectOption": "Bir öğe seç"
         },
         "lcp": {
@@ -1121,6 +1121,7 @@
         "keyboard": {
             "advancedMenu": "Klavye kısayolları gelişmiş menüsü",
             "cancel": "İptal",
+            "captureShortcut": "",
             "disableTooltips": "",
             "disclaimer": "Uygulama varsayılanları, QWERTY klavye düzenindeki tuşların fiziki konumları esas alınarak tasarlanmıştır",
             "editUserJson": "Kullanıcı dosyasını düzenle...",
@@ -1376,7 +1377,8 @@
             "noShortcutFound": "Bu etiketle eşleşen kısayol bulunamadı",
             "resetDefaults": "Sıfırla (varsayılanları yükle)",
             "save": "Kaydet",
-            "searchPlaceholder": "Bir kısayol aramak için yazın"
+            "searchPlaceholder": "Bir kısayol aramak için yazın",
+            "selectKey": ""
         },
         "language": {
             "languageChoice": "Dil"

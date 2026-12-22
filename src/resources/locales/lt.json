@@ -233,7 +233,6 @@
         "allBooks": "Visi leidiniai",
         "catalogs": "Katalogai",
         "downloads": "Atsiuntimai",
-        "fitlerTagTitle": "Filtruoti pagal žymę",
         "gridTitle": "Tinklelis",
         "home": "Lentynos meniu",
         "homeTitle": "Pradžia",
@@ -251,6 +250,7 @@
         "filter": {
             "addFilters": "Pridėti filtrus",
             "filterBy": "Filtruoti pagal",
+            "remove": "",
             "selectOption": "Pasirinkite"
         },
         "lcp": {
@@ -1135,6 +1135,7 @@
         "keyboard": {
             "advancedMenu": "Išplėstinis sparčiųjų klavišų meniu",
             "cancel": "Nutraukti",
+            "captureShortcut": "",
             "disableTooltips": "Išjungti klaviatūros sparčiųjų klavišų patarimus",
             "disclaimer": "Programos numatytieji nustatymai buvo sukurti atsižvelgiant į fizinę klavišų vietą QWERTY klaviatūroje",
             "editUserJson": "Keisti naudotojo failą...",
@@ -1390,7 +1391,8 @@
             "noShortcutFound": "Sparčiųjų klavišų su tokia etikete nerasta",
             "resetDefaults": "Atkurti numatytuosius",
             "save": "Įrašyti",
-            "searchPlaceholder": "Įveskite, kad ieškotumėte sparčiojo klavišo"
+            "searchPlaceholder": "Įveskite, kad ieškotumėte sparčiojo klavišo",
+            "selectKey": ""
         },
         "language": {
             "languageChoice": "Kalba"

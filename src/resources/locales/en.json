@@ -223,7 +223,6 @@
         "allBooks": "All publications",
         "catalogs": "Catalogs",
         "downloads": "Downloads",
-        "fitlerTagTitle": "Filter by tag",
         "gridTitle": "Grid",
         "home": "Bookshelf menu",
         "homeTitle": "Home",
@@ -241,6 +240,7 @@
         "filter": {
             "addFilters": "Add filters",
             "filterBy": "Filter by",
+            "remove": "Remove filter",
             "selectOption": "Select an item"
         },
         "lcp": {
@@ -1121,6 +1121,7 @@
         "keyboard": {
             "advancedMenu": "Keyboard shortcuts advanced menu",
             "cancel": "Cancel",
+            "captureShortcut": "Press a key combination",
             "disableTooltips": "Disable keyboard shortcuts tooltips",
             "disclaimer": "The application defaults were designed based on the physical location of keys on a QWERTY layout",
             "editUserJson": "Edit user file...",
@@ -1376,7 +1377,8 @@
             "noShortcutFound": "No shortcut found with this label",
             "resetDefaults": "Reset (load defaults)",
             "save": "Save",
-            "searchPlaceholder": "Type to search a shortcut"
+            "searchPlaceholder": "Type to search a shortcut",
+            "selectKey": "Select a key"
         },
         "language": {
             "languageChoice": "Language"

@@ -223,7 +223,6 @@
         "allBooks": "Liburu guztiak",
         "catalogs": "Katalogoak",
         "downloads": "Deskargak",
-        "fitlerTagTitle": "Iragazi etiketaren arabera",
         "gridTitle": "Lauki-formako aurkezpena",
         "home": "Liburutegiko menu nagusia",
         "homeTitle": "Hasiera",
@@ -241,6 +240,7 @@
         "filter": {
             "addFilters": "",
             "filterBy": "",
+            "remove": "",
             "selectOption": ""
         },
         "lcp": {
@@ -1121,6 +1121,7 @@
         "keyboard": {
             "advancedMenu": "Menu nagusia",
             "cancel": "Indargabetu ",
+            "captureShortcut": "",
             "disableTooltips": "",
             "disclaimer": "Lasterbideak QWERTY teklatuaren diseinutik definitu ziren.",
             "editUserJson": "Editatu erabiltzaile-fitxategia",
@@ -1376,7 +1377,8 @@
             "noShortcutFound": "",
             "resetDefaults": "Lehenetsitako balioak berrezartzea",
             "save": "Gorde",
-            "searchPlaceholder": ""
+            "searchPlaceholder": "",
+            "selectKey": ""
         },
         "language": {
             "languageChoice": "Hizkuntza hautatzea"

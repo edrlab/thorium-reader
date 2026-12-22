@@ -551,7 +551,6 @@ declare namespace typed_i18n {
   readonly "allBooks": string,
   readonly "catalogs": string,
   readonly "downloads": string,
-  readonly "fitlerTagTitle": string,
   readonly "gridTitle": string,
   readonly "home": string,
   readonly "homeTitle": string,
@@ -568,7 +567,6 @@ declare namespace typed_i18n {
   (_: "header.allBooks", __?: {}): string;
   (_: "header.catalogs", __?: {}): string;
   (_: "header.downloads", __?: {}): string;
-  (_: "header.fitlerTagTitle", __?: {}): string;
   (_: "header.gridTitle", __?: {}): string;
   (_: "header.home", __?: {}): string;
   (_: "header.homeTitle", __?: {}): string;
@@ -585,6 +583,7 @@ declare namespace typed_i18n {
   readonly "filter": {
     readonly "addFilters": string,
     readonly "filterBy": string,
+    readonly "remove": string,
     readonly "selectOption": string
   },
   readonly "lcp": {
@@ -611,10 +610,12 @@ declare namespace typed_i18n {
   (_: "library.filter", __?: {}): {
   readonly "addFilters": string,
   readonly "filterBy": string,
+  readonly "remove": string,
   readonly "selectOption": string
 };
   (_: "library.filter.addFilters", __?: {}): string;
   (_: "library.filter.filterBy", __?: {}): string;
+  (_: "library.filter.remove", __?: {}): string;
   (_: "library.filter.selectOption", __?: {}): string;
   (_: "library.lcp", __?: {}): {
   readonly "hidePassphrase": string,
@@ -3008,6 +3009,7 @@ declare namespace typed_i18n {
   readonly "keyboard": {
     readonly "advancedMenu": string,
     readonly "cancel": string,
+    readonly "captureShortcut": string,
     readonly "disableTooltips": string,
     readonly "disclaimer": string,
     readonly "editUserJson": string,
@@ -3263,7 +3265,8 @@ declare namespace typed_i18n {
     readonly "noShortcutFound": string,
     readonly "resetDefaults": string,
     readonly "save": string,
-    readonly "searchPlaceholder": string
+    readonly "searchPlaceholder": string,
+    readonly "selectKey": string
   },
   readonly "language": { readonly "languageChoice": string },
   readonly "library": {
@@ -3427,6 +3430,7 @@ declare namespace typed_i18n {
   (_: "settings.keyboard", __?: {}): {
   readonly "advancedMenu": string,
   readonly "cancel": string,
+  readonly "captureShortcut": string,
   readonly "disableTooltips": string,
   readonly "disclaimer": string,
   readonly "editUserJson": string,
@@ -3682,10 +3686,12 @@ declare namespace typed_i18n {
   readonly "noShortcutFound": string,
   readonly "resetDefaults": string,
   readonly "save": string,
-  readonly "searchPlaceholder": string
+  readonly "searchPlaceholder": string,
+  readonly "selectKey": string
 };
   (_: "settings.keyboard.advancedMenu", __?: {}): string;
   (_: "settings.keyboard.cancel", __?: {}): string;
+  (_: "settings.keyboard.captureShortcut", __?: {}): string;
   (_: "settings.keyboard.disableTooltips", __?: {}): string;
   (_: "settings.keyboard.disclaimer", __?: {}): string;
   (_: "settings.keyboard.editUserJson", __?: {}): string;
@@ -4125,6 +4131,7 @@ declare namespace typed_i18n {
   (_: "settings.keyboard.resetDefaults", __?: {}): string;
   (_: "settings.keyboard.save", __?: {}): string;
   (_: "settings.keyboard.searchPlaceholder", __?: {}): string;
+  (_: "settings.keyboard.selectKey", __?: {}): string;
   (_: "settings.language", __?: {}): { readonly "languageChoice": string };
   (_: "settings.language.languageChoice", __?: {}): string;
   (_: "settings.library", __?: {}): { readonly "enableAPIAPP": string, readonly "title": string };

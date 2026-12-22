@@ -1089,11 +1089,6 @@ export class ReaderHeader extends React.Component<IProps, IState> {
                                     </button>
                                 </Dialog.Trigger>
                                 <Dialog.Portal>
-                                    <VisuallyHidden>
-                                        <Dialog.Title asChild>
-                                            <h1>{__("reader.navigation.openTableOfContentsTitle")}</h1>
-                                        </Dialog.Title>
-                                    </VisuallyHidden>
                                     {isDockedMode ? (
                                         <Dialog.DockedContent
                                             className={containerClassName}

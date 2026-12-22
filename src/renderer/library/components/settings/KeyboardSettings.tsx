@@ -27,9 +27,8 @@ import * as MacOptionIcon from "readium-desktop/renderer/assets/icons/macoption-
 import * as MenuIcon from "readium-desktop/renderer/assets/icons/menu.svg";
 import * as EditIcon from "readium-desktop/renderer/assets/icons/pen-icon.svg";
 import * as ShiftIcon from "readium-desktop/renderer/assets/icons/shift-icon.svg";
-import * as CheckIcon from "readium-desktop/renderer/assets/icons/singlecheck-icon.svg";
+import { SettingsCheckbox } from "./SettingsCheckbox";
 import * as WindowsIcon from "readium-desktop/renderer/assets/icons/windows-icon.svg";
-import * as stylesAnnotations from "readium-desktop/renderer/assets/styles/components/annotations.scss";
 import * as stylesBlocks from "readium-desktop/renderer/assets/styles/components/blocks.scss";
 import * as stylesButtons from "readium-desktop/renderer/assets/styles/components/buttons.scss";
 import * as stylesDropDown from "readium-desktop/renderer/assets/styles/components/dropdown.scss";
@@ -104,9 +103,9 @@ export const AdvancedTrigger = () => {
     return (
         <DialogTrigger>
             <Pressable>
-                <button>
+                <button aria-label={__("settings.keyboard.advancedMenu")}>
                     <SVG
-                        title={`${__("settings.keyboard.advancedMenu")}`}
+                        ariaHidden
                         className={classNames(stylesButtons.button_secondary_blue, stylesKeys.advanced_trigger)}
                         svg={MenuIcon}
                     />
@@ -120,7 +119,7 @@ export const AdvancedTrigger = () => {
                 className={stylesDropDown.PopoverContent}
                 style={{ zIndex: OVERLAY_Z_INDEX }}
             >
-                <PopoverDialog>
+                <PopoverDialog aria-label={__("settings.keyboard.advancedMenu")}>
                     <FocusScope autoFocus>
                         <div className={stylesDropDown.dropdown_menu}>
                             <button dir={isRTL ? "rtl" : "ltr"} onClick={() => onClickKeyboardShortcutsReload(true)}>
@@ -190,7 +189,7 @@ class KeyboardSettings extends React.Component<IProps, IState> {
     }
 
     public componentWillUnmount() {
-        document.removeEventListener("keyup", this.onKeyUp);
+        document.removeEventListener("keyup", this.onKeyUp, true);
     }
 
     public render(): React.ReactElement<{}> {
@@ -535,42 +534,12 @@ class KeyboardSettings extends React.Component<IProps, IState> {
 
         return (
             <>
-<section className={stylesSettings.section} style={{ gap: "0" }}>
-    <div dir={isRTL ? "rtl" : "ltr"}
-        className={stylesAnnotations.annotations_checkbox}>
-        <input type="checkbox" id="disableTooltips" className={stylesGlobal.checkbox_custom_input} name="disableTooltips"
-            checked={this.props.disableKeyboardShortcutsTooltips} onChange={() => this.props.toggleDisableKeyboardShortcutsTooltips(this.props.disableKeyboardShortcutsTooltips)} />
-        <label htmlFor="disableTooltips" className={stylesGlobal.checkbox_custom_label}>
-            <div
-                tabIndex={0}
-                role="checkbox"
-                aria-checked={this.props.disableKeyboardShortcutsTooltips}
-                aria-label={__("settings.keyboard.disableTooltips")}
-                onKeyDown={(e) => {
-                    if (e.key === " ") {
-                        e.preventDefault();
-                    }
-                }}
-                onKeyUp={(e) => {
-                    if (e.key === " ") {
-                        e.preventDefault();
-                        this.props.toggleDisableKeyboardShortcutsTooltips(this.props.disableKeyboardShortcutsTooltips);
-                    }
-                }}
-                className={stylesGlobal.checkbox_custom}
-                style={{ border: this.props.disableKeyboardShortcutsTooltips ? "2px solid transparent" : "2px solid var(--color-text-primary)", backgroundColor: this.props.disableKeyboardShortcutsTooltips ? "var(--color-brand-primary)" : "transparent" }}>
-                {this.props.disableKeyboardShortcutsTooltips ?
-                    <SVG ariaHidden svg={CheckIcon} />
-                    :
-                    <></>
-                }
-            </div>
-            <div aria-hidden>
-                <h4 dir={isRTL ? "rtl" : "ltr"}>{__("settings.keyboard.disableTooltips")}</h4>
-            </div>
-        </label>
-    </div>
-</section>
+                <section className={stylesSettings.section} style={{ gap: "0" }}>
+                    <SettingsCheckbox name="disableTooltips" dir={isRTL ? "rtl" : "ltr"}
+                        checked={this.props.disableKeyboardShortcutsTooltips}
+                        onChange={() => this.props.toggleDisableKeyboardShortcutsTooltips(this.props.disableKeyboardShortcutsTooltips)}
+                        label={__("settings.keyboard.disableTooltips")} />
+                </section>
                 <section onKeyDown={
                     this.state.editKeyboardShortcutId ? ((e: React.KeyboardEvent<HTMLDivElement>) => {
                         if (e.key === "Escape") {
@@ -606,6 +575,7 @@ class KeyboardSettings extends React.Component<IProps, IState> {
                                 dir={isRTL ? "rtl" : "ltr"}
                                 type="text"
                                 value={this.state.searchItem}
+                                aria-label={__("settings.keyboard.searchPlaceholder")}
                                 onChange={(e) => this.setState({ searchItem: e.target.value })}
                                 placeholder={__("settings.keyboard.searchPlaceholder")}
                                 style={{ width: "200px", borderRadius: "4px" }}
@@ -626,14 +596,15 @@ class KeyboardSettings extends React.Component<IProps, IState> {
                                 const hit = this.state.editKeyboardShortcutId === id;
                                 const cname = Object.keys(cleanNames).find((name: string) => name === id) ? cleanNames[id].name : undefined;
                                 const cdesc = Object.keys(cleanNames).find((name: string) => name === id) ? cleanNames[id].description : undefined;
-                                const heading = <div style={{display: "flex", border: isDuplicated ? "2px solid red" : undefined}}>
-                                        <h3 className={stylesKeys.keyshortElement_title}>{cname}</h3>
+                                const shortcutLabel = <div style={{display: "flex", border: isDuplicated ? "2px solid red" : undefined}}>
+                                        <strong className={stylesKeys.keyshortElement_title}>{cname}</strong>
                                     {    cleanNames[id].description.length ?
                                         <TooltipTrigger
                                             isOpen={this.state.tooltipOpen === id}
                                             onOpenChange={(open) => this.setState({tooltipOpen: open ? id : undefined})}
                                             >
                                             <Button
+                                                isDisabled={!!this.state.editKeyboardShortcutId && !hit}
                                                 onClick={() => {
                                                     this.setState({ tooltipOpen: id });
                                                 }}
@@ -664,6 +635,7 @@ class KeyboardSettings extends React.Component<IProps, IState> {
                                             <PrettifyKeyboardShortcut hideFromScreenReaders={true} def={def} />
                                             <button
                                                 id={`keyEditButt_${id}`}
+                                                disabled={!!this.state.editKeyboardShortcutId && !hit}
                                                 onClick={(_ev) => {
                                                     const id_ = id;
                                                     this.onClickKeyboardShortcutEditCancel(id);
@@ -681,7 +653,7 @@ class KeyboardSettings extends React.Component<IProps, IState> {
                                         {
                                         hit &&
                                         <>
-                                            {this.editifyKeyboardShortcut(id, this.state.editKeyboardShortcutData)}
+                                            {this.editifyKeyboardShortcut(id, this.state.editKeyboardShortcutData, cname)}
                                                 <div className={stylesKeys.action_buttons_container}>
                                                     <button
                                                         id={`keyCancelButt_${id}`}
@@ -737,7 +709,7 @@ class KeyboardSettings extends React.Component<IProps, IState> {
                                             classNames(stylesKeys.keyshortElement_container)
                                         }
                                     key={`key_${id}`}>
-                                    {heading}
+                                    {shortcutLabel}
                                     {
                                     (hit ? <FocusLock
                                         disabled={false}
@@ -865,7 +837,8 @@ class KeyboardSettings extends React.Component<IProps, IState> {
     private stringifyKeyboardShortcut(def: TKeyboardShortcut) {
         return textualizeKeyboardShortcut(def);
     }
-    private editifyKeyboardShortcut(id: TKeyboardShortcutId, def: TKeyboardShortcut) {
+    private editifyKeyboardShortcut(id: TKeyboardShortcutId, def: TKeyboardShortcut, name: string) {
+        const { __ } = this.props;
 
         const alt = <><input
             id={`idcheckbox_${id}_ALT`}
@@ -973,6 +946,7 @@ class KeyboardSettings extends React.Component<IProps, IState> {
         <>
         <select
             ref={this.selectRef}
+            aria-label={`${__("settings.keyboard.selectKey")} (${name})`}
             onChange={(ev) => {
                 const editKeyboardShortcutData =
                     JSON.parse(JSON.stringify(this.state.editKeyboardShortcutData)) as TKeyboardShortcut;
@@ -1013,6 +987,7 @@ class KeyboardSettings extends React.Component<IProps, IState> {
         const kstring = this.stringifyKeyboardShortcut(def);
         const keySink = <input
         className={stylesInputs.outline}
+        aria-label={`${__("settings.keyboard.captureShortcut")} (${name})`}
         type="text"
         value=""
         size={1}

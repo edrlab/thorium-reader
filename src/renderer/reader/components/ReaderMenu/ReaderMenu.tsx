@@ -24,7 +24,8 @@ import * as AnnotationIcon from "readium-desktop/renderer/assets/icons/annotatio
 
 import { Tab, TabList, TabPanelOrRegion, TabPanelsOrFragment, Tabs } from "readium-desktop/renderer/common/components/TabsComponent";
 import { MySelectProps, Select } from "readium-desktop/renderer/common/components/Select";
-import type { Selection } from "react-aria-components";
+import { type Selection, VisuallyHidden } from "react-aria-components";
+import * as Dialog from "readium-desktop/renderer/common/components/Dialog";
 
 import { MiniLocatorExtended } from "readium-desktop/common/redux/states/locatorInitialState";
 import { Link } from "@r2-shared-js/models/publication-link";
@@ -657,19 +658,11 @@ export const ReaderMenu: React.FC<IBaseProps> = (props) => {
 
     return (
         <div style={{ minHeight: "inherit" }}>
-            <h1 style={{
-                position: "absolute",
-                width: "1px",
-                height: "1px",
-                padding: "0",
-                margin: "-1px",
-                overflow: "hidden",
-                clip: "rect(0, 0, 0, 0)",
-                whiteSpace: "nowrap",
-                borderWidth: "0",
-            }}>
-                {__("reader.navigation.openTableOfContentsTitle")}
-            </h1>
+            <VisuallyHidden elementType="div">
+                <Dialog.Title asChild>
+                    <h1>{__("reader.navigation.openTableOfContentsTitle")}</h1>
+                </Dialog.Title>
+            </VisuallyHidden>
             {dockedMode ? <DockedHeader dockedMode={dockedMode} dockingMode={dockingMode} isEpub={isEpub} setSection={setSection} dockedModeRef={dockedModeRef} options={options} optionSelected={optionSelected} section={section} panel={"menu"} /> : <></>}
             <Tabs selectedKey={section} onSelectionChange={(key) => dockedMode ? undefined : setSection(key.toString())} data-orientation="vertical" orientation="vertical" className={stylesSettings.settings_container}>
                 {

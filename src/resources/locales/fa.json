@@ -223,7 +223,6 @@
         "allBooks": "",
         "catalogs": "",
         "downloads": "",
-        "fitlerTagTitle": "",
         "gridTitle": "",
         "home": "",
         "homeTitle": "",
@@ -241,6 +240,7 @@
         "filter": {
             "addFilters": "",
             "filterBy": "",
+            "remove": "",
             "selectOption": ""
         },
         "lcp": {
@@ -1121,6 +1121,7 @@
         "keyboard": {
             "advancedMenu": "",
             "cancel": "",
+            "captureShortcut": "",
             "disableTooltips": "",
             "disclaimer": "",
             "editUserJson": "",
@@ -1376,7 +1377,8 @@
             "noShortcutFound": "",
             "resetDefaults": "",
             "save": "",
-            "searchPlaceholder": ""
+            "searchPlaceholder": "",
+            "selectKey": ""
         },
         "language": {
             "languageChoice": ""

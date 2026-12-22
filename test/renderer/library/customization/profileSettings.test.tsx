@@ -136,7 +136,9 @@ test.each([true, false])("preserves focus and the live region after losing the s
     const { store, button, status } = await openSettings("en", remote.id);
     const request = { id: remote.id, revision: remote.revision, requestId: "last" };
     const updated = { ...remote, version: 2, revision: "b2", selfLinkUrl: "" };
-    const heading = document.getElementById(status.getAttribute("aria-labelledby"));
+    const title = document.getElementById(status.getAttribute("aria-labelledby"));
+    expect(title.closest("label").control).toBe(document.querySelector("input:checked"));
+    expect(document.querySelector("[role=radiogroup] h3")).toBeNull();
     const outside = document.querySelector<HTMLInputElement>("input[type=radio]");
     button.focus();
     button.click();
@@ -145,12 +147,12 @@ test.each([true, false])("preserves focus and the live region after losing the s
     await React.act(async () => { store.dispatch(provisioning.build([updated, local], [])); });
     expect(button.isConnected).toBe(false);
     expect(status.isConnected).toBe(true);
-    expect(document.activeElement).toBe(stay ? heading : outside);
+    expect(document.activeElement).toBe(stay ? title : outside);
     await React.act(async () => {
         store.dispatch(updateStatus.build({ ...request, revision: updated.revision, status: "completed", outcome: "updated" }));
     });
     expect(status.textContent).toBe("Profile updated");
-    expect(document.activeElement).toBe(stay ? heading : outside);
+    expect(document.activeElement).toBe(stay ? title : outside);
     expect(document.querySelector<HTMLInputElement>("input:checked").value).toBe(remote.fileName);
 });
 

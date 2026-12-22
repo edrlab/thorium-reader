@@ -320,6 +320,11 @@
         display: flex;
         cursor: pointer;
 
+        > button {
+            height: auto;
+            width: 100%;
+        }
+
         img {
             object-fit: contain;
             width: 100%;
@@ -330,12 +335,15 @@
     }
 
     &_bookTitle {
+        height: auto;
+        text-align: start;
         font-weight: bold;
         padding: 0.4em 0;
         cursor: pointer;
     }
 
     &_link {
+        height: auto;
         display: flex;
         align-items: center;
         text-align: left;
@@ -477,7 +485,7 @@
         background-color: var(--color-brand-secondary);
         white-space: nowrap;
 
-        button, h4 {
+        button, > span {
             color: var(--color-brand-primary);
             height: auto;
             padding: 0.2em;

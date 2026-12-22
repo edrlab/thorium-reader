@@ -178,19 +178,15 @@ class PublicationCard extends React.Component<IProps> {
                         </PublicationInfoOpdsWithRAC>
                         :
                         canOpenLocalPublication ?
-                            <a
-                                onClick={(e) => this.handleLocalBookshelfBookClick(e)}
-                                onKeyUp={
-                                    (e) =>
-                                        (e.key === "Enter") && this.handleLocalBookshelfBookClick(e)
-                                }
+                            <button
+                                type="button"
+                                onClick={() => this.props.openReader(publicationView)}
                                 aria-label={publicationLabel}
                                 title={publicationLabel}
                                 className={classNames(
                                             stylesPublications.publication_main_container,
                                             { [stylesPublications.expired]: hasEnded || showUnavailablePublicationState },
                                         )}
-                                tabIndex={0}
                             >
                                 <Cover
                                     publicationViewMaybeOpds={publicationViewMaybeOpds}
@@ -207,30 +203,18 @@ class PublicationCard extends React.Component<IProps> {
                                         {authors}
                                     </p>
                                 </div>
-                            </a>
+                            </button>
                         :
                             <AlertDialog.Root>
                                 <AlertDialog.Trigger asChild>
-                                    <a
+                                    <button
+                                        type="button"
                                         aria-label={publicationLabel}
                                         title={publicationLabel}
                                         className={classNames(
                                                     stylesPublications.publication_main_container,
                                                     { [stylesPublications.expired]: hasEnded || showUnavailablePublicationState },
                                                 )}
-                                        role="button"
-                                        tabIndex={0}
-                                        onKeyDown={(e) => {
-                                            if (e.key === " " || e.altKey || e.ctrlKey) {
-                                                e.preventDefault();
-                                            }
-                                        }}
-                                        onKeyUp={(e) => {
-                                            if (e.key === " ") {
-                                                e.preventDefault();
-                                                e.currentTarget.click();
-                                            }
-                                        }}
                                     >
                                         <Cover
                                             publicationViewMaybeOpds={publicationViewMaybeOpds}
@@ -247,7 +231,7 @@ class PublicationCard extends React.Component<IProps> {
                                                 {authors}
                                             </p>
                                         </div>
-                                    </a>
+                                    </button>
                                 </AlertDialog.Trigger>
                                 <AlertDialog.Portal className={stylesAlertModals.AlertDialogOverlay}>
                                     <AlertDialog.Content className={stylesAlertModals.AlertDialogContent}>
@@ -314,11 +298,6 @@ class PublicationCard extends React.Component<IProps> {
                 </div>
             </div>
         );
-    }
-
-    private handleLocalBookshelfBookClick(e: React.SyntheticEvent) {
-        e.preventDefault();
-        this.props.openReader(this.props.publicationViewMaybeOpds as PublicationView);
     }
 
 }

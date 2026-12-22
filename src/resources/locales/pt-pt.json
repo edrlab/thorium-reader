@@ -228,7 +228,6 @@
         "allBooks": "Documentos",
         "catalogs": "Catálogos",
         "downloads": "Descarregamentos",
-        "fitlerTagTitle": "Filtrar por etiqueta",
         "gridTitle": "Grelha",
         "home": "Menu de estante",
         "homeTitle": "Entrada",
@@ -246,6 +245,7 @@
         "filter": {
             "addFilters": "Adicionar filtros",
             "filterBy": "Filtrar por",
+            "remove": "",
             "selectOption": "Selecione um item"
         },
         "lcp": {
@@ -1128,6 +1128,7 @@
         "keyboard": {
             "advancedMenu": "Atalhos de teclado - menu avançado",
             "cancel": "Cancelar",
+            "captureShortcut": "",
             "disableTooltips": "",
             "disclaimer": "Os padrões da aplicação foram definidos com base na disposição de um teclado QWERTY",
             "editUserJson": "Editar ficheiro de utilizador...",
@@ -1383,7 +1384,8 @@
             "noShortcutFound": "",
             "resetDefaults": "Redefinir (carregar predefinições)",
             "save": "Guardar",
-            "searchPlaceholder": "Digite para filtrar atalhos"
+            "searchPlaceholder": "Digite para filtrar atalhos",
+            "selectKey": ""
         },
         "language": {
             "languageChoice": "Idioma"

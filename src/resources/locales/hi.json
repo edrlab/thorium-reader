@@ -223,7 +223,6 @@
         "allBooks": "सभी प्रकाशन",
         "catalogs": "कैटलॉग",
         "downloads": "डाउनलोड",
-        "fitlerTagTitle": "टैग द्वारा फ़िल्टर करें",
         "gridTitle": "ग्रिड",
         "home": "बुकशेल्फ मेनू",
         "homeTitle": "होम",
@@ -241,6 +240,7 @@
         "filter": {
             "addFilters": "फ़िल्टर जोड़ें",
             "filterBy": "इस आधार पर फ़िल्टर करें",
+            "remove": "",
             "selectOption": "एक आइटम चुनें"
         },
         "lcp": {
@@ -1121,6 +1121,7 @@
         "keyboard": {
             "advancedMenu": "कीबोर्ड शॉर्टकट उन्नत मेनू",
             "cancel": "रद्द करें",
+            "captureShortcut": "",
             "disableTooltips": "कीबोर्ड शॉर्टकट के टूलटिप बंद करें",
             "disclaimer": "एप्लिकेशन डिफ़ॉल्ट्स को QWERTY लेआउट पर कुंजियों की भौतिक स्थिति के आधार पर डिज़ाइन किया गया था",
             "editUserJson": "उपयोगकर्ता फ़ाइल संपादित करें...",
@@ -1376,7 +1377,8 @@
             "noShortcutFound": "इस लेबल के साथ कोई शॉर्टकट नहीं मिला",
             "resetDefaults": "रीसेट (डिफ़ॉल्ट लोड करें)",
             "save": "सहेजें",
-            "searchPlaceholder": "शॉर्टकट खोजने के लिए टाइप करें"
+            "searchPlaceholder": "शॉर्टकट खोजने के लिए टाइप करें",
+            "selectKey": ""
         },
         "language": {
             "languageChoice": "भाषा"

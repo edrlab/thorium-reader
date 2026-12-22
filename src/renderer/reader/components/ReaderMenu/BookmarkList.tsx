@@ -219,6 +219,7 @@ export const BookmarkList: React.FC<{ popoverBoundary: HTMLDivElement, hideBookm
                 bookmarksColors.length : colorArrayFilter.size);
 
     const bookmarkTitleRef = React.useRef<HTMLInputElement>();
+    const fileTypeId = React.useId();
     const selectFileTypeRef = React.useRef<HTMLSelectElement & { value: "html" | "annotation" }>();
 
     const textObj = publicationView.publicationTitle;
@@ -382,8 +383,8 @@ export const BookmarkList: React.FC<{ popoverBoundary: HTMLDivElement, hideBookm
                                             />
                                         </div>
                                         <div className={stylesInputs.form_group}>
-                                            <label htmlFor="file_type">{__("catalog.format")}</label>
-                                            <select defaultValue="annotation" ref={selectFileTypeRef} name="file_type">
+                                            <label htmlFor={fileTypeId}>{__("catalog.format")}</label>
+                                            <select id={fileTypeId} defaultValue="annotation" ref={selectFileTypeRef} name="file_type">
                                                 <option value="annotation">{__("reader.marks.annotationsReadium")}</option>
                                                 <option value="html">HTML</option>
                                             </select>

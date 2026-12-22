@@ -218,7 +218,6 @@ declare const data = {
     "allBooks": "",
     "catalogs": "",
     "downloads": "",
-    "fitlerTagTitle": "",
     "gridTitle": "",
     "home": "",
     "homeTitle": "",
@@ -236,6 +235,7 @@ declare const data = {
     "filter": {
       "addFilters": "",
       "filterBy": "",
+      "remove": "",
       "selectOption": ""
     },
     "lcp": {
@@ -1114,6 +1114,7 @@ declare const data = {
     "keyboard": {
       "advancedMenu": "",
       "cancel": "",
+      "captureShortcut": "",
       "disableTooltips": "",
       "disclaimer": "",
       "editUserJson": "",
@@ -1369,7 +1370,8 @@ declare const data = {
       "noShortcutFound": "",
       "resetDefaults": "",
       "save": "",
-      "searchPlaceholder": ""
+      "searchPlaceholder": "",
+      "selectKey": ""
     },
     "language": {
       "languageChoice": ""

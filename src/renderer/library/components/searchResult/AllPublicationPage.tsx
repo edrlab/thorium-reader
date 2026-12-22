@@ -692,7 +692,7 @@ const CellColumnFilter: React.FC<ITableCellProps_Filter & ITableCellProps_Column
             />
             {
                 props.accessibilitySupportEnabled ? <button
-                    aria-label={`${props.__("header.searchPlaceholder")}`}
+                    aria-label={`${props.__("header.searchPlaceholder")} (${props.column.Header})`}
                     onClick={() => {
                         // value
                         // props.column.filterValue
@@ -725,13 +725,14 @@ interface ITableCellProps_Value_Cover {
 }
 const CellCoverImage: React.FC<ITableCellProps_Column & ITableCellProps_GenericCell & ITableCellProps_Value_Cover> = (props) => {
     return (<div className={stylesPublication.cell_coverImg}>
-        <a
+        <button type="button"
             title={props.value.title}
+            aria-label={`${props.value.title} (${props.value.isOpenable === false ? props.__("catalog.missing") : props.__("publication.cover.img")})`}
             onClick={() => props.openReader(props.value.publicationViewIdentifier)}
         >
             {
                 props.value.isOpenable === false
-                    ? <div aria-label={props.__("catalog.missing")} style={{ position: "absolute", width: "78px", height: "100px", display: "flex", alignItems: "center", justifyContent: "center", opacity: 0.7 }}>
+                    ? <div aria-hidden style={{ position: "absolute", width: "78px", height: "100px", display: "flex", alignItems: "center", justifyContent: "center", opacity: 0.7 }}>
                         <div aria-hidden style={{ height: "40px", width: "40px", borderRadius: "50%", background: "var(--color-error-text)", padding: "10px" }}>
                             <SVG aria-hidden svg={FileBroken} className={stylesPublications.publication_missing_icon} />
                         </div>
@@ -748,7 +749,7 @@ const CellCoverImage: React.FC<ITableCellProps_Column & ITableCellProps_GenericC
                 }
                 alt={""}
                 role="presentation" />
-        </a>
+        </button>
     </div>);
 };
 
@@ -758,45 +759,22 @@ interface IActiveFilter {
     filterCol: string;
 }
 
+function applyCellFilter({ column, setShowColumnFilters }: ITableCellProps_Column & ITableCellProps_GenericCell, value: string) {
+    setShowColumnFilters(true, column.id, value);
+    if (column.setActiveFiltersArray) {
+        column.setSelection(value);
+        column.setActiveFiltersArray(filters => [
+            ...filters.filter(filter => filter.filterCol !== column.id),
+            { filterCol: column.id, filterType: column.Header.toString(), value },
+        ]);
+    }
+}
+
 const CellFormat: React.FC<ITableCellProps_Column & ITableCellProps_GenericCell & ITableCellProps_StringValue> = (props) => {
-
-    const setActiveFiltersArray = props.column.setActiveFiltersArray as React.Dispatch<React.SetStateAction<IActiveFilter[]>>;
-    const setSelection = props.column.setSelection as React.Dispatch<React.SetStateAction<string>>;
-
-    const link = (t: string) => {
-        return <a
-            title={`${t} (${props.__("header.searchPlaceholder")})`}
-            tabIndex={0}
-            onKeyUp={(e) => {
-                if (e.key === "Enter") {
-                    e.preventDefault();
-                    // props.column.setFilter(t);
-                    props.setShowColumnFilters(true, props.column.id, t);
-                }
-            }}
-
-            onClick={(e) => {
-                e.preventDefault();
-                // props.column.setFilter(t);
-                props.setShowColumnFilters(true, props.column.id, t);
-                if (setActiveFiltersArray) {
-                    setSelection(t);
-                    setActiveFiltersArray(prevArray => {
-                    const filtered = prevArray.filter(f => f.filterCol !== "colFormat");
-                    return [...filtered, {
-                        filterType: props.column.Header.toString(),
-                        value: t,
-                        filterCol: "colFormat",
-                    }];
-                });
-            }}}
-            className={stylesButtons.button_nav_primary} style={{ padding: "2px" }}>{t}</a>;
-    };
-
     return (<div className={stylesPublication.cell_wrapper}>
-        {
-            link(props.value)
-        }
+        <button type="button" className={stylesButtons.button_nav_primary} style={{ padding: "2px" }}
+            title={`${props.value} (${props.__("header.searchPlaceholder")})`}
+            onClick={() => applyCellFilter(props, props.value)}>{props.value}</button>
     </div>);
 };
 
@@ -808,39 +786,11 @@ interface ITableCellProps_Value_Langs {
 }
 const CellLangs: React.FC<ITableCellProps_Column & ITableCellProps_GenericCell & ITableCellProps_Value_Langs> = (props) => {
 
-    const setActiveFiltersArray = props.column.setActiveFiltersArray as React.Dispatch<React.SetStateAction<IActiveFilter[]>>;
-    const setSelection = props.column.setSelection as React.Dispatch<React.SetStateAction<string>>;
-
-    const link = (t: string) => {
-        return <a
+    const link = (t: string) => (
+        <button type="button" className={stylesPublication.cell_link}
             title={`${t} (${props.__("header.searchPlaceholder")})`}
-            tabIndex={0}
-            onKeyUp={(e) => {
-                if (e.key === "Enter") {
-                    e.preventDefault();
-                    // props.column.setFilter(t);
-                    props.setShowColumnFilters(true, props.column.id, t);
-                }
-            }}
-
-            onClick={(e) => {
-                e.preventDefault();
-                // props.column.setFilter(t);
-                props.setShowColumnFilters(true, props.column.id, t);
-                if (setActiveFiltersArray) {
-                    setSelection(t);
-                    setActiveFiltersArray(prevArray => {
-                    const filtered = prevArray.filter(f => f.filterCol !== "colLanguages");
-                    return [...filtered, {
-                        filterType: props.column.Header.toString(),
-                        value: t,
-                        filterCol: "colLanguages",
-                    }];
-                });
-            }
-            }}
-            className={stylesPublication.cell_link}>{t}</a>;
-    };
+            onClick={() => applyCellFilter(props, t)}>{t}</button>
+    );
 
     // props.value.label === props.value.tags.join(", ")
 
@@ -888,25 +838,12 @@ const CellPublishers: React.FC<ITableCellProps_Column & ITableCellProps_GenericC
         const textIsRTL = langStringIsRTL(textLang);
         const textStr = textLangStr && textLangStr[1] ? textLangStr[1] : "";
 
-        return <a
+        return <button type="button"
             dir={textIsRTL ? "rtl" : undefined}
             lang={textLang ? textLang : undefined}
             title={`${textStr} (${props.__("header.searchPlaceholder")})`}
-            tabIndex={0}
-            onKeyUp={(e) => {
-                if (e.key === "Enter") {
-                    e.preventDefault();
-                    // props.column.setFilter(t);
-                    props.setShowColumnFilters(true, props.column.id, textStr);
-                }
-            }}
-
-            onClick={(e) => {
-                e.preventDefault();
-                // props.column.setFilter(t);
-                props.setShowColumnFilters(true, props.column.id, textStr);
-            }}
-            className={stylesPublication.cell_link}>{textStr}</a>;
+            onClick={() => applyCellFilter(props, textStr)}
+            className={stylesPublication.cell_link}>{textStr}</button>;
     };
 
     // props.value.label === props.value.tags.join(", ")
@@ -955,25 +892,12 @@ const CellAuthors: React.FC<ITableCellProps_Column & ITableCellProps_GenericCell
         const textIsRTL = langStringIsRTL(textLang);
         const textStr = textLangStr && textLangStr[1] ? textLangStr[1] : "";
 
-        return <a
+        return <button type="button"
             dir={textIsRTL ? "rtl" : undefined}
             lang={textLang ? textLang : undefined}
             title={`${textStr} (${props.__("header.searchPlaceholder")})`}
-            tabIndex={0}
-            onKeyUp={(e) => {
-                if (e.key === "Enter") {
-                    e.preventDefault();
-                    // props.column.setFilter(t);
-                    props.setShowColumnFilters(true, props.column.id, textStr);
-                }
-            }}
-
-            onClick={(e) => {
-                e.preventDefault();
-                // props.column.setFilter(t);
-                props.setShowColumnFilters(true, props.column.id, textStr);
-            }}
-            className={stylesPublication.cell_link}>{textStr}</a>;
+            onClick={() => applyCellFilter(props, textStr)}
+            className={stylesPublication.cell_link}>{textStr}</button>;
     };
 
     // props.value.label === props.value.tags.join(", ")
@@ -1013,45 +937,13 @@ interface ITableCellProps_Value_Tags {
 }
 const CellTags: React.FC<ITableCellProps_Column & ITableCellProps_GenericCell & ITableCellProps_Value_Tags> = (props) => {
 
-    // TagSearchResult.tsx
-    // publication.ts findByTag()
-
-    const setActiveFiltersArray = props.column.setActiveFiltersArray as React.Dispatch<React.SetStateAction<IActiveFilter[]>>;
-    const setSelection = props.column.setSelection as React.Dispatch<React.SetStateAction<string>>;
-
-    const link = (t: string) => {
-        return <a
+    const link = (t: string) => (
+        <button type="button" className={stylesButtons.button_nav_primary} style={{ padding: "2px" }}
             title={`${t} (${props.__("header.searchPlaceholder")})`}
-            tabIndex={0}
-            onKeyUp={(e) => {
-                if (e.key === "Enter") {
-                    e.preventDefault();
-                    // props.column.setFilter(t);
-                    props.setShowColumnFilters(true, props.column.id, t);
-                    props.setSelectedTag(t);
-                }
-            }}
-
-            onClick={(e) => {
-                e.preventDefault();
-                // props.column.setFilter(t);
-                props.setShowColumnFilters(true, props.column.id, t);
-                props.setSelectedTag(t);
-                if (setActiveFiltersArray) {
-                    setSelection(t);
-                    setActiveFiltersArray(prevArray => {
-                    const filtered = prevArray.filter(f => f.filterCol !== "colTags");
-                    return [...filtered, {
-                        filterType: props.column.Header.toString(),
-                        value: t,
-                        filterCol: "colTags",
-                    }];
-                });
-            }}}
-            className={stylesButtons.button_nav_primary} style={{ padding: "2px" }}>
-            <p style={{ maxWidth: "100px", overflow: "hidden", textOverflow: "ellipsis", textWrap: "nowrap" }}>{t}</p>
-        </a>;
-    };
+            onClick={() => applyCellFilter(props, t)}>
+            <span style={{ maxWidth: "100px", overflow: "hidden", textOverflow: "ellipsis", textWrap: "nowrap" }}>{t}</span>
+        </button>
+    );
 
     // props.value.label === props.value.tags.join(", ")
 
@@ -1313,25 +1205,13 @@ const CellDate: React.FC<ITableCellProps_Column & ITableCellProps_GenericCell & 
     return (
         props.value.label ?
             <div style={commonCellStyles}>
-                <a
+                <button type="button"
                     title={`${props.value.label} (${props.__("header.searchPlaceholder")})`}
-                    tabIndex={0}
-                    onKeyUp={(e) => {
-                        if (e.key === "Enter") {
-                            e.preventDefault();
-                            const t = props.value.label.substring(0, props.column.id === "colLastReadTimestamp" ? 7 : 4); // YYYY or YYYY-MM
-                            // props.column.setFilter(t);
-                            props.setShowColumnFilters(true, props.column.id, t);
-                        }
-                    }}
-
-                    onClick={(e) => {
-                        e.preventDefault();
+                    onClick={() => {
                         const t = props.value.label.substring(0, props.column.id === "colLastReadTimestamp" ? 7 : 4); // YYYY or YYYY-MM
-                        // props.column.setFilter(t);
-                        props.setShowColumnFilters(true, props.column.id, t);
+                        applyCellFilter(props, t);
                     }}
-                    className={stylesPublication.cell_link}>{props.value.date}</a>
+                    className={stylesPublication.cell_link}>{props.value.date}</button>
             </div>
             : <></>
     );
@@ -1374,43 +1254,22 @@ const CellTitle: React.FC<ITableCellProps_Column & ITableCellProps_GenericCell &
         dir={pubTitleIsRTL ? "rtl" : undefined}
         lang={pubTitleLang ? pubTitleLang : undefined}
     >
-                <a
-                    tabIndex={0}
+                <button type="button"
                     className={stylesPublication.cell_bookTitle}
                     onClick={() => props.openReader(props.value.publicationViewIdentifier)}
-                    onKeyUp={(e) => {
-                        // ALTERNATIVE IMPLEMENTATION:
-                        // href="" ==> automatically sets up ENTER key and keyboard tab, but also requires preventDefault inside onClick (otherwise user can hit the options/alt key to download the href current location!), and introduces hyperlink visited style so CSS must account for this!
-                        if (e.key === "Enter") {
-                            props.openReader(props.value.publicationViewIdentifier);
-                        }
-                    }}
                 >
-                    {pubTitleStr}
-                </a>
+                    {pubTitleStr || props.value.label}
+                </button>
     </div>);
 };
 
 const CellRemainingDays: React.FC<ITableCellProps_Column & ITableCellProps_GenericCell & ITableCellProps_Value_Remaining> = (props) => {
 
-    const link = (t: string) => {
-        return <a
+    const link = (t: string) => (
+        <button type="button"
             title={`${t} (${props.__("header.searchPlaceholder")})`}
-            tabIndex={0}
-            onKeyUp={(e) => {
-                if (e.key === "Enter") {
-                    e.preventDefault();
-                    // props.column.setFilter(t);
-                    props.setShowColumnFilters(true, props.column.id, t);
-                }
-            }}
-
-            onClick={(e) => {
-                e.preventDefault();
-                // props.column.setFilter(t);
-                props.setShowColumnFilters(true, props.column.id, t);
-            }}>{t}</a>;
-    };
+            onClick={() => applyCellFilter(props, t)}>{t}</button>
+    );
 
     return (<div className={stylesPublication.cell_wrapper}>
          {
@@ -1430,39 +1289,11 @@ const CellRemainingDays: React.FC<ITableCellProps_Column & ITableCellProps_Gener
 
 const CellReadingState: React.FC<ITableCellProps_Column & ITableCellProps_GenericCell & ITableCellProps_Value_Remaining> = (props) => {
 
-    const setActiveFiltersArray = props.column.setActiveFiltersArray as React.Dispatch<React.SetStateAction<IActiveFilter[]>>;
-    const setSelection = props.column.setSelection as React.Dispatch<React.SetStateAction<string>>;
-
-
-    const link = (t: string) => {
-        return <a
+    const link = (t: string) => (
+        <button type="button"
             title={`${t} (${props.__("header.searchPlaceholder")})`}
-            tabIndex={0}
-            onKeyUp={(e) => {
-                if (e.key === "Enter") {
-                    e.preventDefault();
-                    // props.column.setFilter(t);
-                    props.setShowColumnFilters(true, props.column.id, t);
-                }
-            }}
-
-            onClick={(e) => {
-                e.preventDefault();
-                // props.column.setFilter(t);
-                props.setShowColumnFilters(true, props.column.id, t);
-                if (setActiveFiltersArray) {
-                    setSelection(t);
-                    setActiveFiltersArray(prevArray => {
-                    const filtered = prevArray.filter(f => f.filterCol !== "colReadingState");
-                    return [...filtered, {
-                        filterType: props.column.Header.toString(),
-                        value: t,
-                        filterCol: "colReadingState",
-                    }];
-                });
-            }
-            }}>{t}</a>;
-    };
+            onClick={() => applyCellFilter(props, t)}>{t}</button>
+    );
 
     return (<div className={stylesPublication.cell_wrapper}>
          {
@@ -1483,18 +1314,18 @@ const CellReadingState: React.FC<ITableCellProps_Column & ITableCellProps_Generi
 
 const CellActions: React.FC<ITableCellProps_Column & ITableCellProps_GenericCell & ITableCellProps_Value_Actions> = (props) => {
     const label = props.value.label;
-    const publication = props.value.publication;
+    const publication = props.value.publication as PublicationView;
 
     return (
         <div className={stylesPublication.cell_wrapper}
         >
-            <Menu key={(publication as PublicationView).identifier} noCollisionPadding={true}
+            <Menu key={publication.identifier} noCollisionPadding={true}
                 button={(
                     <SVG title={`${props.__("publication.actions")} (${label})`} svg={MenuIcon} />
                 )}
             >
                 <CatalogMenu
-                    publicationView={publication as PublicationView}
+                    publicationView={publication}
                 />
             </Menu>
         </div>
@@ -1633,7 +1464,7 @@ export const TableView: React.FC<ITableCellProps_TableView & ITableCellProps_Com
 
     const locale = useSelector((state: ICommonRootState) => state.i18n.locale);
     const [activeFiltersArray, setActiveFiltersArray] = React.useState<IActiveFilter[]>([]);
-    const [filterPopoverOpen, setFilterPopoverOpen] = React.useState(false);
+    const tableTitleId = React.useId();
     const [selectedTag, setSelectedTag] = React.useState("");
     const [selectedFormat, setSelectedFormat] = React.useState("");
     const [selectedLanguage, setSelectedLanguage] = React.useState("");
@@ -2569,7 +2400,7 @@ export const TableView: React.FC<ITableCellProps_TableView & ITableCellProps_Com
                 <button
                     className={stylesPublication.allBooks_header_filter_trigger}
                     title={__("library.filter.addFilters")}
-                    onClick={() => setFilterPopoverOpen(!filterPopoverOpen)}
+                    aria-label={__("library.filter.addFilters")}
                 >
                     <SVG ariaHidden={true} svg={FilterIcon} />
                 </button>
@@ -2582,7 +2413,7 @@ export const TableView: React.FC<ITableCellProps_TableView & ITableCellProps_Com
                 className={stylesAnnotations.annotation_form}
                 style={{ zIndex: OVERLAY_Z_INDEX, paddingTop: "20px" }}
             >
-                <PopoverDialog>
+                <PopoverDialog aria-label={__("library.filter.addFilters")}>
                     <FocusScope autoFocus>
                         <FilterComponent
                             tableInstance={tableInstance}
@@ -2637,7 +2468,7 @@ export const TableView: React.FC<ITableCellProps_TableView & ITableCellProps_Com
                 <button
                     className={stylesPublication.allBooks_header_filter_trigger}
                     title={__("library.sorting.addSorting")}
-                    onClick={() => setFilterPopoverOpen(!filterPopoverOpen)}
+                    aria-label={__("library.sorting.addSorting")}
                 >
                     <SVG ariaHidden={true} svg={SortIcon} />
                     {/* <span className={stylesPublication.notification_bubble}></span> */}
@@ -2651,7 +2482,7 @@ export const TableView: React.FC<ITableCellProps_TableView & ITableCellProps_Com
                 className={stylesAnnotations.annotation_form}
                 style={{ zIndex: OVERLAY_Z_INDEX, width: "200px" }}
             >
-                <PopoverDialog>
+                <PopoverDialog aria-label={__("library.sorting.addSorting")}>
                     <FocusScope autoFocus>
                         <SortComponent tableInstance={tableInstance} />
                         <PopoverArrow className={stylesDropDown.PopoverArrow} aria-hidden />
@@ -2740,6 +2571,7 @@ export const TableView: React.FC<ITableCellProps_TableView & ITableCellProps_Com
                 <button
                     className={stylesPublication.allBooks_header_filter_trigger}
                     title={__("catalog.selectTableHeaders")}
+                    aria-label={__("catalog.selectTableHeaders")}
                 >
                     <SVG ariaHidden={true} svg={EyeOpenIcon} />
                 </button>
@@ -2752,7 +2584,7 @@ export const TableView: React.FC<ITableCellProps_TableView & ITableCellProps_Com
                 className={stylesAnnotations.annotation_form}
                 style={{ zIndex: OVERLAY_Z_INDEX, paddingTop: "20px" }}
             >
-                <PopoverDialog>
+                <PopoverDialog aria-label={__("catalog.selectTableHeaders")}>
                     <FocusScope autoFocus>
                         {editableColumnsArray.map((col) => (
                             <div key={col.id} style={{ marginBottom: "10px", display: "flex", alignItems: "center" }}>
@@ -2776,7 +2608,7 @@ export const TableView: React.FC<ITableCellProps_TableView & ITableCellProps_Com
     return (
         <>
             <div>
-                <h2 className={stylesPublication.allBooks_header}>{__("catalog.allBooks")}</h2>
+                <h2 id={tableTitleId} className={stylesPublication.allBooks_header}>{__("catalog.allBooks")}</h2>
                 <div className={stylesPublication.allBooks_header_navigation}>
                     <div className={stylesPublication.allBooks_header_navigation_inputs}>
                         <CellGlobalFilter
@@ -2809,9 +2641,11 @@ export const TableView: React.FC<ITableCellProps_TableView & ITableCellProps_Com
                 </div>
                 <div className={stylesPublication.allBooks_header_filters}>
                 {activeFiltersArray.map((filter, index) => (
-                    <div key={index} className={stylesPublication.filterSelected}>
+                    <div key={filter.filterCol} className={stylesPublication.filterSelected}>
                         <span>{filter.filterType}: <strong>{filter.value}</strong></span>
-                        <button onClick={() => {
+                        <button type="button" aria-label={`${__("library.filter.remove")} (${filter.filterType}: ${filter.value})`} onClick={(event) => {
+                            const buttons = event.currentTarget.closest(`.${stylesPublication.allBooks_header_filters}`)?.querySelectorAll("button");
+                            (buttons?.[index + 1] ?? buttons?.[index - 1] ?? focusInputRef.current)?.focus();
                             removeFilter(filter.filterCol);
                             const resetAction = resetFunctions[filter.filterCol];
                             if (resetAction) {
@@ -2830,6 +2664,7 @@ export const TableView: React.FC<ITableCellProps_TableView & ITableCellProps_Com
                     style={{ visibility: "hidden" }}>{" "}</span>
                 <table {...tableInstance.getTableProps()}
                     className={stylesPublication.allBook_table}
+                    aria-labelledby={displayType === DisplayType.Grid ? undefined : tableTitleId}
                     role= {displayType === DisplayType.Grid ? "presentation" : "table"}>
                     {displayType === DisplayType.Grid ? ""
                         :
@@ -2860,6 +2695,9 @@ export const TableView: React.FC<ITableCellProps_TableView & ITableCellProps_Com
 
                                 return (
                                 <th
+                                    scope="col"
+                                    aria-label={column.id === "colCover" ? __("publication.cover.img") : undefined}
+                                    aria-sort={column.isSorted ? (column.isSortedDesc ? "descending" : "ascending") : undefined}
                                     key={`headtrth_${i}`}
                                     {...column.getHeaderProps(columnIsSortable ? ({
                                         ...column.getSortByToggleProps(),
@@ -2878,7 +2716,7 @@ export const TableView: React.FC<ITableCellProps_TableView & ITableCellProps_Com
                                 >
                                     {
                                         !column.canSort ?
-                                        <h4 style={{position: "absolute", top: "8px", left: "5px"}}>{column.render("Header")}</h4>
+                                        <span style={{position: "absolute", top: "8px", left: "5px"}}>{column.render("Header")}</span>
                                         :
                                         columnIsSortable ?
                                             <>
@@ -2913,7 +2751,7 @@ export const TableView: React.FC<ITableCellProps_TableView & ITableCellProps_Com
                                             :
                                             <>
                                             <input
-                                                aria-label={__("header.searchPlaceholder")}
+                                                aria-label={__("library.filter.addFilters")}
                                                 id="setShowColumnFiltersCheckbox"
                                                 type="checkbox"
                                                 checked={showColumnFilters ? true : false}
@@ -3084,7 +2922,6 @@ const FilterComponent = ({ tableInstance, target, targetColName, targetList, sel
                     }
                 }}
                 inputValue={selection}
-                aria-label={__("header.fitlerTagTitle")}
             >
                 {item => <ComboBoxItem
                     onHoverStart={(e: HoverEvent) => {

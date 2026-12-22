@@ -228,7 +228,6 @@
         "allBooks": "Sva izdanja",
         "catalogs": "Katalozi",
         "downloads": "Preuzimanja",
-        "fitlerTagTitle": "Filter prema oznaci",
         "gridTitle": "Prikaži u tablici",
         "home": "Izbornik police",
         "homeTitle": "Početna stranica",
@@ -246,6 +245,7 @@
         "filter": {
             "addFilters": "Dodaj filtre",
             "filterBy": "Filtiraj prema",
+            "remove": "",
             "selectOption": "Odaberi stavku"
         },
         "lcp": {
@@ -1128,6 +1128,7 @@
         "keyboard": {
             "advancedMenu": "Napredni izbornik prečaca tipkovnice",
             "cancel": "Poništi",
+            "captureShortcut": "",
             "disableTooltips": "Onemogući opise za prečace tipkovnice",
             "disclaimer": "Zadane postavke aplikacije osmišljene su na temelju fizičkog rasporeda tipki na QWERTY rasporedu",
             "editUserJson": "Uredi korisničku datoteku...",
@@ -1383,7 +1384,8 @@
             "noShortcutFound": "Nije pronađen nijedan prečac s ovom oznakom",
             "resetDefaults": "Poništi (učitaj zadano)",
             "save": "Spremi",
-            "searchPlaceholder": "Upiši naziv prečaca za pretraživanje"
+            "searchPlaceholder": "Upiši naziv prečaca za pretraživanje",
+            "selectKey": ""
         },
         "language": {
             "languageChoice": "Izbor jezika"

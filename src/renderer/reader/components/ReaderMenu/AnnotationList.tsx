@@ -237,6 +237,7 @@ export const AnnotationList: React.FC<{ /*annotationUUIDFocused: string, resetAn
 
     const paginatorAnnotationsRef = React.useRef<HTMLSelectElement>();
     const annotationTitleRef = React.useRef<HTMLInputElement>();
+    const fileTypeId = React.useId();
     const selectFileTypeRef = React.useRef<HTMLSelectElement & { value: "html" | "annotation" }>();
 
     return (
@@ -397,8 +398,8 @@ export const AnnotationList: React.FC<{ /*annotationUUIDFocused: string, resetAn
                                             />
                                         </div>
                                         <div className={stylesInputs.form_group}>
-                                            <label htmlFor="file_type">{__("catalog.format")}</label>
-                                            <select defaultValue="annotation" ref={selectFileTypeRef} name="file_type">
+                                            <label htmlFor={fileTypeId}>{__("catalog.format")}</label>
+                                            <select id={fileTypeId} defaultValue="annotation" ref={selectFileTypeRef} name="file_type">
                                                 <option value="annotation">{__("reader.marks.annotationsReadium")}</option>
                                                 <option value="html">HTML</option>
                                             </select>

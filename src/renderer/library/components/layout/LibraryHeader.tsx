@@ -96,6 +96,7 @@ const Header = () => {
                     state={{ displayType: resolveDisplayType(nextLocation.state, savedDisplayTypeSetting) }}
                     replace={item.replace ?? true}
                     aria-pressed={active}
+                    aria-label={item.label}
                     role={"button"}
                     className={classNames(active ? stylesButtons.button_nav_primary : "", !active ? "R2_CSS_CLASS__FORCE_NO_FOCUS_OUTLINE" : "")}
                     title={item.label}
@@ -124,7 +125,7 @@ const Header = () => {
                     style={{ height: "auto" }}
                 >
                     {typeof item.svg === "string" ? <img alt="" aria-hidden width={"20px"} height={"20px"} src={item.svg}></img> : <SVG ariaHidden svg={item.svg} />}
-                    <h3>{item.label}</h3>
+                    <span>{item.label}</span>
                 </Link>
             </li>
         );

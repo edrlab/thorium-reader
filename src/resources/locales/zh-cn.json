@@ -218,7 +218,6 @@
         "allBooks": "全部图书",
         "catalogs": "出版目录",
         "downloads": "下载",
-        "fitlerTagTitle": "按标签筛选",
         "gridTitle": "网格视图",
         "home": "书架菜单",
         "homeTitle": "主页",
@@ -236,6 +235,7 @@
         "filter": {
             "addFilters": "添加筛选器",
             "filterBy": "筛选方式",
+            "remove": "",
             "selectOption": "请选择一项"
         },
         "lcp": {
@@ -1114,6 +1114,7 @@
         "keyboard": {
             "advancedMenu": "菜单",
             "cancel": "取消",
+            "captureShortcut": "",
             "disableTooltips": "",
             "disclaimer": "应用程序的默认设置是根据 QWERTY 键盘布局上按键的物理位置设计的",
             "editUserJson": "编辑用户文件...",
@@ -1369,7 +1370,8 @@
             "noShortcutFound": "未找到对应这一标签的快捷方式",
             "resetDefaults": "重置 (加载初始设置)",
             "save": "保存",
-            "searchPlaceholder": "搜索快捷键"
+            "searchPlaceholder": "搜索快捷键",
+            "selectKey": ""
         },
         "language": {
             "languageChoice": "选择语言"

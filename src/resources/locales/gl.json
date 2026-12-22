@@ -223,7 +223,6 @@
         "allBooks": "Todos os libros",
         "catalogs": "Catálogos",
         "downloads": "Descargas",
-        "fitlerTagTitle": "Filtrar por etiqueta",
         "gridTitle": "Presentación en cuadrícula",
         "home": "Menú biblioteca",
         "homeTitle": "Inicio",
@@ -241,6 +240,7 @@
         "filter": {
             "addFilters": "",
             "filterBy": "",
+            "remove": "",
             "selectOption": ""
         },
         "lcp": {
@@ -1121,6 +1121,7 @@
         "keyboard": {
             "advancedMenu": "Menú",
             "cancel": "Cancelar",
+            "captureShortcut": "",
             "disableTooltips": "",
             "disclaimer": "Os atallos definíronse a partir da distribución do teclado QWERTY.",
             "editUserJson": "Editar arquivo de usuario",
@@ -1376,7 +1377,8 @@
             "noShortcutFound": "",
             "resetDefaults": "Restablecer valores predeterminados",
             "save": "Gardar",
-            "searchPlaceholder": ""
+            "searchPlaceholder": "",
+            "selectKey": ""
         },
         "language": {
             "languageChoice": "Selección de idioma"

@@ -233,7 +233,6 @@
         "allBooks": "Všechny publikace",
         "catalogs": "Katalogy",
         "downloads": "Stahování",
-        "fitlerTagTitle": "Filtrovat podle štítku",
         "gridTitle": "Mřížka",
         "home": "Menu knihovničky",
         "homeTitle": "Domů",
@@ -251,6 +250,7 @@
         "filter": {
             "addFilters": "",
             "filterBy": "",
+            "remove": "",
             "selectOption": ""
         },
         "lcp": {
@@ -1135,6 +1135,7 @@
         "keyboard": {
             "advancedMenu": "",
             "cancel": "Zrušit",
+            "captureShortcut": "",
             "disableTooltips": "",
             "disclaimer": "",
             "editUserJson": "Upravit uživatelský soubor...",
@@ -1390,7 +1391,8 @@
             "noShortcutFound": "",
             "resetDefaults": "Obnovit (načíst výchozí)",
             "save": "Uložit",
-            "searchPlaceholder": ""
+            "searchPlaceholder": "",
+            "selectKey": ""
         },
         "language": {
             "languageChoice": "Jazyk"

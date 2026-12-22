@@ -228,7 +228,6 @@
         "allBooks": "Todos los libros",
         "catalogs": "Catálogos",
         "downloads": "Descargas",
-        "fitlerTagTitle": "Filtrar por etiqueta",
         "gridTitle": "Presentación en cuadrícula",
         "home": "Menú biblioteca",
         "homeTitle": "Inicio",
@@ -246,6 +245,7 @@
         "filter": {
             "addFilters": "Añadir filtros",
             "filterBy": "Filtrar por",
+            "remove": "",
             "selectOption": "Seleccionar un elemento"
         },
         "lcp": {
@@ -1128,6 +1128,7 @@
         "keyboard": {
             "advancedMenu": "Menú avanzado de atajos de teclado",
             "cancel": "Cancelar",
+            "captureShortcut": "",
             "disableTooltips": "",
             "disclaimer": "Los predeterminados de la aplicación se diseñó en función de la ubicación física de las teclas en un teclado QWERTY.",
             "editUserJson": "Editar archivo de usuario...",
@@ -1383,7 +1384,8 @@
             "noShortcutFound": "No se ha encontrado ningún acceso directo con esta etiqueta",
             "resetDefaults": "Restablecer valores predeterminados",
             "save": "Guardar",
-            "searchPlaceholder": "Escribe para buscar un atajo"
+            "searchPlaceholder": "Escribe para buscar un atajo",
+            "selectKey": ""
         },
         "language": {
             "languageChoice": "Selección de idioma"

@@ -223,7 +223,6 @@
         "allBooks": "அனைத்து வெளியீடுகளும்",
         "catalogs": "பட்டியல்கள்",
         "downloads": "பதிவிறக்கங்கள்",
-        "fitlerTagTitle": "குறிச்சொல் மூலம் வடிகட்டவும்",
         "gridTitle": "வலைவாய்",
         "home": "புத்தக அலமாரி பட்டியல்",
         "homeTitle": "வீடு",
@@ -241,6 +240,7 @@
         "filter": {
             "addFilters": "",
             "filterBy": "",
+            "remove": "",
             "selectOption": ""
         },
         "lcp": {
@@ -1121,6 +1121,7 @@
         "keyboard": {
             "advancedMenu": "விசைப்பலகை குறுக்குவழிகள் மேம்பட்ட பட்டியல்",
             "cancel": "ரத்துசெய்",
+            "captureShortcut": "",
             "disableTooltips": "",
             "disclaimer": "பயன்பாட்டு இயல்புநிலைகள் qwerty தளவமைப்பில் விசைகளின் இயற்பியல் இருப்பிடத்தின் அடிப்படையில் வடிவமைக்கப்பட்டன",
             "editUserJson": "பயனர் கோப்பைத் திருத்து ...",
@@ -1376,7 +1377,8 @@
             "noShortcutFound": "இந்த லேபிளுடன் குறுக்குவழி எதுவும் கிடைக்கவில்லை",
             "resetDefaults": "மீட்டமைக்கவும் (இயல்புநிலைகளை ஏற்றவும்)",
             "save": "சேமி",
-            "searchPlaceholder": "குறுக்குவழியைத் தேட தட்டச்சு செய்க"
+            "searchPlaceholder": "குறுக்குவழியைத் தேட தட்டச்சு செய்க",
+            "selectKey": ""
         },
         "language": {
             "languageChoice": "மொழி"

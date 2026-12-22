@@ -10,7 +10,6 @@ import * as stylesModals from "readium-desktop/renderer/assets/styles/components
 import * as stylesButtons from "readium-desktop/renderer/assets/styles/components/buttons.scss";
 
 import * as Dialog from "readium-desktop/renderer/common/components/Dialog";
-import { VisuallyHidden } from "react-aria-components";
 import * as React from "react";
 import { DialogType, DialogTypeName } from "readium-desktop/common/models/dialog";
 import * as dialogActions from "readium-desktop/common/redux/actions/dialog";
@@ -91,12 +90,8 @@ export const PublicationInfoLibWithRACContent = React.forwardRef<HTMLElement, IP
         return (
             <Dialog.Portal className={stylesModals.modal_dialog_overlay}>
                 <Dialog.Content className={stylesModals.modal_dialog} {...props} ref={forwardRef} aria-describedby={undefined}>
-                    <VisuallyHidden>
-                        <Dialog.Title>{__("catalog.bookInfo")}</Dialog.Title>
-                    </VisuallyHidden>
                     <div className={stylesModals.modal_dialog_header}>
-                        {/* <Dialog.Title className="DialogTitle">{__("catalog.bookInfo")}</Dialog.Title> */}
-                        <h1>{__("catalog.bookInfo")}</h1>
+                        <Dialog.Title asChild><h1>{__("catalog.bookInfo")}</h1></Dialog.Title>
                         <Dialog.Close asChild>
                             <button data-css-override="" className={stylesButtons.button_transparency_icon} aria-label={__("accessibility.closeDialog")}>
                                 <SVG ariaHidden={true} svg={QuitIcon} />
@@ -167,12 +162,8 @@ export const PublicationInfoOpdsWithRACContent = React.forwardRef<HTMLElement, I
         return (
             <Dialog.Portal className={stylesModals.modal_dialog_overlay}>
                 <Dialog.Content className={stylesModals.modal_dialog} {...props} ref={forwardRef} aria-describedby={undefined}>
-                    <VisuallyHidden>
-                        <Dialog.Title>{__("catalog.bookInfo")}</Dialog.Title>
-                    </VisuallyHidden>
                     <div className={stylesModals.modal_dialog_header}>
-                        {/* <Dialog.Title className="DialogTitle">{__("catalog.bookInfo")}</Dialog.Title> */}
-                        <h2>{__("catalog.bookInfo")}</h2>
+                        <Dialog.Title>{__("catalog.bookInfo")}</Dialog.Title>
                         <Dialog.Close asChild>
                             <button data-css-override="" className={stylesButtons.button_transparency_icon} aria-label={__("accessibility.closeDialog")}>
                                 <SVG ariaHidden={true} svg={QuitIcon} />
@@ -208,17 +199,12 @@ const PublicationInfoWithRACContent = (props: {publicationViewMaybeOpds: TPublic
 
     const publicationViewMaybeOpds = props.publicationViewMaybeOpds;
 
-    let controlsComponent = () => (<></>);
-
-    if (props.isOpds) {
-        controlsComponent = () => (<OpdsControls opdsPublicationView={props.publicationViewMaybeOpds as IOpdsPublicationView} />);
-    } else {
-        if (props.publicationViewMaybeOpds?.lcp) {
-            controlsComponent = () => (<CatalogLcpControls publicationView={props.publicationViewMaybeOpds as PublicationView} />);
-        } else {
-            controlsComponent = () => (<CatalogControls publicationView={props.publicationViewMaybeOpds as PublicationView} />);
-        }
-    }
+    // Keep an open confirmation and its focus when publication metadata refreshes.
+    const controls = props.isOpds ?
+        <OpdsControls opdsPublicationView={publicationViewMaybeOpds as IOpdsPublicationView} /> :
+        publicationViewMaybeOpds.lcp ?
+            <CatalogLcpControls publicationView={publicationViewMaybeOpds as PublicationView} /> :
+            <CatalogControls publicationView={publicationViewMaybeOpds as PublicationView} />;
 
     return (
         <PublicationInfoContent
@@ -227,7 +213,7 @@ const PublicationInfoWithRACContent = (props: {publicationViewMaybeOpds: TPublic
             manifestUrlR2Protocol={null}
             handleLinkUrl={undefined}
             // toggleCoverZoomCb={() => setCoverZoom(!coverZoom)}
-            ControlComponent={controlsComponent}
+            controls={controls}
             TagManagerComponent={TagManager}
             // coverZoom={coverZoom}
             onClickLinkCb={

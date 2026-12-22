@@ -223,7 +223,6 @@
         "allBooks": "सर्वाणि प्रकाशनानि",
         "catalogs": "सूचीपत्राणि",
         "downloads": "अवतारणानि",
-        "fitlerTagTitle": "सङ्केतेन छाननम्",
         "gridTitle": "जालकम्",
         "home": "पुस्तकफलकसूचिः",
         "homeTitle": "गृहम्",
@@ -241,6 +240,7 @@
         "filter": {
             "addFilters": "छानकानि योजयतु",
             "filterBy": "एतेन छाननम्",
+            "remove": "",
             "selectOption": "एकम् पदम् चिनोतु"
         },
         "lcp": {
@@ -1121,6 +1121,7 @@
         "keyboard": {
             "advancedMenu": "कुञ्जिपटललघुमार्गानाम् उन्नतसूचिः",
             "cancel": "निरस्यतु",
+            "captureShortcut": "",
             "disableTooltips": "कुञ्जिपटललघुमार्गाणां सूचनाः निष्क्रिययतु",
             "disclaimer": "QWERTY कुञ्जीविन्यासे कुञ्जीनां भौतिकस्थानम् आधृत्य अनुप्रयोगस्य पूर्वनिर्धारितानि परिकल्पितानि",
             "editUserJson": "उपयोक्तृसञ्चिकां सम्पादयतु...",
@@ -1376,7 +1377,8 @@
             "noShortcutFound": "अनेन नामलेखेन कोऽपि लघुमार्गः न लब्धः",
             "resetDefaults": "पुनःस्थापयतु (पूर्वनिर्धारितानि आरोपयतु)",
             "save": "रक्षतु",
-            "searchPlaceholder": "लघुमार्गस्य अन्वेषणाय लिखतु"
+            "searchPlaceholder": "लघुमार्गस्य अन्वेषणाय लिखतु",
+            "selectKey": ""
         },
         "language": {
             "languageChoice": "भाषा"

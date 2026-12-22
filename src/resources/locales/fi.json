@@ -223,7 +223,6 @@
         "allBooks": "Kaikki julkaisut",
         "catalogs": "Luettelot",
         "downloads": "Lataukset",
-        "fitlerTagTitle": "Suodata tunnisteen perusteella",
         "gridTitle": "Ruudukko",
         "home": "Kirjahyllyn näkymä",
         "homeTitle": "Koti",
@@ -241,6 +240,7 @@
         "filter": {
             "addFilters": "Lisää suodattimia",
             "filterBy": "Suodata",
+            "remove": "",
             "selectOption": "Valitse kohde"
         },
         "lcp": {
@@ -1121,6 +1121,7 @@
         "keyboard": {
             "advancedMenu": "Pikanäppäinten valikko",
             "cancel": "Peruuta",
+            "captureShortcut": "",
             "disableTooltips": "Poista pikanäppäinten vinkit käytöstä",
             "disclaimer": "Oletuspikanäppäimet perustuvat QWERTY-näppäinasetteluun",
             "editUserJson": "Muokkaa käyttäjän tiedostoa...",
@@ -1376,7 +1377,8 @@
             "noShortcutFound": "Tällä nimilapulla ei löydy pikanäppäintä",
             "resetDefaults": "Palauta (lataa oletusasetukset)",
             "save": "Tallenna",
-            "searchPlaceholder": "Kirjoita hakeaksesi pikanäppäimiä"
+            "searchPlaceholder": "Kirjoita hakeaksesi pikanäppäimiä",
+            "selectKey": ""
         },
         "language": {
             "languageChoice": "Kieli"

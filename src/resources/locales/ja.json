@@ -218,7 +218,6 @@
         "allBooks": "すべての本",
         "catalogs": "図書目録",
         "downloads": "ダウンロード",
-        "fitlerTagTitle": "タグで絞りこむ",
         "gridTitle": "格子状で表示",
         "home": "本棚のメニュー",
         "homeTitle": "ホーム",
@@ -236,6 +235,7 @@
         "filter": {
             "addFilters": "",
             "filterBy": "",
+            "remove": "",
             "selectOption": ""
         },
         "lcp": {
@@ -1114,6 +1114,7 @@
         "keyboard": {
             "advancedMenu": "メニュー",
             "cancel": "キャンセル",
+            "captureShortcut": "",
             "disableTooltips": "",
             "disclaimer": "ショートカットは、QWERTY配列のキーボードレイアウトから定義されました。",
             "editUserJson": "ユーザーファイルを編集…",
@@ -1369,7 +1370,8 @@
             "noShortcutFound": "",
             "resetDefaults": "リセット（初期設定に戻す）",
             "save": "保存",
-            "searchPlaceholder": ""
+            "searchPlaceholder": "",
+            "selectKey": ""
         },
         "language": {
             "languageChoice": "言語の選択"

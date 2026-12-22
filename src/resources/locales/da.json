@@ -223,7 +223,6 @@
         "allBooks": "Alle bøger",
         "catalogs": "Kataloger",
         "downloads": "Downloads",
-        "fitlerTagTitle": "Filtrer efter tag",
         "gridTitle": "Gittervisning",
         "home": "Boghylde-menu",
         "homeTitle": "Hjem",
@@ -241,6 +240,7 @@
         "filter": {
             "addFilters": "Tilføj filtre",
             "filterBy": "Filtrer efter",
+            "remove": "",
             "selectOption": "Vælg et element"
         },
         "lcp": {
@@ -1121,6 +1121,7 @@
         "keyboard": {
             "advancedMenu": "Menu for avancerede tastaturgenveje",
             "cancel": "Annullér",
+            "captureShortcut": "",
             "disableTooltips": "Deaktiver værktøjstips for tastaturgenveje",
             "disclaimer": "Standard tastaturgenveje er designet ud fra et QWERTY tastaturlayout",
             "editUserJson": "Rediger brugerfilen...",
@@ -1376,7 +1377,8 @@
             "noShortcutFound": "Ingen genveje fundet med dette navn",
             "resetDefaults": "Nulstil (standardindstillinger)",
             "save": "Gem",
-            "searchPlaceholder": "Skriv her for at søge efter en genvej"
+            "searchPlaceholder": "Skriv her for at søge efter en genvej",
+            "selectKey": ""
         },
         "language": {
             "languageChoice": "Sprog"
