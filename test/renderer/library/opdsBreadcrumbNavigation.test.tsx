@@ -21,7 +21,10 @@ jest.mock("readium-desktop/renderer/library/routing", () => ({
     routes: { "/opds/browse": { path: "/opds/:opdsId/browse/:level/:name/:url" } },
     resolveDisplayType: () => "list",
     resolveRouterLocationState: (state: unknown) => state,
+    dispatchHistoryPush: () => jest.fn(),
 }));
+jest.mock("readium-desktop/renderer/assets/styles/global.scss", () => ({}));
+jest.mock("readium-desktop/renderer/assets/styles/components/allPublicationsPage.scss", () => ({}));
 jest.mock("readium-desktop/renderer/assets/styles/components/catalogs.scss", () => ({}));
 jest.mock("readium-desktop/renderer/assets/styles/components/buttons.scss", () => ({}));
 jest.mock("readium-desktop/renderer/assets/icons/forbidden-icon.svg", () => ({}));
@@ -36,14 +39,12 @@ jest.mock("readium-desktop/renderer/library/components/opds/SearchForm", () => (
     default: () => <div />,
 }));
 jest.mock("readium-desktop/renderer/library/components/opds/BrowserOptions", () => ({ BrowserOptions: () => <></> }));
-jest.mock("readium-desktop/renderer/library/components/layout/LibraryLayout", () => ({
-    __esModule: true,
-    default: (props: { title: string; catalogHeader: React.ReactNode }) => (
-        <>
-            <h1>{props.title}</h1>
-            {props.catalogHeader}
-        </>
-    ),
+jest.mock("readium-desktop/renderer/library/components/layout/LibraryHeader", () => () => <></>);
+jest.mock("readium-desktop/renderer/common/keyboard", () => ({
+    ensureKeyboardListenerIsInstalled: jest.fn(), registerKeyboardListener: jest.fn(), unregisterKeyboardListener: jest.fn(),
+}));
+jest.mock("readium-desktop/renderer/common/translator.context", () => ({
+    TranslatorContext: React.createContext({ translate: (key: string) => key }),
 }));
 jest.mock("readium-desktop/renderer/common/hooks/useTranslator", () => ({
     useTranslator: () => [(key: string) => key],
@@ -100,6 +101,9 @@ beforeEach(async () => {
             navigationHistory: navigationHistoryReducer,
             opds: combineReducers({ browser: combineReducers({ breadcrumb: opdsBreadcrumbReducer }) }),
             settings: () => ({ libraryView: { displayType: "list" } }),
+            i18n: () => ({ locale: "en" }),
+            keyboard: () => ({ shortcuts: {} }),
+            screenReader: () => ({ activate: false, denied: false }),
         }),
         applyMiddleware(context.routerMiddleware),
     );
@@ -119,7 +123,11 @@ beforeEach(async () => {
             <Provider store={store}>
                 <HistoryRouter history={history}>
                     <Browser />
-                    <EntryList entries={[{ title: "Mystery", url: childUrl }]} />
+                    <EntryList variant="list" entries={[
+                        { title: "Mystery", url: childUrl, numberOfItems: 12345 },
+                        { title: "Empty", url: "https://example.org/empty", numberOfItems: 0 },
+                        { title: "Unknown", url: "https://example.org/unknown" },
+                    ]} />
                 </HistoryRouter>
             </Provider>,
         ),
@@ -138,7 +146,18 @@ afterAll(() => {
     }
 });
 
+test("exposes category totals including zero, without fabricating a count when the feed omits it", () => {
+    const links = Array.from(host.querySelectorAll("section a"));
+    expect(links.map(link => link.textContent)).toEqual([
+        "Mystery catalog.opds.info.numberOfItems 12345",
+        "Empty catalog.opds.info.numberOfItems 0",
+        "Unknown",
+    ]);
+    expect(links[0].querySelector('[aria-hidden="true"]')).toBeNull();
+});
+
 test("keeps two visible levels through deep list navigation, pagination, home, and repeated history back", async () => {
+    expect(document.title).toMatch(/opds.breadcrumbRoot - My library$/);
     expect(back().disabled).toBe(true);
     expect(home()).toBeNull();
     await React.act(async () => {
@@ -151,6 +170,7 @@ test("keeps two visible levels through deep list navigation, pagination, home, a
     await React.act(async () => {
         store.dispatch(breadcrumbTitleUpdate.build(childPath, "Crime"));
     });
+    expect(document.title).toMatch(/My library - Crime$/);
     const deepPath = buildOpdsBrowserRoute("a", "New releases", "https://example.org/new", 4);
     await visit(deepPath);
     expect(home().getAttribute("href")).toBe(rootPath);
@@ -184,6 +204,7 @@ test("uses the saved home for direct Shelf entry and catalog switches, without s
         store.dispatch(breadcrumbTitleUpdate.build(rootPath, "Late old title"));
     });
     expect(currentTitle()).toBe("Wishlist");
+    expect(document.title).toMatch(/Another library - Wishlist$/);
     expect(home().textContent).toBe("Another library");
     await click(home());
     expect(parseOpdsBrowserRoute(history.location.pathname).url).toBe(mockCatalogs.b.url);

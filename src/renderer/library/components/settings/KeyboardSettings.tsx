@@ -155,7 +155,7 @@ class KeyboardSettings extends React.Component<IProps, IState> {
             editKeyboardShortcutId: undefined,
             editKeyboardShortcutData: undefined,
             tooltipOpen: undefined,
-            searchItem: undefined,
+            searchItem: "",
             refresh: 0,
         };
         this.onKeyUp = this.onKeyUp.bind(this);
@@ -594,11 +594,12 @@ class KeyboardSettings extends React.Component<IProps, IState> {
                                     return scopeOverlap && keyboardShortcutMatches(def, this.props.keyboardShortcuts[idea]);
                                 });
                                 const hit = this.state.editKeyboardShortcutId === id;
-                                const cname = Object.keys(cleanNames).find((name: string) => name === id) ? cleanNames[id].name : undefined;
-                                const cdesc = Object.keys(cleanNames).find((name: string) => name === id) ? cleanNames[id].description : undefined;
+                                const { name: cname, description: cdesc } = cleanNames[id];
+                                const descriptionId = `shortcut-description-${id}`;
                                 const shortcutLabel = <div style={{display: "flex", border: isDuplicated ? "2px solid red" : undefined}}>
-                                        <strong className={stylesKeys.keyshortElement_title}>{cname}</strong>
-                                    {    cleanNames[id].description.length ?
+                                    <strong className={stylesKeys.keyshortElement_title}>{cname}</strong>
+                                    {cdesc && <span id={descriptionId} hidden>{cdesc}</span>}
+                                    {cdesc &&
                                         <TooltipTrigger
                                             isOpen={this.state.tooltipOpen === id}
                                             onOpenChange={(open) => this.setState({tooltipOpen: open ? id : undefined})}
@@ -609,7 +610,8 @@ class KeyboardSettings extends React.Component<IProps, IState> {
                                                     this.setState({ tooltipOpen: id });
                                                 }}
                                                 style={{ width: "15px", height: "15px", marginLeft: "3px" }}
-                                                aria-label={cdesc}>
+                                                aria-label={`${__("publication.accessibility.moreInformation")} (${cname})`}
+                                                aria-describedby={descriptionId}>
                                                 <SVG ariaHidden svg={InfoIcon} />
                                             </Button>
                                             <Tooltip
@@ -624,7 +626,6 @@ class KeyboardSettings extends React.Component<IProps, IState> {
                                             <p className={"tooltipKeyboardShortcut_p"}>{cdesc}</p>
                                             </Tooltip>
                                         </TooltipTrigger>
-                                        : ""
                                     }
                                     </div>;
                                 const frag = <>
@@ -632,9 +633,10 @@ class KeyboardSettings extends React.Component<IProps, IState> {
                                         style={{border: isDuplicated ? "2px solid orange" : undefined}}
                                         className={hit ? stylesKeys.keyshortElement_shortcut_container_edit : stylesKeys.keyshortElement_shortcut_container}>
                                         <div className={stylesKeys.keyshortElement_shortcut}>
-                                            <PrettifyKeyboardShortcut hideFromScreenReaders={true} def={def} />
+                                            <PrettifyKeyboardShortcut def={def} descriptionId={`keyShortcut_${id}`} />
                                             <button
                                                 id={`keyEditButt_${id}`}
+                                                aria-describedby={`keyShortcut_${id}`}
                                                 disabled={!!this.state.editKeyboardShortcutId && !hit}
                                                 onClick={(_ev) => {
                                                     const id_ = id;
@@ -646,8 +648,7 @@ class KeyboardSettings extends React.Component<IProps, IState> {
                                                         el?.focus();
                                                     }, 100);
                                                 }}
-                                                aria-label={`${__("app.edit.title")} (${cname}) ${this.stringifyKeyboardShortcut(def)}`}
-                                                // title={`${__("app.edit.title")} (${id}) ${this.stringifyKeyboardShortcut(def)}`}
+                                                aria-label={`${__("app.edit.title")} (${cname})`}
                                             ><SVG ariaHidden svg={EditIcon} /></button>
                                         </div>
                                         {
@@ -718,9 +719,10 @@ class KeyboardSettings extends React.Component<IProps, IState> {
                                 </li>;
                             })}
                             </ul>
-                            :
-                            <p>{__("settings.keyboard.noShortcutFound")}</p>
-                            }
+                            : <></>}
+                            <div role="status" aria-atomic="true">
+                                {!filteredShortcuts.length && <p>{__("settings.keyboard.noShortcutFound")}</p>}
+                            </div>
                         </div>
                 </section>
             </>
@@ -943,7 +945,6 @@ class KeyboardSettings extends React.Component<IProps, IState> {
         invalidateKeyboardLayoutMap({"dummy": def}).then((changed) => { if (changed) { console.log("KEYBOARD CHANGED3"); this.setState({ refresh: this.state.refresh + 1 }); /* this.forceUpdate(); */ } }).catch((_err) => { /* debug(err); */ });
 
         const keySelect =
-        <>
         <select
             ref={this.selectRef}
             aria-label={`${__("settings.keyboard.selectKey")} (${name})`}
@@ -980,10 +981,7 @@ class KeyboardSettings extends React.Component<IProps, IState> {
                     </option>
                 );
             })}
-        </select>
-
-        </>
-        ;
+        </select>;
         const kstring = this.stringifyKeyboardShortcut(def);
         const keySink = <input
         className={stylesInputs.outline}
@@ -1031,11 +1029,15 @@ class KeyboardSettings extends React.Component<IProps, IState> {
                 || !!defaultKeyboardShortcuts[id].scope.find((scope) => (defaultKeyboardShortcuts[idea].scope as TKeyboardShortcutScopeZone[]).includes(scope)));
             return scopeOverlap && keyboardShortcutMatches(def, this.props.keyboardShortcuts[idea]);
         });
-        return <>
-            {/* isDuplicated ? <div style={{display:"none"}} aria-label="duplicated keyboard shortcut" aria-live="assertive" aria-relevant="all" role="alert">duplicated keyboard shortcut</div> : undefined */}
-            <div style={{border: isDuplicated ? "2px solid red" : undefined}}
-                    className={stylesKeys.keyshortElement_shortcut}>{shift}{control}{alt}{meta}{keySelect}{keySink}</div>
-        </>;
+        const keyFieldStyle: React.CSSProperties = {
+            flexDirection: "column", alignItems: "start", gap: "4px", maxWidth: "12em", fontSize: "14px",
+        };
+        return <div style={{ border: isDuplicated ? "2px solid red" : undefined, flexWrap: "wrap", maxWidth: "100%" }}
+            className={stylesKeys.keyshortElement_shortcut}>
+            {shift}{control}{alt}{meta}
+            <label style={keyFieldStyle}>{__("settings.keyboard.selectKey")}{keySelect}</label>
+            <label style={keyFieldStyle}>{__("settings.keyboard.captureShortcut")}{keySink}</label>
+        </div>;
     }
 }
 

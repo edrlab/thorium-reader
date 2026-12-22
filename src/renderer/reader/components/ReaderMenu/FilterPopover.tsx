@@ -17,7 +17,7 @@ import SVG from "readium-desktop/renderer/common/components/SVG";
 
 import * as MenuIcon from "readium-desktop/renderer/assets/icons/filter3-icon.svg";
 
-import { DialogTrigger, Pressable, Popover, Dialog as PopoverDialog, TagGroup, TagList, Tag, Label, Selection } from "react-aria-components";
+import { DialogTrigger, Pressable, Popover, Dialog as PopoverDialog, TagGroup, TagList, Tag, Label, Selection, VisuallyHidden } from "react-aria-components";
 import { useTranslator } from "readium-desktop/renderer/common/hooks/useTranslator";
 
 interface FilterPopoverProps {
@@ -43,16 +43,18 @@ interface FilterPopoverProps {
 const FilterPopover = (props: FilterPopoverProps) => {
 
     const [__] = useTranslator();
+    const label = __("reader.annotations.filter.filterOptions");
+    const filterCount = `${label} (${props.nbOfFilters})`;
     return (
         <DialogTrigger isOpen={props.filterOpen} onOpenChange={(open) => props.setFilterOpen(open)}>
             <Pressable>
                 <button
                     type="button"
-                    aria-label={__("reader.annotations.filter.filterOptions")}
+                    aria-label={filterCount}
                     className={stylesAnnotations.annotations_filter_trigger_button}
                     title={__("reader.annotations.filter.filterOptions")}
                 >
-                    <SVG svg={MenuIcon} />
+                    <SVG ariaHidden svg={MenuIcon} />
                     {props.nbOfFilters > 0 ? (
                         <p
                             className={stylesAnnotations.annotations_filter_nbOfFilters}
@@ -77,7 +79,8 @@ const FilterPopover = (props: FilterPopoverProps) => {
                 style={{ zIndex: OVERLAY_Z_INDEX, maxHeight: Math.round(window.innerHeight / 2) }}
                 boundaryElement={props.popoverBoundary ?? undefined}
             >
-                <PopoverDialog>
+                <PopoverDialog aria-label={label}>
+                    <VisuallyHidden><span role="status" aria-atomic="true">{filterCount}</span></VisuallyHidden>
                     <FocusScope autoFocus>
                         <PopoverArrow
                             className={stylesDropDown.PopoverArrow}
@@ -201,15 +204,12 @@ const FilterPopover = (props: FilterPopoverProps) => {
                                     {(item) => (
                                         <Tag
                                             className={stylesAnnotations.annotations_filter_color}
-                                            style={{ backgroundColor: item.hex, outlineColor: item.hex }}
                                             id={item.hex}
                                             textValue={item.name}
-                                            ref={(r) => {
-                                                if (r && (r as unknown as HTMLDivElement).setAttribute) {
-                                                    (r as unknown as HTMLDivElement).setAttribute("title", item.name);
-                                                }
-                                            }}
-                                        ></Tag>
+                                        >
+                                            <span aria-hidden style={{ backgroundColor: item.hex }} />
+                                            {item.name}
+                                        </Tag>
                                     )}
                                 </TagList>
                             </details>

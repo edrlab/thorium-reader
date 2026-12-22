@@ -8,25 +8,31 @@
 
 import os from "node:os";
 import * as React from "react";
+import { VisuallyHidden } from "react-aria-components";
 import { TKeyboardShortcut } from "readium-desktop/common/keyboard";
 import * as MacCmdIcon from "readium-desktop/renderer/assets/icons/maccommand-icon.svg";
 import * as MacOptionIcon from "readium-desktop/renderer/assets/icons/macoption-icon.svg";
 import * as ShiftIcon from "readium-desktop/renderer/assets/icons/shift-icon.svg";
 import * as WindowsIcon from "readium-desktop/renderer/assets/icons/windows-icon.svg";
 import SVG from "readium-desktop/renderer/common/components/SVG";
-import { applyKeyboardLayoutMap, toUpperIfSimpleLowerCase } from "readium-desktop/renderer/common/keyboard";
+import { applyKeyboardLayoutMap, textualizeKeyboardShortcut, toUpperIfSimpleLowerCase } from "readium-desktop/renderer/common/keyboard";
 
 const _isMac = os.platform() === "darwin";
 const _isWindows = os.platform() === "win32";
 // const isLinux = !isMac && !isWindows;
 const DETECTED_OS: "Windows" | "MacOS" | "Linux" = _isWindows ? "Windows" : _isMac ? "MacOS" : "Linux";
 
-export const PrettifyKeyboardShortcut: React.FC<{ hideFromScreenReaders: boolean, def: TKeyboardShortcut }> = ({ hideFromScreenReaders, def }) => {
+export const PrettifyKeyboardShortcut: React.FC<{ def: TKeyboardShortcut, descriptionId?: string }> = ({ def, descriptionId }) => {
     const alt = def.alt ? <span title={DETECTED_OS === "MacOS" ? "Option" : "Alt"}>{DETECTED_OS === "MacOS" ? <SVG ariaHidden svg={MacOptionIcon} /> : "ALT"} </span> : null;
     const shift = def.shift ? <span title="Shift"><SVG ariaHidden svg={ShiftIcon} /> </span> : null;
     const control = def.control ? <span title="Control">CTRL </span> : null;
     const meta = def.meta ? <span title={DETECTED_OS === "MacOS" ? "Command" : "Meta"}>{DETECTED_OS === "MacOS" ? <SVG ariaHidden svg={MacCmdIcon} /> : <SVG ariaHidden svg={WindowsIcon} />} </span> : null;
     const softKeyRaw = applyKeyboardLayoutMap(def.key);
     const softKey = toUpperIfSimpleLowerCase(softKeyRaw);
-    return <span aria-hidden={ hideFromScreenReaders ? true : undefined }>{shift}{control}{alt}{meta} <span> {softKey}</span></span>;
+    return <>
+        {descriptionId ?
+            <span hidden id={descriptionId}>{textualizeKeyboardShortcut(def)}</span> :
+            <VisuallyHidden elementType="span">{textualizeKeyboardShortcut(def)}</VisuallyHidden>}
+        <span aria-hidden>{shift}{control}{alt}{meta} <span> {softKey}</span></span>
+    </>;
 };

@@ -262,60 +262,51 @@ $entry-card-colors-dark: (
 }
 
 .catalog_color_picker {
-    display: flex;
-    flex-wrap: wrap;
-    width: fit-content;
-    margin-top: 20px;
-    background-color: var(--color-button-hover);
-    padding: 2px;
-    gap: 1px;
-    border: 1px solid var(--color-gray-900);
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(9em, 100%), 1fr));
+    min-width: 0;
+    margin: 20px 0 0;
+    padding: 8px;
+    gap: 8px;
+    color: var(--color-text-primary);
+    border: 1px solid currentcolor;
     border-radius: 6px;
 
-    &:has(input:focus) {
-        @include mx.R2_MIXIN_FOCUS_OUTLINE;
+    > div {
+        position: relative;
     }
 
-    >div {
-        input {
-            position: absolute;
-            z-index: -1;
-        }
+    input {
+        position: absolute;
+        opacity: 0;
+    }
+
+    label {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        cursor: pointer;
+        overflow-wrap: anywhere;
+    }
+
+    input:focus-visible + label {
+        @include mx.R2_MIXIN_FOCUS_OUTLINE;
     }
 }
 
 .catalog_color_swatch {
-    z-index: 20;
+    @include entry-card-themes;
+
+    flex-shrink: 0;
     width: 25px;
     height: 25px;
     margin: 0;
-    border: 1px solid var(--color-neutral-base);
+    border: 1px solid currentcolor;
     display: flex;
     align-items: center;
     justify-content: center;
     border-radius: 5px;
-    cursor: pointer;
-    color: var(--entry-card-background-end);
     background: linear-gradient(135deg, var(--entry-card-background-start), var(--entry-card-background-end));
-
-    @include entry-card-color-variables(map.get($entry-card-colors-light, "gray"));
-    @include entry-card-color($entry-card-colors-light);
-
-    [data-theme="dark"] & {
-        @include entry-card-color-variables(map.get($entry-card-colors-dark, "gray"));
-        @include entry-card-color($entry-card-colors-dark);
-    }
-
-    [data-theme="system"] & {
-        @media (prefers-color-scheme: dark) {
-            @include entry-card-color-variables(map.get($entry-card-colors-dark, "gray"));
-            @include entry-card-color($entry-card-colors-dark);
-        }
-    }
-
-    &[data-selected] {
-        border: 1px solid var(--color-gray-900);
-    }
 
     svg {
         width: 16px;
@@ -377,10 +368,10 @@ $entry-card-colors-dark: (
         padding: 8px 12px;
         text-align: left;
 
-        // Pastille avec l'initiale
         .entryNumber {
             display: flex;
             flex: none;
+            order: -1;
             align-items: center;
             justify-content: center;
             min-width: 24px;
@@ -391,8 +382,7 @@ $entry-card-colors-dark: (
             font-weight: 500;
             line-height: 1;
             background: var(--entry-card-background-start);
-            // plus sombre en clair, plus clair en sombre
-            color: color-mix(in srgb, var(--entry-card-background-end) 45%, currentcolor);
+            color: var(--color-text-primary);
             -webkit-line-clamp: unset;
                     line-clamp: unset;
             overflow: hidden;
@@ -408,7 +398,6 @@ $entry-card-colors-dark: (
         .numberOfItems {
             flex: none;
             font-size: 12px;
-            color: var(--color-gray-500);
         }
 
         // Chevron à droite, en CSS pur
@@ -704,16 +693,6 @@ form.opds_search_form[role="search"] {
     border: 0;
 }
 
-.numberOfItems {
-
-    // position: absolute;
-    top: 5px;
-    right: 5px;
-    font-size: 12px;
-    font-weight: 400;
-    margin-left: 5px;
-}
-
 .noPublication {
 
     // width: 100%;
@@ -755,6 +734,12 @@ main.opds_browser {
 
     .button_transparency {
         margin: 4px;
+    }
+
+    .heading_link h3 > a {
+        margin: 0;
+        border: 0;
+        padding: 0;
     }
 
     @include mx.scrollbar_styling;
@@ -814,7 +799,7 @@ main.opds_browser {
         }
     }
 
-    .entryList_ul li a > span:last-child {
+    .entryList_ul li a > .entryTitle {
         overflow-wrap: anywhere;
         display: block;
 

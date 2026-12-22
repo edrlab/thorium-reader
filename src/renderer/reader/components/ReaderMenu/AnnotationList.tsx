@@ -247,7 +247,7 @@ export const AnnotationList: React.FC<{ /*annotationUUIDFocused: string, resetAn
                             style={{ zIndex: OVERLAY_Z_INDEX, maxHeight: Math.round(window.innerHeight / 2) }}
                             boundaryElement={popoverBoundary ?? undefined}
                         >
-                            <PopoverDialog>
+                            <PopoverDialog aria-label={__("reader.annotations.sorting.sortingOptions")}>
                                 <FocusScope autoFocus>
                                     <PopoverArrow
                                         className={stylesDropDown.PopoverArrow}
@@ -259,14 +259,13 @@ export const AnnotationList: React.FC<{ /*annotationUUIDFocused: string, resetAn
                                         escapeKeyBehavior="none"
                                         selectedKeys={sortType}
                                         onSelectionChange={setSortType}
-                                        selectionMode="multiple"
-                                        selectionBehavior="replace"
+                                        selectionMode="single"
+                                        disallowEmptySelection
                                         aria-label={__("reader.annotations.sorting.sortingOptions")}
                                     >
                                         <ListBoxItem
                                             id="progression"
                                             key="progression"
-                                            aria-label="progression"
                                             className={({ isFocused, isSelected }) =>
                                                 classNames(
                                                     StylesCombobox.my_item,
@@ -281,7 +280,6 @@ export const AnnotationList: React.FC<{ /*annotationUUIDFocused: string, resetAn
                                         <ListBoxItem
                                             id="lastCreated"
                                             key="lastCreated"
-                                            aria-label="lastCreated"
                                             className={({ isFocused, isSelected }) =>
                                                 classNames(
                                                     StylesCombobox.my_item,
@@ -296,7 +294,6 @@ export const AnnotationList: React.FC<{ /*annotationUUIDFocused: string, resetAn
                                         <ListBoxItem
                                             id="lastModified"
                                             key="lastModified"
-                                            aria-label="lastModified"
                                             className={({ isFocused, isSelected }) =>
                                                 classNames(
                                                     StylesCombobox.my_item,

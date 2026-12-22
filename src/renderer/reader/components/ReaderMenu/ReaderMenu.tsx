@@ -117,7 +117,6 @@ const renderLinkList = (isRTLfn: (_link: ILink) => [rtl: boolean, lang: string],
                 return (
                     <li
                         key={i}
-                        aria-level={1}
                         role={"listitem"}
                     >
                         <a
@@ -134,7 +133,8 @@ const renderLinkList = (isRTLfn: (_link: ILink) => [rtl: boolean, lang: string],
                             } : undefined}
                             onDoubleClick=
                             {link.Href ? (e) => handleLinkClick(e, link.Href, false) : undefined}
-                            tabIndex={0}
+                            role={link.Href ? "link" : undefined}
+                            tabIndex={link.Href ? 0 : undefined}
                             onKeyUp=
                             {link.Href ?
                                 (e) => {
@@ -295,7 +295,7 @@ const ReaderLinkTree = ({ currentLocation, isRTLfn, handleLinkClick, dockedMode,
                                 <a
                                     ref={link === headingTrailLink ? linkRef : undefined}
                                     id={link === headingTrailLink ? "headingFocus" : undefined}
-                                    aria-label={link === headingTrailLink ? label + " (***)" : undefined}
+                                    aria-current={link === headingTrailLink ? "location" : undefined}
                                     style={emphasis}
                                     className={
                                         classNames(stylesReader.subheading,
@@ -309,7 +309,8 @@ const ReaderLinkTree = ({ currentLocation, isRTLfn, handleLinkClick, dockedMode,
                                     } : undefined}
                                     onDoubleClick=
                                     {link.Href ? (e) => handleLinkClick(e, link.Href, false) : undefined}
-                                    tabIndex={0}
+                                    role={link.Href ? "link" : undefined}
+                                    tabIndex={link.Href ? 0 : undefined}
                                     onKeyUp=
                                     {link.Href ?
                                         (e) => {
@@ -336,7 +337,7 @@ const ReaderLinkTree = ({ currentLocation, isRTLfn, handleLinkClick, dockedMode,
                             <a
                                 ref={link === headingTrailLink ? linkRef : undefined}
                                 id={link === headingTrailLink ? "headingFocus" : undefined}
-                                aria-label={link === headingTrailLink ? label + " (***)" : undefined}
+                                aria-current={link === headingTrailLink ? "location" : undefined}
                                 style={emphasis}
                                 className={
                                     classNames(stylesReader.line,
@@ -351,7 +352,8 @@ const ReaderLinkTree = ({ currentLocation, isRTLfn, handleLinkClick, dockedMode,
                                 } : undefined}
                                 onDoubleClick=
                                 {link.Href ? (e) => handleLinkClick(e, link.Href, false) : undefined}
-                                tabIndex={0}
+                                role={link.Href ? "link" : undefined}
+                                tabIndex={link.Href ? 0 : undefined}
                                 onKeyUp=
                                 {
                                     link.Href ?

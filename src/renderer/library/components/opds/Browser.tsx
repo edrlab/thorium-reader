@@ -48,8 +48,9 @@ export const Browser = () => {
             setLoadedRoot({ identifier, url: catalogFeed.url, name: rootName });
         }
     }, [identifier, catalogFeed?.url, rootName]);
-    const fallback = route?.title?.trim() || catalogTitle || "-";
-    const currentLocation = current ? { ...current, name: current.name?.trim() || fallback } :
+    const feedTitle = current?.name?.trim() || route?.title?.trim();
+    const fallback = feedTitle || catalogTitle || "-";
+    const currentLocation = current ? { ...current, name: fallback } :
         route && { path: location.pathname, name: fallback };
     const rootLocation = identifier && catalogFeed?.url ? {
         name: rootName || (loadedRoot?.identifier === identifier && loadedRoot.url === catalogFeed.url ? loadedRoot.name : undefined) || catalogTitle || fallback,
@@ -61,6 +62,7 @@ export const Browser = () => {
             mainClassName={stylesCatalogs.opds_browser}
             page={__("opds.breadcrumbRoot")}
             title={catalogTitle}
+            feedTitle={feedTitle}
             feedColor={feedColor}
             catalogHeader={<CatalogHeader currentLocation={currentLocation} rootLocation={rootLocation} />}
             catalogOptions={<BrowserOptions />}

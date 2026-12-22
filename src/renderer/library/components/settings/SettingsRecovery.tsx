@@ -134,25 +134,25 @@ const SettingsRecovery = (props: {
                             {__("settings.storage.recovery.description")}
                         </p>
                     ) : null}
-                    {isRecoveryLoading ? (
-                        <p style={{ margin: 0 }}>{__("settings.storage.recovery.checking")}</p>
-                    ) : null}
-                    {isRecoveryChecked && !isRecoveryLoading && recoverablePublicationsCount ? (
-                        <div className={stylesSettings.session_text} style={{ margin: 0, alignItems: "flex-start" }}>
-                            <SVG ariaHidden svg={InfoIcon} />
-                            <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
-                                <p style={{ margin: 0, fontWeight: 600 }}>
-                                    {__("settings.storage.recovery.available")}
-                                </p>
-                                <p style={{ margin: 0 }}>
-                                    {__("settings.storage.recovery.recoverableCount", { count: recoverablePublicationsCount })}
-                                </p>
+                    <div role="status" aria-atomic="true">
+                        {isRecoveryLoading && <p style={{ margin: 0 }}>{__("settings.storage.recovery.checking")}</p>}
+                        {isRecoveryChecked && !isRecoveryLoading && (recoverablePublicationsCount ? (
+                            <div className={stylesSettings.session_text} style={{ margin: 0, alignItems: "flex-start" }}>
+                                <SVG ariaHidden svg={InfoIcon} />
+                                <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
+                                    <p style={{ margin: 0, fontWeight: 600 }}>
+                                        {__("settings.storage.recovery.available")}
+                                    </p>
+                                    <p style={{ margin: 0 }}>
+                                        {__("settings.storage.recovery.recoverableCount", { count: recoverablePublicationsCount })}
+                                    </p>
+                                </div>
                             </div>
-                        </div>
-                    ) : null}
-                    {isRecoveryChecked && !isRecoveryLoading && !recoverablePublicationsCount ? (
-                        <p style={{ margin: 0 }}>{__("settings.storage.recovery.none")}</p>
-                    ) : null}
+                        ) : (
+                            <p style={{ margin: 0 }}>{findAllRecoverableResult?.data?.error ?
+                                __("message.storage.recovery.failure") : __("settings.storage.recovery.none")}</p>
+                        ))}
+                    </div>
                 </div>
 
                 <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>

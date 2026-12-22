@@ -357,7 +357,7 @@ let config = Object.assign(
                 },
                 {
                     exclude: /node_modules/,
-                    loader: "svg-sprite-loader",
+                    use: ["svg-sprite-loader", require.resolve("./scripts/webpack-loader-svg-metadata")],
                     test: /\.svg$/,
                 },
                 // {

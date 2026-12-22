@@ -11,7 +11,6 @@ import { mergeProps } from "react-aria";
 import { OverlayArrow, Tooltip, TooltipProps } from "react-aria-components";
 import { TKeyboardShortcut } from "readium-desktop/common/keyboard";
 import { ICommonRootState } from "readium-desktop/common/redux/states/commonRootState";
-import { textualizeKeyboardShortcut } from "readium-desktop/renderer/common/keyboard";
 import { useSelector } from "../hooks/useSelector";
 import { PrettifyKeyboardShortcut } from "./Keyboard";
 
@@ -33,11 +32,7 @@ export const ToolTippy: React.FC<React.PropsWithChildren<MyProps & TooltipProps>
     const disableKeyboardShortcutsTooltips = useSelector((state: ICommonRootState) =>
         state.keyboard.disableKeyboardShortcutsTooltips === true);
 
-    const desc = (label ? label : "") + tooltipkeyboardShortcuts?.length ? tooltipkeyboardShortcuts.reduce((prev, cur, i) => {
-        return prev + " // " + `${textualizeKeyboardShortcut(cur)} [${tooltipkeyboardShortcutsNames[i]}]`; // + ` <${tooltipkeyboardShortcutsDescriptions[i]}>`
-    }, "")  : "";
     return <Tooltip
-        aria-label={desc}
         {...mergeProps({
             placement: "top",
             offset: 0,
@@ -76,10 +71,7 @@ export const ToolTippy: React.FC<React.PropsWithChildren<MyProps & TooltipProps>
                     }
                     <p
                         className={"tooltipKeyboardShortcut_pretty"}>
-                        <PrettifyKeyboardShortcut
-                            hideFromScreenReaders={false}
-                            def={tooltipkeyboardShortcut}
-                        />
+                        <PrettifyKeyboardShortcut def={tooltipkeyboardShortcut} />
                     </p>
                     {<p
                         className={"tooltipKeyboardShortcut_name"}

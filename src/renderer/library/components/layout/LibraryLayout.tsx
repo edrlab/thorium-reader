@@ -50,6 +50,7 @@ interface IBaseProps extends TranslatorProps {
     feedColor?: string;
     title?: string;
     page?: string;
+    feedTitle?: string;
     mainClassName?: string;
     search?: React.ReactElement;
 
@@ -82,6 +83,7 @@ class LibraryLayout extends React.Component<IProps, undefined> {
     }
 
     public componentDidMount() {
+        this.updateDocumentTitle();
         ensureKeyboardListenerIsInstalled();
         this.registerAllKeyboardListeners();
     }
@@ -91,20 +93,24 @@ class LibraryLayout extends React.Component<IProps, undefined> {
     }
 
     public componentDidUpdate(oldProps: IProps) {
+        this.updateDocumentTitle();
         if (!keyboardShortcutsMatch(oldProps.keyboardShortcuts, this.props.keyboardShortcuts)) {
             this.unregisterAllKeyboardListeners();
             this.registerAllKeyboardListeners();
         }
     }
 
+    private updateDocumentTitle() {
+        const { page, title, feedTitle } = this.props;
+        const parts = [capitalizedAppName, page, title, feedTitle].map(part => part?.trim()).filter(Boolean);
+        const documentTitle = [...new Set(parts)].join(" - ");
+        if (document.title !== documentTitle) {
+            document.title = documentTitle;
+        }
+    }
+
     public render() {
         const { __, catalogHeader, catalogOptions, feedColor, page, title } = this.props;
-
-        let helmetTitle = capitalizedAppName;
-        if (page) {
-            helmetTitle += " - " + page;
-        }
-        window.document.title = helmetTitle;
 
         return (
             <div style={{ display: "flex" }}>
