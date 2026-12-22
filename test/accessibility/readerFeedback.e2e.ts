@@ -13,9 +13,26 @@ test("filtering a card onto the previous page leaves focus on Filter Options", a
         await expect.poll(() => reader.evaluate(() => document.activeElement?.tagName)).toBe("WEBVIEW");
         await expect.poll(() => app.evaluate(({ webContents }, id) =>
             webContents.fromId(id)?.executeJavaScript("document.hasFocus()"), guest)).toBe(true);
-        await app.evaluate(({ webContents }, { id, offset }) => webContents.fromId(id)?.executeJavaScript(
-            `getSelection().collapse(document.getElementById("preface_h").firstChild, ${offset})`), { id: guest, offset: index });
+        await app.evaluate(({ webContents }, { id, offset }) => webContents.fromId(id)?.executeJavaScript(`
+            new Promise(resolve => {
+                getSelection().collapse(document.getElementById("preface_h").firstChild, ${offset});
+                requestAnimationFrame(() => requestAnimationFrame(() => resolve(true)));
+            })`), { id: guest, offset: index });
+        const reported = await reader.locator("webview").first().evaluateHandle((view, letter) => {
+            const state = { selected: false };
+            const receive = (event: Event) => {
+                const { channel, args } = event as Electron.IpcMessageEvent;
+                if (channel === "R2_EVENT_READING_LOCATION" && args[0].selectionInfo?.cleanText === letter) {
+                    view.removeEventListener("ipc-message", receive);
+                    state.selected = true;
+                }
+            };
+            view.addEventListener("ipc-message", receive);
+            return state;
+        }, heading[index]);
         await reader.keyboard.press("Shift+ArrowRight");
+        await expect.poll(() => reported.evaluate(state => state.selected)).toBe(true);
+        await reported.dispose();
         await expect.poll(() => app.evaluate(({ webContents }, id) =>
             webContents.fromId(id)?.executeJavaScript("getSelection().toString()"), guest)).toBe(heading[index]);
         await reader.keyboard.press("Alt+Shift+a");
@@ -28,6 +45,9 @@ test("filtering a card onto the previous page leaves focus on Filter Options", a
         }
         await editor.getByRole("button", { name: "Save", exact: true }).press("Enter");
         await expect(editor).toBeHidden();
+        // The editor can close before the guest has drawn the saved annotation.
+        await expect.poll(() => app.evaluate(({ webContents }, id) => webContents.fromId(id)?.executeJavaScript(
+            'document.querySelectorAll(".R2_CLASS_HIGHLIGHT_CONTAINER[data-group=annotation]").length'), guest)).toBe(index + 1);
     }
 
     await reader.getByRole("button", { name: "Navigation", exact: true }).press("Enter");
