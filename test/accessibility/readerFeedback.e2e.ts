@@ -10,27 +10,16 @@ test("filtering a card onto the previous page leaves focus on Filter Options", a
     const heading = "Preface";
     // The six tagged notes sort after the only untagged note in Last created order.
     for (let index = 0; index < heading.length; index++) {
+        await expect.poll(() => reader.evaluate(() => document.activeElement?.tagName)).toBe("WEBVIEW");
         await expect.poll(() => app.evaluate(({ webContents }, id) =>
             webContents.fromId(id)?.executeJavaScript("document.hasFocus()"), guest)).toBe(true);
         await app.evaluate(({ webContents }, { id, offset }) => webContents.fromId(id)?.executeJavaScript(
             `getSelection().collapse(document.getElementById("preface_h").firstChild, ${offset})`), { id: guest, offset: index });
-        // The guest reports selections to the reader asynchronously after the keystroke.
-        const selection = await reader.locator("webview").first().evaluateHandle((webview, letter) => ({
-            received: new Promise<void>(resolve => {
-                const receive = (event: Event) => {
-                    const { channel, args } = event as Electron.IpcMessageEvent;
-                    if (channel === "R2_EVENT_READING_LOCATION" && args[0].selectionInfo?.cleanText === letter) {
-                        webview.removeEventListener("ipc-message", receive);
-                        resolve();
-                    }
-                };
-                webview.addEventListener("ipc-message", receive);
-            }),
-        }), heading[index]);
         await reader.keyboard.press("Shift+ArrowRight");
-        await selection.evaluate(update => update.received);
-        await selection.dispose();
+        await expect.poll(() => app.evaluate(({ webContents }, id) =>
+            webContents.fromId(id)?.executeJavaScript("getSelection().toString()"), guest)).toBe(heading[index]);
         await reader.keyboard.press("Alt+Shift+a");
+        await expect(editor.locator("form p").first()).toHaveText(heading[index]);
         await editor.getByRole("textbox", { name: "Annotation note" }).fill("Letter " + index);
         if (index < 6) {
             const tag = editor.getByRole("combobox", { name: "Tag" });
