@@ -203,6 +203,7 @@ test("F7 stays on across chapter changes without carrying the previous annotatio
     await reader.keyboard.press("Control+PageDown");
     const next = () => chapterState(app, "pr01s02.xhtml");
     await expect.poll(next).toMatchObject({ focused: true, type: "Caret", text: "" });
+    await expect.poll(() => reader.evaluate(() => document.activeElement?.tagName)).toBe("WEBVIEW");
     await reader.keyboard.press("Alt+Shift+a");
     await expect(reader.getByRole("button").getByText("Select text before creating an annotation.", { exact: true })).toBeVisible();
     const editor = reader.getByRole("dialog", { name: "Annotation", exact: true });
@@ -216,6 +217,7 @@ test("F7 stays on across chapter changes without carrying the previous annotatio
     await expect.poll(next).toMatchObject({ focused: true });
     await reader.keyboard.press("Control+PageUp");
     await expect.poll(() => chapterState(app)).toMatchObject({ focused: true, type: "Caret", text: "" });
+    await expect.poll(() => reader.evaluate(() => document.activeElement?.tagName)).toBe("WEBVIEW");
     await reader.keyboard.press("Shift+ArrowRight");
     await expect.poll(() => chapterState(app)).toMatchObject({ type: "Range", text: expect.stringMatching(/^.$/) });
     await reader.keyboard.press("Shift+PageDown");

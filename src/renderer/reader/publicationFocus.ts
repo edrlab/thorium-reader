@@ -5,18 +5,22 @@
 // that can be found in the LICENSE file exposed on Github (readium) in the project repository.
 // ==LICENSE-END==
 
-export function focusAfterNavigation(viewport: HTMLElement, focus: () => void) {
+export function focusAfterNavigation(viewport: HTMLElement, focus: () => void, source: "menu" | "spine" = "menu") {
     const doc = viewport.ownerDocument;
     const origin = doc.activeElement;
     // Let the chapter load and paginate, but respect a newer focus choice in the reader.
     setTimeout(() => {
         const active = doc.activeElement;
         // React Aria restores focus to Navigation when the chapter picker closes.
-        const restored = active?.matches("[data-reader-navigation-trigger][aria-expanded='false']");
+        const restored = source === "menu" && active?.matches("[data-reader-navigation-trigger][aria-expanded='false']");
+        // Moving through the main landmark can strand focus there while the next chapter loads.
+        if (source === "spine" && active?.tagName === "WEBVIEW" && viewport.contains(active)) {
+            return;
+        }
         if (viewport.isConnected && (restored || active === origin || active === doc.body || viewport.contains(active))) {
             focus();
         }
-    }, 800);
+    }, source === "spine" ? 200 : 800);
 }
 
 export function trackPublicationFocus(viewport: HTMLElement): () => void {

@@ -37,6 +37,38 @@ test("delayed chapter focus survives dialog dismissal but leaves a newly focused
     }
 });
 
+test("chapter shortcuts preserve a loading guest or a newer toolbar choice and recover lost focus", () => {
+    const { window } = new JSDOM(`
+        <main><webview tabindex="0"></webview></main>
+        <button data-reader-navigation-trigger aria-expanded="false">Navigation</button>
+    `);
+    const { document } = window;
+    const viewport = document.querySelector("main");
+    const guest = viewport.querySelector<HTMLElement>("webview");
+    const focus = jest.fn<() => void>();
+    jest.useFakeTimers();
+    try {
+        guest.focus();
+        focusAfterNavigation(viewport, focus, "spine");
+        jest.runOnlyPendingTimers();
+        expect(focus).not.toHaveBeenCalled();
+
+        focusAfterNavigation(viewport, focus, "spine");
+        document.querySelector("button").focus();
+        jest.runOnlyPendingTimers();
+        expect(focus).not.toHaveBeenCalled();
+
+        guest.focus();
+        focusAfterNavigation(viewport, focus, "spine");
+        guest.remove();
+        jest.runOnlyPendingTimers();
+        expect(focus).toHaveBeenCalledTimes(1);
+    } finally {
+        jest.useRealTimers();
+        window.close();
+    }
+});
+
 test("the host distinguishes entering a guest from leaving the window, including after a chapter swap", () => {
     const { window } = new JSDOM("<main><webview></webview></main><button>Next</button><webview></webview>");
     const { document } = window;

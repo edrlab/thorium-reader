@@ -2533,10 +2533,8 @@ class Reader extends React.Component<IProps, IState> {
 
         this.navLeftOrRight_(isPrevious, true);
 
-        if (this.mainLandmarkRef.current) {
-            setTimeout(() => {
-                this.onKeyboardFocusMain();
-            }, 200);
+        if (this.mainElRef.current) {
+            focusAfterNavigation(this.mainElRef.current, this.onKeyboardFocusMain, "spine");
         }
     };
 
