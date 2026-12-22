@@ -49,7 +49,7 @@ import { useTranslator } from "readium-desktop/renderer/common/hooks/useTranslat
 import { logEvent } from "readium-desktop/renderer/common/analytics";
 import { ExportNotesDialog } from "./ExportNotesDialog";
 import { BookmarkCard } from "../ReaderMenu/BookmarkCard";
-import FilterPopover from "./FilterPopover";
+import FilterPopover, { useCardFilters } from "./FilterPopover";
 import { SortPopover } from "./SortPopover";
 import { computeProgression } from "./ReaderMenu";
 
@@ -211,8 +211,10 @@ export const BookmarkList: React.FC<{ popoverBoundary: HTMLDivElement, hideBookm
             selectCreatorOptions.length : creatorArrayFilter.size) + ((colorArrayFilter === "all") ?
                 bookmarksColors.length : colorArrayFilter.size);
 
+    const cardFilters = useCardFilters(bookmarkListFiltered.length, nbOfFilters, filterOpen, setTagArrayFilter, setCreatorArrayFilter);
     return (
         <>
+            {cardFilters.status}
             <div className={stylesBookmarks.bookmarks_filter_line}>
                 <div style={{ display: "flex", gap: "10px" }}>
                     <SortPopover isOpen={sortingOpen} onOpenChange={setSortingOpen}
@@ -378,8 +380,8 @@ export const BookmarkList: React.FC<{ popoverBoundary: HTMLDivElement, hideBookm
                         goToLocator={goToLocator}
                         isEdited={bookmarkItem.uuid === needToFocusOnID && bookmarkEdit}
                         triggerEdition={triggerEdition(bookmarkItem)}
-                        setCreatorFilter={(v) => setCreatorArrayFilter(new Set([v]))}
-                        setTagFilter={((v) => setTagArrayFilter(new Set([v])))}
+                        setCreatorFilter={cardFilters.setCreatorFilter}
+                        setTagFilter={cardFilters.setTagFilter}
                     />,
                 )}
             </ol>

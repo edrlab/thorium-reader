@@ -1122,6 +1122,7 @@
             "advancedMenu": "Klaviatuuri kiirklahvid oskuskasutajatele",
             "cancel": "Katkesta",
             "captureShortcut": "",
+            "conflict": "",
             "disableTooltips": "",
             "disclaimer": "Rakenduse vaikimisi seadistused põhinevad klahvide asetusel tüüpilisel QWERTY-klahvistikul",
             "editUserJson": "Muuda kasutaja faili…",

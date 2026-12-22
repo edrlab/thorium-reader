@@ -1129,6 +1129,7 @@
             "advancedMenu": "Menú avanzado de atajos de teclado",
             "cancel": "Cancelar",
             "captureShortcut": "",
+            "conflict": "",
             "disableTooltips": "",
             "disclaimer": "Los predeterminados de la aplicación se diseñó en función de la ubicación física de las teclas en un teclado QWERTY.",
             "editUserJson": "Editar archivo de usuario...",

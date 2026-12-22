@@ -39,6 +39,33 @@ interface FilterPopoverProps {
     popoverBoundary?: HTMLDivElement | null;
 }
 
+// Activating a tag or creator on a card filters the list with the popover closed.
+export function useCardFilters(
+    resultCount: number, nbOfFilters: number, filterOpen: boolean,
+    setTags: (selection: Selection) => void, setCreators: (selection: Selection) => void,
+) {
+    const [__] = useTranslator();
+    const [label, setLabel] = React.useState<string>();
+    React.useEffect(() => {
+        if (filterOpen || !nbOfFilters) {
+            setLabel(undefined);
+        }
+    }, [filterOpen, nbOfFilters]);
+
+    return {
+        status: <VisuallyHidden><span role="status" aria-atomic="true">
+            {label && !filterOpen && nbOfFilters > 0 && `${label}. ${__("reader.picker.search.founds", { count: resultCount })}`}
+        </span></VisuallyHidden>,
+        setTagFilter: (tag: string) => {
+            setTags(new Set([tag]));
+            setLabel(`${__("reader.annotations.filter.filterByTag")}: ${tag}`);
+        },
+        setCreatorFilter: (creator: string) => {
+            setCreators(new Set([creator]));
+            setLabel(`${__("reader.annotations.filter.filterByCreator")}: ${creator}`);
+        },
+    };
+}
 
 const FilterPopover = (props: FilterPopoverProps) => {
 

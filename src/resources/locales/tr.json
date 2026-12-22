@@ -1122,6 +1122,7 @@
             "advancedMenu": "Klavye kısayolları gelişmiş menüsü",
             "cancel": "İptal",
             "captureShortcut": "",
+            "conflict": "",
             "disableTooltips": "",
             "disclaimer": "Uygulama varsayılanları, QWERTY klavye düzenindeki tuşların fiziki konumları esas alınarak tasarlanmıştır",
             "editUserJson": "Kullanıcı dosyasını düzenle...",

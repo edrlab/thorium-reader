@@ -1150,6 +1150,7 @@
             "advancedMenu": "قائمة متقدمة لاختصارات لوحة المفاتيح",
             "cancel": "إلغاء",
             "captureShortcut": "",
+            "conflict": "",
             "disableTooltips": "",
             "disclaimer": "تم تصميم الإعدادات الافتراضية للتطبيق بناءً على تخطيط لوحة مفاتيح كويرتي (QWERTY)",
             "editUserJson": "تحرير ملف المستخدم...",

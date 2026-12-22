@@ -80,6 +80,7 @@ interface IState {
     displayKeyboardShortcuts: boolean;
     editKeyboardShortcutId: TKeyboardShortcutId | undefined;
     editKeyboardShortcutData: TKeyboardShortcut | undefined;
+    editAction?: "capture" | "change";
     tooltipOpen: TKeyboardShortcutId | undefined;
     inlineHelp: boolean;
     searchItem: string | undefined;
@@ -591,13 +592,17 @@ class KeyboardSettings extends React.Component<IProps, IState> {
                             {this.props.keyboardShortcuts &&
                             filteredShortcuts.map((id) => {
                                 const def = this.props.keyboardShortcuts[id];
-                                const isDuplicated = !!ObjectKeys(this.props.keyboardShortcuts).filter((idea) => idea !== id).find((idea) => {
-                                    const scopeOverlap = !!defaultKeyboardShortcuts[idea]?.scope.length && !!defaultKeyboardShortcuts[id]?.scope.length
-                                        && (!!defaultKeyboardShortcuts[idea].scope.find((scope) => (defaultKeyboardShortcuts[id].scope as TKeyboardShortcutScopeZone[]).includes(scope))
-                                        || !!defaultKeyboardShortcuts[id].scope.find((scope) => (defaultKeyboardShortcuts[idea].scope as TKeyboardShortcutScopeZone[]).includes(scope)));
-                                    return scopeOverlap && keyboardShortcutMatches(def, this.props.keyboardShortcuts[idea]);
-                                });
                                 const hit = this.state.editKeyboardShortcutId === id;
+                                const draft = hit ? this.state.editKeyboardShortcutData : def;
+                                const conflicts = shortcuts.filter((other) => id !== other &&
+                                    keyboardShortcutMatches(draft, this.props.keyboardShortcuts[other]) &&
+                                    defaultKeyboardShortcuts[id]?.scope.some((scope) =>
+                                        (defaultKeyboardShortcuts[other]?.scope as TKeyboardShortcutScopeZone[])?.includes(scope)));
+                                const isDuplicated = conflicts.length > 0;
+                                const conflictId = `shortcut-conflict-${id}`;
+                                const warning = isDuplicated && <span id={conflictId}>
+                                    {__("settings.keyboard.conflict", { commands: conflicts.map((other) => cleanNames[other].name).join(", ") })}
+                                </span>;
                                 const { name: cname, description: cdesc } = cleanNames[id];
                                 const descriptionId = `shortcut-description-${id}`;
                                 const shortcutLabel = <div style={{display: "flex", border: isDuplicated ? "2px solid red" : undefined}}>
@@ -640,7 +645,7 @@ class KeyboardSettings extends React.Component<IProps, IState> {
                                             <PrettifyKeyboardShortcut def={def} descriptionId={`keyShortcut_${id}`} />
                                             <button
                                                 id={`keyEditButt_${id}`}
-                                                aria-describedby={`keyShortcut_${id}`}
+                                                aria-describedby={`keyShortcut_${id}${isDuplicated ? " " + conflictId : ""}`}
                                                 disabled={!!this.state.editKeyboardShortcutId && !hit}
                                                 onClick={(_ev) => {
                                                     const id_ = id;
@@ -655,10 +660,15 @@ class KeyboardSettings extends React.Component<IProps, IState> {
                                                 aria-label={`${__("app.edit.title")} (${cname})`}
                                             ><SVG ariaHidden svg={EditIcon} /></button>
                                         </div>
+                                        {(!hit || !this.state.editAction) && warning}
                                         {
                                         hit &&
                                         <>
-                                            {this.editifyKeyboardShortcut(id, this.state.editKeyboardShortcutData, cname)}
+                                            {this.editifyKeyboardShortcut(id, draft, cname, isDuplicated)}
+                                            <div role="status" aria-atomic="true">
+                                                {this.state.editAction === "capture" && this.stringifyKeyboardShortcut(draft) + " "}
+                                                {this.state.editAction && warning}
+                                            </div>
                                                 <div className={stylesKeys.action_buttons_container}>
                                                     <button
                                                         id={`keyCancelButt_${id}`}
@@ -691,6 +701,7 @@ class KeyboardSettings extends React.Component<IProps, IState> {
                                                             }, 100);
                                                         }}
                                                         aria-label={`${__("settings.keyboard.save")} (${cname}) ${this.stringifyKeyboardShortcut(this.state.editKeyboardShortcutData)}`}
+                                                        aria-describedby={isDuplicated ? conflictId : undefined}
                                                         // title={`${__("settings.keyboard.save")} (${id}) ${this.stringifyKeyboardShortcut(this.state.editKeyboardShortcutData)}`}
                                                         >
                                                             <SVG ariaHidden svg={SaveIcon} />
@@ -792,6 +803,7 @@ class KeyboardSettings extends React.Component<IProps, IState> {
 
             this.setState({
                 editKeyboardShortcutData,
+                editAction: "capture",
             });
         }
     }
@@ -824,6 +836,7 @@ class KeyboardSettings extends React.Component<IProps, IState> {
 
             this.setState({
                 editKeyboardShortcutId: id,
+                editAction: undefined,
                 editKeyboardShortcutData:
                     JSON.parse(JSON.stringify(this.props.keyboardShortcuts[id])) as TKeyboardShortcut,
             });
@@ -845,7 +858,7 @@ class KeyboardSettings extends React.Component<IProps, IState> {
     private stringifyKeyboardShortcut(def: TKeyboardShortcut) {
         return textualizeKeyboardShortcut(def);
     }
-    private editifyKeyboardShortcut(id: TKeyboardShortcutId, def: TKeyboardShortcut, name: string) {
+    private editifyKeyboardShortcut(id: TKeyboardShortcutId, def: TKeyboardShortcut, name: string, isDuplicated: boolean) {
         const { __ } = this.props;
 
         const alt = <><input
@@ -864,6 +877,7 @@ class KeyboardSettings extends React.Component<IProps, IState> {
                 }
                 this.setState({
                     editKeyboardShortcutData,
+                    editAction: "change",
                 });
             }}
         />
@@ -889,6 +903,7 @@ class KeyboardSettings extends React.Component<IProps, IState> {
                 }
                 this.setState({
                     editKeyboardShortcutData,
+                    editAction: "change",
                 });
             }}
         />
@@ -914,6 +929,7 @@ class KeyboardSettings extends React.Component<IProps, IState> {
                 }
                 this.setState({
                     editKeyboardShortcutData,
+                    editAction: "change",
                 });
             }}
         />
@@ -939,6 +955,7 @@ class KeyboardSettings extends React.Component<IProps, IState> {
                 }
                 this.setState({
                     editKeyboardShortcutData,
+                    editAction: "change",
                 });
             }}
         />
@@ -964,6 +981,7 @@ class KeyboardSettings extends React.Component<IProps, IState> {
                 }
                 this.setState({
                     editKeyboardShortcutData,
+                    editAction: "change",
                 });
             }}
             onBlur={DEBUG_KEYBOARD ? (ev) => {
@@ -988,14 +1006,12 @@ class KeyboardSettings extends React.Component<IProps, IState> {
                 );
             })}
         </select>;
-        const kstring = this.stringifyKeyboardShortcut(def);
         const keySink = <input
         className={stylesInputs.outline}
         aria-label={`${__("settings.keyboard.captureShortcut")} (${name})`}
         type="text"
         value=""
         size={1}
-        title={kstring}
         onChange={(ev) => {
             // console.log("editifyKeyboardShortcut INPUT:", ev.target.value.toString());
             ev.preventDefault();
@@ -1028,13 +1044,6 @@ class KeyboardSettings extends React.Component<IProps, IState> {
         }}
         />;
 
-        // const def = this.props.keyboardShortcuts[id];
-        const isDuplicated = !!ObjectKeys(this.props.keyboardShortcuts).filter((idea) => idea !== id).find((idea) => {
-            const scopeOverlap = !!defaultKeyboardShortcuts[idea]?.scope.length && !!defaultKeyboardShortcuts[id]?.scope.length
-                && (!!defaultKeyboardShortcuts[idea].scope.find((scope) => (defaultKeyboardShortcuts[id].scope as TKeyboardShortcutScopeZone[]).includes(scope))
-                || !!defaultKeyboardShortcuts[id].scope.find((scope) => (defaultKeyboardShortcuts[idea].scope as TKeyboardShortcutScopeZone[]).includes(scope)));
-            return scopeOverlap && keyboardShortcutMatches(def, this.props.keyboardShortcuts[idea]);
-        });
         const keyFieldStyle: React.CSSProperties = {
             flexDirection: "column", alignItems: "start", gap: "4px", maxWidth: "12em", fontSize: "14px",
         };

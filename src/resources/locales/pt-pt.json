@@ -1129,6 +1129,7 @@
             "advancedMenu": "Atalhos de teclado - menu avançado",
             "cancel": "Cancelar",
             "captureShortcut": "",
+            "conflict": "",
             "disableTooltips": "",
             "disclaimer": "Os padrões da aplicação foram definidos com base na disposição de um teclado QWERTY",
             "editUserJson": "Editar ficheiro de utilizador...",

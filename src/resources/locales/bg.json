@@ -1122,6 +1122,7 @@
             "advancedMenu": "Разширено меню за клавишни комбинации",
             "cancel": "Отказ",
             "captureShortcut": "",
+            "conflict": "",
             "disableTooltips": "",
             "disclaimer": "",
             "editUserJson": "Редактиране на потребителски файл...",

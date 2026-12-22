@@ -23,7 +23,8 @@ jest.mock("readium-desktop/renderer/common/hooks/useReaderConfig", () => ({
     useReaderConfig: (key: keyof typeof mockConfig) => mockConfig[key],
 }));
 jest.mock("readium-desktop/renderer/common/hooks/useTranslator", () => ({
-    useTranslator: () => [(key: string) => key],
+    useTranslator: () => [(key: string, values?: { count: number }) =>
+        key === "reader.picker.search.founds" ? `${values.count} results` : key],
 }));
 jest.mock("readium-desktop/renderer/common/components/ComboBox", () => ({
     ComboBoxItem: require("react-aria-components").ListBoxItem,
@@ -310,6 +311,40 @@ test("Escape closes sort options, keeps the selected order and restores focus to
     expect(document.querySelector("[role=listbox]")).toBeNull();
     expect(document.activeElement).toBe(trigger);
     expect(document.getElementById(trigger.getAttribute("aria-describedby"))?.textContent).toBe("reader.annotations.sorting.progression");
+});
+
+test("the card status distinguishes equal result counts, then stays silent when the filter dialog takes over", async () => {
+    const { useCardFilters } = require("readium-desktop/renderer/reader/components/ReaderMenu/FilterPopover") as
+        typeof import("readium-desktop/renderer/reader/components/ReaderMenu/FilterPopover");
+    function Cards() {
+        const [tags, setTags] = React.useState<Selection>(new Set());
+        const [creators, setCreators] = React.useState<Selection>(new Set());
+        const [open, setOpen] = React.useState(false);
+        const selected = (tags === "all" ? 1 : tags.size) + (creators === "all" ? 1 : creators.size);
+        const cards = useCardFilters(selected ? 2 : 5, selected, open, setTags, setCreators);
+        return <>
+            {cards.status}
+            <button onClick={() => cards.setTagFilter("Intro")}>Intro</button>
+            <button onClick={() => cards.setTagFilter("Outro")}>Outro</button>
+            <button onClick={() => cards.setCreatorFilter("Alice")}>Alice</button>
+            <button onClick={() => setOpen(!open)}>Filter options</button>
+        </>;
+    }
+    await React.act(async () => root.render(<Cards />));
+    const status = host.querySelector("[role=status]");
+    const buttons = host.querySelectorAll("button");
+    expect(status.textContent).toBe("");
+    await click(buttons[0]);
+    expect(status.textContent).toBe("reader.annotations.filter.filterByTag: Intro. 2 results");
+    await click(buttons[1]);
+    expect(status.textContent).toBe("reader.annotations.filter.filterByTag: Outro. 2 results");
+    await click(buttons[2]);
+    expect(status.textContent).toBe("reader.annotations.filter.filterByCreator: Alice. 2 results");
+    await click(buttons[3]);
+    expect(status.textContent).toBe("");
+    await click(buttons[3]);
+    expect(host.querySelector("[role=status]")).toBe(status);
+    expect(status.textContent).toBe("");
 });
 
 test("Escape dismisses the filter without clearing the selection or resetting its accessible count", async () => {

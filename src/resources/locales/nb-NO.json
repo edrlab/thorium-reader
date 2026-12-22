@@ -1122,6 +1122,7 @@
             "advancedMenu": "Meny",
             "cancel": "Avbryt",
             "captureShortcut": "",
+            "conflict": "",
             "disableTooltips": "Skjul verktøytips for hurtigtaster",
             "disclaimer": "Programmets standardinnstillinger er utformet med utgangspunkt i den fysiske plasseringen av tastene på et QWERTY-tastatur",
             "editUserJson": "Rediger brukerfil...",

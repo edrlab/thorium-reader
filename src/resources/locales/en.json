@@ -1122,6 +1122,7 @@
             "advancedMenu": "Keyboard shortcuts advanced menu",
             "cancel": "Cancel",
             "captureShortcut": "Press a key combination",
+            "conflict": "This shortcut is also assigned to {{- commands}}.",
             "disableTooltips": "Disable keyboard shortcuts tooltips",
             "disclaimer": "The application defaults were designed based on the physical location of keys on a QWERTY layout",
             "editUserJson": "Edit user file...",

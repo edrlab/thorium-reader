@@ -114,3 +114,76 @@ test("shortcut help describes configured modifiers and search updates the existi
         await React.act(async () => root.unmount());
     }
 });
+
+async function openShortcutEditor(edit: HTMLElement) {
+    jest.useFakeTimers();
+    try {
+        await React.act(async () => edit.click());
+        await React.act(async () => { await jest.advanceTimersByTimeAsync(100); });
+    } finally {
+        jest.useRealTimers();
+    }
+}
+
+test("a saved conflict describes the edit command without announcing the warning again when opened", async () => {
+    const root = await renderShortcuts({
+        FocusMainDeep: { key: "F7" },
+        ToggleCaretBrowsing: defaultKeyboardShortcuts.ToggleCaretBrowsing,
+    });
+    try {
+        const edit = document.getElementById("keyEditButt_FocusMainDeep");
+        const row = edit.closest("li");
+        const descriptions = edit.getAttribute("aria-describedby").split(" ").map(id => document.getElementById(id).textContent.trim());
+        const warning = "This shortcut is also assigned to Toggle caret browsing.";
+        expect(descriptions).toEqual(["F7", warning]);
+        expect(row.querySelector("[role=status]")).toBeNull();
+        await openShortcutEditor(edit);
+        expect(row.querySelector("[role=status]").textContent).toBe("");
+        const save = row.querySelector("button[aria-label^=Save]");
+        expect(document.getElementById(save.getAttribute("aria-describedby")).textContent).toBe(warning);
+        const select = row.querySelector("select");
+        await React.act(async () => {
+            select.value = "F8";
+            select.dispatchEvent(new Event("change", { bubbles: true }));
+        });
+        expect(row.textContent).not.toContain(warning);
+        expect(save.hasAttribute("aria-describedby")).toBe(false);
+    } finally {
+        await React.act(async () => root.unmount());
+    }
+});
+
+test("capturing a shortcut reports the key and overlapping commands only, then updates on modifier changes", async () => {
+    const root = await renderShortcuts({
+        FocusMainDeep: defaultKeyboardShortcuts.FocusMainDeep,
+        ToggleCaretBrowsing: defaultKeyboardShortcuts.ToggleCaretBrowsing,
+        ToggleScreenReaderOptimize: { key: "F7" },
+    });
+    try {
+        const row = document.getElementById("keyEditButt_FocusMainDeep").closest("li");
+        await openShortcutEditor(document.getElementById("keyEditButt_FocusMainDeep"));
+        const status = row.querySelector("[role=status]");
+        const capture = row.querySelector<HTMLInputElement>("input[type=text]");
+        expect(status.textContent).toBe("");
+        expect(status.getAttribute("aria-atomic")).toBe("true");
+        await React.act(async () => {
+            capture.focus();
+            capture.dispatchEvent(new KeyboardEvent("keyup", { code: "F7", key: "F7", bubbles: true }));
+        });
+        const warning = "This shortcut is also assigned to Toggle caret browsing.";
+        expect(status.textContent.trim()).toBe("F7 " + warning);
+        expect(document.activeElement).toBe(capture);
+        const save = row.querySelector("button[aria-label^=Save]");
+        expect(document.getElementById(save.getAttribute("aria-describedby")).textContent).toBe(warning);
+        const shift = row.querySelector<HTMLInputElement>("input[aria-label=Shift]");
+        await React.act(async () => shift.click());
+        expect(status.textContent).toBe("");
+        expect(save.hasAttribute("aria-describedby")).toBe(false);
+        await React.act(async () => shift.click());
+        expect(status.textContent).toBe(warning);
+        expect(row.querySelectorAll("[role=status]")).toHaveLength(1);
+        expect(row.querySelector("[role=status]")).toBe(status);
+    } finally {
+        await React.act(async () => root.unmount());
+    }
+});

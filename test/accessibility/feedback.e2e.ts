@@ -48,6 +48,23 @@ test("the accessibility tree keeps the shortcut separate from its command across
             await expect(edit).toHaveAccessibleDescription("SHIFT CTRL F8");
         }
     }
+    await edit.press("Enter");
+    const capture = panel.getByRole("textbox", { name: `Press a key combination (${command})` });
+    const status = panel.getByRole("listitem").getByRole("status");
+    await expect(status).toBeEmpty();
+    await capture.press("F7");
+    const conflict = "This shortcut is also assigned to Toggle caret browsing.";
+    await expect(status).toHaveText("F7 " + conflict);
+    await expectStatus(library, conflict);
+    await expect(capture).toBeFocused();
+    const save = panel.getByRole("button", { name: /^Save .*Deep Focus on Main Content/ });
+    await expect(save).toHaveAccessibleDescription(conflict);
+    await capture.press("F8");
+    await expect(status).toHaveText("F8");
+    await expect(save).not.toHaveAttribute("aria-describedby");
+    await panel.getByRole("button", { name: /^Cancel .*Deep Focus on Main Content/ }).press("Enter");
+    await expect(edit).toBeFocused();
+    await expect(edit).toHaveAccessibleDescription("SHIFT CTRL F8");
 });
 
 test("shortcut help stays available on focus and hover and Escape dismisses only the explanation", async ({ reader, library, app }) => {

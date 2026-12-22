@@ -1122,6 +1122,7 @@
             "advancedMenu": "Menú",
             "cancel": "Cancelar",
             "captureShortcut": "",
+            "conflict": "",
             "disableTooltips": "",
             "disclaimer": "Os atallos definíronse a partir da distribución do teclado QWERTY.",
             "editUserJson": "Editar arquivo de usuario",

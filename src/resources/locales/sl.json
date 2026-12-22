@@ -1136,6 +1136,7 @@
             "advancedMenu": "Napredni meni bližnjic na tipkovnici",
             "cancel": "Prekliči",
             "captureShortcut": "",
+            "conflict": "",
             "disableTooltips": "Onemogoči namige za tipkovnične bližnjice",
             "disclaimer": "Privzete nastavitve aplikacije so bile zasnovane na podlagi fizične lokacije tipk na postavitvi QWERTY.",
             "editUserJson": "Uredi datoteko uporabnika ...",

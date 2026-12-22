@@ -50,7 +50,7 @@ import { useTranslator } from "readium-desktop/renderer/common/hooks/useTranslat
 import { ExportNotesDialog } from "./ExportNotesDialog";
 import { canUseReadiumAnnotationImportExport, compareAnnotationPanelProgression, filterDeletableAnnotationPanelNotes } from "../../pdf/pdfAnnotationPanel";
 import { AnnotationCard } from "../ReaderMenu/AnnotationCard";
-import FilterPopover from "./FilterPopover";
+import FilterPopover, { useCardFilters } from "./FilterPopover";
 import { SortPopover } from "./SortPopover";
 import { computeProgression } from "./ReaderMenu";
 
@@ -222,8 +222,10 @@ export const AnnotationList: React.FC<{ /*annotationUUIDFocused: string, resetAn
                     selectCreatorOptions.length : creatorArrayFilter.size);
 
     const paginatorAnnotationsRef = React.useRef<HTMLSelectElement>();
+    const cardFilters = useCardFilters(annotationListFiltered.length, nbOfFilters, filterOpen, setTagArrayFilter, setCreatorArrayFilter);
     return (
         <>
+            {cardFilters.status}
             <div className={stylesAnnotations.annotations_filter_line}>
                 <div style={{ display: "flex", gap: "10px" }}>
                     <SortPopover isOpen={sortingOpen} onOpenChange={setSortingOpen}
@@ -534,8 +536,8 @@ export const AnnotationList: React.FC<{ /*annotationUUIDFocused: string, resetAn
                         isEdited={annotationItem.uuid === needToFocusOnID && annotationEdit}
                         isSelected={annotationItem.uuid === needToFocusOnID}
                         triggerEdition={triggerEdition(annotationItem)}
-                        setTagFilter={(v) => setTagArrayFilter(new Set([v]))}
-                        setCreatorFilter={(v) => setCreatorArrayFilter(new Set([v]))}
+                        setTagFilter={cardFilters.setTagFilter}
+                        setCreatorFilter={cardFilters.setCreatorFilter}
                     />,
                 )}
             </ol>
