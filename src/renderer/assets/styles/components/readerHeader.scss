@@ -31,6 +31,11 @@
 }
 
 .toolbar_navigation {
+    &:focus-visible {
+        outline: 2px solid var(--color-brand-primary);
+        outline-offset: -3px;
+    }
+
     flex-shrink: 0;
     height: 70px;
     width: 100%;

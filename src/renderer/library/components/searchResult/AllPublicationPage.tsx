@@ -259,7 +259,6 @@ export class AllPublicationPage extends React.Component<IProps, IState> {
 
         return (
             <LibraryLayout
-                title={__("header.allBooks")}
                 secondaryHeader={secondaryHeader}
             // breadCrumb={breadCrumb}
             >
@@ -2599,7 +2598,7 @@ export const TableView: React.FC<ITableCellProps_TableView & ITableCellProps_Com
     return (
         <>
             <div>
-                <h2 id={tableTitleId} className={stylesPublication.allBooks_header}>{__("catalog.allBooks")}</h2>
+                <h1 id={tableTitleId} className={stylesPublication.allBooks_header}>{__("catalog.allBooks")}</h1>
                 <div className={stylesPublication.allBooks_header_navigation}>
                     <div className={stylesPublication.allBooks_header_navigation_inputs}>
                         <CellGlobalFilter

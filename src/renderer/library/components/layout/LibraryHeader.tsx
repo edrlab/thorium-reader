@@ -271,7 +271,7 @@ const Header = () => {
             tooltipkeyboardShortcutsDescriptions={[__("settings.keyboard.list.FocusMain.description")]}
         />
 
-        <nav className={stylesHeader.main_navigation_library} role="navigation" aria-label={__("header.home")}>
+        <nav id="main-toolbar" tabIndex={-1} className={stylesHeader.main_navigation_library} aria-label={__("header.home")}>
             {
                 customizationEnable ?
                     <div className={stylesHeader.profile_logo}>
@@ -279,7 +279,7 @@ const Header = () => {
                     </div>
                     : <></>
             }
-            <h1 className={customizationEnable ? stylesHeader.appName_profile : stylesHeader.appName} aria-label="Thorium"></h1>
+            <div className={customizationEnable ? stylesHeader.appName_profile : stylesHeader.appName} role="img" aria-label="Thorium" />
             <ul style={{ paddingTop: "10px", height: customizationEnable ? "calc(100% - 180px)" : "" }}>
                 {
                     headerNav.map(

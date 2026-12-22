@@ -163,7 +163,7 @@ export const PublicationInfoOpdsWithRACContent = React.forwardRef<HTMLElement, I
             <Dialog.Portal className={stylesModals.modal_dialog_overlay}>
                 <Dialog.Content className={stylesModals.modal_dialog} {...props} ref={forwardRef} aria-describedby={undefined}>
                     <div className={stylesModals.modal_dialog_header}>
-                        <Dialog.Title>{__("catalog.bookInfo")}</Dialog.Title>
+                        <Dialog.Title asChild><h1>{__("catalog.bookInfo")}</h1></Dialog.Title>
                         <Dialog.Close asChild>
                             <button data-css-override="" className={stylesButtons.button_transparency_icon} aria-label={__("accessibility.closeDialog")}>
                                 <SVG ariaHidden={true} svg={QuitIcon} />

@@ -1,4 +1,4 @@
-import { expect, type Locator } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 import { once } from "node:events";
 import { createServer } from "node:http";
 import { applyTextSpacing, setAppZoom, test } from "./fixtures";
@@ -55,11 +55,17 @@ function feed(url: URL) {
             }],
         };
     }
+    if (url.pathname === "/categories") {
+        return {
+            metadata: { title: "Categories" }, links,
+            groups: [{ metadata: { title: "Regional history" }, publications: [publication("Local history")] }],
+        };
+    }
     const page = url.searchParams.has("page") ? 2 : 1;
     return {
         metadata: { title: "Online resources", numberOfItems: 4, itemsPerPage: 2, currentPage: page },
         links: page === 1 ? [...links, { rel: "next", href: "/resources?page=2", type }] : links,
-        facets: [{ metadata: { title: "Categories" }, links: [{ title: category, href: "/resources", type }] }],
+        facets: [{ metadata: { title: "Categories" }, links: [{ title: category, href: "/categories", type }] }],
         publications: [publication(url.searchParams.get("query") || "Volume " + page), publication("Anthology " + page)],
     };
 }
@@ -74,6 +80,15 @@ async function expectReflow(container: Locator) {
     })).toEqual([]);
 }
 
+async function expectLibraryOutline(library: Page, active: string, heading = active) {
+    const navigation = library.getByRole("navigation", { name: "Bookshelf menu" });
+    await expect(navigation.getByRole("heading")).toHaveCount(0);
+    await expect(navigation.getByRole("button", { name: active, exact: true })).toHaveAttribute("aria-pressed", "true");
+    await expect(library.getByRole("heading", { level: 1 })).toHaveAccessibleName(heading);
+    await expect(library.getByRole("heading", { level: 3 })).toHaveCount(0);
+    await expect(library.getByRole("region", { name: "toolbar" })).toHaveCount(0);
+}
+
 test("OPDS catalogs, shelves and paginated results reflow", async ({ app, library, reader }) => {
     const server = createServer((request, response) => {
         const url = new URL(request.url, "http://" + request.headers.host);
@@ -86,8 +101,17 @@ test("OPDS catalogs, shelves and paginated results reflow", async ({ app, librar
         if (typeof address !== "object" || !address) throw new Error("Missing test server address");
         await reader.getByRole("button", { name: /Close this reading window/ }).click();
         await library.bringToFront();
-        await library.getByRole("button", { name: "Catalogs", exact: true }).press("Enter");
         const main = library.getByRole("main");
+        const navigation = library.getByRole("navigation", { name: "Bookshelf menu" });
+        const home = navigation.getByRole("button", { name: "Home", exact: true });
+        const catalogs = navigation.getByRole("button", { name: "Catalogs", exact: true });
+        await home.press("Enter");
+        await expectLibraryOutline(library, "Home");
+        await expect(main.getByRole("heading", { level: 2, name: "Recently added" })).toBeVisible();
+        await library.getByRole("button", { name: "Skip to content" }).press("Enter");
+        await expect(main).toBeFocused();
+        await catalogs.press("Enter");
+        await expectLibraryOutline(library, "Catalogs");
         await main.getByRole("button", { name: "Add OPDS feed" }).click();
         const dialog = library.getByRole("dialog", { name: "Add OPDS feed" });
         await dialog.getByRole("textbox", { name: "Name:" }).fill(title);
@@ -98,6 +122,23 @@ test("OPDS catalogs, shelves and paginated results reflow", async ({ app, librar
         await applyTextSpacing(library);
         for (const zoom of [4, 2] as const) {
             await setAppZoom(app, library, zoom);
+            await home.press("Enter");
+            await expectLibraryOutline(library, "Home");
+            await library.keyboard.press("Control+t");
+            await expect(navigation).toBeFocused();
+            for (const name of ["Home", "All publications", "Catalogs", "Application Settings"]) {
+                await library.keyboard.press("Tab");
+                const button = navigation.getByRole("button", { name, exact: true });
+                await expect(button).toBeFocused();
+                await expect(button).toBeInViewport({ ratio: 0.9 });
+            }
+            await library.keyboard.press("Control+F10");
+            await expect(main).toBeFocused();
+            await navigation.getByRole("button", { name: "All publications" }).press("Enter");
+            await expectLibraryOutline(library, "All publications");
+            await catalogs.press("Space");
+            await expectLibraryOutline(library, "Catalogs");
+            await expect(main.getByRole("heading", { level: 2, name: "My catalogs" })).toBeVisible();
             await expectReflow(main);
             await expect.poll(() => catalog.evaluate((link) => {
                 const label = link.querySelector("p")!;
@@ -116,6 +157,7 @@ test("OPDS catalogs, shelves and paginated results reflow", async ({ app, librar
             await catalog.press("Enter");
             const results = main.locator("#opds_browserResults");
             await expect(results.getByText(category)).toBeVisible();
+            await expectLibraryOutline(library, "Catalogs", title);
             await expect(results.getByText("12345", { exact: true })).toBeVisible();
             await expectReflow(main);
             await main.getByRole("button", { name: "Catalog options" }).press("Enter");
@@ -137,6 +179,8 @@ test("OPDS catalogs, shelves and paginated results reflow", async ({ app, librar
             await results.getByRole("link", { name: "Loans and holds" }).press("Enter");
             const lastAuthor = results.getByRole("button", { name: "Last book - " + author }).locator(".publication_authors");
             await expect(lastAuthor).toHaveText(author);
+            await expectLibraryOutline(library, "Catalogs", title);
+            await expect(results.getByRole("heading", { level: 2, name: "Online resources" }).getByRole("link")).toBeVisible();
             await lastAuthor.scrollIntoViewIfNeeded();
             await expect(lastAuthor).toBeInViewport({ ratio: 0.98 });
             await expectReflow(main);
@@ -155,6 +199,8 @@ test("OPDS catalogs, shelves and paginated results reflow", async ({ app, librar
             await results.getByRole("link", { name: "Online resources" }).press("Enter");
             const next = results.getByRole("button", { name: "Next", exact: true });
             await expect(results.getByRole("link", { name: category })).toBeVisible();
+            await expectLibraryOutline(library, "Catalogs", title);
+            await expect(results.getByRole("heading", { level: 2, name: "Categories" })).toBeVisible();
             await next.focus();
             await expect(next).toBeInViewport({ ratio: 0.98 });
             await expectReflow(main);
@@ -167,6 +213,11 @@ test("OPDS catalogs, shelves and paginated results reflow", async ({ app, librar
             await search.fill("A new result");
             await search.press("Enter");
             await expect(results.getByRole("button", { name: /A new result/ })).toBeVisible();
+            await expectLibraryOutline(library, "Catalogs", title);
+            await expectReflow(main);
+            await results.getByRole("link", { name: category }).press("Enter");
+            await expect(results.getByRole("heading", { name: "Regional history", level: 2 })).toBeVisible();
+            await expectLibraryOutline(library, "Catalogs", title);
             await expectReflow(main);
             await library.getByRole("button", { name: "Catalogs", exact: true }).press("Enter");
         }

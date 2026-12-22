@@ -79,7 +79,7 @@ export class TagManager extends React.Component<IProps> {
         return (
             <section className={stylePublication.publicationInfo_tagContainer}>
                 <div className={classNames(stylePublication.publicationInfo_heading,stylePublication.tag_list )}>
-                    <h4>{__("catalog.tags")} {tagArray.length > 0 ? ":" : ""}</h4>
+                    <h3>{__("catalog.tags")} {tagArray.length > 0 ? ":" : ""}</h3>
                     <TagList tagArray={tagArray}>
                         {
                             (tag) =>

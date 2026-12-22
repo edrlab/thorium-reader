@@ -1,5 +1,4 @@
 export declare const active: string;
-export declare const anchor_link: string;
 export declare const blue: string;
 export declare const bookmark_infos: string;
 export declare const bookmark_name: string;

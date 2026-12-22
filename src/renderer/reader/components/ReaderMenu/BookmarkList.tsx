@@ -14,7 +14,6 @@ import * as stylesBookmarks from "readium-desktop/renderer/assets/styles/compone
 import * as stylesButtons from "readium-desktop/renderer/assets/styles/components/buttons.scss";
 import * as StylesCombobox from "readium-desktop/renderer/assets/styles/components/combobox.scss";
 import * as stylesDropDown from "readium-desktop/renderer/assets/styles/components/dropdown.scss";
-import * as stylesInputs from "readium-desktop/renderer/assets/styles/components/inputs.scss";
 import * as stylesPopoverDialog from "readium-desktop/renderer/assets/styles/components/popoverDialog.scss";
 import * as stylesGlobal from "readium-desktop/renderer/assets/styles/global.scss";
 import { OVERLAY_Z_INDEX, PopoverArrow } from "readium-desktop/renderer/common/components/overlayHelpers";
@@ -25,7 +24,6 @@ import * as ArrowFirstIcon from "readium-desktop/renderer/assets/icons/arrowFirs
 import * as ArrowLastIcon from "readium-desktop/renderer/assets/icons/arrowLast-icon.svg";
 import * as ArrowRightIcon from "readium-desktop/renderer/assets/icons/baseline-arrow_forward_ios-24px.svg";
 import * as ArrowLeftIcon from "readium-desktop/renderer/assets/icons/baseline-arrow_left_ios-24px.svg";
-import * as SaveIcon from "readium-desktop/renderer/assets/icons/export-icon.svg";
 import * as OptionsIcon from "readium-desktop/renderer/assets/icons/filter2-icon.svg";
 import * as ImportIcon from "readium-desktop/renderer/assets/icons/import-icon.svg";
 import * as CheckIcon from "readium-desktop/renderer/assets/icons/singlecheck-icon.svg";
@@ -51,10 +49,8 @@ import { useDispatch } from "readium-desktop/renderer/common/hooks/useDispatch";
 import { useSelector } from "readium-desktop/renderer/common/hooks/useSelector";
 import { useTranslator } from "readium-desktop/renderer/common/hooks/useTranslator";
 
-import { convertMultiLangStringToString } from "readium-desktop/common/language-string";
 import { logEvent } from "readium-desktop/renderer/common/analytics";
-import { exportAnnotationSet } from "readium-desktop/renderer/common/redux/sagas/readiumAnnotation/export";
-import { getSaga } from "../../createStore";
+import { ExportNotesDialog } from "./ExportNotesDialog";
 import { BookmarkCard } from "../ReaderMenu/BookmarkCard";
 import FilterPopover from "./FilterPopover";
 import { computeProgression } from "./ReaderMenu";
@@ -100,7 +96,6 @@ export const BookmarkList: React.FC<{ popoverBoundary: HTMLDivElement, hideBookm
     const publicationView = useSelector((state: IReaderRootState) => state.reader.info.publicationView);
     const winId = useSelector((state: IReaderRootState) => state.win.identifier);
     const r2Publication = useSelector((state: IReaderRootState) => state.reader.info.r2Publication);
-    const locale = useSelector((state: IReaderRootState) => state.i18n.locale);
     const [colorArrayFilter, setColorArrayFilter] = React.useState<Selection>(new Set([]));
     const [creatorArrayFilter, setCreatorArrayFilter] = React.useState<Selection>(new Set([]));
     const [tagArrayFilter, setTagArrayFilter] = React.useState<Selection>(new Set([]));
@@ -218,17 +213,6 @@ export const BookmarkList: React.FC<{ popoverBoundary: HTMLDivElement, hideBookm
             selectCreatorOptions.length : creatorArrayFilter.size) + ((colorArrayFilter === "all") ?
                 bookmarksColors.length : colorArrayFilter.size);
 
-    const bookmarkTitleRef = React.useRef<HTMLInputElement>();
-    const fileTypeId = React.useId();
-    const selectFileTypeRef = React.useRef<HTMLSelectElement & { value: "html" | "annotation" }>();
-
-    const textObj = publicationView.publicationTitle;
-    const pubLangs = publicationView.languages;
-    const pubLang = pubLangs ? pubLangs[0] : undefined; // TODO: OPF xml:lang on title meta is actually the lang, not the declared pub lang(s)!
-    const textObj_ = pubLang && typeof textObj === "string" ? { [pubLang]: textObj } : textObj;
-    // r2Publication.Metadata.Title
-    const annoSetTitle = convertMultiLangStringToString(textObj_,  locale) || "thorium-notes_bookmarks";
-
     return (
         <>
             <div className={stylesBookmarks.bookmarks_filter_line}>
@@ -342,85 +326,12 @@ export const BookmarkList: React.FC<{ popoverBoundary: HTMLDivElement, hideBookm
                         </button>
                     </ImportAnnotationsDialog>
 
-                    <DialogTrigger>
-                        <Pressable>
-                            <button
-                                className={stylesBookmarks.bookmarks_filter_trigger_button}
-                                disabled={!bookmarkListFiltered.length}
-                                title={__("catalog.exportAnnotation")}
-                                aria-label={__("catalog.exportAnnotation")}
-                            >
-                                <SVG svg={SaveIcon} />
-                            </button>
-                        </Pressable>
-                        <Popover
-                            placement="bottom end"
-                            offset={5}
-                            crossOffset={-10}
-                            containerPadding={0}
-                            className={stylesBookmarks.bookmarks_sorting_container}
-                            style={{ zIndex: OVERLAY_Z_INDEX, maxHeight: Math.round(window.innerHeight / 2), padding: "15px 0" }}
-                            boundaryElement={popoverBoundary ?? undefined}
-                        >
-                            <PopoverDialog>
-                                <FocusScope autoFocus>
-                                    <PopoverArrow
-                                        className={stylesDropDown.PopoverArrow}
-                                        aria-hidden
-                                        style={{ fill: "var(--color-gray-50" }}
-                                    />
-                                    <div className={stylesBookmarks.bookmarksTitle_form_container}>
-                                        <p>{__("reader.annotations.annotationsExport.description")}</p>
-                                        <div className={stylesInputs.form_group}>
-                                            <label htmlFor="annotationsTitle">{__("reader.annotations.annotationsExport.title")}</label>
-                                            <input
-                                                type="text"
-                                                defaultValue={annoSetTitle}
-                                                name="annotationsTitle"
-                                                id="annotationsTitle"
-                                                ref={bookmarkTitleRef}
-                                                className="R2_CSS_CLASS__FORCE_NO_FOCUS_OUTLINE"
-                                            />
-                                        </div>
-                                        <div className={stylesInputs.form_group}>
-                                            <label htmlFor={fileTypeId}>{__("catalog.format")}</label>
-                                            <select id={fileTypeId} defaultValue="annotation" ref={selectFileTypeRef} name="file_type">
-                                                <option value="annotation">{__("reader.marks.annotationsReadium")}</option>
-                                                <option value="html">HTML</option>
-                                            </select>
-                                        </div>
-
-                                        <Button
-                                            slot="close"
-                                            aria-label={__("reader.annotations.export")}
-                                            onPress={() => {
-                                                const fileType = selectFileTypeRef.current?.value || "annotation";
-                                                getSaga()
-                                                    .run(
-                                                        exportAnnotationSet,
-                                                        bookmarkListFiltered,
-                                                        publicationView,
-                                                        bookmarkTitleRef?.current?.value || annoSetTitle,
-                                                        fileType,
-                                                    )
-                                                    .toPromise()
-                                                    .then((_v) => {
-                                                        /* noop */
-                                                    })
-                                                    .catch((_err) => {
-                                                        /* debug(err); */
-                                                    });
-                                            }}
-                                            className={stylesButtons.button_primary_blue}
-                                        >
-                                            <SVG svg={SaveIcon} />
-                                            {__("reader.annotations.export")}
-                                        </Button>
-                                    </div>
-                                </FocusScope>
-                            </PopoverDialog>
-                        </Popover>
-                    </DialogTrigger>
+                    <ExportNotesDialog
+                        group="bookmark"
+                        notes={bookmarkListFiltered}
+                        publicationView={publicationView}
+                        popoverBoundary={popoverBoundary}
+                    />
                     <AlertDialog.Root>
                         <AlertDialog.Trigger className={stylesBookmarks.bookmarks_filter_trigger_button} disabled={!bookmarkListFiltered.length} title={__("dialog.deleteBookmarks")} aria-label={__("dialog.deleteBookmarks")}>
                             <SVG svg={TrashIcon} ariaHidden />

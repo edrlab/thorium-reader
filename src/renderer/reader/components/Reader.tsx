@@ -322,8 +322,8 @@ class Reader extends React.Component<IProps, IState> {
 
     private _ttsOrMoStateTimeout: NodeJS.Timeout | undefined;
 
-    private fastLinkRef: React.RefObject<HTMLAnchorElement>;
-    private refToolbar: React.RefObject<HTMLAnchorElement>;
+    private readonly mainLandmarkRef = React.createRef<HTMLElement>();
+    private readonly refToolbar = React.createRef<HTMLElement>();
     private mainElRef: React.RefObject<HTMLDivElement>;
     private readonly zenModeButtonRef = React.createRef<HTMLButtonElement>();
     private stopTrackingPublicationFocus: () => void;
@@ -393,8 +393,6 @@ class Reader extends React.Component<IProps, IState> {
         this.onPdfAnnotationSelected = this.onPdfAnnotationSelected.bind(this);
         this.onPdfAnnotationSelectionError = this.onPdfAnnotationSelectionError.bind(this);
 
-        this.fastLinkRef = React.createRef<HTMLAnchorElement>();
-        this.refToolbar = React.createRef<HTMLAnchorElement>();
         this.mainElRef = React.createRef<HTMLDivElement>();
 
         this.state = {
@@ -1174,25 +1172,10 @@ class Reader extends React.Component<IProps, IState> {
                 {/* Reader Lock DEMO !!! */}
                 {/* <h1 style={{zIndex: 999999, backgroundColor: "red", position: "absolute"}}>{this.props.lock ? "lock" : "no-lock"}</h1> */}
                 {/* Reader Lock DEMO !!! */}
-                <a
-                    role="heading"
-                    aria-level={2}
-                    className={stylesReader.anchor_link}
-                    ref={this.refToolbar}
-                    id="main-toolbar"
-                    title={this.props.__("accessibility.toolbar")}
-                    aria-label={this.props.__("accessibility.toolbar")}
-                    tabIndex={-1}>{this.props.__("accessibility.toolbar")}</a>
                 <SkipLink
-                    onClick={() => {
-                        // const element = document.getElementById("main-content");
-                        // if (element) {
-                        //     element.focus();
-                        // }
-                        this.focusMainArea(true, true); // keyboard FocusMainDeep
-                    }}
+                    onClick={() => this.focusMainArea(true, true)}
                     className={stylesReader.skip_link}
-                    anchorId="main-content"
+                    anchorId="main"
                     label={this.props.__("accessibility.skipLink")}
                     tooltipkeyboardShortcuts={ [this.props.keyboardShortcuts.FocusMain, this.props.keyboardShortcuts.FocusMainDeep, this.props.keyboardShortcuts.FocusToolbar] }
                     tooltipkeyboardShortcutsNames={[this.props.__("settings.keyboard.list.FocusMain.name"), this.props.__("settings.keyboard.list.FocusMainDeep.name"), this.props.__("settings.keyboard.list.FocusToolbar.name")]}
@@ -1201,6 +1184,7 @@ class Reader extends React.Component<IProps, IState> {
                 <div className={stylesReader.root}>
                     {!this.state.zenMode ?
                 <ReaderHeader
+                        toolbarRef={this.refToolbar}
                         zenModeButtonRef={this.zenModeButtonRef}
                         shortcutEnable={this.state.shortcutEnable}
                         setShortcutEnable={(value: boolean) => this.setState({ "shortcutEnable": value })}
@@ -1285,19 +1269,11 @@ class Reader extends React.Component<IProps, IState> {
                         <div className={stylesReader.reader}>
                             <main
                                 id="main"
+                                ref={this.mainLandmarkRef}
+                                tabIndex={-1}
                                 aria-label={this.props.__("accessibility.mainContent")}
                                 className={stylesReader.publication_viewport_container}
                                 >
-                                <a
-                                    role="heading"
-                                    aria-level={2}
-                                    className={stylesReader.anchor_link}
-                                    ref={this.fastLinkRef}
-                                    id="main-content"
-                                    title={this.props.__("accessibility.mainContent")}
-                                    aria-label={this.props.__("accessibility.mainContent")}
-                                    tabIndex={-1}>{this.props.__("accessibility.mainContent")}</a>
-
                                 <div
                                     id="publication_viewport"
                                     // className={stylesReader.publication_viewport}
@@ -2399,10 +2375,6 @@ class Reader extends React.Component<IProps, IState> {
         }
 
         this.focusMainArea(false, true);
-        // if (this.fastLinkRef?.current) {
-        //     console.log("€€€€€ FOCUS READER MAIN");
-        //     this.fastLinkRef.current.focus();
-        // }
     };
     private onKeyboardFocusMainDeep = () => {
         if (!this.state.shortcutEnable) {
@@ -2413,10 +2385,6 @@ class Reader extends React.Component<IProps, IState> {
         }
 
         this.focusMainArea(true, true);
-        // if (this.fastLinkRef?.current) {
-        //     console.log("€€€€€ FOCUS READER MAIN");
-        //     this.fastLinkRef.current.focus();
-        // }
     };
 
     private onKeyboardToggleCaretBrowsing = () => {
@@ -2449,9 +2417,7 @@ class Reader extends React.Component<IProps, IState> {
             return;
         }
 
-        if (this.refToolbar?.current) {
-            this.refToolbar.current.focus();
-        }
+        (this.refToolbar.current ?? this.zenModeButtonRef.current)?.focus();
     };
 
     private onKeyboardHistoryNavigationNext = () => {
@@ -2566,7 +2532,7 @@ class Reader extends React.Component<IProps, IState> {
 
         this.navLeftOrRight_(isPrevious, true);
 
-        if (this.fastLinkRef?.current) {
+        if (this.mainLandmarkRef.current) {
             setTimeout(() => {
                 this.onKeyboardFocusMain();
             }, 200);
@@ -3292,10 +3258,7 @@ class Reader extends React.Component<IProps, IState> {
     }
 
     private focusMainArea(deep: boolean, immediate: boolean) {
-        if (this.fastLinkRef?.current) {
-            console.log("€€€€€ FOCUS READER MAIN");
-            this.fastLinkRef.current.focus();
-        }
+        this.mainLandmarkRef.current?.focus();
 
         if (immediate) {
             setTimeout(() => keyboardFocusRequest(deep), 0);
@@ -3324,15 +3287,6 @@ class Reader extends React.Component<IProps, IState> {
 
         this.closeMenu();
         this.focusMainArea(deep, false);
-        // if (this.fastLinkRef?.current) {
-        //     // shortcutEnable must be true (see handleMenuButtonClick() above, and this.props.menuOpen))
-        //     console.log("@@@@@@@@@@@@@@@");
-        //     console.log();
-
-        //     console.log("@@@@@@@@@@@@@@@");
-
-        //     this.onKeyboardFocusMain();
-        // }
     }
 
     private navLeftOrRight_(left: boolean, spineNav?: boolean) {
