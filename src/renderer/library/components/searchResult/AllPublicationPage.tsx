@@ -1403,6 +1403,9 @@ type MyTableInstance<T extends object> =
         state: TableState<T> & UsePaginationState<T> & UseGlobalFiltersState<T> & UseSortByState<T> & UseFiltersState<T>;
     };
 
+const publicationRowId = (row: IColumns) => row.colTitle.publicationViewIdentifier;
+const hasOpenAlert = () => !!document.querySelector('[role="alertdialog"]');
+
 type AllPublicationTableOptions =
     TableOptions<IColumns> &
     UseFiltersOptions<IColumns> &
@@ -2104,6 +2107,7 @@ export const TableView: React.FC<ITableCellProps_TableView & ITableCellProps_Com
 
         columns: tableColumns,
         data: tableRows,
+        getRowId: publicationRowId,
         // eslint-disable-next-line @typescript-eslint/ban-ts-comment
         // @ts-expect-error
         defaultColumn,
@@ -2208,15 +2212,19 @@ export const TableView: React.FC<ITableCellProps_TableView & ITableCellProps_Com
     const keyboardShortcuts = useSelector((state: ILibraryRootState) => state.keyboard.shortcuts);
 
     const onKeyboardNavigateFirst = React.useCallback(() => {
+        if (hasOpenAlert()) return;
         tableInstance.gotoPage(0);
     }, [tableInstance]);
     const onKeyboardNavigatePrevious = React.useCallback(() => {
+        if (hasOpenAlert()) return;
         tableInstance.previousPage();
     }, [tableInstance]);
     const onKeyboardNavigateNext = React.useCallback(() => {
+        if (hasOpenAlert()) return;
         tableInstance.nextPage();
     }, [tableInstance]);
     const onKeyboardNavigateLast = React.useCallback(() => {
+        if (hasOpenAlert()) return;
         tableInstance.gotoPage(tableInstance.pageCount - 1);
     }, [tableInstance]);
 

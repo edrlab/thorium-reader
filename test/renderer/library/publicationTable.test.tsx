@@ -4,11 +4,14 @@ import * as React from "react";
 import { createRoot } from "react-dom/client";
 import { MemoryRouter } from "react-router-dom";
 import { createMemoryHistory } from "history";
+import { defaultKeyboardShortcuts } from "readium-desktop/common/keyboard";
 import { setLocale, translate } from "readium-desktop/common/services/translator";
 import type { PublicationView } from "readium-desktop/common/views/publication";
+import { registerKeyboardListener } from "readium-desktop/renderer/common/keyboard";
 import { DisplayType } from "readium-desktop/renderer/library/routing";
 
 let TableView: typeof import("readium-desktop/renderer/library/components/searchResult/AllPublicationPage").TableView;
+const mockPageShortcuts = defaultKeyboardShortcuts;
 
 jest.mock("readium-desktop/renderer/library/routing", () => ({ DisplayType: { Grid: "grid", List: "list" } }));
 jest.mock("readium-desktop/renderer/library/apiAction", () => ({}));
@@ -30,7 +33,7 @@ jest.mock("readium-desktop/renderer/common/keyboard", () => ({
     registerKeyboardListener: jest.fn(), unregisterKeyboardListener: jest.fn(), ensureKeyboardListenerIsInstalled: jest.fn(),
 }));
 jest.mock("readium-desktop/renderer/common/hooks/useSelector", () => ({
-    useSelector: (select: (state: unknown) => unknown) => select({ i18n: { locale: "en" }, keyboard: { shortcuts: {} } }),
+    useSelector: (select: (state: unknown) => unknown) => select({ i18n: { locale: "en" }, keyboard: { shortcuts: mockPageShortcuts } }),
 }));
 jest.mock("readium-desktop/renderer/assets/styles/components/allPublicationsPage.scss", () => ({}));
 jest.mock("readium-desktop/renderer/assets/styles/components/alert.modals.scss", () => ({}));
@@ -72,14 +75,9 @@ afterAll(() => {
     }
 });
 
-test("covers target their own title even when identical titles change order or a file is missing", async () => {
+function createPublicationTable() {
     const root = createRoot(document.querySelector("main"));
     const openReader = jest.fn();
-    const books = ["first", "second"].map((identifier, index): PublicationView => ({
-        identifier, documentTitle: "Même livre", publicationTitle: { fr: "Même livre", en: "Same book" },
-        publicationSubTitle: "", readingFinished: false, isOpenable: index === 0, authorsLangString: [], tags: [],
-        cover: index === 0 ? { thumbnailUrl: "cover.jpg" } : undefined,
-    }));
     const render = (publicationViews: PublicationView[]) => React.act(async () => root.render(
         <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
             <TableView publicationViews={publicationViews} displayType={DisplayType.List} openReader={openReader}
@@ -87,6 +85,43 @@ test("covers target their own title even when identical titles change order or a
                 displayPublicationInfo={jest.fn()} accessibilitySupportEnabled={false} tags={[]} setLibraryViewSettings={jest.fn()} />
         </MemoryRouter>,
     ));
+    return { root, openReader, render };
+}
+
+test("a library refresh keeps the missing-file alert and its return focus with the original publication", async () => {
+    const { root, render } = createPublicationTable();
+    const books = ["First", "Second"].map((title): PublicationView => ({
+        identifier: title, documentTitle: title, publicationTitle: title, publicationSubTitle: "",
+        readingFinished: false, isOpenable: false, authorsLangString: [], tags: [],
+    }));
+    try {
+        await render(books);
+        const title = document.querySelector<HTMLButtonElement>('tbody button[aria-label="Second"]');
+        await React.act(async () => title.click());
+        const dialog = document.querySelector('[role="alertdialog"]');
+        expect(dialog.querySelector("bdi").textContent).toBe("Second");
+
+        await render([...books].reverse());
+        expect(document.querySelector('[role="alertdialog"]')).toBe(dialog);
+        expect(dialog.querySelector("bdi").textContent).toBe("Second");
+        expect(document.activeElement).toBe(dialog.querySelector("button"));
+        await React.act(async () => dialog.querySelector("button").click());
+        await React.act(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
+        expect(document.querySelector('[role="alertdialog"]')).toBeNull();
+        expect(document.activeElement).toBe(title);
+        expect(title.textContent).toBe("Second");
+    } finally {
+        await React.act(async () => root.unmount());
+    }
+});
+
+test("covers target their own title even when identical titles change order or a file is missing", async () => {
+    const { root, openReader, render } = createPublicationTable();
+    const books = ["first", "second"].map((identifier, index): PublicationView => ({
+        identifier, documentTitle: "Même livre", publicationTitle: { fr: "Même livre", en: "Same book" },
+        publicationSubTitle: "", readingFinished: false, isOpenable: index === 0, authorsLangString: [], tags: [],
+        cover: index === 0 ? { thumbnailUrl: "cover.jpg" } : undefined,
+    }));
     try {
         for (const entries of [books, [...books].reverse()]) {
             await render(entries);
@@ -129,6 +164,41 @@ test("covers target their own title even when identical titles change order or a
                 }
             }
         }
+    } finally {
+        await React.act(async () => root.unmount());
+    }
+});
+
+test("page shortcuts leave an open alert on the middle page and resume after dismissal", async () => {
+    const { root, render } = createPublicationTable();
+    const books = Array.from({ length: 101 }, (_, index): PublicationView => ({
+        identifier: "id-" + index, documentTitle: "Volume " + index, publicationTitle: "Volume " + index,
+        publicationSubTitle: "", readingFinished: false, isOpenable: false, authorsLangString: [], tags: [],
+    }));
+    try {
+        jest.mocked(registerKeyboardListener).mockClear();
+        await render(books);
+        const shortcuts = () => jest.mocked(registerKeyboardListener).mock.calls.slice(-4);
+        const nextPage = () => shortcuts().find(([up, shortcut]) =>
+            up && shortcut === mockPageShortcuts.NavigateNextLibraryPage)[2]();
+        await React.act(async () => nextPage());
+        const page = document.querySelector("#pageSelect");
+        expect(page.getAttribute("aria-label")).toBe("Current page: 2/3");
+        const title = document.querySelector<HTMLButtonElement>('tbody button[aria-haspopup="dialog"]');
+        await React.act(async () => title.click());
+        const dialog = document.querySelector('[role="alertdialog"]');
+        expect(shortcuts()).toHaveLength(4);
+        for (const [, , navigate] of shortcuts()) {
+            await React.act(async () => navigate());
+            expect(page.getAttribute("aria-label")).toBe("Current page: 2/3");
+            expect(document.querySelector('[role="alertdialog"]')).toBe(dialog);
+            expect(document.activeElement).toBe(dialog.querySelector("button"));
+        }
+        await React.act(async () => dialog.querySelector("button").click());
+        await React.act(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
+        expect(document.activeElement).toBe(title);
+        await React.act(async () => nextPage());
+        expect(page.getAttribute("aria-label")).toBe("Current page: 3/3");
     } finally {
         await React.act(async () => root.unmount());
     }
