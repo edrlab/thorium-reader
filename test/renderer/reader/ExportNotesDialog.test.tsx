@@ -48,6 +48,7 @@ afterAll(() => {
 });
 
 test("export prevents duplicate requests, cancels in-progress work and preserves the form for retry", async () => {
+    run.mockReset();
     const { createRoot } = await import("react-dom/client");
     const { ExportNotesDialog } = await import("readium-desktop/renderer/reader/components/ReaderMenu/ExportNotesDialog");
     const host = document.body.appendChild(document.createElement("div"));
@@ -103,6 +104,52 @@ test("export prevents duplicate requests, cancels in-progress work and preserves
         expect(run).toHaveBeenLastCalledWith(expect.any(Function), notes, publicationView, "My notes", "html");
         expect(document.querySelector("[role=dialog]")).toBeNull();
         expect(document.activeElement).toBe(trigger);
+    } finally {
+        await React.act(async () => root.unmount());
+        host.remove();
+    }
+});
+
+test("annotation export retries with the current filter and cancels pending work when the panel unmounts", async () => {
+    run.mockReset();
+    const { createRoot } = await import("react-dom/client");
+    const { ExportNotesDialog } = await import("readium-desktop/renderer/reader/components/ReaderMenu/ExportNotesDialog");
+    const host = document.body.appendChild(document.createElement("div"));
+    const root = createRoot(host);
+    const publicationView = { publicationTitle: "" } as PublicationView;
+    const notes = [{ uuid: "one" }, { uuid: "two" }] as INoteState[];
+    const render = (filtered: INoteState[]) => React.act(async () => root.render(
+        <ExportNotesDialog group="annotation" publicationView={publicationView} notes={filtered} popoverBoundary={host} />,
+    ));
+    try {
+        await render(notes);
+        await React.act(async () => host.querySelector("button")!.click());
+        const form = document.querySelector("form")!;
+        const title = form.querySelector("input")!;
+        const save = form.querySelector("button[type=submit]")!;
+        expect(title.value).toBe("thorium-notes_annotations");
+        title.value = "  Filtered  ";
+        form.querySelector("select")!.value = "html";
+        run.mockImplementationOnce(() => { throw new Error("export unavailable"); });
+        await React.act(async () => form.requestSubmit());
+        expect(run).toHaveBeenLastCalledWith(expect.any(Function), notes, publicationView, "Filtered", "html");
+        expect(form.querySelector("[role=alert]")?.textContent).toBe("message.download.errors.failed");
+        expect(save.getAttribute("aria-disabled")).toBe("false");
+
+        await render([]);
+        expect(save.getAttribute("aria-disabled")).toBe("true");
+        await React.act(async () => form.requestSubmit());
+        expect(run).toHaveBeenCalledTimes(1);
+        await render([notes[1]]);
+        const cancel = jest.fn();
+        run.mockReturnValueOnce({ toPromise: () => new Promise<void>(() => {}), isRunning: () => true, cancel });
+        await React.act(async () => form.requestSubmit());
+        expect(run).toHaveBeenLastCalledWith(expect.any(Function), [notes[1]], publicationView, "Filtered", "html");
+        expect(form.querySelector("[role=alert]")).toBeNull();
+        expect(save.getAttribute("aria-disabled")).toBe("true");
+        await React.act(async () => root.render(<></>));
+        expect(cancel).toHaveBeenCalledTimes(1);
+        expect(document.querySelector("[role=dialog]")).toBeNull();
     } finally {
         await React.act(async () => root.unmount());
         host.remove();

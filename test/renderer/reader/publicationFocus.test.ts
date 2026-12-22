@@ -60,7 +60,16 @@ test("chapter shortcuts preserve a loading guest or a newer toolbar choice and r
 
         guest.focus();
         focusAfterNavigation(viewport, focus, "spine");
-        guest.remove();
+        const replacement = document.createElement("webview");
+        replacement.tabIndex = 0;
+        guest.replaceWith(replacement);
+        replacement.focus();
+        jest.runOnlyPendingTimers();
+        expect(focus).not.toHaveBeenCalled();
+        expect(document.activeElement).toBe(replacement);
+
+        focusAfterNavigation(viewport, focus, "spine");
+        replacement.remove();
         jest.runOnlyPendingTimers();
         expect(focus).toHaveBeenCalledTimes(1);
     } finally {

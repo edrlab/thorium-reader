@@ -4,7 +4,7 @@ import { readAnnotationSetFile } from "readium-desktop/main/w3c/annotations/read
 import { selectPreface, test } from "./fixtures";
 
 for (const kind of ["Bookmark", "Annotation"]) {
-    test(`${kind} export returns focus on cancellation and saves the chosen title and format`, async ({ app, reader }, info) => {
+    test(`${kind} export returns focus on cancellation, retries a failure and saves both formats`, async ({ app, reader }, info) => {
         const { selection } = await selectPreface(reader, app);
         const bookmark = kind === "Bookmark";
         const note = `Preface ${kind} text`;
@@ -68,33 +68,59 @@ for (const kind of ["Bookmark", "Annotation"]) {
         await expect(trigger).toBeFocused();
         expect(await downloads.jsonValue()).toEqual([]);
 
-        await reader.keyboard.press("Enter");
         const exportTitle = `Preface ${section}`;
-        await title.fill(exportTitle);
-        await reader.keyboard.press("Tab");
-        if (bookmark) {
-            await reader.keyboard.press("ArrowDown");
+        const motivation = bookmark ? "bookmarking" : "highlighting";
+        for (const [index, type] of ["annotation", "html"].entries()) {
+            await reader.keyboard.press("Enter");
+            await expect(title).toBeFocused();
+            await title.fill(exportTitle);
+            await reader.keyboard.press("Tab");
+            if (type === "html") {
+                await reader.keyboard.press("ArrowDown");
+            }
+            await expect(format).toHaveValue(type);
+            await reader.keyboard.press("Tab");
+            await reader.keyboard.press("Tab");
+            await expect(save).toBeFocused();
+            if (type === "html") {
+                // Simulate one failure while preparing the download, before Electron receives a file.
+                await reader.evaluate(() => {
+                    const create = URL.createObjectURL;
+                    URL.createObjectURL = blob => {
+                        if (blob instanceof Blob && blob.type === "text/html") {
+                            URL.createObjectURL = create;
+                            throw new Error("Cannot prepare the HTML export");
+                        }
+                        return create.call(URL, blob);
+                    };
+                });
+                await reader.keyboard.press("Enter");
+                await expect(dialog.getByRole("alert")).toHaveText("Download failed.");
+                await expect(save).toBeFocused();
+                await expect(save).toBeEnabled();
+                await expect(title).toHaveValue(exportTitle);
+                await expect(format).toHaveValue(type);
+                expect(await downloads.jsonValue()).toHaveLength(index);
+            }
+            await reader.keyboard.press("Enter");
+            await expect(dialog).toBeHidden();
+            await expect(trigger).toBeFocused();
+            await expect.poll(async () => (await downloads.jsonValue()).map(item => item.state))
+                .toEqual(Array(index + 1).fill("completed"));
+            const saved = (await downloads.jsonValue())[index];
+            if (type === "html") {
+                expect(saved.name).toBe(exportTitle + ".html");
+                const html = await readFile(saved.file, "utf8");
+                expect(html).toContain(`<h2>${motivation}</h2>`);
+                expect(html).toContain(note);
+            } else {
+                expect([exportTitle + ".annotation", exportTitle + ".annotations"]).toContain(saved.name);
+                expect(JSON.parse(await readAnnotationSetFile(saved.file))).toMatchObject({
+                    title: exportTitle,
+                    items: [{ motivation, body: { value: note } }],
+                });
+            }
+            await expect(trigger).toBeFocused();
         }
-        await reader.keyboard.press("Tab");
-        await reader.keyboard.press("Tab");
-        await expect(save).toBeFocused();
-        await reader.keyboard.press("Enter");
-        await expect(dialog).toBeHidden();
-        await expect(trigger).toBeFocused();
-        await expect.poll(async () => (await downloads.jsonValue()).map(item => item.state)).toEqual(["completed"]);
-        const [saved] = await downloads.jsonValue();
-        if (bookmark) {
-            expect(saved.name).toBe(exportTitle + ".html");
-            const html = await readFile(saved.file, "utf8");
-            expect(html).toContain("<h2>bookmarking</h2>");
-            expect(html).toContain(note);
-        } else {
-            expect(saved.name).toMatch(/^Preface Annotations\.annotations?$/);
-            expect(JSON.parse(await readAnnotationSetFile(saved.file))).toMatchObject({
-                title: exportTitle,
-                items: [{ motivation: "highlighting", body: { value: note } }],
-            });
-        }
-        await expect(trigger).toBeFocused();
     });
 }

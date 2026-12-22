@@ -102,3 +102,57 @@ test("covers target their own title even when identical titles change order or a
         await React.act(async () => root.unmount());
     }
 });
+
+test("sorting a paginated table preserves cover and missing file descriptions on the correct row", async () => {
+    const root = createRoot(document.querySelector("main"));
+    const openReader = jest.fn();
+    const books = Array.from({ length: 52 }, (_, index): PublicationView => {
+        const title = "Volume " + String(index + 1).padStart(2, "0");
+        return {
+            identifier: "id-" + index, documentTitle: title, publicationTitle: title,
+            publicationSubTitle: "", readingFinished: false, authorsLangString: [], tags: [],
+            isOpenable: index !== 51, cover: index === 51 ? { thumbnailUrl: "unavailable.jpg" } : undefined,
+        };
+    });
+    try {
+        await React.act(async () => root.render(
+            <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+                <TableView publicationViews={books} displayType={DisplayType.List} openReader={openReader}
+                    __={translate} focusInputRef={React.createRef()} location={createMemoryHistory().location}
+                    displayPublicationInfo={jest.fn()} accessibilitySupportEnabled={false} tags={[]} setLibraryViewSettings={jest.fn()} />
+            </MemoryRouter>,
+        ));
+        const page = document.querySelector<HTMLSelectElement>("#pageSelect");
+        const next = document.querySelector<HTMLButtonElement>('button[aria-label="Next"]');
+        const titleSort = document.querySelector<HTMLButtonElement>('th button[aria-label="Title (unsorted)"]');
+        titleSort.focus();
+        await React.act(async () => titleSort.click());
+        expect(document.activeElement).toBe(titleSort);
+        expect(titleSort.closest("th").getAttribute("aria-sort")).toBe("ascending");
+        expect(titleSort.getAttribute("aria-label")).toBe("Title (ascending)");
+        expect(page.getAttribute("aria-label")).toBe("Current page: 1/2");
+        expect(document.querySelectorAll("tbody tr")).toHaveLength(50);
+        expect(document.querySelector("tbody img").getAttribute("alt")).toBe("");
+        await React.act(async () => next.click());
+        expect(page.getAttribute("aria-label")).toBe("Current page: 2/2");
+        expect(next.disabled).toBe(true);
+        expect(document.querySelectorAll("tbody tr")).toHaveLength(2);
+        for (const direction of ["ascending", "descending"]) {
+            if (direction === "descending") {
+                await React.act(async () => titleSort.click());
+                expect(page.getAttribute("aria-label")).toBe("Current page: 1/2");
+                expect(next.disabled).toBe(false);
+            }
+            expect(titleSort.closest("th").getAttribute("aria-sort")).toBe(direction);
+            const missing = document.querySelector<HTMLButtonElement>('tbody button[aria-label="Volume 52"]');
+            const cover = document.querySelector<HTMLImageElement>('tbody img[alt="Volume 52 (cover image)"]');
+            expect(cover.closest("label").control).toBe(missing);
+            expect(document.getElementById(missing.getAttribute("aria-describedby")).textContent).toBe("Missing files");
+            expect(missing.getAttribute("aria-description")).toBeNull();
+            cover.click();
+            expect(openReader).toHaveBeenLastCalledWith("id-51");
+        }
+    } finally {
+        await React.act(async () => root.unmount());
+    }
+});

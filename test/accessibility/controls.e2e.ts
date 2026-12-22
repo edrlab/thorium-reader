@@ -81,12 +81,30 @@ test("Navigation has a single heading and the TTS highlight groups have distinct
     await expect(reader.getByRole("heading", { name: "Navigation", exact: true, includeHidden: true })).toHaveCount(1);
     await reader.keyboard.press("Escape");
     await expect(dialog).toBeHidden();
-    await reader.getByRole("button", { name: "TTS options" }).press("Enter");
-    for (const name of ["Main colour", "Word colour"]) {
-        await expect(reader.getByRole("radiogroup", { name, exact: true })).toBeVisible();
+    const options = reader.getByRole("button", { name: "TTS options" });
+    await options.press("Enter");
+    const colours = ["None", "Dark Yellow", "Dark Orange", "Red", "Orange", "Yellow", "Green", "Cyan", "Purple"];
+    for (const [name, initial] of [["Main colour", "Dark Yellow"], ["Word colour", "Dark Orange"]]) {
+        const group = reader.getByRole("radiogroup", { name, exact: true });
+        await expect(group.getByRole("radio")).toHaveCount(colours.length);
+        for (const colour of colours) {
+            await expect(group.getByRole("radio", { name: colour, exact: true })).toBeEnabled();
+        }
+        const selected = group.getByRole("radio", { name: initial, exact: true });
+        await expect(selected).toBeChecked();
+        await selected.press("ArrowRight");
+        const next = group.getByRole("radio", { name: colours[colours.indexOf(initial) + 1], exact: true });
+        await expect(next).toBeFocused();
+        await expect(next).toBeChecked();
+        await expect(group.getByRole("radio", { checked: true })).toHaveCount(1);
     }
     const preview = reader.locator("details:has(summary)").filter({ hasText: /preview/i });
     await expect(preview).not.toHaveAttribute("aria-hidden", "true");
     await preview.locator("summary").press("Space");
     await expect(preview).toHaveAttribute("open", "");
+    await reader.keyboard.press("Escape");
+    await expect(options).toBeFocused();
+    await options.press("Space");
+    await expect(reader.getByRole("radiogroup", { name: "Main colour" }).getByRole("radio", { name: "Dark Orange" })).toBeChecked();
+    await expect(reader.getByRole("radiogroup", { name: "Word colour" }).getByRole("radio", { name: "Red", exact: true })).toBeChecked();
 });
