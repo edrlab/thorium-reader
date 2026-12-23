@@ -1,10 +1,13 @@
 import { expect } from "@playwright/test";
 import { readFile, writeFile } from "node:fs/promises";
 import { readAnnotationSetFile } from "readium-desktop/main/w3c/annotations/read";
-import { selectPreface, test } from "./fixtures";
+import { enableScreenReader, selectPreface, test } from "./fixtures";
 
 for (const kind of ["Bookmark", "Annotation"]) {
-    test(`${kind} export returns focus on cancellation, retries a failure and saves both formats`, async ({ app, reader }, info) => {
+    test(`${kind} export returns focus on cancellation, retries a failure and saves both formats`, { tag: "@screen-reader" }, async ({ app, library, reader }, info) => {
+        if (process.env.THORIUM_TEST_SCREEN_READER === "1") {
+            await enableScreenReader(app, library, reader);
+        }
         const { selection } = await selectPreface(reader, app);
         const bookmark = kind === "Bookmark";
         const note = `Preface ${kind} text`;

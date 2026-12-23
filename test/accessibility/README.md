@@ -16,19 +16,21 @@ The runner stages the production bundles and resources listed in the application
 
 ## Windows screen reader check
 
-Start NVDA or Narrator individually. Run the following in PowerShell after building. The flag requires actual screen reader detection for the table search test. The default automated run simulates detection inside its own Electron process.
+Start NVDA or Narrator individually. Run the following in PowerShell after building. The tagged tests use actual screen reader detection when the flag is set. In a default automated run, the scenarios that need optimization simulate detection inside their own Electron process.
 
 ```powershell
 $previous = $env:THORIUM_TEST_SCREEN_READER
 try {
     $env:THORIUM_TEST_SCREEN_READER = "1"
-    npm run test:a11y-packaged -- missingPublication.e2e --grep "table search"
+    npm run test:a11y-packaged -- --grep "@screen-reader"
 } finally {
     $env:THORIUM_TEST_SCREEN_READER = $previous
 }
 ```
 
-In the disposable library the test selects **Yes** on **Optimize for screen reader** at the bottom of the window. It checks that an already open reader receives the setting and that the table offers explicit Search buttons. It then turns optimization off in the same profile. A missing invitation fails the check. A pass establishes the UI state only.
+Each scenario selects **Yes** on **Optimize for screen reader** at the bottom of a disposable library and checks that an already open reader received the setting. The table test checks both search modes and turns optimization back off in that profile. A missing invitation fails the check.
+
+The other scenarios cover selection during reflow, bookmark and annotation filters with equal result counts, focus when a card changes page, both deletion paths and interrupted exports. The export tests use test destinations and bypass the native picker. A pass establishes application behavior. Listen separately to confirm speech.
 
 For listening tests, accept the footer invitation in each fresh profile before testing the book. Check the reader switches to scrolling and that table filters have Search buttons. Record browse or scan mode, what each reader says, focus after dismissal and the actual file or saved note. Test paginated layout separately with optimization off.
 

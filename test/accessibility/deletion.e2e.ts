@@ -1,7 +1,7 @@
 import { expect, type ElectronApplication, type Page, type TestInfo } from "@playwright/test";
 import { copyFile } from "node:fs/promises";
 import * as path from "node:path";
-import { openPreface, test } from "./fixtures";
+import { enableScreenReader, openPreface, test } from "./fixtures";
 
 test.use({
     publicationPath: async ({ publicationPath }, use, info) => {
@@ -30,14 +30,7 @@ async function openLibrary(app: ElectronApplication, library: Page, reader: Page
 for (const kind of ["Bookmark", "Annotation"]) {
     test(`${kind} loss warning describes only the affected book in both delete dialogs`, { tag: "@screen-reader" }, async ({ app, library, reader }, info) => {
         if (process.env.THORIUM_TEST_SCREEN_READER === "1") {
-            await library.bringToFront();
-            const invite = library.getByRole("alert").filter({ hasText: "Optimize for screen reader" });
-            await invite.getByRole("link", { name: "Yes", exact: true }).press("Enter");
-            await expect(invite).toBeHidden();
-            await expect.poll(() => reader.evaluate(() =>
-                (window as Window & { READIUM2?: { accessibilitySupportEnabled: boolean } }).READIUM2?.accessibilitySupportEnabled,
-            )).toBe(true);
-            await reader.bringToFront();
+            await enableScreenReader(app, library, reader);
         }
         const guest = await openPreface(reader, app);
         if (kind === "Annotation") {

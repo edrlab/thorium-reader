@@ -1,5 +1,5 @@
 import { expect, type ElectronApplication } from "@playwright/test";
-import { selectPreface, test } from "./fixtures";
+import { enableScreenReader, openPreface, selectPreface, test } from "./fixtures";
 
 function chapterState(app: ElectronApplication, chapter = "pr01.xhtml") {
     return app.evaluate(({ webContents }, file) => {
@@ -17,6 +17,10 @@ function chapterState(app: ElectronApplication, chapter = "pr01.xhtml") {
                 backward: !selection.isCollapsed && selection.getRangeAt(0).startContainer === selection.focusNode &&
                     selection.getRangeAt(0).startOffset === selection.focusOffset,
                 text: selection.toString().replace(/\\s+/g, " ").trim(),
+                anchorInHeading: !!document.querySelector("#preface_h")?.contains(selection.anchorNode),
+                focusInHeading: !!document.querySelector("#preface_h")?.contains(selection.focusNode),
+                anchorOffset: selection.anchorOffset,
+                focusOffset: selection.focusOffset,
                 x: root.scrollLeft / root.clientWidth,
                 y: root.scrollTop / root.clientHeight,
                 visible: rect.height > 0 && rect.x >= 0 && rect.x < root.clientWidth &&
@@ -25,6 +29,51 @@ function chapterState(app: ElectronApplication, chapter = "pr01.xhtml") {
         })()`);
     }, chapter);
 }
+
+test("Enhanced accessibility keeps the EPUB selection focused through Shift+Arrow and scrollable reflow", { tag: "@screen-reader" }, async ({ app, library, reader }) => {
+    const win = await app.browserWindow(reader);
+    await win.evaluate(w => w.setContentSize(880, 550));
+    await enableScreenReader(app, library, reader);
+    const id = await openPreface(reader, app);
+    const url = await app.evaluate(({ webContents }, guestId) => webContents.fromId(guestId)?.getURL(), id);
+    expect(new URL(url).searchParams.get("r2_A11Y_SUPPORT_ENABLED")).toBe("true");
+    await expect.poll(() => app.evaluate(({ webContents }, guestId) => webContents.fromId(guestId)?.executeJavaScript(
+        "!document.documentElement.classList.contains('r2-css-paginated')"), id)).toBe(true);
+
+    await reader.keyboard.press("F7");
+    const state = () => chapterState(app);
+    await expect.poll(state).toMatchObject({ focused: true, type: "Caret" });
+    const heading = "Preface";
+    await reader.keyboard.down("Shift");
+    try {
+        for (let i = 1; i <= heading.length; i++) {
+            await reader.keyboard.press("ArrowRight");
+            await expect.poll(state).toMatchObject({
+                focused: true, visible: true, type: "Range", text: heading.slice(0, i),
+                anchorInHeading: true, focusInHeading: true, anchorOffset: 0, focusOffset: i,
+            });
+        }
+    } finally {
+        await reader.keyboard.up("Shift");
+    }
+    await expect(reader.locator('[role="alert"][aria-live="assertive"][aria-relevant="all"]')).toBeEmpty();
+    await reader.keyboard.press("Shift+PageDown");
+    await expect.poll(state).toMatchObject({
+        y: 1, focused: true, visible: true, type: "Range", text: expect.stringMatching(/^Preface Accessibility /),
+    });
+    const text = (await state()).text;
+    // A delayed resize can run after the old first page has been laid out again.
+    await app.evaluate(({ webContents }, guestId) => webContents.fromId(guestId).executeJavaScript(`
+        document.documentElement.scrollTop = 0;
+        window.dispatchEvent(new Event("resize"));
+        window.dispatchEvent(new Event("resize"));
+    `), id);
+    await expect.poll(state).toMatchObject({ focused: true, visible: true, type: "Range", text });
+    await reader.keyboard.press("Alt+Shift+a");
+    const editor = reader.getByRole("dialog", { name: "Annotation", exact: true });
+    const preview = await editor.locator("form p").first().innerText();
+    expect(preview.replace(/\s+/g, " ").trim().slice(0, 100)).toBe(text.slice(0, 100));
+});
 
 for (const sameRange of [false, true]) {
     test(`a delayed annotation highlight preserves the ${sameRange ? "same" : "different"} range selected again`, async ({ app, reader }) => {

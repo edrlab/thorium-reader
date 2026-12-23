@@ -63,6 +63,25 @@ async function thoriumWindow(app: ElectronApplication, kind: "library" | "reader
     return find()!;
 }
 
+export async function enableScreenReader(app: ElectronApplication, library: Page, reader: Page) {
+    await library.bringToFront();
+    if (process.env.THORIUM_TEST_SCREEN_READER !== "1") {
+        // Simulate only Electron detection. Exercise the real footer and open reader.
+        await app.evaluate(({ app }) => {
+            app.getAccessibilitySupportFeatures = () => ["screenReader"];
+            app.setAccessibilitySupportEnabled(true);
+            app.emit("accessibility-support-changed", {} as Electron.Event, true);
+        });
+    }
+    const invite = library.getByRole("alert").filter({ hasText: "Optimize for screen reader" });
+    await invite.getByRole("link", { name: "Yes", exact: true }).press("Enter");
+    await expect(invite).toBeHidden();
+    await expect.poll(() => reader.evaluate(() =>
+        (window as Window & { READIUM2?: { accessibilitySupportEnabled: boolean } }).READIUM2?.accessibilitySupportEnabled,
+    )).toBe(true);
+    await reader.bringToFront();
+}
+
 export async function setAppZoom(app: ElectronApplication, page: Page, zoom: 1 | 2 | 4) {
     const win = await app.browserWindow(page);
     await win.evaluate((window, factor) => {

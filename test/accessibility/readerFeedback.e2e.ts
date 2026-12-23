@@ -1,8 +1,11 @@
 import { expect } from "@playwright/test";
-import { openPreface, selectPreface, test } from "./fixtures";
+import { enableScreenReader, openPreface, selectPreface, test } from "./fixtures";
 import { expectContrast } from "./contrast";
 
-test("filtering a card onto the previous page leaves focus on Filter Options", async ({ app, reader }) => {
+test("filtering a card onto the previous page leaves focus on Filter Options", { tag: "@screen-reader" }, async ({ app, library, reader }) => {
+    if (process.env.THORIUM_TEST_SCREEN_READER === "1") {
+        await enableScreenReader(app, library, reader);
+    }
     const guest = await openPreface(reader, app);
     await reader.keyboard.press("F7");
     await expect.poll(() => app.evaluate(({ webContents }, id) => webContents.fromId(id)?.caretBrowsingEnabled, guest)).toBe(true);
@@ -204,5 +207,57 @@ for (const kind of ["Bookmark", "Annotation"]) {
         const destination = rows.getByRole("button", { name: /^Go to the content/ });
         await expect(destination).toHaveAttribute("id", remaining);
         await expect(destination).toBeFocused();
+    });
+}
+
+for (const kind of ["Bookmark", "Annotation"]) {
+    test(`${kind} tag and creator filters expose distinct status messages for the same count with optimization on`, { tag: "@screen-reader" }, async ({ app, library, reader }) => {
+        await enableScreenReader(app, library, reader);
+        await library.bringToFront();
+        const settings = library.getByRole("button", { name: "Application Settings" });
+        await settings.press("Enter");
+        const dialog = library.getByRole("dialog", { name: "Settings", exact: true });
+        await dialog.getByRole("tab", { name: "Advanced", exact: true }).press("Enter");
+        const creator = dialog.getByRole("textbox", { name: "Name", exact: true });
+        await creator.fill("Alex");
+        await dialog.getByRole("button", { name: "Close", exact: true }).press("Enter");
+        await expect(settings).toBeFocused();
+        // The creator is saved on a debounce. Reopen settings until the saved value is available.
+        await expect.poll(async () => {
+            await settings.press("Enter");
+            await dialog.getByRole("tab", { name: "Advanced", exact: true }).press("Enter");
+            const saved = await creator.inputValue();
+            await dialog.getByRole("button", { name: "Close", exact: true }).press("Enter");
+            return saved;
+        }).toBe("Alex");
+        await reader.bringToFront();
+
+        const { selection } = await selectPreface(reader, app);
+        await reader.keyboard.press(kind === "Bookmark" ? "Alt+Shift+b" : "Alt+Shift+a");
+        const editor = reader.getByRole("dialog", { name: kind, exact: true });
+        await editor.getByRole("textbox", { name: kind + " note" }).fill("Keep this note");
+        const tag = editor.getByRole("combobox", { name: "Tag" });
+        await tag.fill("Opening");
+        await tag.press("Tab");
+        await editor.getByRole("button", { name: "Save", exact: true }).press("Enter");
+        await expect(editor).toBeHidden();
+        await expect.poll(selection).toMatchObject({ focused: true });
+
+        await reader.getByRole("button", { name: "Navigation", exact: true }).press("Enter");
+        const section = kind + "s";
+        await reader.getByRole("tab", { name: section, exact: true }).press("Enter");
+        const panel = reader.getByRole("tabpanel", { name: section });
+        const card = panel.locator("ol > li").first();
+        const status = panel.getByRole("status");
+        await expect(card).toContainText("Keep this note");
+        for (const [label, expected] of [
+            ["Tag Opening", "Filter by Tag: Opening. 1 match"],
+            ["Filter by Alex", "Filter by Creator: Alex. 1 match"],
+        ]) {
+            const filter = card.getByRole("button", { name: label, exact: true });
+            await filter.press("Space");
+            await expect(filter).toBeFocused();
+            await expect(status).toHaveText(expected);
+        }
     });
 }
