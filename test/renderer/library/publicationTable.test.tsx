@@ -1,8 +1,6 @@
 import { afterAll, beforeAll, expect, jest, test } from "@jest/globals";
 import { JSDOM } from "jsdom";
 import * as React from "react";
-import { createRoot } from "react-dom/client";
-import { MemoryRouter } from "react-router-dom";
 import { createMemoryHistory } from "history";
 import { defaultKeyboardShortcuts } from "readium-desktop/common/keyboard";
 import { setLocale, translate } from "readium-desktop/common/services/translator";
@@ -11,6 +9,8 @@ import { registerKeyboardListener } from "readium-desktop/renderer/common/keyboa
 import { useDialogFocusReturn } from "readium-desktop/renderer/common/hooks/useDialogFocusReturn";
 import { DisplayType } from "readium-desktop/renderer/library/routing";
 
+let createRoot: typeof import("react-dom/client").createRoot;
+let MemoryRouter: typeof import("react-router-dom").MemoryRouter;
 let TableView: typeof import("readium-desktop/renderer/library/components/searchResult/AllPublicationPage").TableView;
 const mockPageShortcuts = defaultKeyboardShortcuts;
 
@@ -65,7 +65,9 @@ beforeAll(async () => {
         globals.set(key, Object.getOwnPropertyDescriptor(globalThis, key));
         Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
     }
-    // Load React Aria after installing the browser environment.
+    // Both React's input event handling and React Aria need the browser environment at import time.
+    ({ createRoot } = await import("react-dom/client"));
+    ({ MemoryRouter } = await import("react-router-dom"));
     ({ TableView } = await import("readium-desktop/renderer/library/components/searchResult/AllPublicationPage"));
 });
 afterAll(() => {
@@ -76,18 +78,64 @@ afterAll(() => {
     }
 });
 
-function createPublicationTable() {
+function createPublicationTable(accessibilitySupportEnabled = false) {
     const root = createRoot(document.querySelector("main"));
     const openReader = jest.fn();
     const render = (publicationViews: PublicationView[]) => React.act(async () => root.render(
         <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
             <TableView publicationViews={publicationViews} displayType={DisplayType.List} openReader={openReader}
                 __={translate} focusInputRef={React.createRef()} location={createMemoryHistory().location}
-                displayPublicationInfo={jest.fn()} accessibilitySupportEnabled={false} tags={[]} setLibraryViewSettings={jest.fn()} />
+                displayPublicationInfo={jest.fn()} accessibilitySupportEnabled={accessibilitySupportEnabled} tags={[]} setLibraryViewSettings={jest.fn()} />
         </MemoryRouter>,
     ));
     return { root, openReader, render };
 }
+
+test.each([true, false])("column searches keep filters and rows in sync with accessibility support %s", async enabled => {
+    const { root, render } = createPublicationTable(enabled);
+    const books = ["Ocean", "Mountain"].map((tag): PublicationView => ({
+        identifier: tag, documentTitle: tag, publicationTitle: tag, publicationSubTitle: "",
+        readingFinished: false, isOpenable: true, authorsLangString: [], tags: [tag],
+    }));
+    try {
+        await render(books);
+        jest.useFakeTimers();
+        await React.act(async () => document.getElementById("setShowColumnFiltersCheckbox").click());
+        const search = document.querySelector<HTMLInputElement>('input[aria-label="Search (Tags)"]');
+        const submit = document.querySelector<HTMLButtonElement>('button[aria-label="Search (Tags)"]');
+        const setQuery = (text: string) => React.act(async () => {
+            Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(search, text);
+            search.dispatchEvent(new Event("input", { bubbles: true }));
+        });
+        await setQuery("  Ocean  ");
+        await React.act(async () => { await jest.advanceTimersByTimeAsync(500); });
+        if (enabled) {
+            expect(document.querySelectorAll("tbody tr")).toHaveLength(2);
+            await React.act(async () => submit.click());
+        } else {
+            expect(submit).toBeNull();
+        }
+        expect(document.querySelector("tbody th").textContent).toBe("Ocean");
+        expect(document.querySelectorAll("tbody tr")).toHaveLength(1);
+        expect(document.querySelector('button[aria-label="Remove filter (Tags: Ocean)"]')).not.toBeNull();
+        await setQuery("Mountain");
+        await React.act(async () => {
+            search.dispatchEvent(new KeyboardEvent("keyup", { key: "Enter", bubbles: true }));
+        });
+        expect(document.querySelector("tbody th").textContent).toBe("Mountain");
+        const chips = document.querySelectorAll<HTMLButtonElement>('button[aria-label^="Remove filter"]');
+        expect(chips).toHaveLength(1);
+        expect(chips[0].getAttribute("aria-label")).toBe("Remove filter (Tags: Mountain)");
+        await React.act(async () => chips[0].click());
+        await React.act(async () => { await jest.advanceTimersByTimeAsync(500); });
+        expect(search.value).toBe("");
+        expect(document.querySelectorAll("tbody tr")).toHaveLength(2);
+        expect(document.querySelector('button[aria-label^="Remove filter"]')).toBeNull();
+    } finally {
+        jest.useRealTimers();
+        await React.act(async () => root.unmount());
+    }
+});
 
 test("a library refresh keeps the missing-file alert and its return focus with the original publication", async () => {
     const { root, render } = createPublicationTable();
@@ -190,6 +238,8 @@ test("page shortcuts leave an open alert on the middle page and resume after dis
         const page = document.querySelector("#pageSelect");
         expect(page.getAttribute("aria-label")).toBe("Current page: 2/3");
         const title = document.querySelector<HTMLButtonElement>('tbody button[aria-haspopup="dialog"]');
+        expect(title.hasAttribute("lang")).toBe(false);
+        expect(title.closest("th").hasAttribute("lang")).toBe(false);
         await React.act(async () => title.click());
         const dialog = document.querySelector('[role="alertdialog"]');
         expect(shortcuts()).toHaveLength(4);

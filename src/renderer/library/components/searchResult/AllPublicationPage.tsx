@@ -508,8 +508,6 @@ interface ITableCellProps_Filter {
     setShowColumnFilters: (show: boolean) => void,
     accessibilitySupportEnabled: boolean,
 
-    selectedTag: string,
-    setSelectedTag: React.Dispatch<React.SetStateAction<string>>,
 }
 interface ITableCellProps_Column {
     column: ColumnWithLooseAccessor<IColumns> & UseFiltersColumnProps<IColumns> & {
@@ -563,12 +561,23 @@ const CellColumnFilter: React.FC<ITableCellProps_Filter & ITableCellProps_Column
     //     return <></>;
     // }
 
-    // https://github.com/TanStack/table/blob/7535f8fd51a2aa784949e32a68b9bb24c8a6c811/src/publicUtils.js#L163
-    const onInputChange = useAsyncDebounce((v) => {
-        const searchText = (v || "").trim();
-        // TODO? remove diacritics
-        // searchText = searchText.normalize("NFD").replace(/\p{Diacritic}/gu, "");
-        props.column.setFilter(searchText || undefined);
+    const submitSearch = () => {
+        const { column } = props;
+        const value = inputRef.current.value.trim();
+        column.setFilter(value || undefined);
+        if (column.setActiveFiltersArray) {
+            column.setSelection(value);
+            column.setActiveFiltersArray(filters => {
+                const remaining = filters.filter(filter => filter.filterCol !== column.id);
+                return value ? [...remaining, { filterCol: column.id, filterType: column.Header.toString(), value }] : remaining;
+            });
+        }
+    };
+    const onInputChange = useAsyncDebounce((value: string) => {
+        // Enter or a filter removal may have already handled this pending search.
+        if (!props.accessibilitySupportEnabled && inputRef.current?.value === value && (props.column.filterValue || "") !== value.trim()) {
+            submitSearch();
+        }
     }, 500);
 
     const [searchParams] = useSearchParams();
@@ -610,9 +619,6 @@ const CellColumnFilter: React.FC<ITableCellProps_Filter & ITableCellProps_Column
             }
         }
     }, [props.showColumnFilters, setShowColumnFilters, props.column.id, props.accessibilitySupportEnabled, props.column, searchParamsFocus, searchParamsValue, searchParamsFocus_, searchParamsValue_, onInputChange]);
-    const setActiveFiltersArray = props.column.setActiveFiltersArray as React.Dispatch<React.SetStateAction<IActiveFilter[]>>;
-    const setSelection = props.column.setSelection as React.Dispatch<React.SetStateAction<string>>;
-
     return props.showColumnFilters ?
         <div className={stylesPublication.showColFilters_wrapper}>
             {
@@ -635,54 +641,11 @@ const CellColumnFilter: React.FC<ITableCellProps_Filter & ITableCellProps_Column
                     // forceReRender(NaN);
                     if (!props.accessibilitySupportEnabled) {
                         onInputChange(e.target.value);
-                        if (props.column.id === "colTags") {
-                            props.setSelectedTag(e.target.value.trim());
-                        }
                     }
                 }}
                 onKeyUp={(e) => {
-                    if (props.accessibilitySupportEnabled && e.key === "Enter") {
-                        // (e.target as EventTarget & HTMLInputElement).value
-                        // value
-                        // props.column.filterValue
-                        const searchText = (inputRef?.current?.value || "").trim();
-                        // TODO? remove diacritics
-                        // searchText = searchText.normalize("NFD").replace(/\p{Diacritic}/gu, "");
-                        props.column.setFilter(searchText || undefined);
-                        if (props.column.id === "colTags") {
-                            props.setSelectedTag(inputRef?.current?.value.trim());
-                            // console.log(inputRef.current.value);
-                        }
-                    };
-                    const rawValue = inputRef?.current?.value || "";
-                    const trimmedValue = rawValue.trim();
-
-                    if (e.key === "Enter") {
-                        const searchText = trimmedValue;
-                        // TODO? remove diacritics
-                        // searchText = searchText.normalize("NFD").replace(/\p{Diacritic}/gu, "");
-                        props.column.setFilter(searchText || undefined);
-
-                        if (props.column.id === "colTags") {
-                            props.setSelectedTag(trimmedValue);
-                        }
-
-                        if (setActiveFiltersArray) {
-                            setSelection(trimmedValue);
-
-                            setActiveFiltersArray(prevArray => {
-                                const filtered = prevArray.filter(f => f.filterCol !== props.column.id);
-
-                                if (trimmedValue === "") {
-                                    return filtered;
-                                }
-                                return [...filtered, {
-                                    filterType: props.column.Header.toString(),
-                                    value: trimmedValue,
-                                    filterCol: props.column.id,
-                                }];
-                            });
-                        }
+                    if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+                        submitSearch();
                     }
                 }}
                 aria-label={`${props.__("header.searchPlaceholder")} (${props.column.Header})`}
@@ -694,15 +657,9 @@ const CellColumnFilter: React.FC<ITableCellProps_Filter & ITableCellProps_Column
             />
             {
                 props.accessibilitySupportEnabled ? <button
+                    type="button"
                     aria-label={`${props.__("header.searchPlaceholder")} (${props.column.Header})`}
-                    onClick={() => {
-                        // value
-                        // props.column.filterValue
-                        const searchText = (inputRef?.current?.value || "").trim();
-                        // TODO? remove diacritics
-                        // searchText = searchText.normalize("NFD").replace(/\p{Diacritic}/gu, "");
-                        props.column.setFilter(searchText || undefined);
-                    }}
+                    onClick={submitSearch}
                 ><SVG ariaHidden svg={SearchIcon} /></button> : <></>
             }
         </div>
@@ -1484,9 +1441,6 @@ export const TableView: React.FC<ITableCellProps_TableView & ITableCellProps_Com
         showColumnFilters,
         setShowColumnFilters: setShowColumnFilters_,
         accessibilitySupportEnabled,
-
-        selectedTag,
-        setSelectedTag,
     };
 
     const renderProps_Cell: ITableCellProps_GenericCell =
@@ -1625,6 +1579,8 @@ export const TableView: React.FC<ITableCellProps_TableView & ITableCellProps_Com
             const [titleLang, translatedTitle] = convertMultiLangStringToLangString(
                 lang && typeof publicationTitle === "string" ? { [lang]: publicationTitle } : publicationTitle, locale,
             );
+            // Narrator can announce an unrelated language for "und". Inherit the UI language when unknown.
+            const knownLanguage = [titleLang, lang].find(value => value && value.toLowerCase() !== "und");
             const book = {
                 titleButtonId: `${tableTitleId}-book-${identifier}`,
                 title: translatedTitle || documentTitle,
@@ -1639,7 +1595,7 @@ export const TableView: React.FC<ITableCellProps_TableView & ITableCellProps_Com
                     ...book,
                     label: documentTitle,
                     publicationViewIdentifier: identifier,
-                    titleLang: titleLang?.toLowerCase() || "",
+                    titleLang: knownLanguage?.toLowerCase() || "",
                 },
                 colAuthors: { // IColumnValue_Authors
                     label: publicationView.authorsLangString ?
