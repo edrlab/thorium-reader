@@ -123,18 +123,24 @@ test("shortcut help stays available on focus and hover and Escape dismisses only
 test("checking storage twice updates the same recovery status and keeps keyboard focus", async ({ reader, library, app }) => {
     await reader.getByRole("button", { name: /Close this reading window/ }).click();
     await library.bringToFront();
+    await setAppZoom(app, library, 4);
     await library.getByRole("button", { name: "Application Settings" }).press("Enter");
-    await library.getByRole("tab", { name: "Storage" }).click();
+    const storage = library.getByRole("tab", { name: "Storage" });
+    await storage.press("Enter");
+    await expect(storage).toBeFocused();
     const panel = library.getByRole("tabpanel", { name: "Storage" });
     const status = panel.getByRole("status");
     await expect(status).toBeEmpty();
-    await setAppZoom(app, library, 4);
     const check = panel.getByRole("button", { name: /^Check / });
-    await check.focus();
+    for (let i = 0; i < 6; i++) {
+        await library.keyboard.press("Tab");
+        if (await check.evaluate(node => node === document.activeElement)) break;
+    }
+    await expect(check).toBeFocused();
     for (const key of ["Enter", "Space"]) {
         if (key === "Space") {
             // A resized panel can leave the focused control outside its scroll area.
-            await library.getByRole("tab", { name: "Storage" }).evaluate(tab => tab.scrollIntoView({ block: "start" }));
+            await storage.evaluate(tab => tab.scrollIntoView({ block: "start" }));
             await expect(check).not.toBeInViewport();
             await expect(check).toBeFocused();
         }
