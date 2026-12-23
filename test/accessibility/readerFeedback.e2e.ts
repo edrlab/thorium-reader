@@ -261,6 +261,17 @@ for (const kind of ["Bookmark", "Annotation"] as const) {
         await expect(reader.getByRole("tabpanel", { name: kind === "Bookmark" ? "Annotations" : "Bookmarks" })).toBeFocused();
         await reader.keyboard.press(kind === "Bookmark" ? "Control+Shift+b" : "Control+Shift+a");
         await expect(panel).toBeFocused();
+        // Recreate the Windows focus gap between Control and the rest of the chord.
+        await reader.keyboard.down("Control");
+        try {
+            await panel.evaluate((element: HTMLElement) => element.blur());
+            await reader.keyboard.press(kind === "Bookmark" ? "Shift+a" : "Shift+b");
+        } finally {
+            await reader.keyboard.up("Control");
+        }
+        await expect(reader.getByRole("tabpanel", { name: kind === "Bookmark" ? "Annotations" : "Bookmarks" })).toBeFocused();
+        await reader.keyboard.press(kind === "Bookmark" ? "Control+Shift+b" : "Control+Shift+a");
+        await expect(panel).toBeFocused();
         const card = panel.locator("ol > li").first();
         const status = panel.getByRole("status");
         await expect(card).toContainText("Keep this note");
