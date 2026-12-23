@@ -38,20 +38,24 @@ test.each([
         state.screenReader = screenReaderReducer(state.screenReader, action as screenReaderActions.save.TAction);
         return action;
     });
-    for (const [value, denied] of [[false, true], [true, false], [true, false], [false, false]]) {
+    for (const [value, denied] of [[false, true], [true, false], [true, false], [false, false], [false, false]]) {
+        if (!value && state.screenReader.activate) {
+            // The OS may stop reporting the feature without a general support event or a window focus change.
+            jest.mocked(app.getAccessibilitySupportFeatures).mockReturnValue(["webContents"]);
+        }
         send({
             ...screenReaderActions.save.build(value, denied),
             sender: { type: SenderType.Renderer, identifier: "library" },
         });
     }
-    const events = effective ? [
-        ["accessibility-support-changed", true],
+    const events = [
+        ["accessibility-support-changed", effective],
         ["accessibility-support-changed", false],
-    ] : [];
+    ];
     expect(library.webContents.send.mock.calls).toEqual(events);
     for (const reader of [readers.first, readers.last]) {
         const calls = reader.webContents.send.mock.calls;
-        expect(calls.filter(([channel]) => channel === syncIpc.CHANNEL)).toHaveLength(4);
+        expect(calls.filter(([channel]) => channel === syncIpc.CHANNEL)).toHaveLength(5);
         expect(calls.filter(([channel]) => channel !== syncIpc.CHANNEL)).toEqual(events);
     }
     expect(readers.closed.webContents.send).not.toHaveBeenCalled();

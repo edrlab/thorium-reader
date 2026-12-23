@@ -275,9 +275,10 @@ export const reduxSyncMiddleware: Middleware
                     ? store.getState().screenReader.activate : undefined;
                 const result = next(action);
                 // Redux skips the sender, but its open table and all reader guests also need the effective setting.
-                if (previous !== undefined && previous !== store.getState().screenReader.activate &&
-                    app.accessibilitySupportEnabled && app.getAccessibilitySupportFeatures().includes("screenReader")) {
-                    const active = store.getState().screenReader.activate;
+                if (previous !== undefined && previous !== store.getState().screenReader.activate) {
+                    // A reader may still be optimized after the OS silently drops the feature.
+                    const active = store.getState().screenReader.activate && app.accessibilitySupportEnabled &&
+                        app.getAccessibilitySupportFeatures().includes("screenReader");
                     browserWin.forEach((win) => {
                         try {
                             if (canSendToWindow(win)) win.webContents.send("accessibility-support-changed", active);

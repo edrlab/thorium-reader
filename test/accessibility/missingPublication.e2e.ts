@@ -3,7 +3,7 @@ import { copyFile, mkdir } from "node:fs/promises";
 import * as path from "node:path";
 import { test } from "./fixtures";
 
-test("table search, Enter and filter removal stay in sync in both accessibility modes", async ({ app, library, reader }) => {
+test("table search, Enter and filter removal stay in sync in both accessibility modes", { tag: "@screen-reader" }, async ({ app, library, reader }) => {
     await library.bringToFront();
     await library.getByRole("button", { name: "All publications", exact: true }).press("Enter");
     await library.getByRole("button", { name: "Table", exact: true }).press("Enter");
@@ -15,17 +15,22 @@ test("table search, Enter and filter removal stay in sync in both accessibility 
     const book = table.getByRole("rowheader", { name: "Accessible EPUB 3", exact: true });
     for (const enabled of [false, true]) {
         if (enabled) {
+            const invite = library.getByRole("alert").filter({ hasText: "Optimize for screen reader" });
             if (process.env.THORIUM_TEST_SCREEN_READER !== "1") {
-                // Simulate detection only in the isolated process. Exercise the real footer and Redux sync.
+                // Simulate late detection only in the isolated process. General support alone is insufficient.
                 await app.evaluate(({ app }) => {
-                    app.getAccessibilitySupportFeatures = () => ["screenReader"];
+                    app.getAccessibilitySupportFeatures = () => ["webContents"];
                     app.setAccessibilitySupportEnabled(true);
                     app.emit("accessibility-support-changed", {} as Electron.Event, true);
                 });
+                await expect(invite).toHaveCount(0);
+                await app.evaluate(({ app }) => {
+                    app.getAccessibilitySupportFeatures = () => ["webContents", "screenReader"];
+                });
             }
-            const invite = library.getByRole("alert").filter({ hasText: "Optimize for screen reader" });
             const yes = invite.getByRole("link", { name: "Yes", exact: true });
             await expect(yes).toBeVisible();
+            await expect(submit).toHaveCount(0);
             await yes.press("Enter");
             await expect(yes).toBeHidden();
             await expect.poll(() => reader.evaluate(() =>
