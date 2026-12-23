@@ -1,5 +1,5 @@
 import { expect } from "@playwright/test";
-import { readFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { readAnnotationSetFile } from "readium-desktop/main/w3c/annotations/read";
 import { selectPreface, test } from "./fixtures";
 
@@ -15,6 +15,15 @@ for (const kind of ["Bookmark", "Annotation"]) {
         await expect(editor).toBeHidden();
         await expect.poll(selection).toMatchObject({ focused: true });
 
+        const output = {
+            html: info.outputPath("export.html"),
+            json: info.outputPath("export.annotation"),
+            archive: info.outputPath("export.annotations"),
+            blocked: info.outputPath("not-a-directory", "export.html"),
+            cancelled: info.outputPath("cancelled.annotation"),
+        };
+        await writeFile(info.outputPath("not-a-directory"), "block file creation");
+        await writeFile(output.html, "previous export");
         const win = await app.browserWindow(reader);
         const downloads = await win.evaluateHandle((window, output) => {
             const results: Array<{ name: string, file: string, state: string, title?: string }> = [];
@@ -24,14 +33,17 @@ for (const kind of ["Bookmark", "Annotation"]) {
                     return;
                 }
                 const name = item.getFilename();
-                const file = name.endsWith(".html") ? output.html : name.endsWith(".annotations") ? output.archive : output.json;
+                const file = results.length === 0 ? output.cancelled :
+                    results.length === 2 ? output.blocked :
+                        name.endsWith(".html") ? output.html : name.endsWith(".annotations") ? output.archive : output.json;
                 const record = { name, file, state: "started", title: item.getSaveDialogOptions().title };
                 item.setSavePath(file);
                 results.push(record);
                 item.once("done", (_event, state) => { record.state = state; });
+                if (file === output.cancelled) item.cancel();
             });
             return results;
-        }, { html: info.outputPath("export.html"), json: info.outputPath("export.annotation"), archive: info.outputPath("export.annotations") });
+        }, output);
 
         await reader.getByRole("button", { name: "Navigation", exact: true }).click();
         const section = `${kind}s`;
@@ -68,9 +80,16 @@ for (const kind of ["Bookmark", "Annotation"]) {
         await expect(trigger).toBeFocused();
         expect(await downloads.jsonValue()).toEqual([]);
 
+        await trigger.press("Enter");
+        await save.press("Enter");
+        await expect.poll(async () => (await downloads.jsonValue())[0]?.state).toBe("cancelled");
+        await expect(dialog).toBeHidden();
+        await expect(trigger).toBeFocused();
+        await expect(readFile(output.cancelled)).rejects.toMatchObject({ code: "ENOENT" });
+
         const exportTitle = `Preface ${section}`;
         const motivation = bookmark ? "bookmarking" : "highlighting";
-        for (const [index, type] of ["annotation", "html"].entries()) {
+        for (const type of ["annotation", "html"]) {
             await reader.keyboard.press("Enter");
             await expect(title).toBeFocused();
             await title.fill(exportTitle);
@@ -100,14 +119,25 @@ for (const kind of ["Bookmark", "Annotation"]) {
                 await expect(save).toBeEnabled();
                 await expect(title).toHaveValue(exportTitle);
                 await expect(format).toHaveValue(type);
-                expect(await downloads.jsonValue()).toHaveLength(index);
+                expect(await downloads.jsonValue()).toHaveLength(2);
+
+                // Electron cannot create a child of a regular file. The retry replaces only the chosen output.
+                await reader.keyboard.press("Enter");
+                await expect.poll(async () => (await downloads.jsonValue())[2]?.state).toBe("interrupted");
+                await expect(dialog.getByRole("alert")).toHaveText("Download failed.");
+                await expect(save).toBeFocused();
+                await expect(save).toBeEnabled();
+                await expect(title).toHaveValue(exportTitle);
+                await expect(format).toHaveValue(type);
+                expect(await readFile(output.html, "utf8")).toBe("previous export");
             }
             await reader.keyboard.press("Enter");
             await expect(dialog).toBeHidden();
             await expect(trigger).toBeFocused();
-            await expect.poll(async () => (await downloads.jsonValue()).map(item => item.state))
-                .toEqual(Array(index + 1).fill("completed"));
-            const saved = (await downloads.jsonValue())[index];
+            const results = await downloads.jsonValue();
+            expect(results.map(item => item.state)).toEqual(type === "html" ?
+                ["cancelled", "completed", "interrupted", "completed"] : ["cancelled", "completed"]);
+            const saved = results[results.length - 1];
             expect(saved.title).toBe("Save as — " + saved.name);
             if (type === "html") {
                 expect(saved.name).toBe(exportTitle + ".html");

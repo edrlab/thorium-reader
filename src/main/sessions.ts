@@ -15,7 +15,7 @@ import { SESSION_PARTITION_AUTH, SESSION_PARTITION_PDFJS, SESSION_PARTITION_PDFJ
 import { URL_HOST_COMMON, URL_PROTOCOL_FILEX, URL_PROTOCOL_PDFJSEXTRACT, URL_PROTOCOL_STORE } from "readium-desktop/common/streamerProtocol";
 import { tryDecodeURIComponent } from "readium-desktop/common/utils/uri";
 import { diMainGet } from "readium-desktop/main/di";
-import { labelExportDialog } from "./streamer/exportDownload";
+import { labelExportDialog, trackExportDownload } from "./streamer/exportDownload";
 
 // const debug = (..._: any[]) => {};
 const debug =  debug_("readium-desktop:main#sessions");
@@ -230,8 +230,9 @@ export const initProtocols = () => {
     return net.fetch(filePathUrl); // potential security hole: local filesystem access (mitigated by URL scheme not .registerSchemesAsPrivileged() and not .handle() or .registerXXXProtocol() directly on r2-navigator-js.getWebViewSession().protocol or any other partitioned session, unlike Electron.protocol and Electron.session.defaultSession.protocol)
   };
   session.defaultSession.protocol.handle(URL_PROTOCOL_FILEX, protocolHandler_FILEX);
-  session.defaultSession.on("will-download", (_event, item) => {
+  session.defaultSession.on("will-download", (event, item, _source, frame) => {
     labelExportDialog(item, getTranslator().translate("catalog.export"));
+    trackExportDownload(event, item, frame);
   });
   // protocol.unhandle(URL_PROTOCOL_FILEX);
 

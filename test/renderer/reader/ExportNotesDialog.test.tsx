@@ -98,11 +98,27 @@ test("export prevents duplicate requests, cancels in-progress work and preserves
         run.mockReturnValueOnce({ toPromise: () => Promise.reject(new Error("conversion")), isRunning: () => false });
         await React.act(async () => form.requestSubmit());
         expect(form.querySelector("[role=alert]")?.textContent).toBe("message.download.errors.failed");
-        run.mockReturnValueOnce({ toPromise: () => Promise.resolve(), isRunning: () => false, isCancelled: () => false });
+        const save = form.querySelector<HTMLButtonElement>("button[type=submit]");
+        await React.act(async () => save.focus());
+        run.mockReturnValueOnce({ toPromise: () => Promise.resolve("interrupted"), isRunning: () => false, isCancelled: () => false });
+        await React.act(async () => form.requestSubmit());
+        expect(form.isConnected).toBe(true);
+        expect(form.querySelector("[role=alert]")?.textContent).toBe("message.download.errors.failed");
+        expect(document.activeElement).toBe(save);
+        expect(save.getAttribute("aria-disabled")).toBe("false");
+        run.mockReturnValueOnce({ toPromise: () => Promise.resolve("completed"), isRunning: () => false, isCancelled: () => false });
         await React.act(async () => form.requestSubmit());
         await React.act(settleFocus);
         expect(run).toHaveBeenLastCalledWith(expect.any(Function), notes, publicationView, "My notes", "html");
         expect(document.querySelector("[role=dialog]")).toBeNull();
+        expect(document.activeElement).toBe(trigger);
+
+        await React.act(async () => trigger.click());
+        run.mockReturnValueOnce({ toPromise: () => Promise.resolve("cancelled"), isRunning: () => false, isCancelled: () => false });
+        await React.act(async () => document.querySelector("form").requestSubmit());
+        await React.act(settleFocus);
+        expect(document.querySelector("[role=dialog]")).toBeNull();
+        expect(document.querySelector("[role=alert]")).toBeNull();
         expect(document.activeElement).toBe(trigger);
     } finally {
         await React.act(async () => root.unmount());

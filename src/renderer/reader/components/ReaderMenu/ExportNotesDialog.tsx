@@ -97,8 +97,11 @@ export const ExportNotesDialog: React.FC<IProps> = ({ group, notes, publicationV
                                     try {
                                         const task = getSaga().run(exportAnnotationSet, notes, publicationView, title, format);
                                         setPending(task);
-                                        task.toPromise().then(() => {
-                                            if (!task.isCancelled()) {
+                                        task.toPromise().then((result) => {
+                                            if (task.isCancelled()) return;
+                                            if (result === "interrupted") {
+                                                onFailure();
+                                            } else {
                                                 close();
                                             }
                                         }).catch(onFailure);
