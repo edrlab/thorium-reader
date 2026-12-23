@@ -83,15 +83,22 @@ test("a missing publication's title and cover open recovery and return focus to 
         shell.openPath = async () => "";
     }, storage);
     const settings = library.getByRole("button", { name: "Application Settings" });
+    const dialog = library.getByRole("dialog", { name: "Settings", exact: true });
+    const focusedSettings = dialog.and(library.locator(":focus-within"));
+    const confirmation = library.getByRole("alertdialog");
     const tab = library.getByRole("tab", { name: "Storage" });
     const add = library.getByRole("button", { name: "Select an additional storage" });
     const remove = library.getByRole("button", { name: "Remove additional storage" });
     await settings.press("Enter");
     await tab.click();
     await add.press("Enter");
-    await library.getByRole("alertdialog").getByRole("button", { name: "Continue" }).press("Enter");
+    await confirmation.getByRole("button", { name: "Continue" }).press("Enter");
     await expect(remove).toBeVisible();
+    // The storage controls can update before the nested confirmation restores focus.
+    await expect(confirmation).toBeHidden();
+    await expect(focusedSettings).toBeVisible();
     await library.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
     await expect(settings).toBeFocused();
 
     await app.evaluate(({ dialog }, file) => {
@@ -102,10 +109,12 @@ test("a missing publication's title and cover open recovery and return focus to 
     await settings.press("Enter");
     await tab.click();
     await remove.press("Enter");
-    await library.getByRole("alertdialog").getByRole("button", { name: "Remove directory" }).press("Enter");
+    await confirmation.getByRole("button", { name: "Remove directory" }).press("Enter");
     await expect(add).toBeVisible();
-    await library.getByRole("dialog", { name: "Settings", exact: true })
-        .getByRole("button", { name: "Close", exact: true }).press("Enter");
+    await expect(confirmation).toBeHidden();
+    await expect(focusedSettings).toBeVisible();
+    await dialog.getByRole("button", { name: "Close", exact: true }).press("Enter");
+    await expect(dialog).toBeHidden();
     await expect(settings).toBeFocused();
     await library.getByRole("button", { name: "All publications", exact: true }).press("Enter");
     await library.getByRole("button", { name: "Table", exact: true }).press("Enter");
