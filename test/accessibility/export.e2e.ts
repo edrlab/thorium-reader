@@ -79,12 +79,14 @@ for (const kind of ["Bookmark", "Annotation"] as const) {
         await expect(dialog).toBeHidden();
         await expect(trigger).toBeFocused();
 
-        await reader.keyboard.press("Space");
-        await expect(title).toBeFocused();
-        await expect(title).toHaveValue("Accessible EPUB 3");
-        await expect(format).toHaveValue("annotation");
-        await reader.keyboard.press("Escape");
-        await expect(trigger).toBeFocused();
+        for (const key of ["Space", "Enter", "Space"]) {
+            await reader.keyboard.press(key);
+            await expect(title).toBeFocused();
+            await expect(title).toHaveValue("Accessible EPUB 3");
+            await expect(format).toHaveValue("annotation");
+            await reader.keyboard.press("Escape");
+            await expect(trigger).toBeFocused();
+        }
         expect(await downloads.jsonValue()).toEqual([]);
 
         await reader.keyboard.press("Enter");

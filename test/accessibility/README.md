@@ -34,6 +34,15 @@ The other scenarios cover selection during reflow, bookmark and annotation filte
 
 For listening tests, accept the footer invitation in each fresh profile before testing the book. Check the reader switches to scrolling and that table filters have Search buttons. Record browse or scan mode, what each reader says, focus after dismissal and the actual file or saved note. Test paginated layout separately with optimization off.
 
+Repeat these checks with each reader running alone. Keep the desktop unlocked throughout.
+
+1. Open Delete from the book menu and About publication on a disposable title with notes. Listen for one warning with export advice. Tab from Cancel to Yes and press Escape.
+2. With F7 on, extend and shrink a selection with Shift+Arrow. Compare the spoken text with the annotation preview and the reader's own selection command.
+3. Use Enter and Space on a table title in each supported keyboard mode. For a missing book, dismiss with Escape and Cancel and listen for a direct return to the title.
+4. Save an annotation, immediately switch between annotations and bookmarks with their shortcuts and open Export notes. Repeat Enter and Escape three times. Focus should return to Export notes each time.
+5. Apply a tag that moves a card to another page. Listen for Filter Options and a single result count. Check for unrelated tab announcements.
+6. With Thorium already open, start and stop the screen reader. Check whether the invitation appears and the open windows follow the reported feature changes. Repeat with optimization explicitly disabled.
+
 ## Private audit reconciliation
 
 Run the following command with paths to the original export and a new private report outside the checkout. The optional final argument supplies reviewed outcomes.

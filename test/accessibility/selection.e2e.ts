@@ -57,6 +57,12 @@ test("Enhanced accessibility keeps the EPUB selection focused through Shift+Arro
         await reader.keyboard.up("Shift");
     }
     await expect(reader.locator('[role="alert"][aria-live="assertive"][aria-relevant="all"]')).toBeEmpty();
+    const feedback = reader.locator('span[aria-live="polite"][aria-atomic="true"]').filter({ hasText: /^Selected:/ });
+    await expect(feedback).toHaveText("Selected: Preface");
+    await reader.keyboard.press("Shift+ArrowLeft");
+    await expect(feedback).toHaveText("Selected: Prefac");
+    await reader.keyboard.press("Shift+ArrowRight");
+    await expect(feedback).toHaveText("Selected: Preface");
     await reader.keyboard.press("Shift+PageDown");
     await expect.poll(state).toMatchObject({
         y: 1, focused: true, visible: true, type: "Range", text: expect.stringMatching(/^Preface Accessibility /),

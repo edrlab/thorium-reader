@@ -66,7 +66,13 @@ test("filtering a card onto the previous page leaves focus on Filter Options", {
     const tag = cards.first().getByRole("button", { name: /Opening$/ });
     await tag.focus();
     const handoff = await tag.evaluateHandle(button => {
-        const state = { target: "" };
+        const messages: string[] = [];
+        const status = button.closest('[role="tabpanel"]').querySelector('[role="status"]');
+        const observer = new MutationObserver(() => {
+            if (status.textContent) messages.push(status.textContent);
+        });
+        observer.observe(status, { childList: true, subtree: true, characterData: true });
+        const state = { target: "", messages, observer };
         button.addEventListener("blur", event => {
             if (event instanceof FocusEvent && event.relatedTarget instanceof HTMLElement) {
                 state.target = event.relatedTarget.getAttribute("aria-label") || "";
@@ -79,7 +85,12 @@ test("filtering a card onto the previous page leaves focus on Filter Options", {
     await expect(cards.first()).toContainText("Letter 0");
     await expect(panel.getByRole("status")).toHaveText("Filter by Tag: Opening. 6 matches");
     await expect(panel.getByRole("button", { name: "Filter Options (1)", exact: true })).toBeFocused();
+    await expect(panel.getByRole("button", { name: "Filter Options (1)", exact: true })).toHaveAttribute("title", "Filter Options (1)");
     expect(await handoff.evaluate(state => state.target)).toMatch(/^Filter Options/);
+    expect(await handoff.evaluate(state => {
+        state.observer.disconnect();
+        return state.messages;
+    })).toEqual(["Filter by Tag: Opening. 6 matches"]);
     await handoff.dispose();
 });
 
@@ -232,7 +243,7 @@ for (const kind of ["Bookmark", "Annotation"] as const) {
         }).toBe("Alex");
         await reader.bringToFront();
 
-        const { expectSavedNote } = await selectPreface(reader, app);
+        await selectPreface(reader, app);
         await reader.keyboard.press(kind === "Bookmark" ? "Alt+Shift+b" : "Alt+Shift+a");
         const editor = reader.getByRole("dialog", { name: kind, exact: true });
         await editor.getByRole("textbox", { name: kind + " note" }).fill("Keep this note");
@@ -241,11 +252,14 @@ for (const kind of ["Bookmark", "Annotation"] as const) {
         await tag.press("Tab");
         await editor.getByRole("button", { name: "Save", exact: true }).press("Enter");
         await expect(editor).toBeHidden();
-        await expectSavedNote(kind);
-
+        // Switch immediately, before the highlight finishes redrawing in the publication.
         await reader.keyboard.press(kind === "Bookmark" ? "Control+Shift+b" : "Control+Shift+a");
         const section = kind + "s";
         const panel = reader.getByRole("tabpanel", { name: section });
+        await expect(panel).toBeFocused();
+        await reader.keyboard.press(kind === "Bookmark" ? "Control+Shift+a" : "Control+Shift+b");
+        await expect(reader.getByRole("tabpanel", { name: kind === "Bookmark" ? "Annotations" : "Bookmarks" })).toBeFocused();
+        await reader.keyboard.press(kind === "Bookmark" ? "Control+Shift+b" : "Control+Shift+a");
         await expect(panel).toBeFocused();
         const card = panel.locator("ol > li").first();
         const status = panel.getByRole("status");

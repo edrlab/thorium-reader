@@ -1,7 +1,7 @@
 import { expect } from "@playwright/test";
 import { copyFile, mkdir } from "node:fs/promises";
 import * as path from "node:path";
-import { test } from "./fixtures";
+import { enableScreenReader, test } from "./fixtures";
 
 test("table search, Enter and filter removal stay in sync in both accessibility modes", { tag: "@screen-reader" }, async ({ app, library, reader }) => {
     await library.bringToFront();
@@ -67,9 +67,23 @@ test("table search, Enter and filter removal stay in sync in both accessibility 
         await expect.poll(readerOptimized).toBe(enabled);
         await expect(filters).toBeFocused();
     }
+    if (process.platform === "win32" && process.env.THORIUM_TEST_SCREEN_READER !== "1") {
+        // General accessibility stays on while a reader stops and restarts without a window or app event.
+        for (const detected of [false, true]) {
+            await app.evaluate(({ app }, present) => {
+                app.getAccessibilitySupportFeatures = () => present ? ["screenReader", "webContents"] : ["webContents"];
+            }, detected);
+            await expect.poll(readerOptimized, { timeout: 12000 }).toBe(detected);
+            await expect(submit).toHaveCount(detected ? 1 : 0);
+            await expect(filters).toBeFocused();
+        }
+    }
 });
 
-test("a missing publication's title and cover open recovery and return focus to the title", async ({ app, library, reader }, info) => {
+test("a missing publication's title and cover open recovery and return focus to the title", { tag: "@screen-reader" }, async ({ app, library, reader }, info) => {
+    if (process.env.THORIUM_TEST_SCREEN_READER === "1") {
+        await enableScreenReader(app, library, reader);
+    }
     await reader.getByRole("button", { name: /Close this reading window/ }).click();
     await library.bringToFront();
 
@@ -153,17 +167,29 @@ test("a missing publication's title and cover open recovery and return focus to 
     await expect(table.getByRole("button", { name: "Accessible EPUB 3", exact: true })).toHaveAccessibleDescription("Read");
     const cover = table.getByRole("img", { name: "Moby-Dick (cover image)", exact: true });
     const recovery = library.getByRole("alertdialog", { name: "Missing files", exact: true });
-    for (const source of ["title", "cover"]) {
-        if (source === "title") {
-            await title.press("Enter");
+    for (const source of ["Enter", "Space", "cover"]) {
+        if (source !== "cover") {
+            await title.focus();
+            await library.keyboard.press(source);
         } else {
             await header.getByRole("button").first().focus();
             await cover.locator("..").click();
         }
         await expect(recovery).toHaveAccessibleDescription(/Moby-Dick.*Re-import it, or go to Settings and then Storage/);
         await expect(recovery.getByRole("button", { name: "Cancel" })).toBeFocused();
-        await library.keyboard.press(source === "title" ? "Escape" : "Enter");
+        const restored = await library.evaluateHandle(() => {
+            const targets: Element[] = [];
+            const record = (e: FocusEvent) => targets.push(e.target as Element);
+            document.addEventListener("focusin", record);
+            return () => {
+                document.removeEventListener("focusin", record);
+                return targets.every(target => target === document.activeElement) && targets.length > 0;
+            };
+        });
+        await library.keyboard.press(source === "Enter" ? "Escape" : "Enter");
         await expect(recovery).toBeHidden();
         await expect(title).toBeFocused();
+        expect(await restored.evaluate(check => check())).toBe(true);
+        await restored.dispose();
     }
 });
