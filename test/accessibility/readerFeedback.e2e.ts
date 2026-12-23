@@ -48,14 +48,14 @@ test("filtering a card onto the previous page leaves focus on Filter Options", {
         }
         await editor.getByRole("button", { name: "Save", exact: true }).press("Enter");
         await expect(editor).toBeHidden();
-        // The editor can close before the guest has drawn the saved annotation.
+        // The editor can close before the guest regains focus and draws the annotation.
         await expect.poll(() => app.evaluate(({ webContents }, id) => webContents.fromId(id)?.executeJavaScript(
-            'document.querySelectorAll(".R2_CLASS_HIGHLIGHT_CONTAINER[data-group=annotation]").length'), guest)).toBe(index + 1);
+            'document.hasFocus() && document.querySelectorAll(".R2_CLASS_HIGHLIGHT_CONTAINER[data-group=annotation]").length'), guest)).toBe(index + 1);
     }
 
-    await reader.getByRole("button", { name: "Navigation", exact: true }).press("Enter");
-    await reader.getByRole("tab", { name: "Annotations", exact: true }).press("Enter");
+    await reader.keyboard.press("Control+Shift+a");
     const panel = reader.getByRole("tabpanel", { name: "Annotations" });
+    await expect(panel).toBeFocused();
     const page = panel.getByRole("combobox", { name: "Page" });
     await panel.getByRole("button", { name: "Next", exact: true }).press("Enter");
     await expect(page).toHaveValue("2");
@@ -243,10 +243,10 @@ for (const kind of ["Bookmark", "Annotation"]) {
         await expect(editor).toBeHidden();
         await expect.poll(selection).toMatchObject({ focused: true });
 
-        await reader.getByRole("button", { name: "Navigation", exact: true }).press("Enter");
+        await reader.keyboard.press(kind === "Bookmark" ? "Control+Shift+b" : "Control+Shift+a");
         const section = kind + "s";
-        await reader.getByRole("tab", { name: section, exact: true }).press("Enter");
         const panel = reader.getByRole("tabpanel", { name: section });
+        await expect(panel).toBeFocused();
         const card = panel.locator("ol > li").first();
         const status = panel.getByRole("status");
         await expect(card).toContainText("Keep this note");
