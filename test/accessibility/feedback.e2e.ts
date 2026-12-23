@@ -130,8 +130,15 @@ test("checking storage twice updates the same recovery status and keeps keyboard
     await expect(status).toBeEmpty();
     await setAppZoom(app, library, 4);
     const check = panel.getByRole("button", { name: /^Check / });
+    await check.focus();
     for (const key of ["Enter", "Space"]) {
-        await check.press(key);
+        if (key === "Space") {
+            // A resized panel can leave the focused control outside its scroll area.
+            await library.getByRole("tab", { name: "Storage" }).evaluate(tab => tab.scrollIntoView({ block: "start" }));
+            await expect(check).not.toBeInViewport();
+            await expect(check).toBeFocused();
+        }
+        await library.keyboard.press(key);
         await expect(status).toHaveText("No recoverable publications were found.");
         await expectStatus(library, "No recoverable publications were found.");
         await expect(check).toHaveAccessibleName("Check again");

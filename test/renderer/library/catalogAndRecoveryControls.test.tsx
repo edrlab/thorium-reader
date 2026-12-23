@@ -63,6 +63,8 @@ test("keeps the recovery status mounted through empty, nonempty and failed check
     await render();
     const status = document.querySelector('[role="status"]');
     const check = document.querySelector("button");
+    const reveal = jest.fn();
+    check.scrollIntoView = reveal;
     check.focus();
     for (const [response, expected] of [
         [{ time: 1, result: [] }, "settings.storage.recovery.none"],
@@ -71,12 +73,22 @@ test("keeps the recovery status mounted through empty, nonempty and failed check
     ] as const) {
         await React.act(async () => check.click());
         expect(status.textContent).toBe("settings.storage.recovery.checking");
+        reveal.mockClear();
         mockResponse = response;
         await render();
         expect(document.querySelector('[role="status"]')).toBe(status);
         expect(status.textContent).toContain(expected);
         expect(document.activeElement).toBe(check);
+        expect(reveal).toHaveBeenCalledWith({ block: "nearest", inline: "nearest" });
     }
+
+    await React.act(async () => check.click());
+    check.blur();
+    reveal.mockClear();
+    mockResponse = { time: 4, result: [] };
+    await render();
+    expect(reveal).not.toHaveBeenCalled();
+    expect(document.activeElement).not.toBe(check);
 });
 
 test("confirming recovery announces progress and preserves focus through the automatic recheck", async () => {
@@ -84,6 +96,7 @@ test("confirming recovery announces progress and preserves focus through the aut
     await render();
     const status = document.querySelector('[role="status"]');
     const check = document.querySelector("button");
+    check.scrollIntoView = jest.fn();
     await React.act(async () => check.click());
     mockResponse = { time: 1, result: [{ identifier: "a" }, { identifier: "b" }] };
     await render();
