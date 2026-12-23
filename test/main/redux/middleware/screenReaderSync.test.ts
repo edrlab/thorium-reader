@@ -12,10 +12,11 @@ jest.mock("readium-desktop/main/di", () => ({ getLibraryWindowFromDi: jest.fn(),
 jest.mock("readium-desktop/common/services/serializer", () => ({ ActionSerializer: { serialize: (action: unknown) => action } }));
 
 test.each([
-    { enabled: true, features: ["screenReader"], effective: true },
+    { enabled: true, features: ["screenReader"], effective: true, dropFeature: true },
+    { enabled: true, features: ["webContents", "screenReader"], effective: true },
     { enabled: false, features: ["screenReader"], effective: false },
     { enabled: true, features: ["webContents"], effective: false },
-])("screen reader preference updates open windows with OS support $enabled and $features", ({ enabled, features, effective }) => {
+])("screen reader preference updates open windows with OS support $enabled and $features", ({ enabled, features, effective, dropFeature }) => {
     app.accessibilitySupportEnabled = enabled;
     jest.mocked(app.getAccessibilitySupportFeatures).mockReturnValue(features);
     const makeWindow = (crashed = false) => ({
@@ -38,8 +39,8 @@ test.each([
         state.screenReader = screenReaderReducer(state.screenReader, action as screenReaderActions.save.TAction);
         return action;
     });
-    for (const [value, denied] of [[false, true], [true, false], [true, false], [false, false], [false, false]]) {
-        if (!value && state.screenReader.activate) {
+    for (const [value, denied] of [[false, true], [true, false], [true, false], [false, false], [false, false], [true, false]]) {
+        if (dropFeature && !value && state.screenReader.activate) {
             // The OS may stop reporting the feature without a general support event or a window focus change.
             jest.mocked(app.getAccessibilitySupportFeatures).mockReturnValue(["webContents"]);
         }
@@ -51,11 +52,12 @@ test.each([
     const events = [
         ["accessibility-support-changed", effective],
         ["accessibility-support-changed", false],
+        ["accessibility-support-changed", effective && !dropFeature],
     ];
     expect(library.webContents.send.mock.calls).toEqual(events);
     for (const reader of [readers.first, readers.last]) {
         const calls = reader.webContents.send.mock.calls;
-        expect(calls.filter(([channel]) => channel === syncIpc.CHANNEL)).toHaveLength(5);
+        expect(calls.filter(([channel]) => channel === syncIpc.CHANNEL)).toHaveLength(6);
         expect(calls.filter(([channel]) => channel !== syncIpc.CHANNEL)).toEqual(events);
     }
     expect(readers.closed.webContents.send).not.toHaveBeenCalled();

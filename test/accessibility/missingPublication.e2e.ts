@@ -13,6 +13,9 @@ test("table search, Enter and filter removal stay in sync in both accessibility 
     const field = header.getByRole("searchbox", { name: "Search (Format)" });
     const submit = header.getByRole("button", { name: "Search (Format)" });
     const book = table.getByRole("rowheader", { name: "Accessible EPUB 3", exact: true });
+    const readerOptimized = () => reader.evaluate(() =>
+        (window as Window & { READIUM2?: { accessibilitySupportEnabled: boolean } }).READIUM2?.accessibilitySupportEnabled,
+    );
     for (const enabled of [false, true]) {
         if (enabled) {
             const invite = library.getByRole("alert").filter({ hasText: "Optimize for screen reader" });
@@ -33,10 +36,8 @@ test("table search, Enter and filter removal stay in sync in both accessibility 
             await expect(submit).toHaveCount(0);
             await yes.press("Enter");
             await expect(yes).toBeHidden();
-            await expect.poll(() => reader.evaluate(() =>
-                (window as Window & { READIUM2?: { accessibilitySupportEnabled: boolean } }).READIUM2?.accessibilitySupportEnabled,
-            )).toBe(true);
         }
+        await expect.poll(readerOptimized).toBe(enabled);
         await expect(submit).toHaveCount(enabled ? 1 : 0);
         await field.fill(" PDF ");
         if (enabled) {
@@ -58,8 +59,14 @@ test("table search, Enter and filter removal stay in sync in both accessibility 
         await expect(field).toHaveValue("");
         await expect(library.locator("#globalSearchInput")).toBeFocused();
     }
-    await table.getByRole("checkbox", { name: "Add filters" }).press("Control+Shift+F12");
-    await expect(submit).toHaveCount(0);
+    const filters = table.getByRole("checkbox", { name: "Add filters" });
+    await filters.focus();
+    for (const enabled of [false, true]) {
+        await library.keyboard.press("Control+Shift+F12");
+        await expect(submit).toHaveCount(enabled ? 1 : 0);
+        await expect.poll(readerOptimized).toBe(enabled);
+        await expect(filters).toBeFocused();
+    }
 });
 
 test("a missing publication's title and cover open recovery and return focus to the title", async ({ app, library, reader }, info) => {
