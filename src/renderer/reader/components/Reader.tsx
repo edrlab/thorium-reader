@@ -1587,13 +1587,14 @@ class Reader extends React.Component<IProps, IState> {
             this.props.keyboardShortcuts.FocusReaderGotoPage,
             this.onKeyboardShowGotoPage);
 
+        // A pending focus restoration can move keyup into a different document.
         registerKeyboardListener(
-            true, // listen for key up (not key down)
+            false,
             this.props.keyboardShortcuts.FocusReaderNavigationBookmarks,
             this.onKeyboardShowNavigationBookmarks);
 
         registerKeyboardListener(
-            true, // listen for key up (not key down)
+            false,
             this.props.keyboardShortcuts.FocusReaderNavigationAnnotations,
             this.onKeyboardShowNavigationAnnotations);
 
