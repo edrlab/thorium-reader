@@ -20,6 +20,40 @@ test("note shortcuts switch open navigation sections but stay out of editors and
     }
 });
 
+test("a gap between modifier and letter belongs only to the open reader menu", () => {
+    const { window } = new JSDOM(`
+        <div data-toast-region><div role="alertdialog">Saved</div></div>
+        <section role="dialog" data-reader-menu><div role="tabpanel" tabindex="-1"></div></section>`);
+    const doc = window.document;
+    jest.useFakeTimers();
+    try {
+        const panel = doc.querySelector<HTMLElement>("[role=tabpanel]");
+        const restore = jest.fn();
+        jest.spyOn(doc, "hasFocus").mockReturnValue(true);
+        restoreFocusAfterAnnotation(doc, restore);
+        panel.focus();
+        panel.blur();
+        expect(doc.activeElement).toBe(doc.body);
+        expect(canSwitchNotePanels(doc)).toBe(true);
+        jest.advanceTimersByTime(200);
+        expect(restore).not.toHaveBeenCalled();
+        for (const role of ["alertdialog", "dialog", "listbox"]) {
+            const overlay = doc.createElement("div");
+            overlay.setAttribute("role", role);
+            doc.body.appendChild(overlay);
+            expect(canSwitchNotePanels(doc)).toBe(false);
+            overlay.remove();
+        }
+        panel.parentElement.setAttribute("aria-hidden", "true");
+        expect(canSwitchNotePanels(doc)).toBe(false);
+        panel.parentElement.remove();
+        expect(canSwitchNotePanels(doc)).toBe(false);
+    } finally {
+        jest.useRealTimers();
+        window.close();
+    }
+});
+
 test("delayed chapter focus survives dialog dismissal but leaves a newly focused toolbar control alone", () => {
     const { window } = new JSDOM(`
         <button>Chapter</button>
