@@ -351,12 +351,12 @@ test("Escape closes sort options, keeps the selected order and restores focus to
 test("the card status distinguishes equal result counts, then stays silent when the filter dialog takes over", async () => {
     const { useCardFilters } = require("readium-desktop/renderer/reader/components/ReaderMenu/FilterPopover") as
         typeof import("readium-desktop/renderer/reader/components/ReaderMenu/FilterPopover");
-    function Cards() {
+    function Cards({ results = 2 }: { results?: number }) {
         const [tags, setTags] = React.useState<Selection>(new Set());
         const [creators, setCreators] = React.useState<Selection>(new Set());
         const [open, setOpen] = React.useState(false);
         const selected = (tags === "all" ? 1 : tags.size) + (creators === "all" ? 1 : creators.size);
-        const cards = useCardFilters(selected ? 2 : 5, selected, open, setTags, setCreators);
+        const cards = useCardFilters(selected ? results : 5, selected, open, setTags, setCreators);
         return <>
             {cards.status}
             <button onClick={event => cards.setTagFilter("Intro", event.currentTarget)}>Intro</button>
@@ -373,6 +373,12 @@ test("the card status distinguishes equal result counts, then stays silent when 
     expect(status.textContent).toBe("reader.annotations.filter.filterByTag: Intro. 2 results");
     await click(buttons[1]);
     expect(status.textContent).toBe("reader.annotations.filter.filterByTag: Outro. 2 results");
+    await click(buttons[2]);
+    expect(status.textContent).toBe("reader.annotations.filter.filterByCreator: Alice. 2 results");
+    await React.act(async () => root.render(<Cards results={1} />));
+    expect(status.textContent).toBe("");
+    await React.act(async () => root.render(<Cards />));
+    expect(status.textContent).toBe("");
     await click(buttons[2]);
     expect(status.textContent).toBe("reader.annotations.filter.filterByCreator: Alice. 2 results");
     await click(buttons[3]);
@@ -419,6 +425,7 @@ test.each(["tag", "creator"])("a card %s filter hands off focus before removal o
     expect(sixth.isConnected).toBe(false);
     expect(document.activeElement).toBe(trigger);
     expect(trigger.getAttribute("aria-label")).toBe("reader.annotations.filter.filterOptions (1)");
+    expect(trigger.title).toBe(trigger.getAttribute("aria-label"));
     expect(status.textContent).toContain("Intro. 6 results");
     const announcement = status.firstChild;
     await React.act(async () => seventh.focus());

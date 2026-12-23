@@ -50,6 +50,7 @@ export function useCardFilters(
     const triggerRef = React.useRef<HTMLButtonElement>(null);
     const source = React.useRef<HTMLButtonElement>();
     const [label, setLabel] = React.useState<string>();
+    const previousCount = React.useRef(resultCount);
     const createCardRef = React.useCallback(() => {
         let card: HTMLLIElement;
         return (node: HTMLLIElement) => {
@@ -66,13 +67,14 @@ export function useCardFilters(
         source.current = undefined;
     });
     React.useLayoutEffect(() => {
-        if (filterOpen || !nbOfFilters) {
-            setLabel(undefined);
+        // Consume a card action once. A later note edit can change the count without applying a filter.
+        if (filterOpen || !nbOfFilters || (!label && previousCount.current !== resultCount)) {
             setStatus(undefined);
         } else if (label) {
-            // Publish after the card hands off focus, including when only the label changes.
             setStatus(`${label}. ${__("reader.picker.search.founds", { count: resultCount })}`);
         }
+        setLabel(undefined);
+        previousCount.current = resultCount;
     }, [__, filterOpen, label, nbOfFilters, resultCount]);
 
     return {
@@ -102,7 +104,7 @@ const FilterPopover = (props: FilterPopoverProps) => {
     return (
         <DialogTrigger isOpen={props.filterOpen} onOpenChange={(open) => props.setFilterOpen(open)}>
             <Button ref={props.triggerRef} aria-label={filterCount} className={stylesAnnotations.annotations_filter_trigger_button} aria-haspopup="dialog"
-                render={(buttonProps) => <button {...buttonProps} title={label} />}>
+                render={(buttonProps) => <button {...buttonProps} title={filterCount} />}>
                 <SVG ariaHidden svg={MenuIcon} />
                 {props.nbOfFilters > 0 && (
                     <span aria-hidden className={stylesAnnotations.annotations_filter_nbOfFilters}>
