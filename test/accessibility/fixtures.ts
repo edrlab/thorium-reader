@@ -130,5 +130,13 @@ export async function selectPreface(reader: Page, app: ElectronApplication) {
         await reader.keyboard.press("Shift+ArrowRight");
     }
     await expect.poll(selection).toMatchObject({ text: "Preface" });
-    return { enabled, selection };
+    // Closing the note editor can precede both the host focus handoff and the guest redraw.
+    const expectSavedNote = async (kind: "Bookmark" | "Annotation") => {
+        await expect.poll(() => reader.evaluate(() => document.activeElement?.tagName)).toBe("WEBVIEW");
+        await expect.poll(() => app.evaluate(({ webContents }, { guest, group }) =>
+            webContents.fromId(guest)?.executeJavaScript(
+                `document.hasFocus() && document.querySelectorAll(".R2_CLASS_HIGHLIGHT_CONTAINER[data-group=${group}]").length`),
+        { guest: id, group: kind.toLowerCase() })).toBe(1);
+    };
+    return { enabled, selection, expectSavedNote };
 }

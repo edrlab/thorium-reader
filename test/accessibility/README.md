@@ -28,7 +28,7 @@ try {
 }
 ```
 
-Each scenario selects **Yes** on **Optimize for screen reader** at the bottom of a disposable library and checks that an already open reader received the setting. The table test checks both search modes and turns optimization back off in that profile. A missing invitation fails the check.
+Each scenario selects **Yes** on **Optimize for screen reader** at the bottom of a disposable library and checks that an already open reader received the setting. The table test checks both search modes, then toggles optimization off and back on with Ctrl+Shift+F12. It verifies the open reader, the Search button and keyboard focus after each change. A missing invitation fails the check.
 
 The other scenarios cover selection during reflow, bookmark and annotation filters with equal result counts, focus when a card changes page, both deletion paths, repeated storage checks at 400% zoom and interrupted exports. The export tests use test destinations and bypass the native picker. A pass establishes application behavior. Listen separately to confirm speech.
 

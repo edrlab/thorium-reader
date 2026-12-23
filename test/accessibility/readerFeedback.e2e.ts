@@ -210,7 +210,7 @@ for (const kind of ["Bookmark", "Annotation"]) {
     });
 }
 
-for (const kind of ["Bookmark", "Annotation"]) {
+for (const kind of ["Bookmark", "Annotation"] as const) {
     test(`${kind} tag and creator filters expose distinct status messages for the same count with optimization on`, { tag: "@screen-reader" }, async ({ app, library, reader }) => {
         await enableScreenReader(app, library, reader);
         await library.bringToFront();
@@ -232,7 +232,7 @@ for (const kind of ["Bookmark", "Annotation"]) {
         }).toBe("Alex");
         await reader.bringToFront();
 
-        const { selection } = await selectPreface(reader, app);
+        const { expectSavedNote } = await selectPreface(reader, app);
         await reader.keyboard.press(kind === "Bookmark" ? "Alt+Shift+b" : "Alt+Shift+a");
         const editor = reader.getByRole("dialog", { name: kind, exact: true });
         await editor.getByRole("textbox", { name: kind + " note" }).fill("Keep this note");
@@ -241,7 +241,7 @@ for (const kind of ["Bookmark", "Annotation"]) {
         await tag.press("Tab");
         await editor.getByRole("button", { name: "Save", exact: true }).press("Enter");
         await expect(editor).toBeHidden();
-        await expect.poll(selection).toMatchObject({ focused: true });
+        await expectSavedNote(kind);
 
         await reader.keyboard.press(kind === "Bookmark" ? "Control+Shift+b" : "Control+Shift+a");
         const section = kind + "s";
