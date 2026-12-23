@@ -14,6 +14,24 @@ The runner stages the production bundles and resources listed in the application
 
 `npm run test:a11y-e2e` runs against the same production bundles using the development launcher. Keep `dist/a11y-report.json` and per-test profiles under `dist/accessibility-e2e` local. The catalog server runs on loopback with synthetic loans, holds and login data. Never use live credentials in the fixtures.
 
+## Windows screen reader check
+
+Start NVDA or Narrator individually. Run the following in PowerShell after building. The flag requires actual screen reader detection for the table search test. The default automated run simulates detection inside its own Electron process.
+
+```powershell
+$previous = $env:THORIUM_TEST_SCREEN_READER
+try {
+    $env:THORIUM_TEST_SCREEN_READER = "1"
+    npm run test:a11y-packaged -- missingPublication.e2e --grep "table search"
+} finally {
+    $env:THORIUM_TEST_SCREEN_READER = $previous
+}
+```
+
+In the disposable library the test selects **Yes** on **Optimize for screen reader** at the bottom of the window. It checks that an already open reader receives the setting and that the table offers explicit Search buttons. It then turns optimization off in the same profile. A missing invitation fails the check. A pass establishes the UI state only.
+
+For listening tests, accept the footer invitation in each fresh profile before testing the book. Check the reader switches to scrolling and that table filters have Search buttons. Record browse or scan mode, what each reader says, focus after dismissal and the actual file or saved note. Test paginated layout separately with optimization off.
+
 ## Private audit reconciliation
 
 Run the following command with paths to the original export and a new private report outside the checkout. The optional final argument supplies reviewed outcomes.
