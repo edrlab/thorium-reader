@@ -53,11 +53,15 @@ async function expectPublicationMenu(container: Locator, action: "Menu" | "Actio
         if (i > 0) await container.page().keyboard.press("Tab");
         const button = actions.nth(i);
         await expect(button).toBeFocused();
-        await expect(button).toBeInViewport();
+        await expect(button).toBeInViewport({ ratio: 0.9 });
         await expectNoHorizontalOverflow(button);
         expect(await button.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
     }
     await expect(dialog.getByRole("button", { name: "Export notes" })).toBeFocused();
+    // A focus change that bypasses native scrolling must still reveal the command.
+    await actions.first().evaluate((button: HTMLButtonElement) => button.focus({ preventScroll: true }));
+    await expect(actions.first()).toBeFocused();
+    await expect(actions.first()).toBeInViewport({ ratio: 0.9 });
     await container.page().keyboard.press("Escape");
     await expect(menu).toBeFocused();
 }
@@ -129,8 +133,10 @@ test("populated library shelves and grid wrap at 200% and 400% and only the data
             await expect(sort).toBeFocused();
             await expect(table.locator("tbody tr").first()).toContainText("Tidal pools");
         }
+        const rowHeader = row.getByRole("rowheader", { name: title, exact: true });
+        await expect(rowHeader).toHaveAttribute("scope", "row");
         expect(await row.locator("td:first-child label").evaluate(label =>
-            (label as HTMLLabelElement).control === label.closest("tr").querySelector("td:nth-child(2) button"))).toBe(true);
+            (label as HTMLLabelElement).control === label.closest("tr").querySelector("th[scope=row] button"))).toBe(true);
         await expect(row.getByRole("button", { name: title, exact: true })).toHaveAccessibleDescription("Read");
         await expect(row.getByRole("button", { name: author, exact: true })).toHaveAccessibleDescription("Filter by Author");
         await expectPublicationMenu(row, "Actions");
