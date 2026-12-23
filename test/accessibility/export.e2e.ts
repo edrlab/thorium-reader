@@ -45,10 +45,10 @@ for (const kind of ["Bookmark", "Annotation"]) {
             return results;
         }, output);
 
-        await reader.getByRole("button", { name: "Navigation", exact: true }).click();
+        await reader.keyboard.press(bookmark ? "Control+Shift+b" : "Control+Shift+a");
         const section = `${kind}s`;
-        await reader.getByRole("tab", { name: section, exact: true }).press("Enter");
         const panel = reader.getByRole("tabpanel", { name: section });
+        await expect(panel).toBeFocused();
         await expect(panel).toContainText(note);
         const name = `Export notes (${section})`;
         const trigger = panel.getByRole("button", { name, exact: true });
@@ -80,8 +80,13 @@ for (const kind of ["Bookmark", "Annotation"]) {
         await expect(trigger).toBeFocused();
         expect(await downloads.jsonValue()).toEqual([]);
 
-        await trigger.press("Enter");
-        await save.press("Enter");
+        await reader.keyboard.press("Enter");
+        await expect(title).toBeFocused();
+        for (const field of [format, cancel, save]) {
+            await reader.keyboard.press("Tab");
+            await expect(field).toBeFocused();
+        }
+        await reader.keyboard.press("Enter");
         await expect.poll(async () => (await downloads.jsonValue())[0]?.state).toBe("cancelled");
         await expect(dialog).toBeHidden();
         await expect(trigger).toBeFocused();
@@ -121,10 +126,38 @@ for (const kind of ["Bookmark", "Annotation"]) {
                 await expect(format).toHaveValue(type);
                 expect(await downloads.jsonValue()).toHaveLength(2);
 
-                // Electron cannot create a child of a regular file. The retry replaces only the chosen output.
+                // Hold only this detached download until the pending form has been checked.
+                const transfer = await reader.evaluateHandle(() => {
+                    const click = HTMLAnchorElement.prototype.click;
+                    const pending: { link?: HTMLAnchorElement } = {};
+                    HTMLAnchorElement.prototype.click = function() {
+                        if (this.download && this.protocol === "blob:") {
+                            HTMLAnchorElement.prototype.click = click;
+                            pending.link = this;
+                        } else {
+                            click.call(this);
+                        }
+                    };
+                    return pending;
+                });
                 await reader.keyboard.press("Enter");
+                await expect.poll(() => transfer.evaluate(pending => !!pending.link)).toBe(true);
+                await expect(dialog.getByRole("status")).toHaveText(`Downloading ${exportTitle}.`);
+                await expect(title).not.toBeEditable();
+                await expect(format).toBeDisabled();
+                await expect(save).toBeFocused();
+                await expect(save).toHaveAttribute("aria-busy", "true");
+                await expect(cancel).toBeEnabled();
+                await reader.keyboard.press("Enter");
+                expect(await downloads.jsonValue()).toHaveLength(2);
+                // Electron cannot create a child of a regular file. The retry replaces only the chosen output.
+                await transfer.evaluate(pending => pending.link.click());
+                await transfer.dispose();
                 await expect.poll(async () => (await downloads.jsonValue())[2]?.state).toBe("interrupted");
                 await expect(dialog.getByRole("alert")).toHaveText("Download failed.");
+                await expect(dialog.getByRole("status")).toBeEmpty();
+                await expect(title).toBeEditable();
+                await expect(format).toBeEnabled();
                 await expect(save).toBeFocused();
                 await expect(save).toBeEnabled();
                 await expect(title).toHaveValue(exportTitle);

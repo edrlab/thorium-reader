@@ -43,19 +43,19 @@ export const ExportNotesDialog: React.FC<IProps> = ({ group, notes, publicationV
     const descriptionId = React.useId();
     const titleId = React.useId();
     const formatId = React.useId();
-    const [pending, setPending] = React.useState<Task>();
-    const [failed, setFailed] = React.useState(false);
+    const [pending, setPending] = React.useState<{ task: Task, title: string }>();
+    const [failures, setFailures] = React.useState(0);
 
     React.useEffect(() => () => {
-        if (pending?.isRunning()) {
-            pending.cancel();
+        if (pending?.task.isRunning()) {
+            pending.task.cancel();
         }
     }, [pending]);
 
     return (
         <DialogTrigger onOpenChange={() => {
             setPending(undefined);
-            setFailed(false);
+            setFailures(0);
         }}>
             <Button
                 isDisabled={!notes.length}
@@ -89,14 +89,13 @@ export const ExportNotesDialog: React.FC<IProps> = ({ group, notes, publicationV
                                     const data = new FormData(event.currentTarget);
                                     const title = data.get("annotationsTitle")?.toString().trim() || defaultTitle;
                                     const format = data.get("file_type") === "html" ? "html" : "annotation";
-                                    setFailed(false);
                                     const onFailure = () => {
                                         setPending(undefined);
-                                        setFailed(true);
+                                        setFailures(count => count + 1);
                                     };
                                     try {
                                         const task = getSaga().run(exportAnnotationSet, notes, publicationView, title, format);
-                                        setPending(task);
+                                        setPending({ task, title });
                                         task.toPromise().then((result) => {
                                             if (task.isCancelled()) return;
                                             if (result === "interrupted") {
@@ -110,23 +109,26 @@ export const ExportNotesDialog: React.FC<IProps> = ({ group, notes, publicationV
                                     }
                                 }}
                             >
-                                <p id={descriptionId}>{__("reader.annotations.annotationsExport.description")}</p>
+                                <p id={descriptionId} style={{ overflowWrap: "anywhere" }}>
+                                    {!pending && __("reader.annotations.annotationsExport.description")}
+                                    <span role="status">{pending && __("message.download.startedWithTitle", { title: pending.title })}</span>
+                                </p>
                                 <div className={stylesInputs.form_group}>
                                     <label htmlFor={titleId}>{__("reader.annotations.annotationsExport.title")}</label>
-                                    <input id={titleId} type="text" name="annotationsTitle" defaultValue={defaultTitle} />
+                                    <input id={titleId} type="text" name="annotationsTitle" defaultValue={defaultTitle} readOnly={!!pending} />
                                 </div>
                                 <div className={stylesInputs.form_group}>
                                     <label htmlFor={formatId}>{__("catalog.format")}</label>
-                                    <select id={formatId} name="file_type" defaultValue="annotation">
+                                    <select id={formatId} name="file_type" defaultValue="annotation" disabled={!!pending}>
                                         <option value="annotation">{__("reader.marks.annotationsReadium")}</option>
                                         <option value="html">HTML</option>
                                     </select>
                                 </div>
-                                {failed && <p role="alert">{__("message.download.errors.failed")}</p>}
+                                {!pending && failures > 0 && <p key={failures} role="alert">{__("message.download.errors.failed")}</p>}
                                 <Button slot="close" type="button" className={stylesButtons.button_secondary_blue}>
                                     {__("dialog.cancel")}
                                 </Button>
-                                <button type="submit" aria-disabled={!!pending || !notes.length} className={stylesButtons.button_primary_blue}>
+                                <button type="submit" aria-disabled={!!pending || !notes.length} aria-busy={!!pending} className={stylesButtons.button_primary_blue}>
                                     <SVG svg={SaveIcon} ariaHidden />
                                     {__("reader.annotations.export")}
                                 </button>

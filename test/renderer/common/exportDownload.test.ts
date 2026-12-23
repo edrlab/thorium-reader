@@ -44,9 +44,8 @@ test("only blocked starts time out, concurrently open pickers wait for their own
     expect(ipcRenderer.send).not.toHaveBeenCalled();
 });
 
-test("dismissing a pending form aborts only its own active download, never a settled or unstarted one", () => {
+test("dismissing a pending form aborts only its own active download, never a settled one", () => {
     const active = exportDownloadEvents("blob:active");
-    const waiting = exportDownloadEvents("blob:waiting");
     const channel = exportDownloadChannel("blob:active");
     ipcRenderer.emit(channel, {}, "started");
     for (const result of ["completed", "cancelled", "interrupted"]) {
@@ -56,7 +55,6 @@ test("dismissing a pending form aborts only its own active download, never a set
         ipcRenderer.emit(exportDownloadChannel(url), {}, "started");
         ipcRenderer.emit(exportDownloadChannel(url), {}, result);
     }
-    waiting.close();
     expect(ipcRenderer.send).not.toHaveBeenCalled();
     active.close();
     active.close();
@@ -66,7 +64,51 @@ test("dismissing a pending form aborts only its own active download, never a set
     expect(jest.getTimerCount()).toBe(0);
 });
 
-test("disposing a document settles a pending picker and cancelling a saga releases its listener and timer", () => {
+test("a late start after dismissal cancels only the original export while another export completes", () => {
+    const channel = exportDownloadChannel("blob:late");
+    const otherChannel = exportDownloadChannel("blob:other");
+    const late = exportDownloadEvents("blob:late");
+    const other = exportDownloadEvents("blob:other");
+    const result = jest.fn();
+    other.take(result);
+    late.close();
+    ipcRenderer.emit(otherChannel, {}, "started");
+    expect(ipcRenderer.send).not.toHaveBeenCalled();
+    expect(result).not.toHaveBeenCalled();
+    expect(ipcRenderer.listenerCount(channel)).toBe(1);
+    ipcRenderer.emit(channel, {}, "started");
+    ipcRenderer.emit(channel, {}, "started");
+    ipcRenderer.emit(channel, {}, "cancelled");
+    expect(ipcRenderer.send).toHaveBeenCalledTimes(1);
+    expect(ipcRenderer.send).toHaveBeenCalledWith(channel, "cancel");
+    expect(ipcRenderer.listenerCount(channel)).toBe(0);
+    expect(result).not.toHaveBeenCalled();
+    ipcRenderer.emit(otherChannel, {}, "completed");
+    expect(result).toHaveBeenCalledWith("completed");
+    other.close();
+    expect(ipcRenderer.eventNames()).toHaveLength(0);
+    expect(jest.getTimerCount()).toBe(0);
+});
+
+test("dismissal keeps the original startup deadline and releases late terminal replies without cancellation", () => {
+    const blocked = exportDownloadEvents("blob:blocked");
+    jest.advanceTimersByTime(14999);
+    blocked.close();
+    for (const result of ["completed", "cancelled", "interrupted"]) {
+        const url = "blob:" + result;
+        const terminal = exportDownloadEvents(url);
+        terminal.close();
+        ipcRenderer.emit(exportDownloadChannel(url), {}, result);
+    }
+    expect(ipcRenderer.eventNames()).toEqual([exportDownloadChannel("blob:blocked")]);
+    expect(jest.getTimerCount()).toBe(1);
+    jest.advanceTimersByTime(1);
+    expect(ipcRenderer.eventNames()).toHaveLength(0);
+    expect(jest.getTimerCount()).toBe(0);
+    expect(ipcRenderer.send).not.toHaveBeenCalled();
+});
+
+test("disposing a document settles a pending picker and releases its listener and timer", () => {
     const picker = exportDownloadEvents("blob:picker");
     const result = jest.fn();
     picker.take(result);
@@ -74,8 +116,6 @@ test("disposing a document settles a pending picker and cancelling a saga releas
     window.dispatchEvent(new Event("pagehide"));
     expect(result).toHaveBeenCalledWith("cancelled");
     picker.close();
-    const aborted = exportDownloadEvents("blob:aborted");
-    aborted.close();
     expect(ipcRenderer.send).toHaveBeenCalledTimes(1);
     expect(ipcRenderer.send).toHaveBeenCalledWith(exportDownloadChannel("blob:picker"), "cancel");
     expect(ipcRenderer.eventNames()).toHaveLength(0);

@@ -12,23 +12,32 @@ import { exportDownloadChannel, ExportDownloadResult, ExportDownloadState } from
 export function exportDownloadEvents(url: string) {
     const channel = exportDownloadChannel(url);
     return eventChannel<ExportDownloadResult>((emit) => {
-        // A blocked anchor may never reach Electron. Do not time out an open native save dialog.
-        const startup = setTimeout(() => emit("interrupted"), 15000);
+        let dismissed = false;
         let active = false;
         const onState = (_event: Electron.IpcRendererEvent, state: ExportDownloadState) => {
             clearTimeout(startup);
             active = state === "started";
-            if (state !== "started") emit(state);
+            if (dismissed || !active) release();
+            if (!dismissed && state !== "started") emit(state);
         };
+        const release = () => {
+            ipcRenderer.removeListener(channel, onState);
+            if (active) ipcRenderer.send(channel, "cancel");
+        };
+        // A blocked anchor may never reach Electron. Do not time out an open native save dialog.
+        const startup = setTimeout(() => {
+            release();
+            if (!dismissed) emit("interrupted");
+        }, 15000);
         const onHide = () => emit("cancelled");
         window.addEventListener("pagehide", onHide);
         ipcRenderer.on(channel, onState);
         return () => {
-            clearTimeout(startup);
+            dismissed = true;
             window.removeEventListener("pagehide", onHide);
-            ipcRenderer.removeListener(channel, onState);
-            // The saga also closes this channel when a pending export form is dismissed.
-            if (active) ipcRenderer.send(channel, "cancel");
+            // Electron registers cancellation just before sending "started". If the
+            // form closed first, listen for that reply until the original deadline.
+            if (active) release();
         };
     }, buffers.sliding(1));
 }

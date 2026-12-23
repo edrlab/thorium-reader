@@ -8,7 +8,9 @@ const run = jest.fn();
 jest.mock("readium-desktop/renderer/reader/createStore", () => ({ getSaga: () => ({ run }) }));
 jest.mock("readium-desktop/renderer/common/redux/sagas/readiumAnnotation/export", () => ({ exportAnnotationSet: jest.fn() }));
 jest.mock("readium-desktop/renderer/common/hooks/useSelector", () => ({ useSelector: () => "fr" }));
-jest.mock("readium-desktop/renderer/common/hooks/useTranslator", () => ({ useTranslator: () => [(key: string) => key] }));
+jest.mock("readium-desktop/renderer/common/hooks/useTranslator", () => ({
+    useTranslator: () => [(key: string, values?: { title: string }) => values ? `${key} ${values.title}` : key],
+}));
 jest.mock("readium-desktop/renderer/assets/styles/components/annotations.scss", () => ({}));
 jest.mock("readium-desktop/renderer/assets/styles/components/bookmarks.scss", () => ({}));
 jest.mock("readium-desktop/renderer/assets/styles/components/buttons.scss", () => ({}));
@@ -85,6 +87,7 @@ test("export prevents duplicate requests, cancels in-progress work and preserves
         await React.act(async () => title.form.requestSubmit());
         expect(run).toHaveBeenCalledTimes(1);
         expect(run).toHaveBeenCalledWith(expect.any(Function), notes, publicationView, "Livre", "annotation");
+        expect(dialog.querySelector("[role=status]").textContent).toBe("message.download.startedWithTitle Livre");
         await React.act(async () => dialog.querySelector<HTMLButtonElement>("form button[type=button]")!.click());
         await React.act(settleFocus);
         expect(cancel).toHaveBeenCalledTimes(1);
@@ -100,8 +103,23 @@ test("export prevents duplicate requests, cancels in-progress work and preserves
         expect(form.querySelector("[role=alert]")?.textContent).toBe("message.download.errors.failed");
         const save = form.querySelector<HTMLButtonElement>("button[type=submit]");
         await React.act(async () => save.focus());
-        run.mockReturnValueOnce({ toPromise: () => Promise.resolve("interrupted"), isRunning: () => false, isCancelled: () => false });
+        let interrupt: () => void;
+        const writing = new Promise<string>(resolve => { interrupt = () => resolve("interrupted"); });
+        run.mockReturnValueOnce({ toPromise: () => writing, isRunning: () => false, isCancelled: () => false });
         await React.act(async () => form.requestSubmit());
+        const status = form.querySelector("[role=status]");
+        expect(status.textContent).toBe("message.download.startedWithTitle My notes");
+        expect(form.querySelector("[role=alert]")).toBeNull();
+        expect(form.querySelector("input").readOnly).toBe(true);
+        expect(form.querySelector("select").disabled).toBe(true);
+        expect(save.getAttribute("aria-busy")).toBe("true");
+        expect(save.getAttribute("aria-disabled")).toBe("true");
+        expect(document.activeElement).toBe(save);
+        await React.act(async () => interrupt());
+        expect(status.textContent).toBe("");
+        expect(form.querySelector("input").readOnly).toBe(false);
+        expect(form.querySelector("select").disabled).toBe(false);
+        expect(save.getAttribute("aria-busy")).toBe("false");
         expect(form.isConnected).toBe(true);
         expect(form.querySelector("[role=alert]")?.textContent).toBe("message.download.errors.failed");
         expect(document.activeElement).toBe(save);
@@ -149,13 +167,18 @@ test("annotation export retries with the current filter and cancels pending work
         run.mockImplementationOnce(() => { throw new Error("export unavailable"); });
         await React.act(async () => form.requestSubmit());
         expect(run).toHaveBeenLastCalledWith(expect.any(Function), notes, publicationView, "Filtered", "html");
-        expect(form.querySelector("[role=alert]")?.textContent).toBe("message.download.errors.failed");
+        const firstAlert = form.querySelector("[role=alert]");
+        expect(firstAlert?.textContent).toBe("message.download.errors.failed");
         expect(save.getAttribute("aria-disabled")).toBe("false");
+        run.mockImplementationOnce(() => { throw new Error("still unavailable"); });
+        await React.act(async () => form.requestSubmit());
+        expect(firstAlert.isConnected).toBe(false);
+        expect(form.querySelector("[role=alert]")?.textContent).toBe("message.download.errors.failed");
 
         await render([]);
         expect(save.getAttribute("aria-disabled")).toBe("true");
         await React.act(async () => form.requestSubmit());
-        expect(run).toHaveBeenCalledTimes(1);
+        expect(run).toHaveBeenCalledTimes(2);
         await render([notes[1]]);
         const cancel = jest.fn();
         run.mockReturnValueOnce({ toPromise: () => new Promise<void>(() => {}), isRunning: () => true, cancel });
