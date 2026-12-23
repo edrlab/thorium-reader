@@ -80,6 +80,9 @@ test("keeps the recovery status mounted through empty, nonempty and failed check
         expect(status.textContent).toContain(expected);
         expect(document.activeElement).toBe(check);
         expect(reveal).toHaveBeenCalledWith({ block: "nearest", inline: "nearest" });
+        reveal.mockClear();
+        window.dispatchEvent(new window.Event("resize"));
+        expect(reveal).toHaveBeenCalledTimes(1);
     }
 
     await React.act(async () => check.click());
@@ -87,6 +90,7 @@ test("keeps the recovery status mounted through empty, nonempty and failed check
     reveal.mockClear();
     mockResponse = { time: 4, result: [] };
     await render();
+    window.dispatchEvent(new window.Event("resize"));
     expect(reveal).not.toHaveBeenCalled();
     expect(document.activeElement).not.toBe(check);
 });

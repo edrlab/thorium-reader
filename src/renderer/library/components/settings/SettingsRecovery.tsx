@@ -116,11 +116,16 @@ const SettingsRecovery = (props: {
     }, [isRecovering]);
 
     React.useLayoutEffect(() => {
-        // A shorter progress message can change the panel's scroll range at high zoom.
-        const button = checkButton.current;
-        if (button && button === document.activeElement) {
-            button.scrollIntoView({ block: "nearest", inline: "nearest" });
-        }
+        // Zoom and shorter status messages can both move the focused control off screen.
+        const reveal = () => {
+            const button = checkButton.current;
+            if (button && button === document.activeElement) {
+                button.scrollIntoView({ block: "nearest", inline: "nearest" });
+            }
+        };
+        reveal();
+        window.addEventListener("resize", reveal);
+        return () => window.removeEventListener("resize", reveal);
     }, [isRecoveryChecked, isRecoveryLoading, isRecovering]);
 
     const recoverPublications = React.useCallback(() => {

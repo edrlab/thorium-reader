@@ -139,6 +139,11 @@ test("checking storage twice updates the same recovery status and keeps keyboard
     await expect(check).toBeFocused();
     for (const key of ["Enter", "Space"]) {
         if (key === "Space") {
+            for (const zoom of [1, 4] as const) {
+                await setAppZoom(app, library, zoom);
+                await expect(check).toBeFocused();
+                await expectReadable(check);
+            }
             // A resized panel can leave the focused control outside its scroll area.
             await storage.evaluate(tab => tab.scrollIntoView({ block: "start" }));
             await expect(check).not.toBeInViewport();
