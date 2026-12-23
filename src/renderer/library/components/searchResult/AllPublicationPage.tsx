@@ -2861,17 +2861,16 @@ export const TableView: React.FC<ITableCellProps_TableView & ITableCellProps_Com
                                         <td><PublicationCard publicationViewMaybeOpds={pubView} isReading={pubView.lastReadingLocation ? true : false} /></td>
                                     </tr>
                                     :
-
                                     <tr key={`bodytr_${index}`} {...row.getRowProps()}
-                                        style={{
-                                            backgroundColor: index % 2 ? "var(--color-gray-50" : undefined,
-                                        }}>{row.cells.map((cell, i) => {
-                                            return (<td key={`bodytrtd_${i}`} {...cell.getCellProps()}
-                                            >{
-                                                    cell.render("Cell", renderProps_Cell)
-                                                }</td>);
-                                        },
-                                        )}
+                                        style={{ backgroundColor: index % 2 ? "var(--color-gray-50)" : undefined }}>
+                                        {row.cells.map((cell) => {
+                                            const { key, ...cellProps } = cell.getCellProps();
+                                            const content = cell.render("Cell", renderProps_Cell);
+                                            return cell.column.id === "colTitle" ?
+                                                <th key={key} {...cellProps} role="rowheader" scope="row"
+                                                    lang={row.original.colTitle.titleLang || undefined}>{content}</th> :
+                                                <td key={key} {...cellProps}>{content}</td>;
+                                        })}
                                     </tr>
                             );
                         })}</tbody>

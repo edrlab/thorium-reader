@@ -51,10 +51,25 @@ test("a missing publication's title and cover open recovery and return focus to 
     const header = table.getByRole("columnheader", { name: "Title", exact: true });
     await header.getByRole("button", { name: "Title (unsorted)" }).press("Enter");
     await expect(header).toHaveAttribute("aria-sort", "ascending");
+    const columns = library.getByRole("button", { name: "Select columns to display" });
+    const options = library.getByRole("dialog", { name: "Select columns to display" });
+    const format = table.getByRole("columnheader", { name: "Format", exact: true });
+    for (const visible of [false, true]) {
+        await columns.press("Enter");
+        await expect(options.getByRole("checkbox", { name: "Title", exact: true })).toHaveCount(0);
+        await options.getByRole("checkbox", { name: "Format", exact: true }).press("Space");
+        await library.keyboard.press("Escape");
+        await expect(columns).toBeFocused();
+        await expect(format).toHaveCount(visible ? 1 : 0);
+        await expect(header).toHaveAttribute("aria-sort", "ascending");
+        await expect(table.getByRole("rowheader")).toHaveCount(2);
+    }
     await table.getByRole("checkbox", { name: "Add filters" }).press("Space");
     await expect(header.getByRole("searchbox", { name: "Search (Title)" })).toBeVisible();
 
-    const title = table.getByRole("button", { name: "Moby-Dick", exact: true });
+    const rowHeader = table.getByRole("rowheader", { name: "Moby-Dick", exact: true });
+    await expect(rowHeader).toHaveAttribute("scope", "row");
+    const title = rowHeader.getByRole("button", { name: "Moby-Dick", exact: true });
     await expect(title).toHaveAccessibleDescription("Missing files");
     await expect(title).toHaveAttribute("aria-haspopup", "dialog");
     await expect(table.getByRole("button", { name: "Accessible EPUB 3", exact: true })).toHaveAccessibleDescription("Read");

@@ -436,7 +436,7 @@
     width: 100%;
     position: relative;
 
-    &[role="table"] td {
+    &[role="table"] :is(td, th[scope="row"]) {
         overflow-wrap: anywhere;
     }
 
@@ -498,10 +498,15 @@
         margin-bottom: 20px;
         background-color: var(--color-neutral-base);
 
-        tr td {
+        tr :is(td, th) {
             border-bottom: none;
             margin: 0;
             padding: 0;
+        }
+
+        th {
+            font-weight: inherit;
+            text-align: inherit;
         }
     }
 }

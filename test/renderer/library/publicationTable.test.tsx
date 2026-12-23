@@ -131,6 +131,10 @@ test("covers target their own title even when identical titles change order or a
                 const book = entries[entries.length - 1 - i];
                 const cover = row.cells[0].querySelector("img");
                 const title = row.cells[1].querySelector("button");
+                expect(row.querySelectorAll('th[scope="row"]')).toHaveLength(1);
+                expect(row.cells[1].tagName).toBe("TH");
+                expect(row.cells[1].getAttribute("role")).toBe("rowheader");
+                expect(row.cells[1].lang).toBe("en");
                 expect(cover.alt).toBe(book.cover ? "Same book (cover image)" : "");
                 expect(row.cells[0].querySelector("button, a, [tabindex]")).toBeNull();
                 expect(cover.closest("label").control).toBe(title);
@@ -248,6 +252,8 @@ test("sorting a paginated table preserves cover and missing file descriptions on
             expect(titleSort.closest("th").getAttribute("aria-sort")).toBe(direction);
             const missing = document.querySelector<HTMLButtonElement>('tbody button[aria-label="Volume 52"]');
             const cover = document.querySelector<HTMLImageElement>('tbody img[alt="Volume 52 (cover image)"]');
+            expect(missing.closest('th[scope="row"]').parentElement).toBe(cover.closest("tr"));
+            expect(missing.closest("th").cellIndex).toBe(titleSort.closest("th").cellIndex);
             expect(cover.closest("label").control).toBe(missing);
             expect(document.getElementById(missing.getAttribute("aria-describedby")).textContent).toBe("Missing files");
             expect(missing.getAttribute("aria-description")).toBeNull();
