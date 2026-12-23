@@ -1,6 +1,24 @@
 import { expect, jest, test } from "@jest/globals";
 import { JSDOM } from "jsdom";
-import { focusAfterNavigation, restoreFocusAfterAnnotation, trackPublicationFocus } from "readium-desktop/renderer/reader/publicationFocus";
+import { canSwitchNotePanels, focusAfterNavigation, restoreFocusAfterAnnotation, trackPublicationFocus } from "readium-desktop/renderer/reader/publicationFocus";
+
+test("note shortcuts switch open navigation sections but stay out of editors and nested confirmations", () => {
+    const { window } = new JSDOM(`<div role="dialog" data-reader-menu>
+        <button>Contents</button><textarea></textarea><div role="alertdialog"><button>Delete</button></div>
+        </div><div role="dialog"><button>Settings</button></div>`);
+    try {
+        const doc = window.document;
+        const [contents, remove, settings] = Array.from(doc.querySelectorAll("button"));
+        contents.focus();
+        expect(canSwitchNotePanels(doc)).toBe(true);
+        for (const control of [remove, settings, doc.querySelector("textarea")]) {
+            control.focus();
+            expect(canSwitchNotePanels(doc)).toBeFalsy();
+        }
+    } finally {
+        window.close();
+    }
+});
 
 test("delayed chapter focus survives dialog dismissal but leaves a newly focused toolbar control alone", () => {
     const { window } = new JSDOM(`

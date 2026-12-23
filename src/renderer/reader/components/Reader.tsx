@@ -62,7 +62,7 @@ import { getPageNavigationSource } from "./ReaderMenu/pageNavigation";
 import ReaderFooter from "readium-desktop/renderer/reader/components/ReaderFooter";
 import ReaderHeader from "readium-desktop/renderer/reader/components/ReaderHeader";
 import { normalizeLocatorProgressionForPublication } from "readium-desktop/renderer/reader/locatorProgression";
-import { focusAfterNavigation, trackPublicationFocus } from "readium-desktop/renderer/reader/publicationFocus";
+import { canSwitchNotePanels, focusAfterNavigation, trackPublicationFocus } from "readium-desktop/renderer/reader/publicationFocus";
 import {
     TKeyboardEventOnAnchor, TMouseEventOnAnchor,
     TMouseEventOnSpan,
@@ -3086,7 +3086,7 @@ class Reader extends React.Component<IProps, IState> {
     }
 
     private onKeyboardShowNavigationBookmarks() {
-        if (!this.state.shortcutEnable) {
+        if (!this.state.shortcutEnable && !canSwitchNotePanels(document)) {
             if (DEBUG_KEYBOARD) {
                 console.log("!shortcutEnable (onKeyboardShowNavigationBookmarks)");
             }
@@ -3097,7 +3097,7 @@ class Reader extends React.Component<IProps, IState> {
     }
 
     private onKeyboardShowNavigationAnnotations() {
-        if (!this.state.shortcutEnable) {
+        if (!this.state.shortcutEnable && !canSwitchNotePanels(document)) {
             if (DEBUG_KEYBOARD) {
                 console.log("!shortcutEnable (onKeyboardShowNavigationAnnotations)");
             }

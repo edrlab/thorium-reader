@@ -1119,6 +1119,7 @@ export class ReaderHeader extends React.Component<IProps, IState> {
                                         </Dialog.DockedContent>
                                     ) : (
                                         <Dialog.Content
+                                            data-reader-menu=""
                                             // onFocusOutside={(e) => {
                                             // console.log(e);
                                             // }}

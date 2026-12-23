@@ -122,6 +122,7 @@ import AboutThoriumButton from "../catalog/AboutThoriumButton";
 import Header from "../catalog/Header";
 import CatalogMenu from "../publication/menu/CatalogMenu";
 import { MissingPublicationDialog } from "../publication/MissingPublicationDialog";
+import { useDialogFocusReturn } from "readium-desktop/renderer/common/hooks/useDialogFocusReturn";
 import PublicationCard from "../publication/PublicationCard";
 import { getNextPageIndex } from "./tablePagination";
 
@@ -1233,8 +1234,9 @@ const CellTitle: React.FC<ITableCellProps_Column & ITableCellProps_GenericCell &
     const { title, titleLang, titleButtonId, isOpenable, publicationViewIdentifier } = props.value;
     const missingId = isOpenable ? undefined : `${titleButtonId}-missing`;
     const [showMissing, setShowMissing] = React.useState(false);
+    const trigger = useDialogFocusReturn(showMissing);
     return (<div style={commonCellStyles}>
-        <button type="button" id={titleButtonId}
+        <button ref={trigger} type="button" id={titleButtonId}
             className={stylesPublication.cell_bookTitle}
             dir={langStringIsRTL(titleLang) ? "rtl" : undefined}
             lang={titleLang || undefined}

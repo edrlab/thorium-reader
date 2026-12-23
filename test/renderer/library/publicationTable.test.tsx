@@ -8,6 +8,7 @@ import { defaultKeyboardShortcuts } from "readium-desktop/common/keyboard";
 import { setLocale, translate } from "readium-desktop/common/services/translator";
 import type { PublicationView } from "readium-desktop/common/views/publication";
 import { registerKeyboardListener } from "readium-desktop/renderer/common/keyboard";
+import { useDialogFocusReturn } from "readium-desktop/renderer/common/hooks/useDialogFocusReturn";
 import { DisplayType } from "readium-desktop/renderer/library/routing";
 
 let TableView: typeof import("readium-desktop/renderer/library/components/searchResult/AllPublicationPage").TableView;
@@ -208,6 +209,31 @@ test("page shortcuts leave an open alert on the middle page and resume after dis
     }
 });
 
+test("rapid dismissals restore a lost trigger immediately but preserve a deliberate focus change", async () => {
+    const root = createRoot(document.querySelector("main"));
+    function DialogHost({ open }: { open: boolean }) {
+        const trigger = useDialogFocusReturn(open);
+        return <>
+            <button ref={trigger}>Open</button>
+            <button>Other</button>
+            {open && <button autoFocus>Cancel</button>}
+        </>;
+    }
+    const render = (open: boolean) => React.act(async () => root.render(<DialogHost open={open} />));
+    try {
+        for (const redirect of [false, false, true]) {
+            await render(true);
+            const [trigger, other, cancel] = Array.from(document.querySelectorAll("main button"));
+            expect(document.activeElement).toBe(cancel);
+            if (redirect) (other as HTMLButtonElement).focus();
+            await render(false);
+            expect(document.activeElement).toBe(redirect ? other : trigger);
+        }
+    } finally {
+        await React.act(async () => root.unmount());
+    }
+});
+
 test("sorting a paginated table preserves cover and missing file descriptions on the correct row", async () => {
     const root = createRoot(document.querySelector("main"));
     const openReader = jest.fn();
@@ -257,11 +283,17 @@ test("sorting a paginated table preserves cover and missing file descriptions on
             expect(cover.closest("label").control).toBe(missing);
             expect(document.getElementById(missing.getAttribute("aria-describedby")).textContent).toBe("Missing files");
             expect(missing.getAttribute("aria-description")).toBeNull();
-            await React.act(async () => missing.click());
+            await React.act(async () => {
+                missing.focus();
+                missing.click();
+            });
             expect(openReader).not.toHaveBeenCalled();
             const dialog = document.querySelector<HTMLElement>('[role="alertdialog"]');
             expect(dialog.querySelector("bdi").textContent).toBe("Volume 52");
             await React.act(async () => dialog.querySelector("button").click());
+            await React.act(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+            expect(dialog.isConnected).toBe(false);
+            expect(document.activeElement).toBe(missing);
         }
     } finally {
         await React.act(async () => root.unmount());

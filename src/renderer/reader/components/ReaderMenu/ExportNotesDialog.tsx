@@ -22,6 +22,7 @@ import * as stylesInputs from "readium-desktop/renderer/assets/styles/components
 import { OVERLAY_Z_INDEX, PopoverArrow } from "readium-desktop/renderer/common/components/overlayHelpers";
 import SVG from "readium-desktop/renderer/common/components/SVG";
 import { useSelector } from "readium-desktop/renderer/common/hooks/useSelector";
+import { useDialogFocusReturn } from "readium-desktop/renderer/common/hooks/useDialogFocusReturn";
 import { useTranslator } from "readium-desktop/renderer/common/hooks/useTranslator";
 import { exportAnnotationSet } from "readium-desktop/renderer/common/redux/sagas/readiumAnnotation/export";
 import { getSaga } from "../../createStore";
@@ -45,6 +46,8 @@ export const ExportNotesDialog: React.FC<IProps> = ({ group, notes, publicationV
     const formatId = React.useId();
     const [pending, setPending] = React.useState<{ task: Task, title: string }>();
     const [failures, setFailures] = React.useState(0);
+    const [open, setOpen] = React.useState(false);
+    const trigger = useDialogFocusReturn(open);
 
     React.useEffect(() => () => {
         if (pending?.task.isRunning()) {
@@ -53,11 +56,13 @@ export const ExportNotesDialog: React.FC<IProps> = ({ group, notes, publicationV
     }, [pending]);
 
     return (
-        <DialogTrigger onOpenChange={() => {
+        <DialogTrigger isOpen={open} onOpenChange={(next) => {
+            setOpen(next);
             setPending(undefined);
             setFailures(0);
         }}>
             <Button
+                ref={trigger}
                 isDisabled={!notes.length}
                 aria-haspopup="dialog"
                 aria-label={label}

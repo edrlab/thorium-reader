@@ -5,6 +5,12 @@
 // that can be found in the LICENSE file exposed on Github (readium) in the project repository.
 // ==LICENSE-END==
 
+export function canSwitchNotePanels(doc: Document) {
+    const active = doc.activeElement;
+    return active?.closest("[role=dialog], [role=alertdialog]")?.hasAttribute("data-reader-menu") &&
+        !active.closest("input, textarea, select, [contenteditable=true]");
+}
+
 export function focusAfterNavigation(viewport: HTMLElement, focus: () => void, source: "menu" | "spine" = "menu") {
     const doc = viewport.ownerDocument;
     const origin = doc.activeElement;
