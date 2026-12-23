@@ -60,11 +60,24 @@ test("filtering a card onto the previous page leaves focus on Filter Options", a
     const cards = panel.locator("ol > li");
     await expect(cards).toHaveCount(2);
     await expect(cards.first()).toContainText("Letter 1");
-    await cards.first().getByRole("button", { name: /Opening$/ }).press("Space");
+    const tag = cards.first().getByRole("button", { name: /Opening$/ });
+    await tag.focus();
+    const handoff = await tag.evaluateHandle(button => {
+        const state = { target: "" };
+        button.addEventListener("blur", event => {
+            if (event instanceof FocusEvent && event.relatedTarget instanceof HTMLElement) {
+                state.target = event.relatedTarget.getAttribute("aria-label") || "";
+            }
+        }, { once: true });
+        return state;
+    });
+    await tag.press("Space");
     await expect(cards).toHaveCount(1);
     await expect(cards.first()).toContainText("Letter 0");
     await expect(panel.getByRole("status")).toHaveText("Filter by Tag: Opening. 6 matches");
     await expect(panel.getByRole("button", { name: "Filter Options (1)", exact: true })).toBeFocused();
+    expect(await handoff.evaluate(state => state.target)).toMatch(/^Filter Options/);
+    await handoff.dispose();
 });
 
 for (const kind of ["Bookmark", "Annotation"]) {

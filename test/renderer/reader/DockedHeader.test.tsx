@@ -359,9 +359,9 @@ test("the card status distinguishes equal result counts, then stays silent when 
         const cards = useCardFilters(selected ? 2 : 5, selected, open, setTags, setCreators);
         return <>
             {cards.status}
-            <button onClick={() => cards.setTagFilter("Intro")}>Intro</button>
-            <button onClick={() => cards.setTagFilter("Outro")}>Outro</button>
-            <button onClick={() => cards.setCreatorFilter("Alice")}>Alice</button>
+            <button onClick={event => cards.setTagFilter("Intro", event.currentTarget)}>Intro</button>
+            <button onClick={event => cards.setTagFilter("Outro", event.currentTarget)}>Outro</button>
+            <button onClick={event => cards.setCreatorFilter("Alice", event.currentTarget)}>Alice</button>
             <button onClick={() => setOpen(!open)}>Filter options</button>
         </>;
     }
@@ -382,35 +382,59 @@ test("the card status distinguishes equal result counts, then stays silent when 
     expect(status.textContent).toBe("");
 });
 
-test.each(["tag", "creator"])("a card %s filter restores focus only when the source leaves the results page", async kind => {
+test.each(["tag", "creator"])("a card %s filter hands off focus before removal only if the source still owns focus", async kind => {
     const { default: FilterPopover, useCardFilters } = require("readium-desktop/renderer/reader/components/ReaderMenu/FilterPopover") as
         typeof import("readium-desktop/renderer/reader/components/ReaderMenu/FilterPopover");
+    function Card({ name, filters }: { name: string, filters: ReturnType<typeof useCardFilters> }) {
+        const { createCardRef } = filters;
+        const cardRef = React.useMemo(() => createCardRef(), [createCardRef]);
+        const filter = kind === "tag" ? filters.setTagFilter : filters.setCreatorFilter;
+        return <li ref={cardRef}><button onClick={event => filter("Intro", event.currentTarget)}>{name}</button></li>;
+    }
     function Cards() {
         const [selected, setSelected] = React.useState<Selection>(new Set());
         const count = selected === "all" ? 1 : selected.size;
         const options = [{ name: "Intro" }];
         const cards = useCardFilters(count ? 6 : 7, count, false, setSelected, setSelected);
-        const filter = kind === "tag" ? cards.setTagFilter : cards.setCreatorFilter;
         return <>
             <FilterPopover triggerRef={cards.triggerRef} filterOpen={false} setFilterOpen={jest.fn()} nbOfFilters={count}
                 colorSet={[]} colorArrayFilter={new Set()} setColorArrayFilter={jest.fn()}
                 selectTagOption={options} tagArrayFilter={selected} setTagArrayFilter={setSelected}
                 selectCreatorOptions={options} creatorArrayFilter={selected} setCreatorArrayFilter={setSelected} />
             {cards.status}
-            {!count && <button onClick={() => filter("Intro")}>Sixth</button>}
-            <button onClick={() => filter("Intro")}>Seventh</button>
+            <ol>
+                {!count && <Card name="Sixth" filters={cards} />}
+                <Card name="Seventh" filters={cards} />
+            </ol>
         </>;
     }
     await React.act(async () => root.render(<Cards />));
     const [trigger, sixth, seventh] = Array.from(host.querySelectorAll("button"));
+    const status = host.querySelector("[role=status]");
+    const handoffs: { connected: boolean, status: string }[] = [];
+    trigger.addEventListener("focus", () => handoffs.push({ connected: sixth.isConnected, status: status.textContent }));
     await React.act(async () => sixth.focus());
     await click(sixth);
+    expect(handoffs).toEqual([{ connected: true, status: "" }]);
     expect(sixth.isConnected).toBe(false);
     expect(document.activeElement).toBe(trigger);
     expect(trigger.getAttribute("aria-label")).toBe("reader.annotations.filter.filterOptions (1)");
+    expect(status.textContent).toContain("Intro. 6 results");
+    const announcement = status.firstChild;
     await React.act(async () => seventh.focus());
     await click(seventh);
     expect(document.activeElement).toBe(seventh);
+    expect(status.firstChild).toBe(announcement);
+
+    await React.act(async () => root.render(<Cards key="redirected" />));
+    const [, source, other] = Array.from(host.querySelectorAll("button"));
+    await React.act(async () => {
+        source.focus();
+        source.click();
+        other.focus();
+    });
+    expect(source.isConnected).toBe(false);
+    expect(document.activeElement).toBe(other);
 });
 
 test("Escape dismisses the filter without clearing the selection or resetting its accessible count", async () => {

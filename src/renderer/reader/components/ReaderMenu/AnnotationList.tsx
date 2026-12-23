@@ -497,6 +497,7 @@ export const AnnotationList: React.FC<{ /*annotationUUIDFocused: string, resetAn
                         isEdited={annotationItem.uuid === needToFocusOnID && annotationEdit}
                         isSelected={annotationItem.uuid === needToFocusOnID}
                         triggerEdition={triggerEdition(annotationItem)}
+                        createCardRef={cardFilters.createCardRef}
                         setTagFilter={cardFilters.setTagFilter}
                         setCreatorFilter={cardFilters.setCreatorFilter}
                     />,

@@ -38,15 +38,17 @@ import { useTranslator } from "readium-desktop/renderer/common/hooks/useTranslat
 import DOMPurify from "dompurify";
 import { marked } from "readium-desktop/renderer/common/marked/marked";
 import { buildAnnotationPanelSaveNote, canDeleteAnnotationInPanel, canEditAnnotationInPanel, getAnnotationCardText, getAnnotationPanelNavigation, getAnnotationSelectionText, getPdfAnnotationPageLabel } from "../../pdf/pdfAnnotationPanel";
+import type { CardFilterProps } from "./FilterPopover";
 import { computeProgression } from "./ReaderMenu";
 
 import debug_ from "debug";
 
 const debugPdfAnnotationsPanel = debug_("readium-desktop:renderer:reader:pdf:annotations:panel");
 
-export const AnnotationCard: React.FC<{ annotation: INoteState, isEdited: boolean, isSelected: boolean, triggerEdition: (v: boolean) => void, setTagFilter: (v: string) => void, setCreatorFilter: (v: string) => void } & Pick<IReaderMenuProps, "goToLocator" | "goToPdfAnnotation">> = (props) => {
+export const AnnotationCard: React.FC<{ annotation: INoteState, isEdited: boolean, isSelected: boolean, triggerEdition: (v: boolean) => void } & CardFilterProps & Pick<IReaderMenuProps, "goToLocator" | "goToPdfAnnotation">> = (props) => {
 
-    const { goToLocator, goToPdfAnnotation, setTagFilter, setCreatorFilter } = props;
+    const { goToLocator, goToPdfAnnotation, createCardRef, setTagFilter, setCreatorFilter } = props;
+    const cardRef = React.useMemo(() => createCardRef(), [createCardRef]);
     const r2Publication = useSelector((state: IReaderRootState) => state.reader.info.r2Publication);
     const dockingMode = useReaderConfig("readerDockingMode");
     const dockedMode = dockingMode !== "full";
@@ -135,6 +137,7 @@ export const AnnotationCard: React.FC<{ annotation: INoteState, isEdited: boolea
     const creatorName = annotation.creator?.name || "";
 
     return (<li
+        ref={cardRef}
         className={stylesAnnotations.annotations_line}
         data-selected={isSelected ? "true" : undefined}
         style={{
@@ -206,7 +209,7 @@ export const AnnotationCard: React.FC<{ annotation: INoteState, isEdited: boolea
                         {/* <HardWrapComment comment={textualValue} /> */}
                         {tagName ? <div className={stylesTags.tags_wrapper}>
                             <div className={stylesTags.tag}>
-                                <button type="button" onClick={() => setTagFilter(tagName)}>
+                                <button type="button" onClick={event => setTagFilter(tagName, event.currentTarget)}>
                                     <VisuallyHidden>{__("catalog.tag")} </VisuallyHidden>{tagName}
                                 </button>
                             </div>
@@ -229,7 +232,7 @@ export const AnnotationCard: React.FC<{ annotation: INoteState, isEdited: boolea
                     ?
                     <div>
                         <SVG ariaHidden svg={AvatarIcon} />
-                        <button type="button" onClick={() => setCreatorFilter(creatorName)}>
+                        <button type="button" onClick={event => setCreatorFilter(creatorName, event.currentTarget)}>
                             <VisuallyHidden>{__("library.filter.filterBy")} </VisuallyHidden>{creatorName}
                         </button>
                     </div>

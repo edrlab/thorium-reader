@@ -71,7 +71,7 @@ test("note and bookmark metadata includes localized prefixes, including 0% progr
         color: NOTE_DEFAULT_COLOR_OBJ, drawType: EDrawType.underline, locatorExtended: locatorInitialState,
     };
     const props = {
-        isEdited: false, triggerEdition: jest.fn(), setTagFilter: jest.fn(), setCreatorFilter: jest.fn(),
+        isEdited: false, triggerEdition: jest.fn(), setTagFilter: jest.fn(), setCreatorFilter: jest.fn(), createCardRef: () => jest.fn(),
         goToLocator: jest.fn(), goToPdfAnnotation: jest.fn(), isSelected: false,
     };
     const dom = renderResults(<ul>

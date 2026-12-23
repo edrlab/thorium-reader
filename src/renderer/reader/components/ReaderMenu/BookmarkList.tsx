@@ -337,6 +337,7 @@ export const BookmarkList: React.FC<{ popoverBoundary: HTMLDivElement, hideBookm
                         isEdited={bookmarkItem.uuid === needToFocusOnID && bookmarkEdit}
                         triggerEdition={triggerEdition(bookmarkItem)}
                         setCreatorFilter={cardFilters.setCreatorFilter}
+                        createCardRef={cardFilters.createCardRef}
                         setTagFilter={cardFilters.setTagFilter}
                     />,
                 )}

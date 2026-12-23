@@ -42,12 +42,14 @@ import DOMPurify from "dompurify";
 
 import { clone } from "ramda";
 import { marked } from "readium-desktop/renderer/common/marked/marked";
+import type { CardFilterProps } from "./FilterPopover";
 import { computeProgression } from "./ReaderMenu";
 import { logEvent } from "readium-desktop/renderer/common/analytics";
 
-export const BookmarkCard: React.FC<{ bookmark: INoteState, isEdited: boolean, triggerEdition: (v: boolean) => void, setTagFilter: (v: string) => void, setCreatorFilter: (v: string) => void } & Pick<IReaderMenuProps, "goToLocator">> = (props) => {
+export const BookmarkCard: React.FC<{ bookmark: INoteState, isEdited: boolean, triggerEdition: (v: boolean) => void } & CardFilterProps & Pick<IReaderMenuProps, "goToLocator">> = (props) => {
 
-    const { goToLocator, setCreatorFilter, setTagFilter } = props;
+    const { goToLocator, createCardRef, setCreatorFilter, setTagFilter } = props;
+    const cardRef = React.useMemo(() => createCardRef(), [createCardRef]);
     const r2Publication = useSelector((state: IReaderRootState) => state.reader.info.r2Publication);
     const dockingMode = useReaderConfig("readerDockingMode");
     const dockedMode = dockingMode !== "full";
@@ -129,6 +131,7 @@ export const BookmarkCard: React.FC<{ bookmark: INoteState, isEdited: boolean, t
     const creatorName = bookmark.creator?.name || "";
 
     return (<li
+        ref={cardRef}
         className={stylesAnnotations.annotations_line}
         style={{ backgroundColor: dockedEditBookmark ? "var(--color-gray-50)" : "", borderLeft: dockedEditBookmark ? "none" : `4px solid ${rgbToHex(color)}` }}
         onKeyDown={isEdited ? (e) => {
@@ -182,7 +185,7 @@ export const BookmarkCard: React.FC<{ bookmark: INoteState, isEdited: boolean, t
                         <div className={(stylesMarkdown as any)["markdown-body"]} dangerouslySetInnerHTML={{ __html: dangerousInnerHTML_BookmarkTextSanitized }} />
                         {tag ? <div className={stylesTags.tags_wrapper}>
                             <div className={stylesTags.tag}>
-                                <button type="button" onClick={() => setTagFilter(tag)}>
+                                <button type="button" onClick={event => setTagFilter(tag, event.currentTarget)}>
                                     <VisuallyHidden>{__("catalog.tag")} </VisuallyHidden>{tag}
                                 </button>
                             </div>
@@ -205,7 +208,7 @@ export const BookmarkCard: React.FC<{ bookmark: INoteState, isEdited: boolean, t
                     ?
                     <div>
                         <SVG ariaHidden svg={AvatarIcon} />
-                        <button type="button" onClick={() => setCreatorFilter(creatorName)}>
+                        <button type="button" onClick={event => setCreatorFilter(creatorName, event.currentTarget)}>
                             <VisuallyHidden>{__("library.filter.filterBy")} </VisuallyHidden>{creatorName}
                         </button>
                     </div>

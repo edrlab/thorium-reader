@@ -46,39 +46,53 @@ export function useCardFilters(
     setTags: (selection: Selection) => void, setCreators: (selection: Selection) => void,
 ) {
     const [__] = useTranslator();
-    const [label, setLabel] = React.useState<string>();
+    const [status, setStatus] = React.useState<string>();
     const triggerRef = React.useRef<HTMLButtonElement>(null);
-    const source = React.useRef<Element>();
+    const source = React.useRef<HTMLButtonElement>();
+    const [label, setLabel] = React.useState<string>();
+    const createCardRef = React.useCallback(() => {
+        let card: HTMLLIElement;
+        return (node: HTMLLIElement) => {
+            // React detaches the row ref before removing its DOM. Waiting until the
+            // list's layout effect would first drop focus onto the document body.
+            const button = source.current;
+            if (!node && button && card?.contains(button) && button === document.activeElement) {
+                triggerRef.current?.focus();
+            }
+            card = node;
+        };
+    }, []);
     React.useLayoutEffect(() => {
-        // Filtering can move the focused card to a different results page.
-        if (source.current && !source.current.isConnected) {
-            triggerRef.current?.focus();
-        }
         source.current = undefined;
     });
-    React.useEffect(() => {
+    React.useLayoutEffect(() => {
         if (filterOpen || !nbOfFilters) {
             setLabel(undefined);
+            setStatus(undefined);
+        } else if (label) {
+            // Publish after the card hands off focus, including when only the label changes.
+            setStatus(`${label}. ${__("reader.picker.search.founds", { count: resultCount })}`);
         }
-    }, [filterOpen, nbOfFilters]);
+    }, [__, filterOpen, label, nbOfFilters, resultCount]);
 
     return {
         triggerRef,
-        status: <VisuallyHidden><span role="status" aria-atomic="true">
-            {label && !filterOpen && nbOfFilters > 0 && `${label}. ${__("reader.picker.search.founds", { count: resultCount })}`}
-        </span></VisuallyHidden>,
-        setTagFilter: (tag: string) => {
-            source.current = document.activeElement;
-            setTags(new Set([tag]));
+        createCardRef,
+        status: <VisuallyHidden><span role="status" aria-atomic="true">{status}</span></VisuallyHidden>,
+        setTagFilter: (tag: string, button: HTMLButtonElement) => {
+            source.current = button;
             setLabel(`${__("reader.annotations.filter.filterByTag")}: ${tag}`);
+            setTags(new Set([tag]));
         },
-        setCreatorFilter: (creator: string) => {
-            source.current = document.activeElement;
-            setCreators(new Set([creator]));
+        setCreatorFilter: (creator: string, button: HTMLButtonElement) => {
+            source.current = button;
             setLabel(`${__("reader.annotations.filter.filterByCreator")}: ${creator}`);
+            setCreators(new Set([creator]));
         },
     };
 }
+
+export type CardFilterProps = Pick<ReturnType<typeof useCardFilters>, "createCardRef" | "setTagFilter" | "setCreatorFilter">;
 
 const FilterPopover = (props: FilterPopoverProps) => {
 
