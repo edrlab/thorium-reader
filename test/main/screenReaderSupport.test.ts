@@ -20,7 +20,7 @@ afterEach(() => {
 
 test("startup queries share one deferred check for a late screen reader feature", () => {
     const changed = jest.fn();
-    const query = observeScreenReaderSupport(changed);
+    const query = observeScreenReaderSupport(changed, false);
     expect(query()).toBe(false);
     expect(query()).toBe(false);
     app.emit("accessibility-support-changed", {} as Electron.Event, true);
@@ -39,7 +39,7 @@ test("startup queries share one deferred check for a late screen reader feature"
 test("starting Narrator after the window opens needs no extra focus event", () => {
     const changed = jest.fn();
     app.accessibilitySupportEnabled = false;
-    const query = observeScreenReaderSupport(changed);
+    const query = observeScreenReaderSupport(changed, false);
     expect(query()).toBe(false);
     jest.advanceTimersByTime(6000);
     expect(changed).not.toHaveBeenCalled();
@@ -52,7 +52,7 @@ test("starting Narrator after the window opens needs no extra focus event", () =
 
 test("focus detects feature gains and losses after the bounded startup checks", () => {
     const changed = jest.fn();
-    const query = observeScreenReaderSupport(changed);
+    const query = observeScreenReaderSupport(changed, false);
     expect(query()).toBe(false);
     jest.advanceTimersByTime(15000);
     expect(jest.getTimerCount()).toBe(0);
@@ -72,4 +72,21 @@ test("focus detects feature gains and losses after the bounded startup checks", 
     app.emit("will-quit", {} as Electron.Event);
     expect(jest.getTimerCount()).toBe(0);
     expect(changed.mock.calls).toEqual([[true], [false]]);
+});
+
+test("Windows notices silent reader starts, stops and restarts after startup without duplicate notifications", () => {
+    const changed = jest.fn();
+    const query = observeScreenReaderSupport(changed, true);
+    expect(query()).toBe(false);
+    jest.advanceTimersByTime(60000);
+    expect(changed).not.toHaveBeenCalled();
+    for (const detected of [true, false, true]) {
+        jest.mocked(app.getAccessibilitySupportFeatures).mockReturnValue(detected ? ["screenReader"] : ["webContents"]);
+        jest.advanceTimersByTime(10000);
+        expect(query()).toBe(detected);
+        expect(jest.getTimerCount()).toBe(1);
+    }
+    expect(changed.mock.calls).toEqual([[true], [false], [true]]);
+    app.emit("will-quit", {} as Electron.Event);
+    expect(jest.getTimerCount()).toBe(0);
 });

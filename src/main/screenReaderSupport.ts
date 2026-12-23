@@ -7,7 +7,7 @@
 
 import { app } from "electron";
 
-export function observeScreenReaderSupport(onChange: (detected: boolean) => void) {
+export function observeScreenReaderSupport(onChange: (detected: boolean) => void, monitorFeatures = process.platform === "win32") {
     let previous: boolean | undefined;
     let pending: ReturnType<typeof setTimeout>;
 
@@ -24,12 +24,15 @@ export function observeScreenReaderSupport(onChange: (detected: boolean) => void
     // Chromium can expose the screenReader feature after general accessibility
     // support turns on, without another accessibility-support-changed event.
     // Recheck during startup without requiring the user to switch windows.
-    // Stop on detection or after 15 seconds, even if only general support is enabled.
+    // On Windows a reader can also start or stop while Chromium keeps general
+    // accessibility active. Watch for silent feature changes after startup.
     const refresh = (enabled = app.accessibilitySupportEnabled, delay = 1000): boolean => {
         clearTimeout(pending);
         const detected = check(enabled);
         if (!detected && delay <= 8000) {
             pending = setTimeout(() => refresh(app.accessibilitySupportEnabled, delay * 2), delay);
+        } else if (monitorFeatures) {
+            pending = setTimeout(() => refresh(app.accessibilitySupportEnabled, 16000), 5000);
         }
         return detected;
     };
