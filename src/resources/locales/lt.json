@@ -176,17 +176,17 @@
         "annotations": {
             "descAuthor": "'{{- author}}'",
             "descCreator": ", kurią(-ias) sukūrė",
-            "descList_one": "{{- count}} pastaba{{- creator}}, bus susieta su {{- author}} leidiniu '{{- title}}'",
             "descList_few": "{{- count}} pastabos{{- creator}}, bus susietos su {{- author}} leidiniu '{{- title}}'",
             "descList_many": "",
+            "descList_one": "{{- count}} pastaba{{- creator}}, bus susieta su {{- author}} leidiniu '{{- title}}'",
             "descList_other": "{{- count}} pastabų{{- creator}}, bus susietos su {{- author}} leidiniu '{{- title}}'",
-            "descNewer_one": "Konfliktas(-ai): {{- count}} naujesnė pastaba",
             "descNewer_few": "Konfliktas(-ai): {{- count}} naujesnės pastabos",
             "descNewer_many": "",
+            "descNewer_one": "Konfliktas(-ai): {{- count}} naujesnė pastaba",
             "descNewer_other": "Konfliktas(-ai): {{- count}} naujesnių pastabų",
-            "descOlder_one": "Konfliktas(-ai): {{- count}} senesnė pastaba",
             "descOlder_few": "Konfliktas(-ai): {{- count}} senesnės pastabos",
             "descOlder_many": "",
+            "descOlder_one": "Konfliktas(-ai): {{- count}} senesnė pastaba",
             "descOlder_other": "Konfliktas(-ai): {{- count}} senesnių pastabų",
             "descTitle": "Pastabų pavadinimas: ",
             "importAll": "Importuoti visas pastabas",
@@ -204,14 +204,14 @@
             }
         },
         "deleteAnnotations": "Šalinti pastabas?",
-        "deleteAnnotationsText_one": "Ar tikrai norite pašalinti {{- count}} pastabą?",
         "deleteAnnotationsText_few": "Ar tikrai norite pašalinti {{- count}} pastabas?",
         "deleteAnnotationsText_many": "",
+        "deleteAnnotationsText_one": "Ar tikrai norite pašalinti {{- count}} pastabą?",
         "deleteAnnotationsText_other": "Ar tikrai norite pašalinti {{- count}} pastabų?",
         "deleteBookmarks": "Šalinti skirtukus?",
-        "deleteBookmarksText_one": "Ar tikrai norite pašalinti {{- count}} skirtuką?",
         "deleteBookmarksText_few": "Ar tikrai norite pašalinti {{- count}} skirtukus?",
         "deleteBookmarksText_many": "",
+        "deleteBookmarksText_one": "Ar tikrai norite pašalinti {{- count}} skirtuką?",
         "deleteBookmarksText_other": "Ar tikrai norite pašalinti {{- count}} skirtukų?",
         "deleteFeed": "Pašalinti katalogą?",
         "deletePublication": "Pašalinti leidinį?",
@@ -315,23 +315,23 @@
         "import": {
             "alreadyImport": "[{{- title}}] jau importuotas.",
             "errors": {
-                "acquisitionUrlMissing": "",
-                "cbzNoImages": "",
-                "contextMissing": "",
+                "acquisitionUrlMissing": "Nėra leidinio atsisiuntimo adreso arba jis netaisyklingas.",
+                "cbzNoImages": "CBZ archyve nėra jokių palaikomų vaizdų.",
+                "contextMissing": "trūksta",
                 "daisyConversionFailed": "Nepavyko konvertuoti DAISY leidinio.",
-                "manifestContext": "",
+                "manifestContext": "{{- url}} leidinio manifeste yra neatpažintas @context: {{- ctx}}",
                 "manifestImportFailed": "Nepavyko importuoti leidinio manifesto.",
-                "manifestInvalidJson": "",
+                "manifestInvalidJson": "{{- url}} leidinio manifeste yra netaisyklingas JSON.",
                 "manifestMissing": "Trūksta leidinio manifesto.",
-                "manifestNotFound": "",
-                "manifestParsingFailed": "",
+                "manifestNotFound": "Adresu {{- url}} nerasta jokio leidinio manifesto.",
+                "manifestParsingFailed": "Nepavyko išanalizuoti leidinio manifesto adresu {{- url}}.",
                 "noImportResult": "",
                 "notImported": "Nepavyko įtraukti leidinio į biblioteką.",
-                "profileAssetUrl": "",
-                "profileEmpty": "",
-                "profileEntryMissing": "",
-                "profileMissing": "",
-                "profileNotZip": ""
+                "profileAssetUrl": "Netaisyklingas profilio viešinimo adresas: {{- path}}",
+                "profileEmpty": "Tinkinto profilio ZIP archyvas yra tuščias.",
+                "profileEntryMissing": "Leidinys nerastas tinkintame profilyje: {{- path}}",
+                "profileMissing": "Tinkintas profilis nerastas: {{- id}}",
+                "profileNotZip": "Tinkintas profilis nėra ZIP archyvas."
             },
             "failed": "Nepavyko importuoti „{{- name}}“.",
             "invalidLicense": "Nepavyko importuoti „{{- name}}“. Leidinio licencija negalioja.",
@@ -349,24 +349,24 @@
             "catalogUpdateFailed": "Nepavyko atnaujinti šio katalogo. Patikrinkite jo nuostatas ir bandykite dar kartą.",
             "copyLimit": "",
             "deleteFailed": "Nepavyko pašalinti šio leidinio. Bandykite dar kartą.",
-            "exportFailed": "",
-            "openFileFailed": "",
-            "openLinkFailed": "",
+            "exportFailed": "Nepavyko eksportuoti šio leidinio. Patikrinkite paskirties aplanką ir laisvą vietą diske.",
+            "openFileFailed": "Nepavyko atverti šio failo. Patikrinkite, ar jis pasiekiamas ir ar naudojamas palaikomas formatas.",
+            "openLinkFailed": "Nepavyko atverti šios leidinio nuorodos. Patikrinkite nuorodą ir bandykite dar kartą.",
             "printLimit": "",
-            "profileActivationFailed": "",
-            "profileBusy": "",
-            "profileDeleteFailed": "",
-            "profileOlderVersion": "",
-            "profileProvisionFailed": "",
-            "profileTimeout": "",
-            "profileVersionConflict": "",
-            "publicationUnavailable": "",
+            "profileActivationFailed": "Nepavyko suaktyvinti šio profilio. Patikrinkite profilio paketą arba susisiekite su jo teikėju.",
+            "profileBusy": "Vykdoma kita profilio operacija. Palaukite, kol ji bus baigta, tada bandykite dar kartą.",
+            "profileDeleteFailed": "Nepavyko pašalinti šio profilio. Bandykite dar kartą.",
+            "profileOlderVersion": "Naujesnė šio profilio versija jau įdiegta. Thorium ją aktyvina.",
+            "profileProvisionFailed": "Nepavyko įdiegti šio profilio. Patikrinkite profilio paketą arba susisiekite su jo teikėju.",
+            "profileTimeout": "Baigėsi profilio diegimui skirtas laikas. Patikrinkite ryšį ir bandykite dar kartą.",
+            "profileVersionConflict": "Profilio versija yra ta pati, tačiau turinys skiriasi. Thorium išlaikė įdiegtą profilį. Susisiekite su profilio teikėju.",
+            "publicationUnavailable": "Šis leidinys nepasiekiamas. Pabandykite importuoti jį iš naujo.",
             "readingPositionFailed": "",
-            "recoveryPartialFailure": "",
+            "recoveryPartialFailure": "Atkurta {{- recovered}} leidinių; {{- failed}} leidinių atkurti nepavyko.",
             "renewFailed": "",
             "returnFailed": "",
             "storageRefreshFailed": "",
-            "tagsFailed": ""
+            "tagsFailed": "Nepavyko išsaugoti leidinio žymių. Bandykite dar kartą."
         },
         "open": {
             "failed": "Nepavyko atverti šio leidinio.",
@@ -376,9 +376,9 @@
         "storage": {
             "recovery": {
                 "failure": "Nepavyko atkurti leidinio.",
-                "success_one": "Atkurtas {{- count}} leidinys.",
                 "success_few": "Atkurti {{- count}} leidiniai.",
                 "success_many": "",
+                "success_one": "Atkurtas {{- count}} leidinys.",
                 "success_other": "Atkurta {{- count}} leidinių."
             },
             "removed": "Leidinio aplankas pašalintas.",
@@ -401,10 +401,10 @@
         "addMenu": "Pridėti OPDS sklaidos kanalą",
         "breadcrumbRoot": "Katalogai",
         "browserMenu": {
-            "history": "",
-            "options": "",
-            "profile": "",
-            "wishlist": ""
+            "history": "Istorija",
+            "options": "Katalogo parinktys",
+            "profile": "Naudotojo profilis",
+            "wishlist": "Norų sąrašas"
         },
         "color": {
             "blue": "Mėlyna",
@@ -443,10 +443,10 @@
         "next": "Kitas",
         "previous": "Ankstesnis",
         "registry": {
-            "empty": "Katalogų nerasta.",
+            "empty": "Katalogas nerastas.",
             "error": "",
-            "loading": "",
-            "title": ""
+            "loading": "Ieškoma kataloguose…",
+            "title": "Ieškoti kataloguose"
         },
         "resumeBrowsing": "Tęsti naršymą",
         "shelf": "Lentyna",
@@ -797,7 +797,7 @@
         "certificateSignatureInvalid": "Negaliojantis LCP licencijos sertifikato parašas.",
         "cover": {
             "img": "viršelio paveikslas",
-            "zoom": ""
+            "zoom": "Padidinti viršelio vaizdą"
         },
         "day": "diena",
         "days": "dienos",
@@ -987,9 +987,9 @@
         },
         "picker": {
             "search": {
-                "founds_one": "{{- count}} atitikmuo",
                 "founds_few": "{{- count}} atitikmenys",
                 "founds_many": "",
+                "founds_one": "{{- count}} atitikmuo",
                 "founds_other": "{{- count}} atitikmenų",
                 "input": "ieškomas tekstas",
                 "next": "Kitas",
@@ -1405,8 +1405,8 @@
                 "title": "Thorium Vanilla"
             },
             "update": {
-                "check": "",
-                "checking": "",
+                "check": "Tikrinti, ar yra naujinių",
+                "checking": "Tikrinama, ar yra naujinių…",
                 "invalid": "",
                 "lastChecked": "",
                 "nextRetry": "",
@@ -1486,16 +1486,16 @@
                 "description": "Patikrinkite leidinių saugyklą, kad rastumėte leidinius, kuriuos galima saugiai atkurti.",
                 "dialog": {
                     "confirm": "Atkurti",
-                    "description_one": "Thorium diske rado {{- count}} leidinį, kurio nėra duomenų bazėje. Ar norite jį vėl importuoti į Thorium?",
                     "description_few": "Thorium diske rado {{- count}} leidinius, kurių nėra duomenų bazėje. Ar norite juos vėl importuoti į Thorium?",
                     "description_many": "",
+                    "description_one": "Thorium diske rado {{- count}} leidinį, kurio nėra duomenų bazėje. Ar norite jį vėl importuoti į Thorium?",
                     "description_other": "Thorium diske rado {{- count}} leidinių, kurių nėra duomenų bazėje. Ar norite juos vėl importuoti į Thorium?",
                     "title": "Atkurti leidinius"
                 },
                 "none": "Nerasta atkurtinų leidinių.",
-                "recoverableCount_one": "{{- count}} leidinį galima atkurti naudojant pradinį saugyklos identifikatorių.",
                 "recoverableCount_few": "{{- count}} leidinius galima atkurti naudojant pradinį saugyklos identifikatorių.",
                 "recoverableCount_many": "",
+                "recoverableCount_one": "{{- count}} leidinį galima atkurti naudojant pradinį saugyklos identifikatorių.",
                 "recoverableCount_other": "{{- count}} leidinių galima atkurti naudojant pradinį saugyklos identifikatorių.",
                 "title": "Atkūrimas"
             }
