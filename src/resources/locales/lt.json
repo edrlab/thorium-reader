@@ -1409,13 +1409,13 @@
                 "checking": "Tikrinama, ar yra naujinių…",
                 "invalid": "",
                 "lastChecked": "",
-                "nextRetry": "",
+                "nextRetry": "Thorium bandys dar kartą {{- date}}.",
                 "older": "",
-                "retry": "",
-                "timeout": "",
+                "retry": "Bandyti dar kartą",
+                "timeout": "Baigėsi tikrinimui ar yra naujinių skirtas laikas.",
                 "unavailable": "",
-                "unchanged": "",
-                "updated": ""
+                "unchanged": "Naujausias",
+                "updated": "Profilis atnaujintas"
             },
             "version": "Versija: {{- version}}"
         },
