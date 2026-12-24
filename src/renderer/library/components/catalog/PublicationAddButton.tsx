@@ -43,6 +43,7 @@ export class PublicationAddButton extends React.Component<IProps, undefined> {
         return (
             <button
                 type="button"
+                data-import-publication=""
                 className={stylesButtons.button_nav_primary}
                 onClick={() => {
                     this.importFile().then((_v) => { /* noop */ }).catch((_err) => { /* debug(err); */ });
