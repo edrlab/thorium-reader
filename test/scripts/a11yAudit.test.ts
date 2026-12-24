@@ -87,6 +87,24 @@ test("refuses ambiguous or unsupported workbook XML", async () => {
 
 const index = { "List 1": [["3 - Example", "", "", "3"], ["999 - Unmapped", "", "", "2"]] };
 const columns = ["Issue link", "Description", "Criterion", "", "Element", "", "", "Severity", "", "Dupe"];
+
+test("the dedicated deletion PR owns only the matching page and finding within P0", () => {
+    const keyboard = (id: string) => [id, "Keyboard", "2.1.1", "", "", "", "", "high", "", "no"];
+    const { rows, summary: totals } = reconcile([{
+        "List 1": [["4 - Library", "", "", "2"], ["23 - Reader", "", "", "1"]],
+        Summary: [["Page", "low", "medium", "high", "total"], ["4 - Library", "0", "0", "2", "2"],
+            ["23 - Reader", "0", "0", "1", "1"]],
+        "Page 4": [columns, keyboard("AI40"), keyboard("AI41")],
+        "Page 23": [columns, keyboard("AI40")],
+    }]);
+    expect(totals.priorities).toEqual({ P0: 3 });
+    expect(rows).toEqual(expect.arrayContaining([
+        expect.objectContaining({ key: "P4-AI40", pr: 4253, candidateTest: "test/accessibility/deletion.e2e.ts" }),
+        expect.objectContaining({ key: "P4-AI41", pr: 4245 }),
+        expect.objectContaining({ key: "P23-AI40", pr: 4245 }),
+    ]));
+});
+
 const summary = [["Page", "low", "medium", "high", "total"], ["3 - Example", "0", "1", "2", "3"],
     ["999 - Unmapped", "2", "0", "0", "2"], ["Total"], ["5 - Not a page", "bad"]];
 const page = [columns,

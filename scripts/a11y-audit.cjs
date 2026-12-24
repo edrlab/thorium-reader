@@ -165,6 +165,7 @@ function reconcile(books, decisions = {}) {
                 const title = description.trim().split("\n")[0].trim();
                 if (!title) throw new Error("Missing title for " + key);
                 const match = candidate(page, level, title, criterion, element);
+                if (key === "P4-AI40") match.pr = 4253;
                 issues.set(key, { key, page, level, criterion, title, ...match,
                     reportedDuplicate: duplicate === "yes", status: "unverified" });
             }
