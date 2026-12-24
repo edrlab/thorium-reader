@@ -167,7 +167,7 @@
             "edit": "Keisti profilį",
             "holds": "Rezervacijos",
             "loading": "Įkeliama paskyra…",
-            "loans": "",
+            "loans": "Išdavimai",
             "title": "Paskyra",
             "unavailable": "Profilio informacija nepasiekiama."
         }
@@ -302,14 +302,14 @@
                 "invalidTempDirectory": "Netaisyklingas laikinas atsiuntimo aplankas.",
                 "lengthMismatch": "Atsiųsto failo vientisumo patikra nepavyko: tikėtasi baitų: {{- expected}}, gauta: {{- actual}}.",
                 "pathMissing": "",
-                "publicationLinkMissing": "",
+                "publicationLinkMissing": "Licencijoje nėra leidinio atsisiuntimo nuorodos.",
                 "readStreamMissing": "Neprieinamas atsiuntimo srautas.",
-                "streamClosed": "",
+                "streamClosed": "Atsisiuntimo srautas nutrūko nebaigus atsiuntimo.",
                 "tooManyFilenameAttempts": "Nepavyko sukurti unikalaus laikino atsiuntimo failo pavadinimo: {{- path}}"
             },
             "failed": "Nepavyko atsisiųsti iš „{{- hostname}}“. Bandykite dar kartą.",
-            "integrityFailed": "",
-            "saveFailed": "",
+            "integrityFailed": "Atsisiuntimas iš „{{- hostname}}“ yra nebaigtas arba sugadintas. Prašome bandyti dar kartą.",
+            "saveFailed": "Nepavyko išsaugoti atsisiuntimo. Patikrinkite laisvą vietą saugykloje ir leidimus.",
             "startedWithTitle": "Atsiunčiama „{{- title}}“."
         },
         "import": {
@@ -341,18 +341,18 @@
             "unsupportedFormat": "Nepavyko importuoti „{{- name}}“. Šis failo formatas nepalaikomas."
         },
         "notifications": {
-            "annotationImportFailed": "",
-            "annotationPublicationUnavailable": "",
-            "annotationStopPlayback": "",
+            "annotationImportFailed": "Nepavyko importuoti pastabų. Patikrinkite, ar failas yra taisyklingas pastabų eksporto failas.",
+            "annotationPublicationUnavailable": "Nepavyko importuoti pastabų, nes leidinys neegzistuoja. Pabandykite dar kartą importuoti leidinį.",
+            "annotationStopPlayback": "Prieš sukuriant pastabą sustabdyti skaitymą garsiai arba garso atkūrimą.",
             "authenticationFailed": "Nepavyko prisijungti prie šio katalogo. Patikrinkite ryšį ir bandykite dar kartą.",
             "catalogLinkFailed": "Nepavyko pridėti šio katalogo. Patikrinkite nuorodą ir savo ryšį.",
             "catalogUpdateFailed": "Nepavyko atnaujinti šio katalogo. Patikrinkite jo nuostatas ir bandykite dar kartą.",
-            "copyLimit": "",
+            "copyLimit": "Išnaudotas šiam leidiniui leistinas kopijavimo kiekis.",
             "deleteFailed": "Nepavyko pašalinti šio leidinio. Bandykite dar kartą.",
             "exportFailed": "Nepavyko eksportuoti šio leidinio. Patikrinkite paskirties aplanką ir laisvą vietą diske.",
             "openFileFailed": "Nepavyko atverti šio failo. Patikrinkite, ar jis pasiekiamas ir ar naudojamas palaikomas formatas.",
             "openLinkFailed": "Nepavyko atverti šios leidinio nuorodos. Patikrinkite nuorodą ir bandykite dar kartą.",
-            "printLimit": "",
+            "printLimit": "Išnaudotas šiam leidiniui leistinas spausdinimo kiekis.",
             "profileActivationFailed": "Nepavyko suaktyvinti šio profilio. Patikrinkite profilio paketą arba susisiekite su jo teikėju.",
             "profileBusy": "Vykdoma kita profilio operacija. Palaukite, kol ji bus baigta, tada bandykite dar kartą.",
             "profileDeleteFailed": "Nepavyko pašalinti šio profilio. Bandykite dar kartą.",
@@ -361,17 +361,17 @@
             "profileTimeout": "Baigėsi profilio diegimui skirtas laikas. Patikrinkite ryšį ir bandykite dar kartą.",
             "profileVersionConflict": "Profilio versija yra ta pati, tačiau turinys skiriasi. Thorium išlaikė įdiegtą profilį. Susisiekite su profilio teikėju.",
             "publicationUnavailable": "Šis leidinys nepasiekiamas. Pabandykite importuoti jį iš naujo.",
-            "readingPositionFailed": "",
+            "readingPositionFailed": "Nepavyko nustatyti jūsų skaitymo vietos. Bandykite dar kartą.",
             "recoveryPartialFailure": "Atkurta {{- recovered}} leidinių; {{- failed}} leidinių atkurti nepavyko.",
-            "renewFailed": "",
-            "returnFailed": "",
-            "storageRefreshFailed": "",
+            "renewFailed": "Nepavyko pratęsti šio išdavimo termino. Bandykite dar kartą arba susisiekite su savo biblioteka.",
+            "returnFailed": "Nepavyko grąžinti šio leidinio. Bandykite dar kartą arba susisiekite su savo biblioteka.",
+            "storageRefreshFailed": "Saugyklos nustatymas buvo išsaugotas, tačiau bibliotekos atnaujinti nepavyko. Pabandykite atnaujinti biblioteką.",
             "tagsFailed": "Nepavyko išsaugoti leidinio žymių. Bandykite dar kartą."
         },
         "open": {
             "failed": "Nepavyko atverti šio leidinio.",
             "folderNotFound": "Nepavyksta rasti leidinio aplanko. Importuokite leidinį iš naujo arba sukonfigūruokite papildomą saugyklą skiltyje „Nuostatos“ > „Saugykla“.",
-            "missingLicense": ""
+            "missingLicense": "Nepavyko atverti šio leidinio. Jis yra užšifruotas, tačiau trūksta jo LCP licencijos."
         },
         "storage": {
             "recovery": {
@@ -444,7 +444,7 @@
         "previous": "Ankstesnis",
         "registry": {
             "empty": "Katalogas nerastas.",
-            "error": "",
+            "error": "Nepavyko atlikti paieškos registre. Bandykite dar kartą.",
             "loading": "Ieškoma kataloguose…",
             "title": "Ieškoti kataloguose"
         },
@@ -637,10 +637,10 @@
         },
         "legal-considerations": {
             "legal-considerations-exempt": {
-                "compact": "",
-                "descriptive": ""
+                "compact": "Teigiama, kad kai kuriose jurisdikcijose taikoma prieinamumo išimtis",
+                "descriptive": "Leidėjas teigia, kad kai kuriose jurisdikcijose taikoma prieinamumo išimtis."
             },
-            "legal-considerations-title": ""
+            "legal-considerations-title": "Teisiniai aspektai"
         },
         "navigation": {
             "navigation-index": {
