@@ -950,10 +950,18 @@ const streamProtocolHandler = async (
                     if (n > MAX_PREFETCH_LINKS) {
                         break;
                     }
-                    const href = absoluteURL(l.Href);
-                    prefetch += "<" + href + ">;" + "rel=prefetch,";
+                    try {
+                        // HrefDecoded is a file path, so "%", "?" and "#" are literal characters (encodeURI() skips the last two)
+                        const href = absoluteURL(encodeURI(l.HrefDecoded).replace(/[?#]/g, encodeURIComponent));
+                        prefetch += "<" + href + ">;" + "rel=prefetch,";
+                    } catch (err) {
+                        // URIError (lone surrogate): the manifest must be served without this optional hint
+                        debug(err);
+                    }
                 }
-                headers.Link = prefetch;
+                if (prefetch) {
+                    headers.Link = prefetch;
+                }
             }
 
             if (isHead) {
