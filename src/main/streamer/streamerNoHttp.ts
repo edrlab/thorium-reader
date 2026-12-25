@@ -39,10 +39,9 @@ import {
 import { PublicationParsePromise } from "@r2-shared-js/parser/publication-parser";
 import { Transformers } from "@r2-shared-js/transform/transformer";
 import { TransformerHTML, TTransformFunction } from "@r2-shared-js/transform/transformer-html";
-import { parseRangeHeader } from "@r2-utils-js/_utils/http/RangeUtils";
 import { encodeURIComponent_RFC3986, isHTTP } from "@r2-utils-js/_utils/http/UrlUtils";
 import { bufferToStream } from "@r2-utils-js/_utils/stream/BufferUtils";
-import { IStreamAndLength, IZip } from "@r2-utils-js/_utils/zip/zip";
+import { IZip } from "@r2-utils-js/_utils/zip/zip";
 
 import {
     computeReadiumCssJsonMessageInStreamer, MATHJAX_FILE_PATH,
@@ -58,7 +57,7 @@ import { sqliteTableHasNotesWherePubId } from "../db/sqlite/note";
 import { diMainGet } from "../di";
 import { getNotesFromMainWinState } from "../redux/sagas/note";
 import { profileAssetResponse } from "./profileAssetResponse";
-import { transformPublicationStream } from "./transformPublicationStream";
+import { discardStream, IPublicationResponse, transformPublicationStream } from "./transformPublicationStream";
 
 // import { clearSessions } from "@r2-navigator-js/electron/main/sessions";
 import { clearSessions, initPermissions, initProtocols } from "readium-desktop/main/sessions";
@@ -331,7 +330,7 @@ const streamProtocolHandlerTunnel = (
     streamProtocolHandler(req, callback, fromWebView).then((_v) => { /* noop */ }).catch((err) => {
         debug(err);
         const obj = {
-            data: "ERROR!",
+            data: req.method === "HEAD" ? undefined : "ERROR!",
             statusCode: 500,
             headers: { "Content-Type": "text/html" },
         } satisfies Electron.ProtocolResponse;
@@ -411,7 +410,7 @@ const streamProtocolHandler_NEW = async (
         ).then((_v) => { /* noop */ }).catch((err) => {
             debug(err);
             // reject(err);
-            resolve(new Response("ERROR!" as BodyInit, {
+            resolve(new Response(req.method === "HEAD" ? undefined : "ERROR!", {
                 status: 500,
                 statusText: "ERROR!",
                 headers: { "Content-Type": "text/html" },
@@ -435,7 +434,7 @@ const streamProtocolHandler__ = (
     streamProtocolHandler(req, callback, fromWebView).then((_v) => { /* noop */ }).catch((err) => {
         debug(err);
         const obj = {
-            data: "ERROR!",
+            data: req.method === "HEAD" ? undefined : "ERROR!",
             statusCode: 500,
             headers: { "Content-Type": "text/html" },
         } satisfies Electron.ProtocolResponse;
@@ -459,8 +458,7 @@ const webviewPDF_streamProtocolHandler__ = (
 
 const streamProtocolHandler = async (
     req: ProtocolRequest,
-    // callback: (stream: (NodeJS.ReadableStream) | (ProtocolResponse)) => void,
-    callback: (res: ProtocolResponse) => void,
+    respond: (res: ProtocolResponse) => void,
     fromWebView?: "webview" | "webviewPDF",
 ) => {
     _customUrlProtocolSchemeHandlerWasCalled = true;
@@ -520,9 +518,10 @@ const streamProtocolHandler = async (
     debug("streamProtocolHandler isReadiumCSS", isReadiumCSS);
 
     const isHead = req.method.toLowerCase() === "head";
-    if (isHead) {
-        debug("streamProtocolHandler HEAD !!!!!!!!!!!!!!!!!!!");
-    }
+    const callback = isHead ? (res: ProtocolResponse) => {
+        if (res.data instanceof Readable) discardStream(res.data);
+        respond({ ...res, data: undefined });
+    } : respond;
 
     let ref = u.origin;
     debug("streamProtocolHandler u.origin", ref);
@@ -675,6 +674,7 @@ const streamProtocolHandler = async (
                 let str = fs.readFileSync(pdfjsFullPathname, { encoding: "utf8" });
                 str = str.replace(/<\/head>/, `${scriptTextDrag}</head>`);
                 buff = Buffer.from(str, "utf8");
+                headers["Content-Length"] = String(buff.length);
             } catch (e) {
                 debug("PDFJS INTERCEPT ERROR:", pdfjsFullPathname);
                 debug(e);
@@ -683,7 +683,7 @@ const streamProtocolHandler = async (
 
         const obj = {
             // NodeJS.ReadableStream
-            data: buff ? bufferToStream(buff) : fs.createReadStream(pdfjsFullPathname),
+            data: isHead ? undefined : buff ? bufferToStream(buff) : fs.createReadStream(pdfjsFullPathname),
             headers,
             statusCode: 200,
         } satisfies Electron.ProtocolResponse;
@@ -1157,197 +1157,33 @@ const streamProtocolHandler = async (
         //     debug(req.headers);
         // }
 
-        const isEncrypted = link && link.Properties && link.Properties.Encrypted;
-        // const isObfuscatedFont = isEncrypted && link &&
-        //     (link.Properties.Encrypted.Algorithm === "http://ns.adobe.com/pdf/enc#RC"
-        //         || link.Properties.Encrypted.Algorithm === "http://www.idpf.org/2008/embedding");
-        debug("streamProtocolHandler isEncrypted", isEncrypted);
-
-        const headersRange = req.headers.Range || req.headers.range;
-
-        const isPartialByteRangeRequest = ((req.headers && headersRange) ? true : false);
-        debug("streamProtocolHandler isPartialByteRangeRequest", isPartialByteRangeRequest);
-
-        // if (isEncrypted && isPartialByteRangeRequest) {
-        //     const err = "Encrypted video/audio not supported (HTTP 206 partial request byte range)";
-        //     debug(err);
-        //     res.status(500).send("<html><body><p>Internal Server Error</p><p>"
-        //         + err + "</p></body></html>");
-        //     return;
-        // }
-
-        let partialByteBegin = 0; // inclusive boundaries
-        let partialByteEnd = -1;
-        if (isPartialByteRangeRequest) {
-            debug("streamProtocolHandler isPartialByteRangeRequest", headersRange);
-
-            const ranges = parseRangeHeader(headersRange);
-            // debug(ranges);
-
-            if (ranges && ranges.length) {
-                if (ranges.length > 1) {
-                    const err = "Too many HTTP ranges: " + headersRange;
-                    debug(err);
-                    const buff =
-                        Buffer.from("<html><body><p>Internal Server Error</p><p>" + err + "</p></body></html>");
-                    headers["Content-Length"] = buff.length.toString();
-                    // headers["Content-Range"] = `*/${contentLength}`;
-                    const obj = {
-                        // NodeJS.ReadableStream
-                        data: bufferToStream(buff),
-                        headers,
-                        statusCode: 416,
-                    } satisfies Electron.ProtocolResponse;
-                    callback(obj);
-                    return;
-                }
-                partialByteBegin = ranges[0].begin;
-                partialByteEnd = ranges[0].end;
-
-                if (partialByteBegin < 0) {
-                    partialByteBegin = 0;
-                }
-            }
-
-            debug("streamProtocolHandler isPartialByteRangeRequest", `${pathInZip} >> ${partialByteBegin}-${partialByteEnd}`);
-        }
-        let zipStream_: IStreamAndLength;
+        const rangeHeader = req.method.toUpperCase() === "GET" ? req.headers.Range || req.headers.range : undefined;
+        const sessionInfo = u.searchParams.get(URL_PARAM_SESSION_INFO) || undefined;
+        let response: IPublicationResponse;
         try {
-            if (isPartialByteRangeRequest && !isEncrypted && !(partialByteBegin === 0 && partialByteEnd === -1)) {
-                zipStream_ = await zip.entryStreamRangePromise(pathInZip, partialByteBegin, partialByteEnd);
-            } else {
-                zipStream_ = await zip.entryStreamPromise(pathInZip);
-            }
+            const source = await zip.entryStreamPromise(pathInZip);
+            response = await transformPublicationStream(publication, link, req.url, source, rangeHeader, sessionInfo);
         } catch (err) {
             debug(err);
             const buff = Buffer.from("<html><body><p>Internal Server Error</p><p>" + err + "</p></body></html>");
             headers["Content-Length"] = buff.length.toString();
-            const obj = {
-                // NodeJS.ReadableStream
-                data: bufferToStream(buff),
-                headers,
-                statusCode: 500,
-            } satisfies Electron.ProtocolResponse;
-            callback(obj);
+            callback({ data: bufferToStream(buff), headers, statusCode: 500 });
             return;
         }
 
-        // The HTML transforms are chained here too, so cannot check server.disableDecryption at this level!
-        const doTransform = true; // !isEncrypted || (isObfuscatedFont || !server.disableDecryption);
-
-        // decodeURIComponent already done
-        const sessionInfo = u.searchParams.get(URL_PARAM_SESSION_INFO) || undefined;
-        debug("streamProtocolHandler sessionInfo", sessionInfo);
-
-        if (doTransform && link) {
-
-            const fullUrl = req.url; // `${URL_PROTOCOL_THORIUMHTTPS}://${URL_HOST_COMMON}${uPathname}`;
-
-            let transformedStream: IStreamAndLength;
-            try {
-                transformedStream = await transformPublicationStream(
-                    publication,
-                    link,
-                    fullUrl,
-                    zipStream_,
-                    isPartialByteRangeRequest,
-                    partialByteBegin,
-                    partialByteEnd,
-                    sessionInfo,
-                );
-            } catch (err) {
-                debug(err);
-                const buff = Buffer.from("<html><body><p>Internal Server Error</p><p>" + err + "</p></body></html>");
-                headers["Content-Length"] = buff.length.toString();
-                const obj = {
-                    // NodeJS.ReadableStream
-                    data: bufferToStream(buff),
-                    headers,
-                    statusCode: 500,
-                } satisfies Electron.ProtocolResponse;
-                callback(obj);
-                return;
-            }
-            if (transformedStream) {
-                if (transformedStream !== zipStream_) {
-                    debug("streamProtocolHandler Asset transformed ok", link.Href);
-                }
-                zipStream_ = transformedStream; // can be unchanged
-            } else {
-                const err = "Transform fail (encryption scheme not supported?)";
-                debug(err);
-                const buff = Buffer.from("<html><body><p>Internal Server Error</p><p>" + err + "</p></body></html>");
-                headers["Content-Length"] = buff.length.toString();
-                const obj = {
-                    // NodeJS.ReadableStream
-                    data: bufferToStream(buff),
-                    headers,
-                    statusCode: 500,
-                } satisfies Electron.ProtocolResponse;
-                callback(obj);
-                return;
-            }
-        }
-
-        if (isPartialByteRangeRequest) {
+        if (response.contentRange) {
+            headers["Content-Range"] = response.contentRange;
             headers["Cache-Control"] = "no-cache, no-store, must-revalidate";
             headers.Pragma = "no-cache";
             headers.Expires = "0";
         } else {
             headers["Cache-Control"] = "public,max-age=86400";
         }
-
-        if (mediaType) {
-            headers["Content-Type"] = mediaType;
-            // res.type(mediaType);
-        }
-
+        headers["Content-Type"] = mediaType;
         headers["Accept-Ranges"] = "bytes";
         headers["X-Content-Type-Options"] = "nosniff";
-
-        let statusCode = 200;
-        if (isPartialByteRangeRequest) {
-            if (partialByteEnd < 0) {
-                partialByteEnd = zipStream_.length - 1;
-            }
-            const partialByteLength = isPartialByteRangeRequest ?
-                partialByteEnd - partialByteBegin + 1 :
-                zipStream_.length;
-            // res.setHeader("Connection", "close");
-            // res.setHeader("Transfer-Encoding", "chunked");
-            headers["Content-Length"] = `${partialByteLength}`;
-            const rangeHeader = `bytes ${partialByteBegin}-${partialByteEnd}/${zipStream_.length}`;
-            debug("streamProtocolHandler +++> " + rangeHeader + " (( " + partialByteLength);
-            headers["Content-Range"] = rangeHeader;
-            statusCode = 206;
-        } else {
-            headers["Content-Length"] = `${zipStream_.length}`;
-            debug("streamProtocolHandler ---> " + zipStream_.length);
-            statusCode = 200;
-        }
-
-        if (isHead) {
-            debug("streamProtocolHandler HEAD RESPONSE HEADERS: ", headers);
-            const obj = {
-                // NodeJS.ReadableStream
-                // data: null,
-                headers,
-                statusCode,
-            } satisfies Electron.ProtocolResponse;
-            callback(obj);
-            return;
-        } else {
-            debug("streamProtocolHandler GET RESPONSE HEADERS: ", headers);
-
-            const obj = {
-                // NodeJS.ReadableStream
-                data: zipStream_.stream,
-                headers,
-                statusCode,
-            } satisfies Electron.ProtocolResponse;
-            callback(obj);
-            return;
-        }
+        headers["Content-Length"] = String(response.length);
+        callback({ headers, statusCode: response.statusCode, data: response.data });
     } else if (isMathJax || isReadiumCSS) {
 
         const rootPathConstraint = path.normalize(isReadiumCSS ? READIUMCSS_FILE_PATH : MATHJAX_FILE_PATH);
