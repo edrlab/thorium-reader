@@ -176,14 +176,14 @@
         "annotations": {
             "descAuthor": "por '{{- author}} '",
             "descCreator": "criado por",
-            "descList_one": "{{- count}} A nota de {{- creator}} será importada em '{{- title}}' {{- author}}",
             "descList_many": "{{- count}} As notas de {{- creator}} serão importadas em '{{- title}}' {{- author}}",
+            "descList_one": "{{- count}} A nota de {{- creator}} será importada em '{{- title}}' {{- author}}",
             "descList_other": "{{- count}} As notas de {{- creator}} serão importadas em '{{- title}}' {{- author}}",
-            "descNewer_one": "Conflito: {{- count}} nota mais recente",
             "descNewer_many": "Conflito(s): {{- count}} notas mais recentes",
+            "descNewer_one": "Conflito: {{- count}} nota mais recente",
             "descNewer_other": "Conflito(s): {{- count}} notas mais recentes",
-            "descOlder_one": "Conflito: {{- count}} nota mais antiga",
             "descOlder_many": "Conflito(s): {{- count}} notas mais antigas",
+            "descOlder_one": "Conflito: {{- count}} nota mais antiga",
             "descOlder_other": "Conflito(s): {{- count}} notas mais antigas",
             "descTitle": "Título de anotações: ",
             "importAll": "Importar todas as notas",
@@ -201,12 +201,12 @@
             }
         },
         "deleteAnnotations": "Excluir anotações?",
-        "deleteAnnotationsText_one": "Tem certeza de que deseja excluir {{- count}} nota?",
         "deleteAnnotationsText_many": "Tem certeza de que deseja excluir {{- count}} notas?",
+        "deleteAnnotationsText_one": "Tem certeza de que deseja excluir {{- count}} nota?",
         "deleteAnnotationsText_other": "Tem certeza de que deseja excluir {{- count}} notas?",
         "deleteBookmarks": "Excluir marcadores?",
-        "deleteBookmarksText_one": "Tem certeza de que deseja excluir {{- count}} marcador?",
         "deleteBookmarksText_many": "Tem certeza de que deseja excluir {{- count}} marcadores?",
+        "deleteBookmarksText_one": "Tem certeza de que deseja excluir {{- count}} marcador?",
         "deleteBookmarksText_other": "Tem certeza de que deseja excluir {{- count}} marcadores?",
         "deleteFeed": "Deseja excluir este catálogo?",
         "deletePublication": "Deseja excluir esta publicação?",
@@ -350,11 +350,11 @@
             "printLimit": "A cota de impressão para esta publicação foi esgotada.",
             "profileActivationFailed": "Não é possível ativar este perfil. Verifique o pacote do perfil ou entre em contato com o fornecedor dele.",
             "profileBusy": "Outra operação de perfil está em andamento. Aguarde a conclusão e tente novamente.",
-            "profileDeleteFailed": "",
-            "profileOlderVersion": "",
+            "profileDeleteFailed": "Não foi possível remover este perfil. Tente novamente.",
+            "profileOlderVersion": "Uma versão mais recente deste perfil já está instalada. O Thorium está ativando-a.",
             "profileProvisionFailed": "Não foi possível instalar este perfil. Verifique o pacote do perfil ou entre em contato com o fornecedor dele.",
             "profileTimeout": "A instalação do perfil excedeu o tempo limite. Verifique sua conexão e tente novamente.",
-            "profileVersionConflict": "",
+            "profileVersionConflict": "A versão do perfil é a mesma, mas o conteúdo é diferente. O Thorium manteve o perfil instalado. Entre em contato com o provedor do perfil.",
             "publicationUnavailable": "Esta publicação está indisponível. Tente importá-la novamente.",
             "readingPositionFailed": "Não foi possível determinar sua posição de leitura. Tente novamente.",
             "recoveryPartialFailure": "{{- recovered}} publicações recuperadas; {{- failed}} publicações não puderam ser recuperadas.",
@@ -371,8 +371,8 @@
         "storage": {
             "recovery": {
                 "failure": "A recuperação da publicação falhou.",
-                "success_one": "{{- count}} publicação recuperada.",
                 "success_many": "{{- count}} publicações recuperadas.",
+                "success_one": "{{- count}} publicação recuperada.",
                 "success_other": "{{- count}} publicações recuperadas."
             },
             "removed": "Diretório de publicação removido.",
@@ -981,8 +981,8 @@
         },
         "picker": {
             "search": {
-                "founds_one": "{{- count}} correspondência",
                 "founds_many": "{{- count}} correspondências",
+                "founds_one": "{{- count}} correspondência",
                 "founds_other": "{{- count}} correspondências",
                 "input": "texto para correspondência",
                 "next": "Próximo",
@@ -1398,17 +1398,17 @@
                 "title": "Thorium vanilla"
             },
             "update": {
-                "check": "",
-                "checking": "",
-                "invalid": "",
-                "lastChecked": "",
-                "nextRetry": "",
-                "older": "",
-                "retry": "",
-                "timeout": "",
-                "unavailable": "",
-                "unchanged": "",
-                "updated": ""
+                "check": "Verificar se há atualizações",
+                "checking": "Verificando se há atualizações…",
+                "invalid": "O Thorium não conseguiu verificar a atualização. O perfil instalado permanece inalterado.",
+                "lastChecked": "Verificado pela última vez em {{- date}}",
+                "nextRetry": "O Thorium tentará novamente em {{- date}}.",
+                "older": "O perfil instalado é mais recente do que a versão disponível.",
+                "retry": "Tentar novamente",
+                "timeout": "A verificação de atualizações esgotou o tempo limite.",
+                "unavailable": "Não foi possível verificar se há atualizações. O perfil instalado continua disponível.",
+                "unchanged": "Atualizado",
+                "updated": "Perfil atualizado"
             },
             "version": "Versão: {{- version}}"
         },
@@ -1479,14 +1479,14 @@
                 "description": "Verifica o armazenamento de publicações para encontrar publicações que possam ser recuperadas com segurança.",
                 "dialog": {
                     "confirm": "Recuperar",
-                    "description_one": "O Thorium encontrou {{- count}} publicação no disco que não constam no banco de dados. Você deseja importá-la novamente para o Thorium?",
                     "description_many": "O Thorium encontrou {{- count}} publicações no disco que não constam no banco de dados. Você deseja importá-las novamente para o Thorium?",
+                    "description_one": "O Thorium encontrou {{- count}} publicação no disco que não constam no banco de dados. Você deseja importá-la novamente para o Thorium?",
                     "description_other": "O Thorium encontrou {{- count}} publicações no disco que não constam no banco de dados. Você deseja importá-las novamente para o Thorium?",
                     "title": "Recuperar publicações"
                 },
                 "none": "Não foram encontradas publicações recuperáveis.",
-                "recoverableCount_one": "{{- count}} publicação pode ser recuperada com o identificador de armazenamento original.",
                 "recoverableCount_many": "{{- count}} publicações podem ser recuperadas com o identificador de armazenamento original.",
+                "recoverableCount_one": "{{- count}} publicação pode ser recuperada com o identificador de armazenamento original.",
                 "recoverableCount_other": "{{- count}} publicações podem ser recuperadas com o identificador de armazenamento original.",
                 "title": "Recuperação"
             }
