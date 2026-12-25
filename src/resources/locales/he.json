@@ -945,6 +945,9 @@
             "annotationTitle": "",
             "backHomeTitle": "",
             "bookmarkTitle": "",
+            "caretBrowsingOff": "",
+            "caretBrowsingOn": "",
+            "caretBrowsingUnavailable": "",
             "currentPage": "",
             "currentPageTotal": "",
             "goTo": "",
@@ -963,6 +966,7 @@
             "printDisabled": "",
             "screenNext": "",
             "screenPrevious": "",
+            "selectedText": "",
             "settingsTitle": ""
         },
         "notes": {
@@ -1353,6 +1357,10 @@
                     "name": ""
                 },
                 "ToggleBookmark": {
+                    "description": "",
+                    "name": ""
+                },
+                "ToggleCaretBrowsing": {
                     "description": "",
                     "name": ""
                 },

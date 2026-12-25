@@ -1849,6 +1849,7 @@ export interface LocatorExtended {
     locator: Locator;
     paginationInfo: IPaginationInfo | undefined;
     selectionInfo: ISelectionInfo | undefined;
+    keyboardSelection?: boolean;
     selectionIsNew: boolean | undefined;
     docInfo: IDocInfo | undefined;
 
@@ -1867,14 +1868,16 @@ export interface LocatorExtended {
 
 let _lastSavedReadingLocation: LocatorExtended | undefined;
 let _selectionWebView: IReadiumElectronWebview | undefined;
-let _lastSelectionTime: number | undefined;
+let _selectionGeneration: string | undefined;
+let _selectionTime: number | undefined;
 
 function clearReadingSelection(webView: IReadiumElectronWebview) {
     if (_selectionWebView === webView && _lastSavedReadingLocation?.selectionInfo) {
         _selectionWebView = undefined;
-        _lastSelectionTime = undefined;
+        _selectionGeneration = undefined;
+        _selectionTime = undefined;
         _lastSavedReadingLocation = {
-            ..._lastSavedReadingLocation, selectionInfo: undefined, selectionIsNew: undefined,
+            ..._lastSavedReadingLocation, selectionInfo: undefined, selectionIsNew: undefined, keyboardSelection: undefined,
         };
     }
 }
@@ -1886,6 +1889,11 @@ export function isCurrentReadingSelection(candidate: LocatorExtended): boolean {
         _selectionWebView.READIUM2.link?.Href === current.locator.href &&
         current.locator.href === candidate.locator.href && current.locEventID === candidate.locEventID &&
         sameRanges(current.selectionInfo.rangeInfo, candidate.selectionInfo.rangeInfo);
+}
+
+// Keep this transient identifier out of saved locators and exported notes.
+export function currentReadingSelectionGeneration(candidate: LocatorExtended): string | undefined {
+    return isCurrentReadingSelection(candidate) ? _selectionGeneration : undefined;
 }
 
 export function getCurrentReadingLocation(): LocatorExtended | undefined {
@@ -1910,13 +1918,14 @@ const _saveReadingLocation = (activeWebView: IReadiumElectronWebview, locator: I
 
     // A delayed location from the opposite page must not replace the focused page's selection.
     const current = _lastSavedReadingLocation;
-    if (locator.docInfo?.isFixedLayout && current?.selectionInfo && current.secondWebViewHref === docHref &&
-        otherActive?.READIUM2?.DOMisReady && otherActive.READIUM2.link?.Href === current.locator.href) {
-        // The two guests have independent event IDs. Focus may already be on the annotation toolbar.
+    if (locator.docInfo?.isFixedLayout && current?.selectionInfo && current.docInfo?.isFixedLayout &&
+        current.secondWebViewHref === docHref && otherActive?.READIUM2?.DOMisReady &&
+        otherActive === _selectionWebView && otherActive.READIUM2.link?.Href === current.locator.href) {
+        // Guest event IDs are independent. An old range can arrive even after focus moves to the toolbar.
         const focused = win.document.activeElement;
         const time = locator.selectionInfo ? locator.selectionTime : locator.locationTime;
         const stale = focused !== activeWebView && time !== undefined &&
-            _lastSelectionTime !== undefined && time <= _lastSelectionTime;
+            _selectionTime !== undefined && time <= _selectionTime;
         if (stale || (!locator.selectionInfo && focused === otherActive)) {
             return;
         }
@@ -1963,7 +1972,8 @@ const _saveReadingLocation = (activeWebView: IReadiumElectronWebview, locator: I
     }
 
     _selectionWebView = locator.selectionInfo ? activeWebView : undefined;
-    _lastSelectionTime = locator.selectionInfo ? locator.selectionTime : undefined;
+    _selectionGeneration = locator.selectionInfo ? locator.selectionGeneration : undefined;
+    _selectionTime = locator.selectionInfo ? locator.selectionTime : undefined;
     _lastSavedReadingLocation = {
         locEventID: locator.locEventID,
         audioPlaybackInfo: locator.audioPlaybackInfo,
@@ -1991,6 +2001,7 @@ const _saveReadingLocation = (activeWebView: IReadiumElectronWebview, locator: I
         paginationInfo: locator.paginationInfo,
         secondWebViewHref: locator.secondWebViewHref || otherActive?.READIUM2.link?.Href,
         selectionInfo: locator.selectionInfo,
+        keyboardSelection: locator.keyboardSelection,
         selectionIsNew: locator.selectionIsNew,
         followingElementIDs: locator.followingElementIDs,
     };

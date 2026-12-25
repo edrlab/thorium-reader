@@ -79,6 +79,14 @@ const _defaults_ = {
         key: "F10",
         scope: ["reader"],
     } satisfies TKeyboardShortcutFull,
+    ToggleCaretBrowsing: {
+        meta: false,
+        alt: false,
+        control: false,
+        shift: false,
+        key: "F7",
+        scope: ["reader"],
+    } satisfies TKeyboardShortcutFull,
 
     FocusToolbar: {
         meta: false,

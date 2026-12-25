@@ -939,6 +939,9 @@
             "annotationTitle": "anotación",
             "backHomeTitle": "Volver á biblioteca",
             "bookmarkTitle": "Marcador",
+            "caretBrowsingOff": "",
+            "caretBrowsingOn": "",
+            "caretBrowsingUnavailable": "",
             "currentPage": "Páxina actual: {{- current}}",
             "currentPageTotal": "Páxina actual: {{- current}}/{{- total}}",
             "goTo": "Ir a",
@@ -957,6 +960,7 @@
             "printDisabled": "",
             "screenNext": "",
             "screenPrevious": "",
+            "selectedText": "",
             "settingsTitle": "Opcións de configuración"
         },
         "notes": {
@@ -1346,6 +1350,10 @@
                     "name": ""
                 },
                 "ToggleBookmark": {
+                    "description": "",
+                    "name": ""
+                },
+                "ToggleCaretBrowsing": {
                     "description": "",
                     "name": ""
                 },

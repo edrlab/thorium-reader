@@ -1,0 +1,201 @@
+import { EventEmitter } from "node:events";
+import { expect, jest, test } from "@jest/globals";
+import { JSDOM } from "jsdom";
+
+import { R2_EVENT_CARET_BROWSING } from "@r2-navigator-js/electron/common/events";
+import { installCaretBrowsing } from "@r2-navigator-js/electron/main/caret-browsing";
+import { isCaretNavigationKey, isReadingSelectionAnchor, moveReadingCaretByPage, placeReadingCaret, readingCaretRect, revealScrollableSelection } from "@r2-navigator-js/electron/renderer/webview/caret-browsing";
+
+function createReader() {
+    const handle = jest.fn<(channel: string, callback: (event: { senderFrame: object }) => boolean | undefined) => void>();
+    const reader = Object.assign(new EventEmitter(), { mainFrame: {}, ipc: { handle } });
+    installCaretBrowsing(reader as unknown as Electron.WebContents);
+    const [channel, toggle] = handle.mock.calls[0];
+    expect(channel).toBe(R2_EVENT_CARET_BROWSING);
+    return {
+        toggle: (senderFrame = reader.mainFrame) => toggle({ senderFrame }),
+        attach: (url = "httpsr2://book/chapter.xhtml") => {
+            const guest = Object.assign(new EventEmitter(), {
+                caretBrowsingEnabled: false,
+                getURL: () => url,
+                send: jest.fn(),
+            });
+            reader.emit("did-attach-webview", {}, guest);
+            guest.emit("dom-ready");
+            return guest;
+        },
+    };
+}
+
+test("caret browsing follows each reader across chapters and both views of a spread", () => {
+    const reader = createReader();
+    const otherBook = createReader().attach();
+    const pdf = reader.attach("thoriumhttps://reader/index_pdf.html");
+    expect(reader.toggle()).toBeUndefined();
+    const first = reader.attach();
+    expect(reader.toggle({})).toBeUndefined();
+    expect(first.send).not.toHaveBeenCalled();
+    expect(reader.toggle()).toBe(true);
+    expect(first.caretBrowsingEnabled).toBe(true);
+    expect(first.send).toHaveBeenCalledWith(R2_EVENT_CARET_BROWSING, true);
+    expect(pdf.caretBrowsingEnabled).toBe(false);
+    expect(otherBook.caretBrowsingEnabled).toBe(false);
+
+    first.emit("dom-ready");
+    expect(first.send).toHaveBeenCalledTimes(2);
+    const second = reader.attach();
+    expect(second.caretBrowsingEnabled).toBe(true);
+    first.emit("destroyed");
+    expect(reader.toggle()).toBe(false);
+    expect(first.send).toHaveBeenCalledTimes(2);
+    expect(second.caretBrowsingEnabled).toBe(false);
+    expect(second.send).toHaveBeenLastCalledWith(R2_EVENT_CARET_BROWSING, false);
+});
+
+test("caret placement uses the current location and preserves an existing backwards selection", () => {
+    const dom = new JSDOM("<p id='old'>Before</p><p id='current'>Now <em>read this</em></p>");
+    try {
+        const doc = dom.window.document;
+        const selection = doc.getSelection();
+        const locationHashOverride = doc.getElementById("current");
+        const textNode = doc.querySelector("em").firstChild;
+        const start = (node: Node, offset: number) => placeReadingCaret(doc, {
+            locationHashOverride,
+            lastClickedTextChar: { textNode: node, textNodeOffset: offset },
+        });
+        start(doc.getElementById("old").firstChild, 0);
+        expect(selection.anchorNode).toBe(locationHashOverride);
+        start(textNode, 100);
+        expect(selection.anchorNode).toBe(locationHashOverride);
+        start(textNode, 5);
+        expect(selection.anchorNode).toBe(textNode);
+        expect(selection.anchorOffset).toBe(5);
+        selection.extend(locationHashOverride.firstChild, 0);
+        start(textNode, 0);
+        expect(selection.toString()).toBe("Now read ");
+        expect(selection.anchorOffset).toBe(5);
+        expect(selection.focusNode).toBe(locationHashOverride.firstChild);
+    } finally {
+        dom.window.close();
+    }
+});
+
+test("delayed focus at the anchor follows the moving endpoint in either direction and ignores other targets", () => {
+    const dom = new JSDOM("<h2><em>Preface</em></h2><p>Second page</p><a>Next</a>");
+    try {
+        const doc = dom.window.document;
+        const heading = doc.querySelector("h2");
+        const paragraph = doc.querySelector("p");
+        const first = heading.querySelector("em").firstChild;
+        const second = paragraph.firstChild;
+        dom.window.Range.prototype.getBoundingClientRect = function() {
+            return new dom.window.DOMRect(this.startContainer === first ? 20 : 900, 0, 0, 20);
+        };
+        const selection = doc.getSelection();
+        selection.collapse(first, 0);
+        expect(isReadingSelectionAnchor(heading)).toBe(false);
+        selection.extend(second, 4);
+        expect(isReadingSelectionAnchor(heading)).toBe(true);
+        expect(isReadingSelectionAnchor(doc.querySelector("a"))).toBe(false);
+        expect(readingCaretRect(doc).left).toBe(900);
+
+        selection.collapse(second, 4);
+        selection.extend(first, 0);
+        expect(isReadingSelectionAnchor(paragraph)).toBe(true);
+        expect(isReadingSelectionAnchor(heading)).toBe(false);
+        expect(readingCaretRect(doc).left).toBe(20);
+        expect(selection.toString()).toBe("PrefaceSeco");
+    } finally {
+        dom.window.close();
+    }
+});
+
+test("scrollable reflow reveals only the moving edge of a forward or backward selection without rebuilding the range", () => {
+    const dom = new JSDOM("<p>First</p><p>Second</p>");
+    try {
+        const doc = dom.window.document;
+        const root = doc.documentElement;
+        Object.defineProperty(root, "clientHeight", { value: 400 });
+        Object.defineProperty(doc, "scrollingElement", { value: root });
+        const [first, second] = Array.from(doc.querySelectorAll("p"), p => p.firstChild);
+        const selection = doc.getSelection();
+        dom.window.Range.prototype.getBoundingClientRect = function() {
+            const y = this.startContainer === first ? 12.5 : 518.75;
+            return new dom.window.DOMRect(5, y - root.scrollTop, 0, 20);
+        };
+        selection.collapse(first, 1);
+        expect(revealScrollableSelection(doc)).toBe(false);
+        selection.extend(second, 2);
+        const forward = selection.getRangeAt(0);
+        expect(revealScrollableSelection(doc)).toBe(true);
+        expect(root.scrollTop).toBe(139);
+        expect(selection.getRangeAt(0)).toBe(forward);
+        expect(selection.toString()).toBe("irstSe");
+        root.scrollTop = 300;
+        expect(revealScrollableSelection(doc)).toBe(true);
+        expect(root.scrollTop).toBe(300);
+
+        selection.collapse(second, 2);
+        selection.extend(first, 1);
+        const backward = selection.getRangeAt(0);
+        expect(revealScrollableSelection(doc)).toBe(true);
+        expect(root.scrollTop).toBe(12);
+        expect(selection.getRangeAt(0)).toBe(backward);
+        expect(selection.anchorNode).toBe(second);
+        expect(selection.focusNode).toBe(first);
+        expect(selection.toString()).toBe("irstSe");
+    } finally {
+        dom.window.close();
+    }
+});
+
+test("only caret mode reserves native navigation keys, leaving shortcuts for annotations and chapter changes", () => {
+    for (const code of ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End", "PageUp", "PageDown"]) {
+        expect(isCaretNavigationKey(false, code)).toBe(false);
+        expect(isCaretNavigationKey(true, code)).toBe(true);
+    }
+    for (const code of ["F7", "KeyA", "KeyQ", "ShiftLeft", "Tab"]) {
+        expect(isCaretNavigationKey(true, code)).toBe(false);
+    }
+});
+
+test("backwards RTL paging follows the moving endpoint and rolls back a hit on the wrong side", () => {
+    const dom = new JSDOM("<p>First</p><p>Second</p><p>Third</p>");
+    try {
+        const doc = dom.window.document;
+        const root = doc.documentElement;
+        Object.defineProperties(root, { clientWidth: { value: 640 }, clientHeight: { value: 400 } });
+        Object.defineProperty(doc, "scrollingElement", { value: root });
+        root.scrollLeft = -1280;
+        const [first, second, third] = Array.from(doc.querySelectorAll("p"), (p) => p.firstChild);
+        const selection = doc.getSelection();
+        selection.collapse(third, 3);
+        selection.extend(second, 2);
+        dom.window.Range.prototype.getBoundingClientRect = function() {
+            return new dom.window.DOMRect(this.startContainer === second ? 420 : 123, 120, 0, 20);
+        };
+        const target = doc.createRange();
+        target.setStart(first, 1);
+        const hit = jest.fn<Document["caretRangeFromPoint"]>(() => target);
+        doc.caretRangeFromPoint = hit;
+        const options = { previous: true, extend: true, horizontal: true, rtl: true };
+        expect(moveReadingCaretByPage(doc, options)).toBe(true);
+        expect(hit).toHaveBeenCalledWith(420, 130);
+        expect(root.scrollLeft).toBe(-640);
+        expect(selection.anchorNode).toBe(third);
+        expect(selection.focusNode).toBe(first);
+        expect(selection.toString()).toBe("irstSecondThi");
+
+        target.setStart(second, 4);
+        expect(moveReadingCaretByPage(doc, options)).toBe(false);
+        expect(root.scrollLeft).toBe(-640);
+        expect(selection.toString()).toBe("irstSecondThi");
+        expect(moveReadingCaretByPage(doc, { ...options, previous: false, extend: false })).toBe(true);
+        expect(root.scrollLeft).toBe(-1280);
+        expect(selection.isCollapsed).toBe(true);
+        expect(selection.focusNode).toBe(second);
+        expect(selection.focusOffset).toBe(4);
+    } finally {
+        dom.window.close();
+    }
+});

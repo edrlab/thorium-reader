@@ -933,6 +933,9 @@
             "annotationTitle": "註解",
             "backHomeTitle": "返回書架",
             "bookmarkTitle": "書籤",
+            "caretBrowsingOff": "",
+            "caretBrowsingOn": "",
+            "caretBrowsingUnavailable": "",
             "currentPage": "當前頁面：{{- current}}",
             "currentPageTotal": "當前頁面：{{- current}}/{{- total}}",
             "goTo": "轉到",
@@ -951,6 +954,7 @@
             "printDisabled": "",
             "screenNext": "",
             "screenPrevious": "",
+            "selectedText": "",
             "settingsTitle": "設定"
         },
         "notes": {
@@ -1339,6 +1343,10 @@
                     "name": ""
                 },
                 "ToggleBookmark": {
+                    "description": "",
+                    "name": ""
+                },
+                "ToggleCaretBrowsing": {
                     "description": "",
                     "name": ""
                 },

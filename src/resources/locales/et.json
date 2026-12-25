@@ -939,6 +939,9 @@
             "annotationTitle": "Märge",
             "backHomeTitle": "Sulge see lugemisvaade (tagasi raamaturiiulisse)",
             "bookmarkTitle": "Järjehoidja",
+            "caretBrowsingOff": "",
+            "caretBrowsingOn": "",
+            "caretBrowsingUnavailable": "",
             "currentPage": "Praegune leht: {{- current}}",
             "currentPageTotal": "Praegune leht: {{- current}}/{{- total}}",
             "goTo": "Mine",
@@ -957,6 +960,7 @@
             "printDisabled": "Printimine on keelatud",
             "screenNext": "Mine edasi",
             "screenPrevious": "Mine tagasi",
+            "selectedText": "",
             "settingsTitle": "Lugemisvaate seadistused"
         },
         "notes": {
@@ -1346,6 +1350,10 @@
                     "name": ""
                 },
                 "ToggleBookmark": {
+                    "description": "",
+                    "name": ""
+                },
+                "ToggleCaretBrowsing": {
                     "description": "",
                     "name": ""
                 },

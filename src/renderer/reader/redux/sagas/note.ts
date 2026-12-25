@@ -20,7 +20,7 @@ import { winCommonActions } from "readium-desktop/common/redux/actions";
 import { readerActions, toastActions } from "readium-desktop/common/redux/actions";
 import { ToastType } from "readium-desktop/common/models/toast";
 
-import { highlightsDrawMargin, isCurrentReadingSelection, keyboardFocusRequest, MediaOverlaysStateEnum, TTSStateEnum } from "@r2-navigator-js/electron/renderer";
+import { currentReadingSelectionGeneration, highlightsDrawMargin, isCurrentReadingSelection, keyboardFocusRequest, MediaOverlaysStateEnum, TTSStateEnum } from "@r2-navigator-js/electron/renderer";
 import { MiniLocatorExtended } from "readium-desktop/common/redux/states/locatorInitialState";
 
 import { IColor } from "@r2-navigator-js/electron/common/highlight";
@@ -175,6 +175,8 @@ function* noteAddUpdate(action: readerActions.note.addUpdate.TAction) {
             uuid: note.uuid,
             href: note.locatorExtended.locator.href,
             def: {
+                selectionGeneration: !previousNote && note.group === "annotation"
+                    ? currentReadingSelectionGeneration(note.locatorExtended) : undefined,
                 textPopup: note.textualValue ? {
                     text: note.textualValue, // multiline
                     dir: "ltr", // TODO

@@ -6,6 +6,7 @@
 // ==LICENSE-END==
 
 // import { convertRangeToTextFragment } from "./textFragment";
+import { randomUUID } from "node:crypto";
 import { IRangeInfo, ISelectedTextInfo, ISelectionInfo } from "../../common/selection"; // TextFragment
 
 // import { clipboard } from "electron";
@@ -78,19 +79,18 @@ function dumpDebug(
     console.log("$$$$$$$$$$$$$$$$$");
 }
 
-// Each guest has its own time origin. Re-reporting a range after scrolling must not make it newer.
-const selectionTimes = new WeakMap<Range, number>();
-export function selectionTime(selection: Selection | null): number | undefined {
-    if (!selection || selection.isCollapsed || selection.rangeCount !== 1) {
-        return undefined;
-    }
+// Chromium replaces the live Range when a user selects again, even before selectionchange fires.
+const generations = new WeakMap<Range, { id: string; time: number }>();
+export function selectionGeneration(selection: Selection | null) {
+    if (!selection || selection.isCollapsed || selection.rangeCount !== 1) return undefined;
     const range = selection.getRangeAt(0);
-    let time = selectionTimes.get(range);
-    if (time === undefined) {
-        time = performance.timeOrigin + performance.now();
-        selectionTimes.set(range, time);
+    let generation = generations.get(range);
+    if (!generation) {
+        // Compare selections across guests without treating a later scroll as a new selection.
+        generation = { id: randomUUID(), time: performance.timeOrigin + performance.now() };
+        generations.set(range, generation);
     }
-    return time;
+    return generation;
 }
 
 let _selectionChangeTimeout: number | undefined = undefined;
