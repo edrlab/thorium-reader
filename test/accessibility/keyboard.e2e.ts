@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 import { applyTextSpacing, openPreface, selectPreface, setAppZoom, test } from "./fixtures";
 
 for (const viaInfo of [true, false]) {
@@ -150,17 +150,22 @@ test("F7 enables keyboard text selection in the EPUB guest", async ({ reader, ap
     await expect.poll(enabled).toBe(false);
 });
 
-test("the text formatting switch keeps focus through repeated keyboard toggles", async ({ reader }) => {
-    await reader.getByRole("button", { name: "Reader settings" }).click();
-    await reader.getByRole("tab", { name: "Text", exact: true }).click();
-    const toggle = reader.getByRole("switch", { name: "Deactivate text formatting" });
-    await toggle.focus();
+async function checkFormattingSwitch(reader: Page, toggle: Locator) {
+    await expect(toggle).toBeFocused();
     const initial = await toggle.isChecked();
     for (const checked of [!initial, initial]) {
         await reader.keyboard.press("Space");
         await expect(toggle).toBeChecked({ checked });
         await expect(toggle).toBeFocused();
     }
+}
+
+test("the text formatting switch keeps focus through repeated keyboard toggles", async ({ reader }) => {
+    await reader.getByRole("button", { name: "Reader settings" }).click();
+    await reader.getByRole("tab", { name: "Text", exact: true }).click();
+    const toggle = reader.getByRole("switch", { name: "Deactivate text formatting" });
+    await toggle.focus();
+    await checkFormattingSwitch(reader, toggle);
 });
 
 test("Tab reaches Find after the search field with its own visible outline", async ({ reader }) => {
@@ -220,8 +225,7 @@ for (const zoom of [2, 4] as const) {
         await expect.poll(() => viewport.evaluate(el => el.clientWidth)).toBeGreaterThan(0);
         // React Aria visually hides the native input within the painted switch.
         await expect(dock.locator("label:has(#allow-custom)")).toBeInViewport({ ratio: 0.9 });
-        await toggle.press("Space");
-        await expect(toggle).toBeFocused();
+        await checkFormattingSwitch(reader, toggle);
         await dock.getByRole("button", { name: "Close", exact: true }).press("Enter");
         await expect(dock).toBeHidden();
         await expect(viewport).toBeInViewport({ ratio: 0.9 });

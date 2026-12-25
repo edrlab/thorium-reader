@@ -63,7 +63,7 @@ test("sparse sheets use workbook relationships, rich shared strings and only the
     expect(report.summary).toMatchObject({ pages: 1, actual: 1, expected: 1, discrepancies: [], status: { unverified: 1 } });
     expect(report.rows).toEqual([expect.objectContaining({
         key: "P23-AI900", criterion: "2.1.1", title: "Clavier & focus", level: "high",
-        priority: "P0", pr: 4245, group: "Keyboard and focus", candidateTest: "test/accessibility/selection.e2e.ts",
+        priority: "P0", pr: undefined, group: "Keyboard and focus", candidateTest: "test/accessibility/selection.e2e.ts",
     })]);
 });
 
@@ -100,26 +100,28 @@ test("the deletion and EPUB selection PRs match both the page and the finding wi
     expect(totals).toMatchObject({ discrepancies: [], priorities: { P0: 4 } });
     expect(rows).toEqual(expect.arrayContaining([
         expect.objectContaining({ key: "P4-AI40", pr: 4253, candidateTest: "test/accessibility/deletion.e2e.ts" }),
-        expect.objectContaining({ key: "P4-AI69", pr: 4245 }),
-        expect.objectContaining({ key: "P23-AI40", pr: 4245 }),
+        expect.objectContaining({ key: "P4-AI69", pr: undefined }),
+        expect.objectContaining({ key: "P23-AI40", pr: undefined }),
         expect.objectContaining({ key: "P23-AI69", pr: 4258, candidateTest: "test/accessibility/selection.e2e.ts" }),
     ]));
 });
 
 test("publication focus and the formatting switch share keyboard tests but have separate PRs", () => {
     const focus = ["AI109", "Focus visible", "2.4.7", "", "", "", "", "high", "", "no"];
+    const formatting = ["MI1", "Formatting switch", "3.2.2", "", "", "", "", "high", "", "no"];
     const { rows, summary: totals } = reconcile([{
-        "List 1": [["27 - Search", "", "", "1"], ["37 - Settings", "", "", "2"]],
-        Summary: [["Page", "low", "medium", "high", "total"], ["27 - Search", "0", "0", "1", "1"],
+        "List 1": [["27 - Search", "", "", "2"], ["37 - Settings", "", "", "2"]],
+        Summary: [["Page", "low", "medium", "high", "total"], ["27 - Search", "0", "0", "2", "2"],
             ["37 - Settings", "0", "0", "2", "2"]],
-        "Page 27": [columns, focus],
-        "Page 37": [columns, focus, ["MI1", "Formatting switch", "3.2.2", "", "", "", "", "high", "", "no"]],
+        "Page 27": [columns, focus, formatting],
+        "Page 37": [columns, focus, formatting],
     }]);
-    expect(totals).toMatchObject({ discrepancies: [], priorities: { P0: 3 } });
+    expect(totals).toMatchObject({ discrepancies: [], priorities: { P0: 4 } });
     expect(rows).toEqual(expect.arrayContaining([
         expect.objectContaining({ key: "P27-AI109", pr: 4260, candidateTest: "test/accessibility/keyboard.e2e.ts" }),
-        expect.objectContaining({ key: "P37-AI109", pr: 4245 }),
-        expect.objectContaining({ key: "P37-MI1", pr: 4245, candidateTest: "test/accessibility/keyboard.e2e.ts" }),
+        expect.objectContaining({ key: "P27-MI1", pr: undefined }),
+        expect.objectContaining({ key: "P37-AI109", pr: undefined }),
+        expect.objectContaining({ key: "P37-MI1", pr: 4262, candidateTest: "test/accessibility/keyboard.e2e.ts" }),
     ]));
 });
 
@@ -143,7 +145,7 @@ test("the zoom PR covers the ten audited rows without capturing other findings o
     }]);
     expect(report.summary).toMatchObject({ discrepancies: [], priorities: { P0: 17 } });
     for (const row of report.rows) {
-        expect(row.pr).toBe(row.key.endsWith("-AI1") ? 4245 : 4256);
+        expect(row.pr).toBe(row.key.endsWith("-AI1") ? undefined : 4256);
     }
 });
 

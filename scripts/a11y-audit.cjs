@@ -77,6 +77,7 @@ async function tables(data) {
 }
 
 const severity = ["low", "medium", "high"];
+const priorityPRs = { P1: 4246, P2: 4247, P3: 4248 };
 const zoomFindings = new Set([
     "P5-AI66", "P5-AI90", "P9-AI102", "P9-AI135",
     "P12-AI56", "P12-AI60", "P14-AI209", "P16-AI57", "P17-AI55", "P24-AI64",
@@ -84,7 +85,7 @@ const zoomFindings = new Set([
 
 function candidate(page, level, title, criterion, element) {
     const keyboard = /^(2\.1\.1|2\.4\.7|3\.2\.2|1\.4\.(4|10|12))$/.test(criterion);
-    const priority = level === "high" ? (keyboard ? 0 : 1) : level === "medium" ? 2 : 3;
+    const priority = level === "high" ? (keyboard ? "P0" : "P1") : level === "medium" ? "P2" : "P3";
     let group = "Control names and feedback";
     if (/not a valid HTML element/i.test(title)) {
         group = /webview/i.test(element + title) ? "Electron frame" : "Sprite metadata";
@@ -121,8 +122,7 @@ function candidate(page, level, title, criterion, element) {
     const candidateTest = page === 36 && level === "high" && criterion === "4.1.2"
         ? "test/renderer/reader/highlightControls.test.tsx"
         : suite && "test/accessibility/" + suite + ".e2e.ts";
-    return { priority: "P" + priority, pr: 4245 + priority, group,
-        candidateTest };
+    return { priority, pr: priorityPRs[priority], group, candidateTest };
 }
 
 function reconcile(books, decisions = {}) {
@@ -172,6 +172,7 @@ function reconcile(books, decisions = {}) {
                 if (key === "P4-AI40") match.pr = 4253;
                 if (key === "P23-AI69") match.pr = 4258;
                 if (key === "P27-AI109") match.pr = 4260;
+                if (key === "P37-MI1") match.pr = 4262;
                 if (zoomFindings.has(key)) match.pr = 4256;
                 issues.set(key, { key, page, level, criterion, title, ...match,
                     reportedDuplicate: duplicate === "yes", status: "unverified" });
