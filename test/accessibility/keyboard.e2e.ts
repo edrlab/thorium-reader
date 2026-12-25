@@ -1,5 +1,5 @@
 import { expect } from "@playwright/test";
-import { applyTextSpacing, setAppZoom, test } from "./fixtures";
+import { applyTextSpacing, selectPreface, setAppZoom, test } from "./fixtures";
 
 test("the library grid and table fit the main area at 400% zoom", async ({ library, reader, app }) => {
     await reader.getByRole("button", { name: /Close this reading window/ }).click();
@@ -14,6 +14,18 @@ test("the library grid and table fit the main area at 400% zoom", async ({ libra
         await expect(main.getByText("Accessible EPUB 3", { exact: true }).first()).toBeVisible();
         await expect.poll(() => main.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
     }
+});
+
+test("F7 enables keyboard text selection in the EPUB guest", async ({ reader, app }) => {
+    const { enabled } = await selectPreface(reader, app);
+    await reader.keyboard.press("Alt+Shift+a");
+    const note = reader.getByRole("textbox", { name: "Annotation note" });
+    await expect(note).toBeVisible();
+    await reader.getByRole("button", { name: "Cancel", exact: true }).press("Enter");
+    await expect(note).toBeHidden();
+    await reader.getByRole("button", { name: "Navigation", exact: true }).focus();
+    await reader.keyboard.press("F7");
+    await expect.poll(enabled).toBe(false);
 });
 
 for (const zoom of [2, 4] as const) {

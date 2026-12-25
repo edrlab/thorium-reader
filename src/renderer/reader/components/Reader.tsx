@@ -61,6 +61,7 @@ import { NavigationAnnouncement, NavigationAnnouncementHandle } from "readium-de
 import ReaderFooter from "readium-desktop/renderer/reader/components/ReaderFooter";
 import ReaderHeader from "readium-desktop/renderer/reader/components/ReaderHeader";
 import { normalizeLocatorProgressionForPublication } from "readium-desktop/renderer/reader/locatorProgression";
+import { focusAfterNavigation } from "readium-desktop/renderer/reader/publicationFocus";
 import {
     TKeyboardEventOnAnchor, TMouseEventOnAnchor,
     TMouseEventOnSpan,
@@ -68,7 +69,7 @@ import {
 import { TDispatch } from "readium-desktop/typings/redux";
 import { mimeTypes } from "readium-desktop/utils/mimeTypes";
 
-import { IEventPayload_R2_EVENT_CLIPBOARD_COPY, IEventPayload_R2_EVENT_LINK, R2_EVENT_LINK } from "@r2-navigator-js/electron/common/events";
+import { IEventPayload_R2_EVENT_CLIPBOARD_COPY, IEventPayload_R2_EVENT_LINK, R2_EVENT_CARET_BROWSING, R2_EVENT_LINK } from "@r2-navigator-js/electron/common/events";
 import { Locator as R2Locator } from "@r2-navigator-js/electron/common/locator";
 import {
     convertCustomSchemeToHttpUrl, READIUM2_ELECTRON_HTTP_PROTOCOL,
@@ -293,6 +294,7 @@ interface IState {
     // blackoutMask: boolean;
 
     currentLocation: MiniLocatorExtended;
+    selectedText?: string;
 
     divinaReadingModeSupported: TdivinaReadingMode[];
     divinaNumberOfPages: number;
@@ -1145,7 +1147,9 @@ class Reader extends React.Component<IProps, IState> {
         // enabled = this.state.accessibilitySupportEnabled
         return (
             <>
-            <NavigationAnnouncement ref={this.screenReaderAnnouncementRef} enabled={true} />
+            <NavigationAnnouncement ref={this.screenReaderAnnouncementRef} enabled={true}
+                selection={this.state.accessibilitySupportEnabled && this.state.selectedText ?
+                    this.props.__("reader.navigation.selectedText", { text: this.state.selectedText }) : undefined} />
 
             <div className={classNames(
                 this.props.readerConfig.theme === "night" ? stylesReader.nightMode :
@@ -1549,6 +1553,10 @@ class Reader extends React.Component<IProps, IState> {
             true, // listen for key up (not key down)
             this.props.keyboardShortcuts.FocusMainDeep,
             this.onKeyboardFocusMainDeep);
+        registerKeyboardListener(
+            true,
+            this.props.keyboardShortcuts.ToggleCaretBrowsing,
+            this.onKeyboardToggleCaretBrowsing);
 
         registerKeyboardListener(
             true, // listen for key up (not key down)
@@ -1684,6 +1692,7 @@ class Reader extends React.Component<IProps, IState> {
         unregisterKeyboardListener(this.onKeyboardSpineNavigationNext);
         unregisterKeyboardListener(this.onKeyboardFocusMain);
         unregisterKeyboardListener(this.onKeyboardFocusMainDeep);
+        unregisterKeyboardListener(this.onKeyboardToggleCaretBrowsing);
         unregisterKeyboardListener(this.onKeyboardFocusToolbar);
         unregisterKeyboardListener(this.onKeyboardFullScreen);
         unregisterKeyboardListener(this.onKeyboardZenMode);
@@ -1929,7 +1938,7 @@ class Reader extends React.Component<IProps, IState> {
 
         // prevents infinite loop via componentDidUpdate()
         if (accessibilitySupportEnabled !== this.state.accessibilitySupportEnabled) {
-            this.setState({ accessibilitySupportEnabled });
+            this.setState({ accessibilitySupportEnabled, selectedText: undefined });
         }
         if (accessibilitySupportEnabled && this.props.readerConfig.paged) {
             this.props.setConfig({ paged: false });
@@ -2400,6 +2409,28 @@ class Reader extends React.Component<IProps, IState> {
         //     console.log("€€€€€ FOCUS READER MAIN");
         //     this.fastLinkRef.current.focus();
         // }
+    };
+
+    private onKeyboardToggleCaretBrowsing = () => {
+        if (!this.state.shortcutEnable) {
+            return;
+        }
+        const { __, isPdf, isDivina, isAudioBook, toastInfo } = this.props;
+        const unavailable = () => toastInfo(__("reader.navigation.caretBrowsingUnavailable"));
+        if (isPdf || isDivina || isAudioBook) {
+            unavailable();
+            return;
+        }
+        ipcRenderer.invoke(R2_EVENT_CARET_BROWSING).then((enabled: boolean | undefined) => {
+            if (enabled === undefined) {
+                unavailable();
+                return;
+            }
+            if (enabled && document.activeElement?.tagName !== "WEBVIEW") {
+                keyboardFocusRequest(false);
+            }
+            toastInfo(enabled ? __("reader.navigation.caretBrowsingOn") : __("reader.navigation.caretBrowsingOff"));
+        }).catch(unavailable);
     };
 
     private onKeyboardFocusToolbar = () => {
@@ -3237,7 +3268,11 @@ class Reader extends React.Component<IProps, IState> {
 
         const l = (this.props.isDivina || this.readiumPositionList) ? locatorExtended :
             (this.props.isPdf ? locatorExtended : (getCurrentReadingLocation() || locatorExtended));
-        this.setState({ currentLocation: l });
+        const selected = locatorExtended.keyboardSelection && this.state.accessibilitySupportEnabled &&
+            document.activeElement?.tagName === "WEBVIEW" ? locatorExtended.selectionInfo?.cleanText : undefined;
+        const preview = selected && selected.length > 120 ? Array.from(selected.slice(0, 242)) : undefined;
+        this.setState({ currentLocation: l, selectedText: preview?.length > 120 ?
+            preview.slice(0, 120).join("") + "…" : selected });
 
         if (locatorExtended?.locator?.href && window.history.length === 1 && !window.history.state) {
 
@@ -3254,9 +3289,11 @@ class Reader extends React.Component<IProps, IState> {
             this.fastLinkRef.current.focus();
         }
 
-        setTimeout(() => {
-            keyboardFocusRequest(deep);
-        }, immediate ? 0 : 800); // time for document load + render/paginate + reading location setter
+        if (immediate) {
+            setTimeout(() => keyboardFocusRequest(deep), 0);
+        } else if (this.mainElRef.current) {
+            focusAfterNavigation(this.mainElRef.current, () => keyboardFocusRequest(deep));
+        }
     }
 
     private closeMenu() {

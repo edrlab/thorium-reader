@@ -941,6 +941,9 @@
             "annotationTitle": "oharpena",
             "backHomeTitle": "Itzuli liburutegira",
             "bookmarkTitle": "Markatzailea",
+            "caretBrowsingOff": "",
+            "caretBrowsingOn": "",
+            "caretBrowsingUnavailable": "",
             "currentPage": "Uneko orrialdea: {{- current}}",
             "currentPageTotal": "Uneko orrialdea: {{- current}}/{{- total}}",
             "goTo": "Joan hona",
@@ -959,6 +962,7 @@
             "printDisabled": "",
             "screenNext": "",
             "screenPrevious": "",
+            "selectedText": "",
             "settingsTitle": "Konfigurazio-aukerak"
         },
         "notes": {
@@ -1348,6 +1352,10 @@
                     "name": ""
                 },
                 "ToggleBookmark": {
+                    "description": "",
+                    "name": ""
+                },
+                "ToggleCaretBrowsing": {
                     "description": "",
                     "name": ""
                 },

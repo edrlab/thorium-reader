@@ -953,6 +953,9 @@
             "annotationTitle": "Adnotacja",
             "backHomeTitle": "Zamknij to okno czytnika (wróć do półki)",
             "bookmarkTitle": "Zakładka",
+            "caretBrowsingOff": "",
+            "caretBrowsingOn": "",
+            "caretBrowsingUnavailable": "",
             "currentPage": "Bieżąca strona: {{- current}}",
             "currentPageTotal": "Bieżąca strona: {{- current}}/{{- total}}",
             "goTo": "Przejdź do",
@@ -971,6 +974,7 @@
             "printDisabled": "Drukowanie zabronione",
             "screenNext": "Idź do przodu",
             "screenPrevious": "Idź do tyłu",
+            "selectedText": "",
             "settingsTitle": "Ustawienia czytnika"
         },
         "notes": {
@@ -1364,6 +1368,10 @@
                 "ToggleBookmark": {
                     "description": "Dodaj nową zakładkę lub usuń istniejącą, jeśli jest aktualnie zaznaczona",
                     "name": "Przełącz zakładkę"
+                },
+                "ToggleCaretBrowsing": {
+                    "description": "",
+                    "name": ""
                 },
                 "ToggleReaderFullscreen": {
                     "description": "W oknie czytnika aktywuj pełny ekran lub przywróć normalny tryb okna. To różni się od 'trybu Zen', który upraszcza interfejs",

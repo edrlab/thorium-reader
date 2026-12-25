@@ -126,6 +126,9 @@ export const R2_EVENT_SHOW = "R2_EVENT_SHOW";
 // in RENDERER: webview.addEventListener("ipc-message")
 export const R2_EVENT_KEYBOARD_FOCUS_REQUEST = "R2_EVENT_KEYBOARD_FOCUS_REQUEST";
 
+// Reader invokes the toggle on its own window. Main sends the resulting state to EPUB guests.
+export const R2_EVENT_CARET_BROWSING = "R2_EVENT_CARET_BROWSING";
+
 // in WEBVIEW: ipcRenderer.sendToHost()
 // in RENDERER: webview.addEventListener("ipc-message")
 export const R2_EVENT_READING_LOCATION = "R2_EVENT_READING_LOCATION";
@@ -134,6 +137,8 @@ export const R2_EVENT_READING_LOCATION_CLEAR_SELECTION = "R2_EVENT_READING_LOCAT
 // tslint:disable-next-line:class-name
 export interface IEventPayload_R2_EVENT_READING_LOCATION extends Locator {
     locEventID?: number, // 1-based
+    selectionGeneration?: string;
+    keyboardSelection?: boolean;
     audioPlaybackInfo: IAudioPlaybackInfo | undefined;
     paginationInfo: IPaginationInfo | undefined;
     selectionInfo: ISelectionInfo | undefined;

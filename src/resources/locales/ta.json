@@ -941,6 +941,9 @@
             "annotationTitle": "சிறுகுறி",
             "backHomeTitle": "இந்த வாசிப்பு சாளரத்தை மூடு (புத்தக அலமாரிக்கு திரும்பவும்)",
             "bookmarkTitle": "புத்தககுறி",
+            "caretBrowsingOff": "",
+            "caretBrowsingOn": "",
+            "caretBrowsingUnavailable": "",
             "currentPage": "தற்போதைய பக்கம்: {{- current}}",
             "currentPageTotal": "தற்போதைய பக்கம்: {{- current}}/{{- total}}",
             "goTo": "செல்",
@@ -959,6 +962,7 @@
             "printDisabled": "தடைசெய்யப்பட்ட அச்சு",
             "screenNext": "",
             "screenPrevious": "",
+            "selectedText": "",
             "settingsTitle": "அமைப்புகள்"
         },
         "notes": {
@@ -1350,6 +1354,10 @@
                 "ToggleBookmark": {
                     "description": "புதிய புக்மார்க்கைச் சேர்க்கவும் அல்லது தற்போது தேர்ந்தெடுக்கப்பட்டால் ஏற்கனவே இருக்கும் ஒன்றை அகற்றவும்",
                     "name": "புத்தக்குறியை மாற்று"
+                },
+                "ToggleCaretBrowsing": {
+                    "description": "",
+                    "name": ""
                 },
                 "ToggleReaderFullscreen": {
                     "description": "ரீடர் சாளரத்தில், கணினி முழுத் திரையை செயல்படுத்தவும் அல்லது சாதாரண சாளர பயன்முறையை மீட்டெடுக்கவும். இது பயனர் இடைமுகத்தை எளிதாக்கும் 'சென் பயன்முறை' இலிருந்து வேறுபட்டது என்பதை நினைவில் கொள்க",

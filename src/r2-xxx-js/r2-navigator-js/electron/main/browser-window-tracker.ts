@@ -9,6 +9,7 @@ import debug_ from "debug";
 import { BrowserWindow, Event as ElectronEvent, HandlerDetails, Menu, WebContentsWillNavigateEventParams, app, ipcMain, shell, webContents } from "electron";
 
 import { CONTEXT_MENU_SETUP } from "../common/context-menu";
+import { installCaretBrowsing } from "./caret-browsing";
 import {
     IEventPayload_R2_EVENT_LINK, /* R2_EVENT_KEYBOARD_FOCUS_REQUEST,*/ R2_EVENT_LINK,
 } from "../common/events";
@@ -28,6 +29,7 @@ export function trackBrowserWindow(win: Electron.BrowserWindow, _serverURL?: str
         _electronBrowserWindows = [];
     }
     _electronBrowserWindows.push(win);
+    installCaretBrowsing(win.webContents);
 
     win.on("closed", () => {
         const i = _electronBrowserWindows.indexOf(win);
