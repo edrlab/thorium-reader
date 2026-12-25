@@ -88,20 +88,21 @@ test("refuses ambiguous or unsupported workbook XML", async () => {
 const index = { "List 1": [["3 - Example", "", "", "3"], ["999 - Unmapped", "", "", "2"]] };
 const columns = ["Issue link", "Description", "Criterion", "", "Element", "", "", "Severity", "", "Dupe"];
 
-test("the dedicated deletion PR owns only the matching page and finding within P0", () => {
+test("the deletion and EPUB selection PRs match both the page and the finding within P0", () => {
     const keyboard = (id: string) => [id, "Keyboard", "2.1.1", "", "", "", "", "high", "", "no"];
     const { rows, summary: totals } = reconcile([{
-        "List 1": [["4 - Library", "", "", "2"], ["23 - Reader", "", "", "1"]],
+        "List 1": [["4 - Library", "", "", "2"], ["23 - Reader", "", "", "2"]],
         Summary: [["Page", "low", "medium", "high", "total"], ["4 - Library", "0", "0", "2", "2"],
-            ["23 - Reader", "0", "0", "1", "1"]],
-        "Page 4": [columns, keyboard("AI40"), keyboard("AI41")],
-        "Page 23": [columns, keyboard("AI40")],
+            ["23 - Reader", "0", "0", "2", "2"]],
+        "Page 4": [columns, keyboard("AI40"), keyboard("AI69")],
+        "Page 23": [columns, keyboard("AI40"), keyboard("AI69")],
     }]);
-    expect(totals.priorities).toEqual({ P0: 3 });
+    expect(totals).toMatchObject({ discrepancies: [], priorities: { P0: 4 } });
     expect(rows).toEqual(expect.arrayContaining([
         expect.objectContaining({ key: "P4-AI40", pr: 4253, candidateTest: "test/accessibility/deletion.e2e.ts" }),
-        expect.objectContaining({ key: "P4-AI41", pr: 4245 }),
+        expect.objectContaining({ key: "P4-AI69", pr: 4245 }),
         expect.objectContaining({ key: "P23-AI40", pr: 4245 }),
+        expect.objectContaining({ key: "P23-AI69", pr: 4258, candidateTest: "test/accessibility/selection.e2e.ts" }),
     ]));
 });
 
