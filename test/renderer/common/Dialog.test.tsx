@@ -681,24 +681,24 @@ test("cancelling while notes load discards the old result and a fresh check must
         const trigger = host.querySelector("button")!;
         await React.act(async () => trigger.focus());
         await click(trigger);
-        const [cancel, confirm] = document.querySelectorAll<HTMLButtonElement>('[role="alertdialog"] button');
-        expect(document.activeElement).toBe(cancel);
-        expect(confirm.disabled).toBe(true);
+        expect(document.querySelector('[role="alertdialog"]')).toBeNull();
+        expect(trigger.getAttribute("aria-busy")).toBe("true");
         expect(notes.mock.calls[0][0]).toMatch(/\/publication-notes\/first\?presence$/);
         expect(document.querySelector('[role="status"]').textContent).toBe("accessibility.loading");
-        await React.act(async () => confirm.click());
-        expect(dispatch).not.toHaveBeenCalled();
-        await click(cancel);
+        await click(trigger);
+        expect(notes).toHaveBeenCalledTimes(1);
+        await React.act(async () => {
+            trigger.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+        });
         expect(document.activeElement).toBe(trigger);
         expect(notes.mock.calls[0][1].signal.aborted).toBe(true);
 
         await click(trigger);
-        const yes = document.querySelector<HTMLButtonElement>('[role="alertdialog"] button:last-child')!;
         await React.act(async () => stale(Response.json(false)));
-        expect(yes.disabled).toBe(true);
+        expect(document.querySelector('[role="alertdialog"]')).toBeNull();
         await React.act(async () => current(Response.json(true)));
-        await React.act(() => new Promise<void>((resolve) => setTimeout(resolve, 650)));
-        expect(document.querySelector('[role="status"]').textContent).toBe("dialog.deletePublicationWithNotes");
+        const yes = document.querySelector<HTMLButtonElement>('[role="alertdialog"] button:last-child')!;
+        expect(document.querySelector('[role="alertdialog"]').textContent).toContain("dialog.deletePublicationWithNotes");
         expect(yes.disabled).toBe(false);
         expect(dispatch).not.toHaveBeenCalled();
         await click(yes);
@@ -730,8 +730,7 @@ test("returning from another reader rechecks notes and keeps focus on Cancel thr
         await React.act(async () => stale(Response.json(false)));
         expect(yes.disabled).toBe(true);
         await React.act(async () => current(Response.json(true)));
-        await React.act(() => new Promise<void>((resolve) => setTimeout(resolve, 650)));
-        expect(document.querySelector('[role="status"]').textContent).toBe("dialog.deletePublicationWithNotes");
+        expect(document.querySelector('[role="alertdialog"]').textContent).toContain("dialog.deletePublicationWithNotes");
         expect(yes.disabled).toBe(false);
         expect(document.activeElement).toBe(cancel);
         await click(cancel);
@@ -756,17 +755,20 @@ test("HTTP errors, invalid note data and rejected requests leave cancellation av
         await React.act(async () => trigger.focus());
         for (let attempt = 0; attempt < 3; attempt++) {
             await click(trigger);
-            const [cancel, confirm] = document.querySelectorAll<HTMLButtonElement>('[role="alertdialog"] button');
+            const [cancel, retry, confirm] = document.querySelectorAll<HTMLButtonElement>('[role="alertdialog"] button');
             expect(document.activeElement).toBe(cancel);
             expect(confirm.disabled).toBe(true);
-            expect(document.querySelector('[role="status"]').textContent).toBe("message.notifications.deleteFailed");
+            expect(document.querySelector('[role="alertdialog"]').textContent).toContain("message.notifications.deleteFailed");
             await React.act(async () => confirm.click());
-            await click(cancel);
-            expect(document.activeElement).toBe(trigger);
             expect(dispatch).not.toHaveBeenCalled();
+            if (attempt === 2) {
+                await click(retry);
+            } else {
+                await click(cancel);
+                expect(document.activeElement).toBe(trigger);
+            }
         }
-        await click(trigger);
-        expect(document.querySelector('[role="status"]').textContent).toBe("");
+        expect(document.querySelector('[role="alertdialog"]').textContent).not.toContain("message.notifications.deleteFailed");
         expect(document.querySelector<HTMLButtonElement>('[role="alertdialog"] button:last-child').disabled).toBe(false);
     } finally {
         notes.mockRestore();
@@ -780,18 +782,16 @@ test("a confirmation describes lost notes and cannot silently switch targets whe
     try {
         await renderBooks("annotated");
         await click(host.querySelector("button")!);
-        expect(description().textContent).toBe("annotated");
-        const status = document.querySelector('[role="status"]')!;
-        expect(document.querySelector('[role="alertdialog"]').getAttribute("aria-details")).toBe(status.id);
-        expect(document.querySelector<HTMLButtonElement>('[role="alertdialog"] button:last-child').disabled).toBe(true);
-        await React.act(() => new Promise<void>((resolve) => setTimeout(resolve, 650)));
-        expect(status.textContent).toBe("dialog.deletePublicationWithNotes");
+        const initial = description();
+        expect(initial.textContent).toBe("annotated dialog.deletePublicationWithNotes");
+        expect(document.querySelector('[role="status"]')).toBeNull();
+        expect(document.querySelector<HTMLButtonElement>('[role="alertdialog"] button:last-child').disabled).toBe(false);
         await renderBooks("other");
         expect(document.querySelector('[role="alertdialog"]')).toBeNull();
         expect(dispatch).not.toHaveBeenCalled();
         await click(host.querySelector("button")!);
-        expect(description().textContent).toBe("other");
-        expect(status.isConnected).toBe(false);
+        expect(description().textContent.trim()).toBe("other");
+        expect(initial.isConnected).toBe(false);
     } finally {
         notes.mockRestore();
     }

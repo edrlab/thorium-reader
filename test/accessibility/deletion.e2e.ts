@@ -28,7 +28,17 @@ async function openLibrary(app: ElectronApplication, library: Page, reader: Page
 }
 
 for (const kind of ["Bookmark", "Annotation"]) {
-    test(`${kind} loss warning describes only the affected book in both delete dialogs`, async ({ app, library, reader }, info) => {
+    test(`${kind} loss warning describes only the affected book in both delete dialogs`, { tag: "@screen-reader" }, async ({ app, library, reader }, info) => {
+        if (process.env.THORIUM_TEST_SCREEN_READER === "1") {
+            await library.bringToFront();
+            const invite = library.getByRole("alert").filter({ hasText: "Optimize for screen reader" });
+            await invite.getByRole("link", { name: "Yes", exact: true }).press("Enter");
+            await expect(invite).toBeHidden();
+            await expect.poll(() => reader.evaluate(() =>
+                (window as Window & { READIUM2?: { accessibilitySupportEnabled: boolean } }).READIUM2?.accessibilitySupportEnabled,
+            )).toBe(true);
+            await reader.bringToFront();
+        }
         const guest = await openPreface(reader, app);
         if (kind === "Annotation") {
             // Prepare a quotation without depending on keyboard selection support in the reader.
@@ -75,27 +85,14 @@ for (const kind of ["Bookmark", "Annotation"]) {
             const remove = source.getByRole("button", { name: "Delete", exact: true });
             await remove.press("Enter");
             await expect(alert.getByRole("button", { name: "Yes" })).toBeEnabled();
-            await expect(alert.getByRole("status")).toHaveText(warning);
-            await expect(alert).toHaveAccessibleDescription("Accessible EPUB 3");
-            await expect(alert.getByRole("status")).toContainText("export the notes");
-            await expect(alert).toHaveAttribute("aria-details", await alert.getByRole("status").getAttribute("id"));
+            await expect(alert).toHaveAccessibleDescription(/^Accessible EPUB 3 Warning: .*export the notes/);
+            await expect(alert.getByRole("status")).toHaveCount(0);
             await expect(cancel).toBeFocused();
-            const watch = await alert.getByRole("status").evaluateHandle(node => {
-                let changed = false;
-                const observer = new MutationObserver(() => { changed = true; });
-                observer.observe(node, { childList: true, subtree: true, characterData: true });
-                return () => {
-                    observer.disconnect();
-                    return node.isConnected && !changed;
-                };
-            });
             await library.keyboard.press("Tab");
             const yes = alert.getByRole("button", { name: "Yes" });
             await expect(yes).toBeFocused();
             await expect(yes).not.toHaveAccessibleDescription(warning);
-            await expect(alert.getByRole("status")).toHaveCount(1);
-            expect(await watch.evaluate(unchanged => unchanged())).toBe(true);
-            await watch.dispose();
+            await expect(alert).toHaveAccessibleDescription(warning);
             await library.keyboard.press("Shift+Tab");
             await expect(cancel).toBeFocused();
             await library.keyboard.press("Space");
@@ -109,7 +106,6 @@ for (const kind of ["Bookmark", "Annotation"]) {
         await library.getByRole("dialog", { name: /Menu.*Moby-Dick/ }).getByRole("button", { name: "Delete", exact: true }).press("Enter");
         await expect(alert.getByRole("button", { name: "Yes" })).toBeEnabled();
         await expect(alert).toHaveAccessibleDescription("Moby-Dick");
-        await expect(alert.getByRole("status")).toBeEmpty();
         await expect(cancel).toBeFocused();
 
         await library.keyboard.press("Escape");
@@ -123,7 +119,7 @@ for (const kind of ["Bookmark", "Annotation"]) {
         }
         const source = library.getByRole("dialog", { name: kind === "Bookmark" ? "About publication" : /Menu.*Accessible EPUB 3/ });
         await source.getByRole("button", { name: "Delete", exact: true }).press("Space");
-        await expect(alert.getByRole("status")).toHaveText(warning);
+        await expect(alert).toHaveAccessibleDescription(warning);
         await expect(cancel).toBeFocused();
         await library.keyboard.press("Tab");
         await expect(alert.getByRole("button", { name: "Yes" })).toBeFocused();
@@ -159,12 +155,11 @@ test("a failed note check blocks deletion and reopening checks the same book aga
     const alert = library.getByRole("alertdialog", { name: "Delete publication?" });
     const yes = alert.getByRole("button", { name: "Yes" });
     const cancel = alert.getByRole("button", { name: "Cancel" });
-    await expect(cancel).toBeFocused();
-    await expect(yes).toBeDisabled();
-    await expect(alert.getByRole("status")).toHaveText("Loading…");
+    await expect(remove).toBeFocused();
+    await expect(remove).toHaveAttribute("aria-busy", "true");
+    await expect(alert).toHaveCount(0);
     await library.evaluate(() => document.dispatchEvent(new Event("fail-note-check")));
-    await expect(alert.getByRole("status")).toHaveText("Unable to delete this publication. Try again.");
-    await expect(alert).toHaveAccessibleDescription("Accessible EPUB 3");
+    await expect(alert).toHaveAccessibleDescription("Accessible EPUB 3 Unable to delete this publication. Try again.");
     await expect(yes).toBeDisabled();
     await yes.evaluate((button: HTMLButtonElement) => button.click());
     await expect(cancel).toBeFocused();
@@ -189,8 +184,7 @@ test("a failed note check blocks deletion and reopening checks the same book aga
         };
         window.dispatchEvent(new Event("focus"));
     });
-    await expect(alert.getByRole("status")).toHaveText(/Warning: this publication has/);
-    await expect(alert).toHaveAccessibleDescription("Accessible EPUB 3");
+    await expect(alert).toHaveAccessibleDescription(/^Accessible EPUB 3 Warning: this publication has/);
     await expect(cancel).toBeFocused();
     await library.keyboard.press("Enter");
     await expect(remove).toBeFocused();

@@ -19,107 +19,118 @@ import SVG from "../../../common/components/SVG";
 import * as Trash from "readium-desktop/renderer/assets/icons/trash-icon.svg";
 import { URL_PROTOCOL_THORIUMHTTPS, URL_HOST_COMMON, URL_PARAM_PUBNOTES_PRESENCE, URL_PATH_PREFIX_PUBNOTES } from "readium-desktop/common/streamerProtocol";
 
-const DeletePublicationConfirm = ({ publicationView, trigger, ...dialogProps }:
-    { publicationView: PublicationView, trigger: React.ReactNode } & AlertDialog.AlertDialogProps) => {
+type Props = { publicationView: PublicationView, trigger: React.ReactNode };
+type Notes = "closed" | "checking" | "refreshing" | "empty" | "present" | "failed";
+
+export default function DeletePublicationConfirm(props: Props) {
     const [_, remove] = useApi(undefined, "publication/delete");
     const dispatch = useDispatch();
+    return <Confirmation key={props.publicationView.identifier} {...props} onDelete={() => {
+        dispatch(dialogActions.closeRequest.build());
+        remove(props.publicationView.identifier);
+    }} />;
+}
 
-    return (
-        <AlertDialog.Root key={publicationView.identifier} {...dialogProps}>
-            <AlertDialog.Trigger asChild>
-                {trigger}
-            </AlertDialog.Trigger>
-            <AlertDialog.Portal className={stylesAlertModals.AlertDialogOverlay}>
-                <Confirmation publicationView={publicationView} onDelete={() => {
-                    dispatch(dialogActions.closeRequest.build());
-                    remove(publicationView.identifier);
-                }} />
-            </AlertDialog.Portal>
-        </AlertDialog.Root>
-    );
-
-};
-
-// Mount the check with the alert so cancelling and reopening always reads the latest notes.
-function Confirmation({ publicationView, onDelete }: { publicationView: PublicationView, onDelete: () => void }) {
+function Confirmation({ publicationView, trigger, onDelete }: Props & { onDelete: () => void }) {
     const [__] = useTranslator();
-    const [notes, setNotes] = React.useState<"loading" | "empty" | "present" | "failed">("loading");
+    const [notes, setNotes] = React.useState<Notes>("closed");
+    const [announceUpdate, setAnnounceUpdate] = React.useState(false);
+    const request = React.useRef<AbortController>();
     const cancel = React.useRef<HTMLButtonElement>(null);
-    const statusId = React.useId();
     const confirmed = React.useRef(false);
+    const open = notes !== "closed" && notes !== "checking";
     const canDelete = notes === "empty" || notes === "present";
+    const { identifier } = publicationView;
+
+    const checkNotes = React.useCallback(async (refresh: boolean) => {
+        request.current?.abort();
+        request.current = new AbortController();
+        const { signal } = request.current;
+        setAnnounceUpdate(refresh);
+        if (refresh) cancel.current?.focus();
+        setNotes(refresh ? "refreshing" : "checking");
+        try {
+            const url = `${URL_PROTOCOL_THORIUMHTTPS}://${URL_HOST_COMMON}/${URL_PATH_PREFIX_PUBNOTES}/${identifier}`;
+            const response = await fetch(`${url}?${URL_PARAM_PUBNOTES_PRESENCE}`, { signal });
+            const data = response.ok ? await response.json() : undefined;
+            if (!signal.aborted) {
+                setNotes(typeof data !== "boolean" ? "failed" : data ? "present" : "empty");
+            }
+        } catch {
+            if (!signal.aborted) setNotes("failed");
+        }
+    }, [identifier]);
+
+    React.useEffect(() => () => request.current?.abort(), []);
 
     React.useEffect(() => {
-        const url = `${URL_PROTOCOL_THORIUMHTTPS}://${URL_HOST_COMMON}/${URL_PATH_PREFIX_PUBNOTES}/${publicationView.identifier}`;
-        let controller: AbortController;
-        // A fast lookup can resolve before the new modal enters the accessibility tree.
-        // Give its live region time to register before publishing the destructive warning.
-        let warningTimer: number;
-        const warningReady = new Promise<void>((resolve) => {
-            warningTimer = window.setTimeout(resolve, 600);
-        });
-        const checkNotes = async () => {
-            controller?.abort();
-            controller = new AbortController();
-            const { signal } = controller;
-            setNotes("loading");
-            try {
-                const response = await fetch(`${url}?${URL_PARAM_PUBNOTES_PRESENCE}`, { signal });
-                const data = response.ok ? await response.json() : undefined;
-                if (data === true) await warningReady;
-                if (!signal.aborted) {
-                    setNotes(typeof data !== "boolean" ? "failed" : data ? "present" : "empty");
-                }
-            } catch {
-                if (!signal.aborted) setNotes("failed");
-            }
-        };
-        // A reader in another window may have saved the first note while this alert was open.
-        const onFocus = () => {
-            cancel.current?.focus();
-            void checkNotes();
-        };
-        void checkNotes();
+        if (!open) return undefined;
+        // A reader in another window may have saved the first note.
+        const onFocus = () => { void checkNotes(true); };
         window.addEventListener("focus", onFocus);
-        return () => {
-            window.clearTimeout(warningTimer);
-            window.removeEventListener("focus", onFocus);
-            controller.abort();
-        };
-    }, [publicationView.identifier]);
+        return () => window.removeEventListener("focus", onFocus);
+    }, [open, checkNotes]);
+
+    const close = () => {
+        request.current?.abort();
+        setNotes("closed");
+    };
 
     const removeAction = () => {
-        // A second virtual click can arrive before React unmounts the confirmation.
         if (!canDelete || confirmed.current) return;
         confirmed.current = true;
         onDelete();
     };
 
     return (
-        <AlertDialog.Content className={stylesAlertModals.AlertDialogContent} aria-details={statusId}>
-            <AlertDialog.Title className={stylesAlertModals.AlertDialogTitle}>{__("dialog.deletePublication")}</AlertDialog.Title>
-            <AlertDialog.Description className={stylesAlertModals.AlertDialogDescription}>
-                {publicationView.documentTitle}
-            </AlertDialog.Description>
-            {/* Keep the asynchronous warning out of the dialog description so it is spoken only once. */}
-            <div id={statusId} role="status" aria-atomic="true" style={{ fontSize: "14px", color: "var(--color-error-text)" }}>
-                {notes === "loading" && __("accessibility.loading")}
-                {notes === "present" && __("dialog.deletePublicationWithNotes")}
-                {notes === "failed" && __("message.notifications.deleteFailed")}
-            </div>
-            <div className={stylesAlertModals.AlertDialogButtonContainer}>
-                <AlertDialog.Cancel asChild>
-                    <button ref={cancel} className={stylesButtons.button_secondary_blue}>{__("dialog.cancel")}</button>
-                </AlertDialog.Cancel>
-                <AlertDialog.Action asChild>
-                    <button className={stylesButtons.button_primary_blue} disabled={!canDelete} onClick={removeAction} type="button">
-                        <SVG ariaHidden svg={Trash} />
-                        {__("dialog.yes")}
-                    </button>
-                </AlertDialog.Action>
-            </div>
-        </AlertDialog.Content>
+        <AlertDialog.Root isOpen={open} onOpenChange={(next) => {
+            if (!next) {
+                close();
+            } else if (notes === "closed") {
+                confirmed.current = false;
+                void checkNotes(false);
+            }
+        }}>
+            <AlertDialog.Trigger asChild
+                aria-busy={notes === "checking"}
+                onBlur={() => { if (notes === "checking") close(); }}
+                onKeyDown={(event) => {
+                    if (notes === "checking" && event.key === "Escape") {
+                        event.stopPropagation();
+                        close();
+                    }
+                }}>
+                {trigger}
+            </AlertDialog.Trigger>
+            {notes === "checking" && <span role="status">{__("accessibility.loading")}</span>}
+            <AlertDialog.Portal className={stylesAlertModals.AlertDialogOverlay}>
+                <AlertDialog.Content className={stylesAlertModals.AlertDialogContent}>
+                    <AlertDialog.Title className={stylesAlertModals.AlertDialogTitle}>{__("dialog.deletePublication")}</AlertDialog.Title>
+                    <AlertDialog.Description className={stylesAlertModals.AlertDialogDescription}>
+                        {publicationView.documentTitle}{" "}
+                        <span aria-live={announceUpdate ? "polite" : undefined} style={{ display: "block", color: "var(--color-error-text)" }}>
+                            {notes === "refreshing" && __("accessibility.loading")}
+                            {notes === "present" && __("dialog.deletePublicationWithNotes")}
+                            {notes === "failed" && __("message.notifications.deleteFailed")}
+                        </span>
+                    </AlertDialog.Description>
+                    <div className={stylesAlertModals.AlertDialogButtonContainer}>
+                        <AlertDialog.Cancel asChild>
+                            <button ref={cancel} className={stylesButtons.button_secondary_blue}>{__("dialog.cancel")}</button>
+                        </AlertDialog.Cancel>
+                        {notes === "failed" && <button type="button" className={stylesButtons.button_secondary_blue}
+                            onClick={() => { void checkNotes(true); }}>
+                            {__("catalog.opds.auth.retry")}
+                        </button>}
+                        <AlertDialog.Action asChild>
+                            <button className={stylesButtons.button_primary_blue} disabled={!canDelete} onClick={removeAction} type="button">
+                                <SVG ariaHidden svg={Trash} />
+                                {__("dialog.yes")}
+                            </button>
+                        </AlertDialog.Action>
+                    </div>
+                </AlertDialog.Content>
+            </AlertDialog.Portal>
+        </AlertDialog.Root>
     );
 }
-
-export default DeletePublicationConfirm;
