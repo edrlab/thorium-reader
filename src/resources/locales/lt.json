@@ -163,7 +163,7 @@
         "tags": "Žymės",
         "update": "Keisti",
         "userProfile": {
-            "available": "",
+            "available": "Prieinama: {{count}}",
             "edit": "Keisti profilį",
             "holds": "Rezervacijos",
             "loading": "Įkeliama paskyra…",
@@ -301,7 +301,7 @@
                 "invalidLink": "Atsiuntimo nuoroda netaisyklinga.",
                 "invalidTempDirectory": "Netaisyklingas laikinas atsiuntimo aplankas.",
                 "lengthMismatch": "Atsiųsto failo vientisumo patikra nepavyko: tikėtasi baitų: {{- expected}}, gauta: {{- actual}}.",
-                "pathMissing": "",
+                "pathMissing": "Atsisiųsto failo kelias neegzistuoja.",
                 "publicationLinkMissing": "Licencijoje nėra leidinio atsisiuntimo nuorodos.",
                 "readStreamMissing": "Neprieinamas atsiuntimo srautas.",
                 "streamClosed": "Atsisiuntimo srautas nutrūko nebaigus atsiuntimo.",
@@ -325,7 +325,7 @@
                 "manifestMissing": "Trūksta leidinio manifesto.",
                 "manifestNotFound": "Adresu {{- url}} nerasta jokio leidinio manifesto.",
                 "manifestParsingFailed": "Nepavyko išanalizuoti leidinio manifesto adresu {{- url}}.",
-                "noImportResult": "",
+                "noImportResult": "Importuojant leidinys nebuvo gautas.",
                 "notImported": "Nepavyko įtraukti leidinio į biblioteką.",
                 "profileAssetUrl": "Netaisyklingas profilio viešinimo adresas: {{- path}}",
                 "profileEmpty": "Tinkinto profilio ZIP archyvas yra tuščias.",
@@ -820,7 +820,7 @@
         "notStarted": "Nepradėtas",
         "onGoing": "Skaitomas",
         "progression": {
-            "remoteDescription": "",
+            "remoteDescription": "Pasiekiama naujesnė skaitymo vieta {{- progression}} % iš {{- device}}.",
             "remoteTitle": "Tęsti iš kito įrenginio?",
             "title": "Eiga",
             "useRemote": "Eiti į poziciją"
@@ -828,12 +828,12 @@
         "read": "Užbaigtas",
         "remainingTime": "Paskolinta (liko dienų)",
         "remoteProgression": {
-            "checking": "",
+            "checking": "Įgalinta, tikrinama paslauga...",
             "disabled": "Neįgalinta šiam leidiniui.",
-            "empty": "",
-            "position": "",
-            "ready": "",
-            "title": "",
+            "empty": "Nėra išsaugotos nuotolinės eigos.",
+            "position": "Nuotolinė eiga: {{percent}} % ({{device}}).",
+            "ready": "Įgalinta ir paruošta.",
+            "title": "Skaitymo eigos sinchronizavimas:",
             "unavailable": "Įgalinta, tačiau paslauga nepasiekiama."
         },
         "renewButton": "Atnaujinti",
@@ -1026,7 +1026,7 @@
                 "two": "2 stulpeliai"
             },
             "customFontSelected": "Pasirinkote asmeninį šriftą",
-            "deactivateTextFormatting": "",
+            "deactivateTextFormatting": "Išjungti teksto formatavimą",
             "display": "Atvaizdavimas",
             "disposition": {
                 "title": "Išdėstymas"
@@ -1074,7 +1074,7 @@
             "reduceMotion": "Mažinti judesių kiekį",
             "scrolled": "Slenkantis",
             "spacing": "Išretinimas",
-            "spacingCustomButton": "",
+            "spacingCustomButton": "Tinkintos išretinimo parinktys",
             "spreadModeEven": "Lyginis puslapių išdėstymas (numatytasis išdėstymas – nelyginis)",
             "text": "Tekstas",
             "theme": {
@@ -1407,13 +1407,13 @@
             "update": {
                 "check": "Tikrinti, ar yra naujinių",
                 "checking": "Tikrinama, ar yra naujinių…",
-                "invalid": "",
-                "lastChecked": "",
+                "invalid": "Thorium nepavyko patikrinti naujinio. Įdiegtas profilis liko nepakitęs.",
+                "lastChecked": "Paskutinį kartą tikrinta {{- date}}",
                 "nextRetry": "Thorium bandys dar kartą {{- date}}.",
-                "older": "",
+                "older": "Įdiegtas profilis yra naujesnis už prieinamą versiją.",
                 "retry": "Bandyti dar kartą",
                 "timeout": "Baigėsi tikrinimui ar yra naujinių skirtas laikas.",
-                "unavailable": "",
+                "unavailable": "Nepavyko patikrinti, ar yra naujinių. Įdiegtas profilis vis dar pasiekiamas.",
                 "unchanged": "Naujausias",
                 "updated": "Profilis atnaujintas"
             },
