@@ -223,7 +223,6 @@
         "allBooks": "Alle boeken",
         "catalogs": "Catalogi",
         "downloads": "Downloads",
-        "fitlerTagTitle": "Filter op label",
         "gridTitle": "Rasterweergave",
         "home": "Boekenplank menu",
         "homeTitle": "home",
@@ -241,6 +240,7 @@
         "filter": {
             "addFilters": "Voeg filters toe",
             "filterBy": "Filter bij",
+            "remove": "",
             "selectOption": "Selecteer een item"
         },
         "lcp": {
@@ -1121,6 +1121,7 @@
         "keyboard": {
             "advancedMenu": "Menu",
             "cancel": "Annuleer",
+            "captureShortcut": "",
             "disableTooltips": "",
             "disclaimer": "Snelkoppelingen zijn gedefinieerd op basis van de QWERTY-toetsenbordindeling",
             "editUserJson": "Wijzig gebruikersbestand...",
@@ -1376,7 +1377,8 @@
             "noShortcutFound": "Geen snelkoppeling/sneltoets gevonden met dit label",
             "resetDefaults": "Herstel (naar standaardinstellingen)",
             "save": "Bewaar",
-            "searchPlaceholder": "Typ om een sneltoets/snelkoppeling te zoeken"
+            "searchPlaceholder": "Typ om een sneltoets/snelkoppeling te zoeken",
+            "selectKey": ""
         },
         "language": {
             "languageChoice": "Taal"

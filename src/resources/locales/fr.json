@@ -228,7 +228,6 @@
         "allBooks": "Mes livres",
         "catalogs": "Catalogues",
         "downloads": "Téléchargements",
-        "fitlerTagTitle": "Filtrer par mot-clé",
         "gridTitle": "Grille",
         "home": "Menu Principal",
         "homeTitle": "Accueil",
@@ -246,6 +245,7 @@
         "filter": {
             "addFilters": "Ajouter des filtres",
             "filterBy": "Filtrer par",
+            "remove": "",
             "selectOption": "Sélectionner un élément"
         },
         "lcp": {
@@ -1128,6 +1128,7 @@
         "keyboard": {
             "advancedMenu": "Menu avancé raccourcis clavier",
             "cancel": "Annuler",
+            "captureShortcut": "",
             "disableTooltips": "Désactiver les infobulles des raccourcis clavier",
             "disclaimer": "Les paramètres par défaut de l'application ont été conçus en fonction de l'emplacement physique des touches sur une disposition QWERTY",
             "editUserJson": "Modifier le fichier utilisateur…",
@@ -1383,7 +1384,8 @@
             "noShortcutFound": "Aucun raccourci trouvé avec ce label",
             "resetDefaults": "Réinitialiser (défaut)",
             "save": "Enregistrer",
-            "searchPlaceholder": "Cherchez un raccourci"
+            "searchPlaceholder": "Cherchez un raccourci",
+            "selectKey": ""
         },
         "language": {
             "languageChoice": "Choix de la langue"

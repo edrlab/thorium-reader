@@ -223,7 +223,6 @@
         "allBooks": "ყველა წიგნი",
         "catalogs": "კატალოგები",
         "downloads": "გადმოტვირთვები",
-        "fitlerTagTitle": "",
         "gridTitle": "ბადისებრი ხედი",
         "home": "წიგნების კარადის მენიუ",
         "homeTitle": "შინ",
@@ -241,6 +240,7 @@
         "filter": {
             "addFilters": "",
             "filterBy": "",
+            "remove": "",
             "selectOption": ""
         },
         "lcp": {
@@ -1121,6 +1121,7 @@
         "keyboard": {
             "advancedMenu": "მენიუ",
             "cancel": "გადაფიქრება",
+            "captureShortcut": "",
             "disableTooltips": "",
             "disclaimer": "",
             "editUserJson": "მომხმარებლის ფაილის რედაქტირება...",
@@ -1376,7 +1377,8 @@
             "noShortcutFound": "",
             "resetDefaults": "გადაყენება (ნაგულისხმევის თავიდან ჩატვირთვა)",
             "save": "შენახვა",
-            "searchPlaceholder": ""
+            "searchPlaceholder": "",
+            "selectKey": ""
         },
         "language": {
             "languageChoice": "ენის არჩევანი"

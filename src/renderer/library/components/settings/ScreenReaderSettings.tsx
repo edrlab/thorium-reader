@@ -12,10 +12,8 @@ import { screenReaderActions } from "readium-desktop/common/redux/actions";
 import { ICommonRootState } from "readium-desktop/common/redux/states/commonRootState";
 import { ILibraryRootState } from "readium-desktop/common/redux/states/renderer/libraryRootState";
 import * as InfoIcon from "readium-desktop/renderer/assets/icons/info-icon.svg";
-import * as CheckIcon from "readium-desktop/renderer/assets/icons/singlecheck-icon.svg";
-import * as stylesAnnotations from "readium-desktop/renderer/assets/styles/components/annotations.scss";
+import { SettingsCheckbox } from "./SettingsCheckbox";
 import * as stylesSettings from "readium-desktop/renderer/assets/styles/components/settings.scss";
-import * as stylesGlobal from "readium-desktop/renderer/assets/styles/global.scss";
 import SVG from "readium-desktop/renderer/common/components/SVG";
 import { TOOLTIP_HOVER_DELAY, ToolTippy } from "readium-desktop/renderer/common/components/Tooltippy";
 import { useDispatch } from "readium-desktop/renderer/common/hooks/useDispatch";
@@ -45,50 +43,20 @@ const ScreenReaderSettings: React.FC<{}> = () => {
                 <SVG ariaHidden svg={InfoIcon} />
                 <p dir={isRTL ? "rtl" : "ltr"}>{__("settings.screenReaderActivate.help")}</p>
             </div>
-            <div dir={isRTL ? "rtl" : "ltr"} className={stylesAnnotations.annotations_checkbox}>
-                <TooltipTrigger delay={TOOLTIP_HOVER_DELAY} closeDelay={0} trigger="hover">
-                <input type="checkbox" id="screenReaderSettings" className={stylesGlobal.checkbox_custom_input} name="screenReaderSettings" checked={screenReaderActivate} onChange={onChange} />
+            <TooltipTrigger delay={TOOLTIP_HOVER_DELAY} closeDelay={0} trigger="hover">
                 <Focusable excludeFromTabOrder>
-                <label htmlFor="screenReaderSettings" className={stylesGlobal.checkbox_custom_label}>
-                    <div
-                        tabIndex={0}
-                        role="checkbox"
-                        aria-checked={screenReaderActivate}
-                        // aria-label={__("settings.screenReaderActivate.title") + ` [${keyboardShortcutScreenReaderOptimize}]` + ` (${__("settings.keyboard.list.ToggleScreenReaderOptimize.name")})` + ` <${__("settings.keyboard.list.ToggleScreenReaderOptimize.description")}>`}
-                        aria-label={__("settings.screenReaderActivate.title")}
-                        onKeyDown={(e) => {
-                            // if (e.code === "Space") {
-                            if (e.key === " ") {
-                                e.preventDefault(); // prevent scroll
-                            }
-                        }}
-                        onKeyUp={(e) => {
-                            // if (e.code === "Space") {
-                            if (e.key === " ") {
-                                e.preventDefault();
-                                onChange();
-                            }
-                        }}
-                        className={stylesGlobal.checkbox_custom}
-                        style={{ border: screenReaderActivate ? "2px solid transparent" : "2px solid var(--color-text-primary)", backgroundColor: screenReaderActivate ? "var(--color-brand-primary)" : "transparent" }}>
-                        {screenReaderActivate ?
-                            <SVG ariaHidden svg={CheckIcon} />
-                            :
-                            <></>
-                        }
-                    </div>
-                    <span aria-hidden dir={isRTL ? "rtl" : "ltr"}>{__("settings.screenReaderActivate.title")}</span>
-                    </label>
-                    </Focusable>
-                    <ToolTippy
-                        immediate={true}
-                        placement="bottom"
-                        label={ undefined }
-                        tooltipkeyboardShortcuts={[keyboardShortcuts.ToggleScreenReaderOptimize]}
-                        tooltipkeyboardShortcutsNames={[__("settings.keyboard.list.ToggleScreenReaderOptimize.name")]}
-                        tooltipkeyboardShortcutsDescriptions={[__("settings.keyboard.list.ToggleScreenReaderOptimize.description")]} />
-                </TooltipTrigger>
-            </div>
+                    <SettingsCheckbox name="screenReaderSettings" dir={isRTL ? "rtl" : "ltr"}
+                        checked={screenReaderActivate} onChange={onChange}
+                        label={__("settings.screenReaderActivate.title")} />
+                </Focusable>
+                <ToolTippy
+                    immediate={true}
+                    placement="bottom"
+                    label={undefined}
+                    tooltipkeyboardShortcuts={[keyboardShortcuts.ToggleScreenReaderOptimize]}
+                    tooltipkeyboardShortcutsNames={[__("settings.keyboard.list.ToggleScreenReaderOptimize.name")]}
+                    tooltipkeyboardShortcutsDescriptions={[__("settings.keyboard.list.ToggleScreenReaderOptimize.description")]} />
+            </TooltipTrigger>
         </section>
     );
 };

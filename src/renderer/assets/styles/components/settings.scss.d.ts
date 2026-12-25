@@ -50,6 +50,7 @@ export declare const select_icon: string;
 export declare const select_item: string;
 export declare const select_trigger: string;
 export declare const session_text: string;
+export declare const settings_checkbox: string;
 export declare const settings_container: string;
 export declare const settings_content: string;
 export declare const settings_dialog: string;

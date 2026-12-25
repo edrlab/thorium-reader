@@ -318,6 +318,7 @@
         min-height: 100px;
         // border: 1px solid #e2e2e2;
         display: flex;
+        justify-content: center;
         cursor: pointer;
 
         img {
@@ -330,12 +331,15 @@
     }
 
     &_bookTitle {
+        height: auto;
+        text-align: start;
         font-weight: bold;
         padding: 0.4em 0;
         cursor: pointer;
     }
 
     &_link {
+        height: auto;
         display: flex;
         align-items: center;
         text-align: left;
@@ -432,7 +436,7 @@
     width: 100%;
     position: relative;
 
-    &[role="table"] td {
+    &[role="table"] :is(td, th[scope="row"]) {
         overflow-wrap: anywhere;
     }
 
@@ -477,7 +481,7 @@
         background-color: var(--color-brand-secondary);
         white-space: nowrap;
 
-        button, h4 {
+        button, > span {
             color: var(--color-brand-primary);
             height: auto;
             padding: 0.2em;
@@ -494,10 +498,15 @@
         margin-bottom: 20px;
         background-color: var(--color-neutral-base);
 
-        tr td {
+        tr :is(td, th) {
             border-bottom: none;
             margin: 0;
             padding: 0;
+        }
+
+        th {
+            font-weight: inherit;
+            text-align: inherit;
         }
     }
 }

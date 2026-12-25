@@ -96,7 +96,7 @@ class Header extends React.Component<IProps, undefined> {
                                 <SVG svg={CheckIcon} ariaHidden /> :
                                 <SVG svg={GridIcon} ariaHidden />
                             }
-                            <h3>{__("header.gridTitle")}</h3>
+                            <span>{__("header.gridTitle")}</span>
                         </Link>
                         <Link
                             to={this.props.location}
@@ -137,7 +137,7 @@ class Header extends React.Component<IProps, undefined> {
                                 <SVG svg={CheckIcon} ariaHidden /> :
                                 <SVG svg={TableIcon} ariaHidden />
                             }
-                            <h3>{__("header.listTitle")}</h3>
+                            <span>{__("header.listTitle")}</span>
                         </Link>
                     </div>
                 </div>

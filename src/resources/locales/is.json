@@ -223,7 +223,6 @@
         "allBooks": "Bókakostur",
         "catalogs": "Safnskrár",
         "downloads": "Niðurhal",
-        "fitlerTagTitle": "Sía eftir merki",
         "gridTitle": "Reitasýn",
         "home": "Valmynd bókakosts",
         "homeTitle": "Heim",
@@ -241,6 +240,7 @@
         "filter": {
             "addFilters": "Bæta við síum",
             "filterBy": "Sía eftir",
+            "remove": "",
             "selectOption": "Veldu atriði"
         },
         "lcp": {
@@ -1121,6 +1121,7 @@
         "keyboard": {
             "advancedMenu": "Ítarleg valmynd flýtilykla",
             "cancel": "Hætta við",
+            "captureShortcut": "",
             "disableTooltips": "",
             "disclaimer": "Sjálfgefnu flýtilyklarnir miðast við staðsetningu lykla á QWERTY-lyklaborði",
             "editUserJson": "Breyta notandaskrá...",
@@ -1376,7 +1377,8 @@
             "noShortcutFound": "Enginn flýtilykill fannst með þessu heiti",
             "resetDefaults": "Endurstilla (hlaða sjálfgefnum gildum)",
             "save": "Vista",
-            "searchPlaceholder": "Sláðu inn til að leita"
+            "searchPlaceholder": "Sláðu inn til að leita",
+            "selectKey": ""
         },
         "language": {
             "languageChoice": "Tungumál"

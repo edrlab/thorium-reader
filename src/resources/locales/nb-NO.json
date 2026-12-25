@@ -223,7 +223,6 @@
         "allBooks": "Alle bøker",
         "catalogs": "Kataloger",
         "downloads": "Nedlastinger",
-        "fitlerTagTitle": "Filtrer etter tagg",
         "gridTitle": "Gallerivisning",
         "home": "Bokhyllemeny",
         "homeTitle": "Hjem",
@@ -241,6 +240,7 @@
         "filter": {
             "addFilters": "Legg til filtre",
             "filterBy": "Filtrer etter",
+            "remove": "",
             "selectOption": "Velg et element"
         },
         "lcp": {
@@ -1121,6 +1121,7 @@
         "keyboard": {
             "advancedMenu": "Meny",
             "cancel": "Avbryt",
+            "captureShortcut": "",
             "disableTooltips": "Skjul verktøytips for hurtigtaster",
             "disclaimer": "Programmets standardinnstillinger er utformet med utgangspunkt i den fysiske plasseringen av tastene på et QWERTY-tastatur",
             "editUserJson": "Rediger brukerfil...",
@@ -1376,7 +1377,8 @@
             "noShortcutFound": "Fant ingen hurtigtast med denne betegnelsen",
             "resetDefaults": "Tilbake til standard",
             "save": "Lagre",
-            "searchPlaceholder": "Skriv for å søke etter en hurtigtast"
+            "searchPlaceholder": "Skriv for å søke etter en hurtigtast",
+            "selectKey": ""
         },
         "language": {
             "languageChoice": "Språkvalg"

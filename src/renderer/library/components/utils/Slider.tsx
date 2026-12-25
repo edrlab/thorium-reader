@@ -233,15 +233,18 @@ class Slider extends React.Component<IProps, IState> {
                         // this.contentElRefs?.forEach((el) => {
                         //    el.style.scrollSnapAlign = ev.currentTarget === el ? "start end" : "none";
                         // });
-                        if (ev.target?.tagName?.toUpperCase() === "A")
-                        setTimeout(() => {
-                            // ev.target?.tagName?.toUpperCase() === "A" && ((ev.target as any)?.scrollIntoViewIfNeeded ? (ev.target as any)?.scrollIntoViewIfNeeded(false) :
-                            ev.target?.scrollIntoView({
-                                behavior: "smooth",
-                                block: "nearest",
-                                inline: "nearest",
-                            });
-                        }, 100);
+                        const target = ev.target;
+                        if (target.matches("a, button")) {
+                            setTimeout(() => {
+                                if (target === document.activeElement) {
+                                    target.scrollIntoView({
+                                        behavior: "smooth",
+                                        block: "nearest",
+                                        inline: "nearest",
+                                    });
+                                }
+                            }, 100);
+                        }
                     }}
                     {...props}
                 >

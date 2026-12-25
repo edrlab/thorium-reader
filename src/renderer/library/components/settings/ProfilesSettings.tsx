@@ -91,21 +91,16 @@ const Profiles = () => {
                                     checked={selectedProfile?.id === profile.id}
                                     disabled={lock.state !== "IDLE"}
                                     onChange={() => dispatch(customizationActions.requestActivation.build(profile.id))}
-                                    aria-label={profileTitle}
+                                    aria-labelledby={`${rowId}-title`}
+                                    aria-describedby={`${rowId}-description`}
                                 />
                                 <label htmlFor={rowId} className={stylesSettings.profile_selection_label}>
                                     { profile.logoUrl && <ProfileLogo profile={profile} /> }
-                                    <div
-                                        className={stylesSettings.profile_selection_description}
-                                    >
-                                        <div>
-                                            <h3 id={`${rowId}-title`} tabIndex={-1}>{profileTitle}</h3>
-                                            <p>{profileDescription}</p>
-                                            <div style={{ fontSize: "12px" }}>
-                                                <span>{__("settings.profiles.version", { version: moment(profile.version).toISOString() })}</span>
-                                            </div>
-                                        </div>
-                                    </div>
+                                    <span className={stylesSettings.profile_selection_description}>
+                                        <strong id={`${rowId}-title`} tabIndex={-1}>{profileTitle}</strong>
+                                        <span id={`${rowId}-description`}>{profileDescription}</span>
+                                        <span style={{ fontSize: "12px" }}>{__("settings.profiles.version", { version: moment(profile.version).toISOString() })}</span>
+                                    </span>
                                 </label>
                                 <div
                                     className={stylesSettings.profile_selection_status}
@@ -140,7 +135,8 @@ const Profiles = () => {
                                     )}
                                     <DialogTrigger key={`${profile.fileName}:${profile.revision}`}>
                                         <Pressable>
-                                            <button type="button" className={stylesSettings.delete_profile_button} title={__("catalog.delete")}>
+                                            <button type="button" className={stylesSettings.delete_profile_button} title={__("catalog.delete")}
+                                                aria-label={`${__("catalog.delete")} (${profileTitle})`}>
                                                 <SVG ariaHidden={true} svg={DeleteIcon} />
                                             </button>
                                         </Pressable>
@@ -151,7 +147,7 @@ const Profiles = () => {
                                             className={stylesPopoverDialog.delete_item}
                                             style={{ zIndex: OVERLAY_Z_INDEX }}
                                         >
-                                            <PopoverDialog>
+                                            <PopoverDialog aria-label={`${__("catalog.delete")} (${profileTitle})`}>
                                                 <FocusScope autoFocus>
                                                     <Button
                                                         slot="close"
@@ -187,18 +183,15 @@ const Profiles = () => {
                         checked={!selectedProfile}
                         disabled={lock.state !== "IDLE"}
                         onChange={() => dispatch(customizationActions.requestActivation.build(""))}
-                        aria-label={__("settings.profiles.thorium.title")}
+                        aria-labelledby={`${groupId}-vanilla-title`}
+                        aria-describedby={`${groupId}-vanilla-description`}
                     />
                     <label htmlFor={`${groupId}-vanilla`} className={stylesSettings.profile_selection_label}>
                         <SVG ariaHidden svg={ThoriumIcon} />
-                        <div
-                            className={stylesSettings.profile_selection_description}
-                        >
-                            <div>
-                                <h3 dir={isRTL ? "rtl" : "ltr"}>{__("settings.profiles.thorium.title")}</h3>
-                                <p dir={isRTL ? "rtl" : "ltr"}>{__("settings.profiles.thorium.description")}</p>
-                            </div>
-                        </div>
+                        <span className={stylesSettings.profile_selection_description} dir={isRTL ? "rtl" : "ltr"}>
+                            <strong id={`${groupId}-vanilla-title`}>{__("settings.profiles.thorium.title")}</strong>
+                            <span id={`${groupId}-vanilla-description`}>{__("settings.profiles.thorium.description")}</span>
+                        </span>
                     </label>
                 </div>
             </div>

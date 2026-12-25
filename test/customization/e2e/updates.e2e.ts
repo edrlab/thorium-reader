@@ -29,7 +29,7 @@ test("Manual update", async ({ profile }) => {
     await expect(profile.status).toContainText("Profile updated");
     await expect(profile.status).toContainText("Last checked on");
     await expect(profile.check).toHaveCount(0);
-    await expect(profile.page.getByRole("radiogroup").getByRole("heading", { name: profile.title })).toBeFocused();
+    await expect(profile.page.getByRole("radiogroup").getByText(profile.title, { exact: true })).toBeFocused();
     await expect(vanilla).toBeChecked();
     expect(profile.requests).toHaveLength(1);
     await profile.assertInstalled(updated);
@@ -119,7 +119,7 @@ test("Manual retry", async ({ profile }) => {
     await expect(profile.status).not.toContainText("try again on");
     await expect(profile.page.getByRole("alertdialog")).toHaveCount(0);
     await profile.assertInstalled(second);
-    await profile.page.getByRole("heading", { name: "Thorium vanilla" }).click();
+    await profile.page.getByRole("radiogroup").getByText("Thorium vanilla", { exact: true }).click();
     await expect(profile.radio).not.toBeChecked();
     await profile.activate();
     await profile.dismissWelcome();

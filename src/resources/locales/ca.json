@@ -228,7 +228,6 @@
         "allBooks": "Tots els llibres",
         "catalogs": "Catàlegs",
         "downloads": "Descàrregues",
-        "fitlerTagTitle": "Filtrar per etiqueta",
         "gridTitle": "Presentació en quadrícula",
         "home": "Menú biblioteca",
         "homeTitle": "Inici",
@@ -246,6 +245,7 @@
         "filter": {
             "addFilters": "",
             "filterBy": "",
+            "remove": "",
             "selectOption": ""
         },
         "lcp": {
@@ -1128,6 +1128,7 @@
         "keyboard": {
             "advancedMenu": "Menú",
             "cancel": "Cancel·lar",
+            "captureShortcut": "",
             "disableTooltips": "",
             "disclaimer": "Les dreceres es van definir a partir de la disposició de teclat QWERTY.",
             "editUserJson": "Editar arxiu d'usuari",
@@ -1383,7 +1384,8 @@
             "noShortcutFound": "",
             "resetDefaults": "Restablir valors predeterminats",
             "save": "Guardar",
-            "searchPlaceholder": ""
+            "searchPlaceholder": "",
+            "selectKey": ""
         },
         "language": {
             "languageChoice": "Selecció d'idioma"

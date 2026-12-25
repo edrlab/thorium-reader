@@ -233,7 +233,6 @@
         "allBooks": "Vse publikacije",
         "catalogs": "Katalogi",
         "downloads": "Prenosi",
-        "fitlerTagTitle": "Filtriraj po oznaki",
         "gridTitle": "Mrežni pogled",
         "home": "Meni knjižne police",
         "homeTitle": "Domov",
@@ -251,6 +250,7 @@
         "filter": {
             "addFilters": "Dodaj filtre",
             "filterBy": "Filtriraj po",
+            "remove": "",
             "selectOption": "Izberi element"
         },
         "lcp": {
@@ -1135,6 +1135,7 @@
         "keyboard": {
             "advancedMenu": "Napredni meni bližnjic na tipkovnici",
             "cancel": "Prekliči",
+            "captureShortcut": "",
             "disableTooltips": "Onemogoči namige za tipkovnične bližnjice",
             "disclaimer": "Privzete nastavitve aplikacije so bile zasnovane na podlagi fizične lokacije tipk na postavitvi QWERTY.",
             "editUserJson": "Uredi datoteko uporabnika ...",
@@ -1390,7 +1391,8 @@
             "noShortcutFound": "S to oznako ni bilo najdene bližnjice",
             "resetDefaults": "Ponastavi (naloži privzete nastavitve)",
             "save": "Shrani",
-            "searchPlaceholder": "Vtipkajte za iskanje bližnjice"
+            "searchPlaceholder": "Vtipkajte za iskanje bližnjice",
+            "selectKey": ""
         },
         "language": {
             "languageChoice": "Jezik"

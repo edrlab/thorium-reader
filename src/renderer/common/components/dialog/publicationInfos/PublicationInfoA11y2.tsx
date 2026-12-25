@@ -267,7 +267,7 @@ export const PublicationInfoA11y2: React.FC<IProps> = ({publicationViewMaybeOpds
         `}</style>
 
         {enableWaysOfReading
-            ? <><h5 className="publicationInfoA11y2-title">{__("publ-a11y-display-guide.ways-of-reading.ways-of-reading-title")}</h5>
+            ? <><h4 className="publicationInfoA11y2-title">{__("publ-a11y-display-guide.ways-of-reading.ways-of-reading-title")}</h4>
                 <ul className={stylePublication.accessibility_infos_left}>
                     <li className="publicationInfoA11y2-icon" title={all_textual_content_can_be_modified
                         ? __("publ-a11y-display-guide.ways-of-reading.ways-of-reading-visual-adjustments-modifiable.descriptive")
@@ -316,7 +316,7 @@ export const PublicationInfoA11y2: React.FC<IProps> = ({publicationViewMaybeOpds
                 </ul></>
             : <></>}
         {enableNavigation
-            ? <><h5 className="publicationInfoA11y2-title">{__("publ-a11y-display-guide.navigation.navigation-title")}</h5>
+            ? <><h4 className="publicationInfoA11y2-title">{__("publ-a11y-display-guide.navigation.navigation-title")}</h4>
                 <ul className={stylePublication.accessibility_infos_left}>
                     {
                         enableNavigation
@@ -344,7 +344,7 @@ export const PublicationInfoA11y2: React.FC<IProps> = ({publicationViewMaybeOpds
             ? <><details>
                 <summary>{__("publication.accessibility.moreInformation")}</summary>
                 {enableRichContent
-                    ? <><h5 className="publicationInfoA11y2-title">{__("publ-a11y-display-guide.rich-content.rich-content-title")}</h5>
+                    ? <><h4 className="publicationInfoA11y2-title">{__("publ-a11y-display-guide.rich-content.rich-content-title")}</h4>
                         <ul className={stylePublication.accessibility_infos_left}>
                             {
                                 enableRichContent
@@ -383,7 +383,7 @@ export const PublicationInfoA11y2: React.FC<IProps> = ({publicationViewMaybeOpds
                             }
                         </ul></>
                     : <></>}
-                <h5 className="publicationInfoA11y2-title">{__("publ-a11y-display-guide.hazards.hazards-title")}</h5>
+                <h4 className="publicationInfoA11y2-title">{__("publ-a11y-display-guide.hazards.hazards-title")}</h4>
                 {enableHazard
                     ? <><ul className={stylePublication.accessibility_infos_left}>
 
@@ -441,7 +441,7 @@ export const PublicationInfoA11y2: React.FC<IProps> = ({publicationViewMaybeOpds
                     </ul></>
                     : <></>}
                 {enableConformance
-                    ? <><h5 className="publicationInfoA11y2-title">{__("publ-a11y-display-guide.conformance.conformance-title")}</h5>
+                    ? <><h4 className="publicationInfoA11y2-title">{__("publ-a11y-display-guide.conformance.conformance-title")}</h4>
                         <ul className={stylePublication.accessibility_infos_left}>
                             {enableConformance
                                 ? <>
@@ -516,7 +516,7 @@ export const PublicationInfoA11y2: React.FC<IProps> = ({publicationViewMaybeOpds
                         </ul></>
                     : <></>}
                 {enableLegal ? <>
-                    <h5 className="publicationInfoA11y2-title">{__("publ-a11y-display-guide.legal-considerations.legal-considerations-title")}</h5>
+                    <h4 className="publicationInfoA11y2-title">{__("publ-a11y-display-guide.legal-considerations.legal-considerations-title")}</h4>
                     <ul className={stylePublication.accessibility_infos_left}>
                         <li className="publicationInfoA11y2-icon" title={__("publ-a11y-display-guide.legal-considerations.legal-considerations-exempt.descriptive")}>
                             {__("publ-a11y-display-guide.legal-considerations.legal-considerations-exempt.compact")}
@@ -525,7 +525,7 @@ export const PublicationInfoA11y2: React.FC<IProps> = ({publicationViewMaybeOpds
                 </> : <></>}
                 {enableAdditionnals
                     ? <>
-                        <h5 className="publicationInfoA11y2-title">{__("publ-a11y-display-guide.additional-accessibility-information.additional-accessibility-information-title")}</h5>
+                        <h4 className="publicationInfoA11y2-title">{__("publ-a11y-display-guide.additional-accessibility-information.additional-accessibility-information-title")}</h4>
                         <ul className={stylePublication.accessibility_infos_left}>
                             {page_break_markers ? <li className="publicationInfoA11y2-icon" title={__("publ-a11y-display-guide.additional-accessibility-information.additional-accessibility-information-page-breaks.descriptive")}>
                                 {__("publ-a11y-display-guide.additional-accessibility-information.additional-accessibility-information-page-breaks.compact")}
@@ -571,7 +571,7 @@ export const PublicationInfoA11y2: React.FC<IProps> = ({publicationViewMaybeOpds
                     : <></>
                 }
                 {dangerousInnerHTML_AccessibilitySummarySanitized ?
-                    <><h5 className="publicationInfoA11y2-title">{__("publ-a11y-display-guide.accessibility-summary.accessibility-summary-title")}</h5><div
+                    <><h4 className="publicationInfoA11y2-title">{__("publ-a11y-display-guide.accessibility-summary.accessibility-summary-title")}</h4><div
                         dir={accessibilitySummaryIsRTL ? "rtl" : undefined}
                         lang={accessibilitySummaryLang ? accessibilitySummaryLang : undefined}
                         dangerouslySetInnerHTML={{ __html: dangerousInnerHTML_AccessibilitySummarySanitized }}

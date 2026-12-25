@@ -228,7 +228,6 @@
         "allBooks": "Libreria",
         "catalogs": "Cataloghi",
         "downloads": "Download",
-        "fitlerTagTitle": "Filtra per tag",
         "gridTitle": "Vista a griglia",
         "home": "Menu principale",
         "homeTitle": "Home",
@@ -246,6 +245,7 @@
         "filter": {
             "addFilters": "Aggiungi filtri",
             "filterBy": "Filtra per",
+            "remove": "",
             "selectOption": "Seleziona un elemento"
         },
         "lcp": {
@@ -1128,6 +1128,7 @@
         "keyboard": {
             "advancedMenu": "Menu delle scorciatoie da tastiera",
             "cancel": "Annulla",
+            "captureShortcut": "",
             "disableTooltips": "",
             "disclaimer": "Le impostazioni predefinite dell'applicazione sono state progettate in base alla posizione fisica dei tasti in una tastiera QWERTY",
             "editUserJson": "Modifica il file utente...",
@@ -1383,7 +1384,8 @@
             "noShortcutFound": "Nessuna scorciatoia trovata con questa etichetta",
             "resetDefaults": "Ripristina (carica predefiniti)",
             "save": "Salva",
-            "searchPlaceholder": "Digita per cercare una scorciatoia"
+            "searchPlaceholder": "Digita per cercare una scorciatoia",
+            "selectKey": ""
         },
         "language": {
             "languageChoice": "Scelta della lingua"

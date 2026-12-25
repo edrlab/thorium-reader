@@ -223,7 +223,6 @@
         "allBooks": "Kõik väljaanded",
         "catalogs": "Kataloogid",
         "downloads": "Allalaadimised",
-        "fitlerTagTitle": "Filtreeri sildi alusel",
         "gridTitle": "Ruudustik",
         "home": "Raamaturiiuli menüü",
         "homeTitle": "Avaleht",
@@ -241,6 +240,7 @@
         "filter": {
             "addFilters": "Lisa filtreid",
             "filterBy": "Filtreeri",
+            "remove": "",
             "selectOption": "Vali objekt"
         },
         "lcp": {
@@ -1121,6 +1121,7 @@
         "keyboard": {
             "advancedMenu": "Klaviatuuri kiirklahvid oskuskasutajatele",
             "cancel": "Katkesta",
+            "captureShortcut": "",
             "disableTooltips": "",
             "disclaimer": "Rakenduse vaikimisi seadistused põhinevad klahvide asetusel tüüpilisel QWERTY-klahvistikul",
             "editUserJson": "Muuda kasutaja faili…",
@@ -1376,7 +1377,8 @@
             "noShortcutFound": "Selle sildi jaoks ei leidu kiirklahvi",
             "resetDefaults": "Lähtesta (laadi vaikimisi väärtused)",
             "save": "Salvesta",
-            "searchPlaceholder": "Kiirklahvi otsimiseks kirjuta midagi"
+            "searchPlaceholder": "Kiirklahvi otsimiseks kirjuta midagi",
+            "selectKey": ""
         },
         "language": {
             "languageChoice": "Keel"

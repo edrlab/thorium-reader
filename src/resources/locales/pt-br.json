@@ -228,7 +228,6 @@
         "allBooks": "Todos os livros",
         "catalogs": "Catálogos",
         "downloads": "Downloads",
-        "fitlerTagTitle": "Filtrar por tag",
         "gridTitle": "Grade",
         "home": "Menu Estante",
         "homeTitle": "Início",
@@ -246,6 +245,7 @@
         "filter": {
             "addFilters": "Adicionar filtros",
             "filterBy": "Filtrar por",
+            "remove": "",
             "selectOption": "Selecionar um item"
         },
         "lcp": {
@@ -1128,6 +1128,7 @@
         "keyboard": {
             "advancedMenu": "Menu",
             "cancel": "Cancelar",
+            "captureShortcut": "",
             "disableTooltips": "Desativar dicas de atalhos de teclado",
             "disclaimer": "Os atalhos foram definidos a partir do layout de teclado QWERTY",
             "editUserJson": "Editar arquivo de usuário...",
@@ -1383,7 +1384,8 @@
             "noShortcutFound": "Nenhum atalho encontrado com este rótulo",
             "resetDefaults": "Redefinir (carregar padrões)",
             "save": "Salvar",
-            "searchPlaceholder": "Digite para procurar um atalho"
+            "searchPlaceholder": "Digite para procurar um atalho",
+            "selectKey": ""
         },
         "language": {
             "languageChoice": "Idioma"

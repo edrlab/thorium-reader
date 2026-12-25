@@ -391,6 +391,11 @@ section {
   }
 
   @include mx.scrollbar_styling;
+
+  &:focus-visible {
+    outline: 2px solid var(--color-button-border);
+    outline-offset: -2px;
+  }
 }
 
 @media (width <= 600px), (height <= 500px) {
@@ -586,6 +591,11 @@ nav + nav + .breadcrumb + .main {
   }
 }
 
+.heading_link {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
 .heading_link:only-child {
   font-style: italic;
 
@@ -600,7 +610,7 @@ nav + nav + .breadcrumb + .main {
 }
 
 .heading_link a,
-.heading_link h3 {
+.heading_link:not(:has(a)) {
   display: flex;
   justify-content: start;
   align-items: center;

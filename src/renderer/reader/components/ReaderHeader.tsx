@@ -135,6 +135,7 @@ interface IBaseProps extends TranslatorProps {
     // handleMenuClick: (open?: boolean) => void;
     // handleSettingsClick: (open?: boolean) => void;
     zenModeButtonRef: React.RefObject<HTMLButtonElement>;
+    toolbarRef: React.RefObject<HTMLElement>;
 
     handleTTSPlay: () => void;
     handleTTSPause: () => void;
@@ -539,6 +540,9 @@ export class ReaderHeader extends React.Component<IProps, IState> {
 
         return (
             <nav
+                ref={this.props.toolbarRef}
+                id="main-toolbar"
+                tabIndex={-1}
                 className={classNames(stylesReaderHeader.toolbar_navigation,
                     showAudioTTSToolbar || this.props.isDivina ? stylesReader.hasTtsAudio : undefined,
                     (useMO &&
@@ -1089,11 +1093,6 @@ export class ReaderHeader extends React.Component<IProps, IState> {
                                     </button>
                                 </Dialog.Trigger>
                                 <Dialog.Portal>
-                                    <VisuallyHidden>
-                                        <Dialog.Title asChild>
-                                            <h1>{__("reader.navigation.openTableOfContentsTitle")}</h1>
-                                        </Dialog.Title>
-                                    </VisuallyHidden>
                                     {isDockedMode ? (
                                         <Dialog.DockedContent
                                             className={containerClassName}
@@ -1120,6 +1119,7 @@ export class ReaderHeader extends React.Component<IProps, IState> {
                                         </Dialog.DockedContent>
                                     ) : (
                                         <Dialog.Content
+                                            data-reader-menu=""
                                             // onFocusOutside={(e) => {
                                             // console.log(e);
                                             // }}

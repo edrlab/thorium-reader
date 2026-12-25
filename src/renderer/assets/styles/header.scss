@@ -16,6 +16,11 @@
   flex: 1;
   transition: 200ms linear;
 
+  &:focus-visible {
+    outline: 2px solid var(--color-button-border);
+    outline-offset: -2px;
+  }
+
   .profile_logo {
     contain: size;
     width: calc(100% - 20px);
@@ -31,6 +36,8 @@
 
   .appName {
     margin-left: 20px;
+    margin-top: 0.67em;
+    font-weight: 700;
     color: var(--color-appName);
     font-size: 30px; 
     margin-bottom: 10px;
@@ -42,6 +49,7 @@
 
   .appName_profile {
     margin-left: 20px;
+    font-weight: 700;
     color: var(--color-appName);
     font-size: 14px;
     margin-bottom: 10px;
@@ -73,7 +81,7 @@
       width: 50px;
     }
 
-    h3 {
+    ul a > span, ul button > span {
       display: none;
     }
 
@@ -114,8 +122,9 @@
         color: inherit;
       }
 
-      h3 {
-        margin: 0;
+      > span {
+        font-size: 16px;
+        font-weight: 700;
       }
     }
 
@@ -230,9 +239,9 @@
     line-height: 1;
   }
 
-  h3 {
+  a[role="button"] > span {
     margin: 5px 0;
-    font-size: 14px;
+    font-weight: 700;
   }
 
   & form {

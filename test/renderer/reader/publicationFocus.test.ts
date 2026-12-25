@@ -1,6 +1,58 @@
 import { expect, jest, test } from "@jest/globals";
 import { JSDOM } from "jsdom";
-import { focusAfterNavigation, restoreFocusAfterAnnotation, trackPublicationFocus } from "readium-desktop/renderer/reader/publicationFocus";
+import { canSwitchNotePanels, focusAfterNavigation, restoreFocusAfterAnnotation, trackPublicationFocus } from "readium-desktop/renderer/reader/publicationFocus";
+
+test("note shortcuts switch open navigation sections but stay out of editors and nested confirmations", () => {
+    const { window } = new JSDOM(`<div role="dialog" data-reader-menu>
+        <button>Contents</button><textarea></textarea><div role="alertdialog"><button>Delete</button></div>
+        </div><div role="dialog"><button>Settings</button></div>`);
+    try {
+        const doc = window.document;
+        const [contents, remove, settings] = Array.from(doc.querySelectorAll("button"));
+        contents.focus();
+        expect(canSwitchNotePanels(doc)).toBe(true);
+        for (const control of [remove, settings, doc.querySelector("textarea")]) {
+            control.focus();
+            expect(canSwitchNotePanels(doc)).toBeFalsy();
+        }
+    } finally {
+        window.close();
+    }
+});
+
+test("a gap between modifier and letter belongs only to the open reader menu", () => {
+    const { window } = new JSDOM(`
+        <div data-toast-region><div role="alertdialog">Saved</div></div>
+        <section role="dialog" data-reader-menu><div role="tabpanel" tabindex="-1"></div></section>`);
+    const doc = window.document;
+    jest.useFakeTimers();
+    try {
+        const panel = doc.querySelector<HTMLElement>("[role=tabpanel]");
+        const restore = jest.fn();
+        jest.spyOn(doc, "hasFocus").mockReturnValue(true);
+        restoreFocusAfterAnnotation(doc, restore);
+        panel.focus();
+        panel.blur();
+        expect(doc.activeElement).toBe(doc.body);
+        expect(canSwitchNotePanels(doc)).toBe(true);
+        jest.advanceTimersByTime(200);
+        expect(restore).not.toHaveBeenCalled();
+        for (const role of ["alertdialog", "dialog", "listbox"]) {
+            const overlay = doc.createElement("div");
+            overlay.setAttribute("role", role);
+            doc.body.appendChild(overlay);
+            expect(canSwitchNotePanels(doc)).toBe(false);
+            overlay.remove();
+        }
+        panel.parentElement.setAttribute("aria-hidden", "true");
+        expect(canSwitchNotePanels(doc)).toBe(false);
+        panel.parentElement.remove();
+        expect(canSwitchNotePanels(doc)).toBe(false);
+    } finally {
+        jest.useRealTimers();
+        window.close();
+    }
+});
 
 test("delayed chapter focus survives dialog dismissal but leaves a newly focused toolbar control alone", () => {
     const { window } = new JSDOM(`
@@ -29,6 +81,47 @@ test("delayed chapter focus survives dialog dismissal but leaves a newly focused
 
         focusAfterNavigation(viewport, focus);
         viewport.remove();
+        jest.runOnlyPendingTimers();
+        expect(focus).toHaveBeenCalledTimes(1);
+    } finally {
+        jest.useRealTimers();
+        window.close();
+    }
+});
+
+test("chapter shortcuts preserve a loading guest or a newer toolbar choice and recover lost focus", () => {
+    const { window } = new JSDOM(`
+        <main><webview tabindex="0"></webview></main>
+        <button data-reader-navigation-trigger aria-expanded="false">Navigation</button>
+    `);
+    const { document } = window;
+    const viewport = document.querySelector("main");
+    const guest = viewport.querySelector<HTMLElement>("webview");
+    const focus = jest.fn<() => void>();
+    jest.useFakeTimers();
+    try {
+        guest.focus();
+        focusAfterNavigation(viewport, focus, "spine");
+        jest.runOnlyPendingTimers();
+        expect(focus).not.toHaveBeenCalled();
+
+        focusAfterNavigation(viewport, focus, "spine");
+        document.querySelector("button").focus();
+        jest.runOnlyPendingTimers();
+        expect(focus).not.toHaveBeenCalled();
+
+        guest.focus();
+        focusAfterNavigation(viewport, focus, "spine");
+        const replacement = document.createElement("webview");
+        replacement.tabIndex = 0;
+        guest.replaceWith(replacement);
+        replacement.focus();
+        jest.runOnlyPendingTimers();
+        expect(focus).not.toHaveBeenCalled();
+        expect(document.activeElement).toBe(replacement);
+
+        focusAfterNavigation(viewport, focus, "spine");
+        replacement.remove();
         jest.runOnlyPendingTimers();
         expect(focus).toHaveBeenCalledTimes(1);
     } finally {

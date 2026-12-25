@@ -94,7 +94,7 @@ test("populated library shelves and grid wrap at 200% and 400% and only the data
             await expect(action).toBeInViewport();
             expect(await action.evaluate((el) => {
                 const box = el.getBoundingClientRect();
-                const cell = el.closest("td").getBoundingClientRect();
+                const cell = el.closest("td, th").getBoundingClientRect();
                 return box.top >= cell.top - 1 && box.bottom <= cell.bottom + 1 && box.width <= cell.width + 1;
             })).toBe(true);
         }

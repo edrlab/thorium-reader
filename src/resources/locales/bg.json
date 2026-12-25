@@ -223,7 +223,6 @@
         "allBooks": "Всички книги",
         "catalogs": "Каталози",
         "downloads": "Сваляния",
-        "fitlerTagTitle": "",
         "gridTitle": "Мрежов изглед",
         "home": "Меню на лавицата",
         "homeTitle": "начало",
@@ -241,6 +240,7 @@
         "filter": {
             "addFilters": "",
             "filterBy": "",
+            "remove": "",
             "selectOption": ""
         },
         "lcp": {
@@ -1121,6 +1121,7 @@
         "keyboard": {
             "advancedMenu": "Разширено меню за клавишни комбинации",
             "cancel": "Отказ",
+            "captureShortcut": "",
             "disableTooltips": "",
             "disclaimer": "",
             "editUserJson": "Редактиране на потребителски файл...",
@@ -1376,7 +1377,8 @@
             "noShortcutFound": "",
             "resetDefaults": "Нулирай (Зареди по подразбиране)",
             "save": "Запис",
-            "searchPlaceholder": ""
+            "searchPlaceholder": "",
+            "selectKey": ""
         },
         "language": {
             "languageChoice": "Избор на език"

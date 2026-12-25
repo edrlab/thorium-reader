@@ -218,7 +218,6 @@
         "allBooks": "모든 도서",
         "catalogs": "카탈로그",
         "downloads": "다운로드",
-        "fitlerTagTitle": "",
         "gridTitle": "그리드보기",
         "home": "내서재 메뉴",
         "homeTitle": "홈",
@@ -236,6 +235,7 @@
         "filter": {
             "addFilters": "",
             "filterBy": "",
+            "remove": "",
             "selectOption": ""
         },
         "lcp": {
@@ -1114,6 +1114,7 @@
         "keyboard": {
             "advancedMenu": "메뉴",
             "cancel": "취소",
+            "captureShortcut": "",
             "disableTooltips": "",
             "disclaimer": "",
             "editUserJson": "사용자 파일 편집...",
@@ -1369,7 +1370,8 @@
             "noShortcutFound": "",
             "resetDefaults": "재설정(기본값 로드)",
             "save": "저장",
-            "searchPlaceholder": ""
+            "searchPlaceholder": "",
+            "selectKey": ""
         },
         "language": {
             "languageChoice": "언어 선택"
