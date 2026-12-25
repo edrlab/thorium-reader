@@ -31,6 +31,7 @@
 }
 
 .toolbar_navigation {
+    flex-shrink: 0;
     height: 70px;
     width: 100%;
     padding: 0;
@@ -56,6 +57,17 @@
         margin: 0;
         list-style-type: none;
         padding: 0 20px;
+
+        @media (width <= 850px) {
+            overflow: auto hidden;
+            padding-inline: 8px;
+            scroll-padding-inline: 8px;
+
+            > ul {
+                flex-shrink: 0;
+                min-width: max-content;
+            }
+        }
 
         .tts_toolbar {
             justify-content: center;
@@ -163,6 +175,75 @@
             gap: 5px;
         }
     }
+
+    @media (width <= 600px) {
+        > div {
+            --tool-size: clamp(26px, 8.25vw, 30px);
+
+            height: 100%;
+            flex-wrap: wrap;
+            align-content: space-evenly;
+            overflow: auto;
+
+            > ul, .menu_option {
+                flex: none;
+                margin: 0;
+                gap: 2px;
+            }
+
+            .tts_toolbar {
+                margin-right: 0;
+            }
+
+            li, li .menu_button {
+                width: var(--tool-size);
+                height: var(--tool-size);
+            }
+
+            li .menu_button {
+                padding: 2px;
+            }
+        }
+
+        &.ttsAudioActivated .tts_toolbar::before {
+            inset: auto 0 -2px;
+            width: auto;
+        }
+
+        .searchHeader_container {
+            margin-inline: 8px;
+            width: calc(100% - 16px);
+            justify-content: center;
+            gap: 6px;
+
+            .form_group {
+                flex: 1;
+                min-width: 0;
+                max-width: 200px;
+            }
+
+            .searchActions {
+                min-width: 0;
+                max-width: 60%;
+                gap: 2px;
+
+                > span, &::before {
+                    display: none;
+                }
+
+                button {
+                    flex-shrink: 0;
+                }
+
+                button:first-of-type {
+                    min-width: 0;
+                    flex-shrink: 1;
+                    white-space: normal!important;
+                    overflow-wrap: anywhere;
+                }
+            }
+        }
+    }
 }
 
 .active_svg {
@@ -206,6 +287,9 @@
 
         input {
             opacity: 1;
+            margin-left: 0;
+            min-width: 0;
+            flex: 1;
         }
 
         label {
@@ -234,6 +318,11 @@
     }
 }
 
+// React Aria computes the popover's available height from the trigger position.
+.react-aria-Dialog:has(> .Tts_popover_container) {
+    max-height: inherit;
+}
+
 .Tts_popover_container {
     display: flex;
     flex-wrap: wrap;
@@ -256,20 +345,25 @@
         padding: 6px;
     }
 
-    @media only screen and (width <= 980px) {
-        max-height: 540px;
+    @media (width <= 980px), (height <= 540px) {
+        box-sizing: border-box;
+        max-height: inherit;
         overflow-y: auto;
-        flex-wrap: wrap;
-        max-width: 680px;
+        max-width: min(680px, 100dvw);
         gap: 5px;
+        overflow-wrap: anywhere;
 
         @include mx.scrollbar_styling;
 
-/*
-        .colorPicker div input {
-            display: none;
+        > div {
+            box-sizing: border-box;
+            max-width: 100%;
+            min-width: 0;
         }
-*/
+
+        .react_aria_Input {
+            min-width: 0;
+        }
     }
 
 
@@ -317,7 +411,8 @@
         }
 
         .my_combobox_container {
-            width: 280px;
+            width: min(280px, 100%);
+            box-sizing: border-box;
         }
     }
 }

@@ -1,0 +1,176 @@
+import { expect, type Locator } from "@playwright/test";
+import { once } from "node:events";
+import { createServer } from "node:http";
+import { applyTextSpacing, setAppZoom, test } from "./fixtures";
+
+const title = "Community library and cultural resources for people of all ages";
+const author = "Margaret Elizabeth Williams-Stone";
+const category = "CollectionsOfRegionalHistoryAndLiterature";
+const type = "application/opds+json";
+
+function publication(name: string) {
+    return {
+        metadata: { title: name, author, identifier: name },
+        links: [{ rel: "http://opds-spec.org/acquisition/open-access", href: "/book.epub", type: "application/epub+zip" }],
+    };
+}
+
+function feed(url: URL) {
+    const links = [
+        { rel: "self", href: url.href, type },
+        { rel: "search", href: url.origin + "/search{?query}", templated: true, type },
+        { rel: "http://opds-spec.org/shelf", href: "/shelf", type },
+        { rel: "http://opds-spec.org/history", href: "/history", type },
+        { rel: "http://opds-spec.org/wishlist", href: "/wishlist", type },
+    ];
+    if (url.pathname === "/catalog") {
+        return {
+            metadata: { title }, links,
+            navigation: [
+                { title: "Loans and holds", href: "/shelf", type },
+                { title: category, href: "/resources", type, properties: { numberOfItems: 12345 } },
+            ],
+        };
+    }
+    if (url.pathname === "/shelf") {
+        return {
+            metadata: { title: "Loans and holds" }, links,
+            groups: [{
+                metadata: { title: "Online resources" },
+                links: [{ rel: "self", title: "Online resources", href: "/resources", type }],
+                publications: [
+                    {
+                        metadata: { title: "Borrowed book", author },
+                        links: [{ rel: "http://librarysimplified.org/terms/rel/revoke", href: "/revoke", type }],
+                    },
+                    {
+                        metadata: { title: "Reserved book", author },
+                        links: [{
+                            rel: "http://opds-spec.org/acquisition/borrow", href: "/hold", type,
+                            properties: { availability: { state: "reserved" }, cancellable: true },
+                        }],
+                    },
+                    publication("Last book"),
+                ],
+            }],
+        };
+    }
+    const page = url.searchParams.has("page") ? 2 : 1;
+    return {
+        metadata: { title: "Online resources", numberOfItems: 4, itemsPerPage: 2, currentPage: page },
+        links: page === 1 ? [...links, { rel: "next", href: "/resources?page=2", type }] : links,
+        facets: [{ metadata: { title: "Categories" }, links: [{ title: category, href: "/resources", type }] }],
+        publications: [publication(url.searchParams.get("query") || "Volume " + page), publication("Anthology " + page)],
+    };
+}
+
+async function expectReflow(container: Locator) {
+    await expect.poll(() => container.evaluate((root) => {
+        const regions = root.querySelectorAll<HTMLElement>(
+            "#opds_browserResults, .entryNumber, .entryList_ul a, .slider_wrapper, .card_wrapper, .publication_authors, " +
+            ".opds_publication_wrapper, [role=search], .modal_dialog_body, .publicationInfo_leftSide",
+        );
+        return [root, ...Array.from(regions)].filter(el => el.scrollWidth > el.clientWidth + 1).map(el => el.className);
+    })).toEqual([]);
+}
+
+test("OPDS catalogs, shelves and paginated results reflow", async ({ app, library, reader }) => {
+    const server = createServer((request, response) => {
+        const url = new URL(request.url, "http://" + request.headers.host);
+        response.writeHead(200, { "Content-Type": type }).end(JSON.stringify(feed(url)));
+    });
+    server.listen(0, "127.0.0.1");
+    await once(server, "listening");
+    try {
+        const address = server.address();
+        if (typeof address !== "object" || !address) throw new Error("Missing test server address");
+        await reader.getByRole("button", { name: /Close this reading window/ }).click();
+        await library.bringToFront();
+        await library.getByRole("button", { name: "Catalogs", exact: true }).press("Enter");
+        const main = library.getByRole("main");
+        await main.getByRole("button", { name: "Add OPDS feed" }).click();
+        const dialog = library.getByRole("dialog", { name: "Add OPDS feed" });
+        await dialog.getByRole("textbox", { name: "Name:" }).fill(title);
+        await dialog.getByRole("textbox", { name: "Link:" }).fill("http://127.0.0.1:" + address.port + "/catalog");
+        await dialog.getByRole("button", { name: "Add", exact: true }).click();
+        const catalog = main.getByRole("link", { name: title, exact: true });
+        await expect(catalog).toBeVisible();
+        await applyTextSpacing(library);
+        for (const zoom of [4, 2] as const) {
+            await setAppZoom(app, library, zoom);
+            await expectReflow(main);
+            await expect.poll(() => catalog.evaluate((link) => {
+                const label = link.querySelector("p")!;
+                const edit = link.parentElement.querySelector(".button_edit")!;
+                return label.scrollHeight <= label.clientHeight + 1 && label.getBoundingClientRect().bottom <= edit.getBoundingClientRect().top;
+            })).toBe(true);
+            await main.getByRole("button", { name: "Edit", exact: true }).press("Enter");
+            const editDialog = library.getByRole("dialog", { name: "Edit OPDS feed" });
+            await expect(editDialog).toBeInViewport({ ratio: 0.99 });
+            await expectReflow(editDialog);
+            await editDialog.getByRole("button", { name: "Cancel" }).press("Tab");
+            const submit = editDialog.getByRole("button", { name: "Edit", exact: true });
+            await expect(submit).toBeFocused();
+            await expect(submit).toBeInViewport({ ratio: 0.98 });
+            await library.keyboard.press("Escape");
+            await catalog.press("Enter");
+            const results = main.locator("#opds_browserResults");
+            await expect(results.getByText(category)).toBeVisible();
+            await expect(results.getByText("12345", { exact: true })).toBeVisible();
+            await expectReflow(main);
+            await main.getByRole("button", { name: "Catalog options" }).press("Enter");
+            const menu = library.getByRole("menu", { name: "Catalog options" });
+            await expect(menu.getByRole("menuitem", { name: "Logout" })).toBeVisible();
+            await expect(menu.getByRole("menuitem", { name: "Shelf" })).toBeFocused();
+            for (const [key, name] of [["End", "Logout"], ["Home", "Shelf"]]) {
+                await library.keyboard.press(key);
+                const item = menu.getByRole("menuitem", { name });
+                await expect(item).toBeFocused();
+                await expect.poll(() => item.evaluate(el => {
+                    const rect = el.getBoundingClientRect();
+                    const list = el.closest("[role=menu]")!.getBoundingClientRect();
+                    return rect.top >= Math.max(0, list.top) && rect.bottom <= Math.min(innerHeight, list.bottom)
+                        ? "visible" : [el.textContent, rect.top, rect.bottom, list.top, list.bottom];
+                })).toBe("visible");
+            }
+            await library.keyboard.press("Escape");
+            await results.getByRole("link", { name: "Loans and holds" }).press("Enter");
+            const lastAuthor = results.getByRole("button", { name: "Last book - " + author }).locator(".publication_authors");
+            await expect(lastAuthor).toHaveText(author);
+            await lastAuthor.scrollIntoViewIfNeeded();
+            await expect(lastAuthor).toBeInViewport({ ratio: 0.98 });
+            await expectReflow(main);
+            for (const [book, action] of [["Borrowed book", "Revoke loan"], ["Reserved book", "Cancel hold"]]) {
+                await results.getByRole("button", { name: book + " - " + author }).press("Enter");
+                const info = library.getByRole("dialog", { name: "About publication" });
+                const control = info.getByRole("button", { name: action });
+                await expect(info).toBeInViewport({ ratio: 0.99 });
+                await expectReflow(info);
+                await info.locator(".cover_zoom").press("Tab");
+                await expect(control).toBeFocused();
+                await expect(control).toBeInViewport({ ratio: 0.98 });
+                expect(await control.evaluate(el => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
+                await library.keyboard.press("Escape");
+            }
+            await results.getByRole("link", { name: "Online resources" }).press("Enter");
+            const next = results.getByRole("button", { name: "Next", exact: true });
+            await expect(results.getByRole("link", { name: category })).toBeVisible();
+            await next.focus();
+            await expect(next).toBeInViewport({ ratio: 0.98 });
+            await expectReflow(main);
+            await library.keyboard.press("Enter");
+            await expect(results.getByRole("button", { name: /Volume 2/ })).toBeVisible();
+            await main.getByRole("button", { name: "Search", exact: true }).press("Enter");
+            const search = main.getByRole("searchbox");
+            await expect(search).toBeFocused();
+            await expect(search).toBeInViewport({ ratio: 0.98 });
+            await search.fill("A new result");
+            await search.press("Enter");
+            await expect(results.getByRole("button", { name: /A new result/ })).toBeVisible();
+            await expectReflow(main);
+            await library.getByRole("button", { name: "Catalogs", exact: true }).press("Enter");
+        }
+    } finally {
+        server.close();
+    }
+});

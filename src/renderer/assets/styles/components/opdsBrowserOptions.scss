@@ -6,6 +6,9 @@
 
 .dropdown_menu.opds_options_menu {
   width: 100%;
+  max-height: inherit;
+  overflow: auto;
+  overscroll-behavior: contain;
   box-sizing: border-box;
   outline: none;
 

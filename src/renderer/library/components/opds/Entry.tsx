@@ -92,7 +92,7 @@ class Entry extends React.Component<IProps, undefined> {
                 }}
             >
                 {variant === "list" ?
-                    <span className={stylesCatalogs.entryNumber} aria-hidden="true" style={{width: entry.numberOfItems ? "24px" : ""}}>
+                    <span className={stylesCatalogs.entryNumber} aria-hidden="true">
                         {
                     (entry.numberOfItems) ?
                         (

@@ -35,6 +35,26 @@ async function thoriumWindow(app: ElectronApplication, kind: "library" | "reader
     return find()!;
 }
 
+export async function setAppZoom(app: ElectronApplication, page: Page, zoom: 2 | 4) {
+    const win = await app.browserWindow(page);
+    await win.evaluate((window, factor) => {
+        window.setContentSize(1280, 800);
+        window.webContents.setZoomFactor(factor);
+    }, zoom);
+    await expect.poll(() => page.evaluate(() => [window.innerWidth, window.innerHeight])).toEqual([1280 / zoom, 800 / zoom]);
+}
+
+export async function applyTextSpacing(page: Page) {
+    await page.addStyleTag({ content: `
+        :is(main, [role=dialog], [role=region]) * {
+            line-height: 1.5 !important;
+            letter-spacing: 0.12em !important;
+            word-spacing: 0.16em !important;
+        }
+        :is(main, [role=dialog], [role=region]) p { margin-bottom: 2em !important; }
+    ` });
+}
+
 export async function openPreface(reader: Page, app: ElectronApplication) {
     await expect(reader.locator("webview").first()).toBeVisible();
     await reader.getByRole("button", { name: "Navigation", exact: true }).click();

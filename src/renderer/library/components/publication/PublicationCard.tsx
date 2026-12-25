@@ -60,12 +60,6 @@ interface IProps extends IBaseProps, ReturnType<typeof mapDispatchToProps>, Retu
 
 class PublicationCard extends React.Component<IProps> {
 
-    constructor(props: IProps) {
-        super(props);
-
-        this.truncateAuthors = this.truncateAuthors.bind(this);
-    }
-
     public render(): React.ReactElement<{}> {
         const { __, locale, publicationViewMaybeOpds, isOpds } = this.props;
 
@@ -175,7 +169,7 @@ class PublicationCard extends React.Component<IProps> {
                                             {pubTitleStr}
                                         </p>
                                         <p aria-hidden className={stylesPublications.publication_authors}>
-                                            {this.truncateAuthors(authors)}
+                                            {authors}
                                         </p>
                                     </div>
                                 </button>
@@ -210,7 +204,7 @@ class PublicationCard extends React.Component<IProps> {
                                         {pubTitleStr}
                                     </p>
                                     <p aria-hidden className={stylesPublications.publication_authors}>
-                                        {this.truncateAuthors(authors)}
+                                        {authors}
                                     </p>
                                 </div>
                             </a>
@@ -250,7 +244,7 @@ class PublicationCard extends React.Component<IProps> {
                                                 {pubTitleStr}
                                             </p>
                                             <p aria-hidden className={stylesPublications.publication_authors}>
-                                                {this.truncateAuthors(authors)}
+                                                {authors}
                                             </p>
                                         </div>
                                     </a>
@@ -327,29 +321,6 @@ class PublicationCard extends React.Component<IProps> {
         this.props.openReader(this.props.publicationViewMaybeOpds as PublicationView);
     }
 
-    /* function Truncate very long titles at 60 characters */
-    // private truncateTitle(title: string): string {
-    //     let newTitle = title;
-    //     const truncate = 60;
-
-    //     if (newTitle && newTitle.length > truncate) {
-    //         newTitle = title.substr(0, truncate);
-    //         newTitle += "...";
-    //     }
-    //     return (newTitle);
-    // }
-
-    /* function Truncate very long authors at 60 characters */
-    private truncateAuthors(authors: string): string {
-        let newAuthors = authors;
-        const truncate = 28;
-
-        if (newAuthors && newAuthors.length > truncate) {
-            newAuthors = authors.substr(0, truncate);
-            newAuthors += "...";
-        }
-        return (newAuthors);
-    }
 }
 
 const mapDispatchToProps = (dispatch: TDispatch, _props: IBaseProps) => {

@@ -48,6 +48,7 @@ export const BrowserOptions = () => {
     const home = useSelector((state: ILibraryRootState) => state.opds.browser.header.start);
     const catalogTitle = useSelector((state: ILibraryRootState) => state.opds.browser.breadcrumb[1]?.name);
     const [open, setOpen] = React.useState(false);
+    const menuRef = React.useRef<HTMLDivElement>(null);
     const [cached, setCached] = React.useState<{ identifier: string; links: OpdsBrowserLinks }>();
     const [custom, setCustom] = React.useState<{ identifier: string; links: Map<string, IOpdsLinkView> }>();
     const [checked, setChecked] = React.useState<{ result: typeof result; options: IOpdsBrowserOptions }>();
@@ -65,6 +66,20 @@ export const BrowserOptions = () => {
 
     const shelfUrl = links.shelf?.url;
     const customLinks = custom?.identifier === identifier ? custom?.links : undefined;
+
+    React.useEffect(() => {
+        const menu = menuRef.current;
+        if (!open || !menu) return undefined;
+        // A rapid End/Home sequence can leave the menu scrolled to the previous item.
+        const revealItem = (event: FocusEvent) => {
+            const item = event.target;
+            if (menu.scrollHeight > menu.clientHeight && item instanceof HTMLElement && item.matches("[role=menuitem]")) {
+                item.scrollIntoView({ block: "nearest" });
+            }
+        };
+        menu.addEventListener("focusin", revealItem);
+        return () => menu.removeEventListener("focusin", revealItem);
+    }, [open]);
 
     React.useEffect(() => {
         setOpen(false); setChecked(undefined); setProfileOpen(false);
@@ -127,7 +142,7 @@ export const BrowserOptions = () => {
                 <SVG ariaHidden svg={MenuIcon} />
             </Button>
             <Popover placement="bottom end" offset={10} className={`${stylesDropDown.PopoverContent} ${styles.opds_options_popover}`} style={{ zIndex: OVERLAY_Z_INDEX }}>
-                <Menu aria-label={__("opds.browserMenu.options")} className={`${stylesDropDown.dropdown_menu} ${styles.opds_options_menu} R2_CSS_CLASS__FORCE_NO_FOCUS_OUTLINE`} onAction={key => {
+                <Menu ref={menuRef} aria-label={__("opds.browserMenu.options")} className={`${stylesDropDown.dropdown_menu} ${styles.opds_options_menu} R2_CSS_CLASS__FORCE_NO_FOCUS_OUTLINE`} onAction={key => {
                     if (key === "home" && home) { dispatchOpdsLink(dispatch)({ url: home, type: ContentType.Opds2 }, location, __("header.homeTitle")); return; }
                     if (key === "refresh") { dispatch(historyActions.refresh.build()); return; }
                     if (key === "logout") { void logout(); return; }

@@ -1334,6 +1334,12 @@ export function mediaOverlaysHandleIpcMessage(
 
             const payload = eventArgs[0] as IEventPayload_R2_EVENT_MEDIA_OVERLAY_CLICK;
 
+            // Reflow reports the visible text again. Keep the paused clip and its position.
+            // Navigation clears the current pair before reporting the next location.
+            if (!payload.userInteract && _mediaOverlaysState === MediaOverlaysStateEnum_.PAUSED && _mediaOverlayTextAudioPair) {
+                return true;
+            }
+
             // if (!payload.userInteract) {
             //     let linkFirst: Link | undefined;
             //     let linkSecond: Link | undefined;

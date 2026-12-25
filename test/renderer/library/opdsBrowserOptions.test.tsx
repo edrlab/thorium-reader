@@ -171,6 +171,29 @@ test("fetches a JSON profile only when selected and displays an unavailable resu
     expect(document.querySelector('[role="dialog"]').textContent).toContain("catalog.userProfile.unavailable");
 });
 
+test("reveals the newly focused menu item on rapid direction changes only when the options overflow", async () => {
+    feed(catalog, { bookshelf: [shelf], wishlist: [wishlist] });
+    await render();
+    await open();
+    const menu = document.querySelector('[role="menu"]');
+    const first = item("shelf");
+    const last = item("refresh");
+    const revealed: string[] = [];
+    for (const entry of [first, last]) {
+        entry.scrollIntoView = () => revealed.push(entry.dataset.key);
+    }
+    await React.act(async () => last.focus());
+    expect(revealed).toEqual([]);
+    Object.defineProperties(menu, { clientHeight: { value: 80 }, scrollHeight: { value: 160 } });
+    await React.act(async () => {
+        first.focus();
+        last.focus();
+        first.focus();
+    });
+    expect(revealed).toEqual(["shelf", "refresh", "shelf"]);
+    expect(document.activeElement).toBe(first);
+});
+
 test("supports keyboard opening, dismissing, and restoring focus to the options button", async () => {
     const button = host.querySelector("button");
     await React.act(async () => {

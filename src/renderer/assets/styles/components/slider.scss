@@ -20,10 +20,8 @@
   }
 
   &_items {
-    display: inline-flex;
-    position: absolute;
-    top: 0;
-    left: 0;
+    display: flex;
+    width: max-content;
     margin: 0;
     padding: 0;
 
@@ -94,7 +92,7 @@
 
   .publication_wrapper {
     width: 170px;
-    height: 360px;
+    min-height: 360px;
 
     img, .no_img_wrapper {
       height: 225px;
@@ -109,6 +107,38 @@
 .home_section {
   border: 1px solid transparent;
   margin: 20px;
+}
+
+@media (width <= 700px) {
+  .continue_reading, .home_section {
+    margin-inline: 0;
+    padding-inline: 4px;
+    overflow-wrap: anywhere;
+  }
+
+  .slider {
+    > button {
+      display: none;
+    }
+
+    .slider_wrapper {
+      overflow: visible;
+    }
+
+    .slider_items {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(204px, 100%), 1fr));
+      justify-items: center;
+      gap: 12px;
+      width: 100%;
+
+      > li {
+        min-width: 0;
+        max-width: 100%;
+        margin-left: 0;
+      }
+    }
+  }
 }
 
 .CSS_END_components_slider {

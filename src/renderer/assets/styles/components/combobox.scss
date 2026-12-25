@@ -81,13 +81,16 @@
 }
 
 .react_aria_Popover[data-trigger="ComboBox"], .react_aria_Popover[data-trigger="Select"]  {
+  box-sizing: border-box;
   width: var(--trigger-width);
+  max-width: calc(100dvw - 24px);
   background-color: var(--color-neutral-base);
   pointer-events: auto;
   border: 1px solid var(--color-gray-950);
   border-radius: 6px;
   height: fit-content;
-  max-height: 350px!important;
+  // Allow React Aria to fit the list above or below the field.
+  max-height: 350px;
   overflow: hidden auto;
 
   @include mx.scrollbar_styling;
@@ -102,7 +105,7 @@
 
   .react_aria_ListBox {
     display: block;
-    max-height: inherit;
+    width: auto;
     min-height: unset;
     border: none;
 
