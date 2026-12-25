@@ -1,7 +1,7 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 import { accessibilityTree, expectRenderedIcons } from "./accessibilityTree";
 import { scan } from "./axe";
-import { applyTextSpacing, setAppZoom, test } from "./fixtures";
+import { applyTextSpacing, enableScreenReader, setAppZoom, test } from "./fixtures";
 
 async function expectReadable(control: Locator) {
     await expect(control).toBeInViewport({ ratio: 0.9 });
@@ -120,7 +120,10 @@ test("shortcut help stays available on focus and hover and Escape dismisses only
     }
 });
 
-test("checking storage twice updates the same recovery status and keeps keyboard focus", async ({ reader, library, app }) => {
+test("checking storage twice updates the same recovery status and keeps keyboard focus", { tag: "@screen-reader" }, async ({ reader, library, app }) => {
+    if (process.env.THORIUM_TEST_SCREEN_READER === "1") {
+        await enableScreenReader(app, library, reader);
+    }
     await reader.getByRole("button", { name: /Close this reading window/ }).click();
     await library.bringToFront();
     await setAppZoom(app, library, 4);

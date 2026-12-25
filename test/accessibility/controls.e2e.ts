@@ -1,8 +1,12 @@
 import { expect } from "@playwright/test";
-import { selectPreface, test } from "./fixtures";
+import { enableScreenReader, selectPreface, test } from "./fixtures";
 
-for (const viaCover of [false, true]) {
-    test("the library table opens the publication " + (viaCover ? "by clicking its cover" : "from a single title tab stop"), async ({ app, library, reader }) => {
+for (const activation of ["Enter", "Space", "cover"]) {
+    test("the library table opens the publication using " + activation, { tag: "@screen-reader" }, async ({ app, library, reader }) => {
+        const viaCover = activation === "cover";
+        if (process.env.THORIUM_TEST_SCREEN_READER === "1") {
+            await enableScreenReader(app, library, reader);
+        }
         await reader.getByRole("button", { name: /Close this reading window/ }).click();
         await library.bringToFront();
         await library.getByRole("button", { name: "All publications", exact: true }).press("Enter");
@@ -23,7 +27,7 @@ for (const viaCover of [false, true]) {
 
         const [opened] = await Promise.all([
             app.waitForEvent("window"),
-            viaCover ? cover.click() : library.keyboard.press("Enter"),
+            viaCover ? cover.click() : library.keyboard.press(activation),
         ]);
         await expect(opened).toHaveTitle(/Accessible EPUB 3/);
         await expect(opened.locator("webview").first()).toBeVisible();

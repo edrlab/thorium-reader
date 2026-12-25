@@ -1,11 +1,14 @@
 import { expect } from "@playwright/test";
 import { readFile, writeFile } from "node:fs/promises";
 import { readAnnotationSetFile } from "readium-desktop/main/w3c/annotations/read";
-import { selectPreface, test } from "./fixtures";
+import { enableScreenReader, selectPreface, test } from "./fixtures";
 
-for (const kind of ["Bookmark", "Annotation"]) {
-    test(`${kind} export returns focus on cancellation, retries a failure and saves both formats`, async ({ app, reader }, info) => {
-        const { selection } = await selectPreface(reader, app);
+for (const kind of ["Bookmark", "Annotation"] as const) {
+    test(`${kind} export returns focus on cancellation, retries a failure and saves both formats`, { tag: "@screen-reader" }, async ({ app, library, reader }, info) => {
+        if (process.env.THORIUM_TEST_SCREEN_READER === "1") {
+            await enableScreenReader(app, library, reader);
+        }
+        const { expectSavedNote } = await selectPreface(reader, app);
         const bookmark = kind === "Bookmark";
         const note = `Preface ${kind} text`;
         await reader.keyboard.press(bookmark ? "Alt+Shift+b" : "Alt+Shift+a");
@@ -13,7 +16,7 @@ for (const kind of ["Bookmark", "Annotation"]) {
         await editor.getByRole("textbox", { name: `${kind} note` }).fill(note);
         await editor.getByRole("button", { name: "Save", exact: true }).press("Enter");
         await expect(editor).toBeHidden();
-        await expect.poll(selection).toMatchObject({ focused: true });
+        await expectSavedNote(kind);
 
         const output = {
             html: info.outputPath("export.html"),
@@ -53,7 +56,11 @@ for (const kind of ["Bookmark", "Annotation"]) {
         const name = `Export notes (${section})`;
         const trigger = panel.getByRole("button", { name, exact: true });
         await expect(trigger).toHaveAttribute("aria-haspopup", "dialog");
-        await trigger.press("Enter");
+        for (const command of ["Sorting Options", "Filter Options (0)", "Import notes", name]) {
+            await reader.keyboard.press("Tab");
+            await expect(panel.getByRole("button", { name: command, exact: true })).toBeFocused();
+        }
+        await reader.keyboard.press("Enter");
         const dialog = reader.getByRole("dialog", { name, exact: true });
         await expect(dialog).toHaveAccessibleDescription("Name the exported notes:");
         const title = dialog.getByRole("textbox", { name: "Title", exact: true });
@@ -72,12 +79,14 @@ for (const kind of ["Bookmark", "Annotation"]) {
         await expect(dialog).toBeHidden();
         await expect(trigger).toBeFocused();
 
-        await reader.keyboard.press("Space");
-        await expect(title).toBeFocused();
-        await expect(title).toHaveValue("Accessible EPUB 3");
-        await expect(format).toHaveValue("annotation");
-        await reader.keyboard.press("Escape");
-        await expect(trigger).toBeFocused();
+        for (const key of ["Space", "Enter", "Space"]) {
+            await reader.keyboard.press(key);
+            await expect(title).toBeFocused();
+            await expect(title).toHaveValue("Accessible EPUB 3");
+            await expect(format).toHaveValue("annotation");
+            await reader.keyboard.press("Escape");
+            await expect(trigger).toBeFocused();
+        }
         expect(await downloads.jsonValue()).toEqual([]);
 
         await reader.keyboard.press("Enter");

@@ -7,25 +7,53 @@ export const test = base.extend<{ app: ElectronApplication; library: Page; reade
     publicationPath: [path.join(root, "projects/opds-progression/fixtures/accessible_epub_3.epub"), { option: true }],
     app: async ({ publicationPath }, use, info) => {
         const app = await _electron.launch({
+            executablePath: process.env.THORIUM_TEST_PACKAGE || process.env.THORIUM_TEST_ELECTRON || undefined,
             cwd: root,
             args: [
-                path.join(root, "test/customization/e2e/electron.cjs"),
+                ...(process.env.THORIUM_TEST_PACKAGE ? [] : [path.join(root, "test/customization/e2e/electron.cjs")]),
                 "--user-data-dir=" + info.outputPath("profile"),
                 "--lang=en-US",
                 publicationPath,
             ],
         });
         try {
+            if (process.env.THORIUM_TEST_PACKAGE) {
+                expect(await app.evaluate(({ app: electron }) => ({
+                    packaged: electron.isPackaged,
+                    version: process.versions.electron,
+                }))).toEqual({ packaged: true, version: require("../../package-lock.json").packages["node_modules/electron"].version });
+            }
             await use(app);
         } finally {
-            await app.close();
+            // A stalled Electron shutdown must fail its own test without blocking the next profile.
+            const child = app.process();
+            let timedOut = false;
+            const timer = setTimeout(() => {
+                if (child.exitCode === null && child.signalCode === null) {
+                    timedOut = true;
+                    child.kill();
+                }
+            }, 15_000);
+            try {
+                await app.close();
+                if (timedOut) throw new Error("Electron test app did not exit within 15 seconds");
+            } finally {
+                clearTimeout(timer);
+            }
         }
     },
     library: async ({ app }, use) => {
         await use(await thoriumWindow(app, "library"));
     },
-    reader: async ({ app }, use) => {
-        await use(await thoriumWindow(app, "reader"));
+    reader: async ({ app, publicationPath }, use) => {
+        const reader = await thoriumWindow(app, "reader");
+        // The toolbar can become interactive before the initial EPUB guest has attached.
+        if (publicationPath.endsWith(".epub")) {
+            await expect.poll(() => app.evaluate(({ webContents }) => webContents.getAllWebContents()
+                .some(wc => wc.getType() === "webview" && !wc.isLoading() && /\.x?html?(?:[?#]|$)/i.test(wc.getURL()))),
+            { message: "Initial publication document loaded", timeout: 25_000 }).toBe(true);
+        }
+        await use(reader);
     },
 });
 
@@ -33,6 +61,25 @@ async function thoriumWindow(app: ElectronApplication, kind: "library" | "reader
     const find = () => app.windows().find((win) => win.url().split(/[?#]/, 1)[0].endsWith("/index_" + kind + ".html"));
     await expect.poll(() => !!find(), { timeout: 25_000, message: "Waiting for " + kind }).toBe(true);
     return find()!;
+}
+
+export async function enableScreenReader(app: ElectronApplication, library: Page, reader: Page) {
+    await library.bringToFront();
+    if (process.env.THORIUM_TEST_SCREEN_READER !== "1") {
+        // Simulate only Electron detection. Exercise the real footer and open reader.
+        await app.evaluate(({ app }) => {
+            app.getAccessibilitySupportFeatures = () => ["screenReader"];
+            app.setAccessibilitySupportEnabled(true);
+            app.emit("accessibility-support-changed", {} as Electron.Event, true);
+        });
+    }
+    const invite = library.getByRole("alert").filter({ hasText: "Optimize for screen reader" });
+    await invite.getByRole("link", { name: "Yes", exact: true }).press("Enter");
+    await expect(invite).toBeHidden();
+    await expect.poll(() => reader.evaluate(() =>
+        (window as Window & { READIUM2?: { accessibilitySupportEnabled: boolean } }).READIUM2?.accessibilitySupportEnabled,
+    )).toBe(true);
+    await reader.bringToFront();
 }
 
 export async function setAppZoom(app: ElectronApplication, page: Page, zoom: 1 | 2 | 4) {
@@ -83,5 +130,13 @@ export async function selectPreface(reader: Page, app: ElectronApplication) {
         await reader.keyboard.press("Shift+ArrowRight");
     }
     await expect.poll(selection).toMatchObject({ text: "Preface" });
-    return { enabled, selection };
+    // Closing the note editor can precede both the host focus handoff and the guest redraw.
+    const expectSavedNote = async (kind: "Bookmark" | "Annotation") => {
+        await expect.poll(() => reader.evaluate(() => document.activeElement?.tagName)).toBe("WEBVIEW");
+        await expect.poll(() => app.evaluate(({ webContents }, { guest, group }) =>
+            webContents.fromId(guest)?.executeJavaScript(
+                `document.hasFocus() && document.querySelectorAll(".R2_CLASS_HIGHLIGHT_CONTAINER[data-group=${group}]").length`),
+        { guest: id, group: kind.toLowerCase() })).toBe(1);
+    };
+    return { enabled, selection, expectSavedNote };
 }

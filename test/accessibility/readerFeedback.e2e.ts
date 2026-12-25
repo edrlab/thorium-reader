@@ -1,8 +1,11 @@
 import { expect } from "@playwright/test";
-import { openPreface, selectPreface, test } from "./fixtures";
+import { enableScreenReader, openPreface, selectPreface, test } from "./fixtures";
 import { expectContrast } from "./contrast";
 
-test("filtering a card onto the previous page leaves focus on Filter Options", async ({ app, reader }) => {
+test("filtering a card onto the previous page leaves focus on Filter Options", { tag: "@screen-reader" }, async ({ app, library, reader }) => {
+    if (process.env.THORIUM_TEST_SCREEN_READER === "1") {
+        await enableScreenReader(app, library, reader);
+    }
     const guest = await openPreface(reader, app);
     await reader.keyboard.press("F7");
     await expect.poll(() => app.evaluate(({ webContents }, id) => webContents.fromId(id)?.caretBrowsingEnabled, guest)).toBe(true);
@@ -45,14 +48,14 @@ test("filtering a card onto the previous page leaves focus on Filter Options", a
         }
         await editor.getByRole("button", { name: "Save", exact: true }).press("Enter");
         await expect(editor).toBeHidden();
-        // The editor can close before the guest has drawn the saved annotation.
+        // The editor can close before the guest regains focus and draws the annotation.
         await expect.poll(() => app.evaluate(({ webContents }, id) => webContents.fromId(id)?.executeJavaScript(
-            'document.querySelectorAll(".R2_CLASS_HIGHLIGHT_CONTAINER[data-group=annotation]").length'), guest)).toBe(index + 1);
+            'document.hasFocus() && document.querySelectorAll(".R2_CLASS_HIGHLIGHT_CONTAINER[data-group=annotation]").length'), guest)).toBe(index + 1);
     }
 
-    await reader.getByRole("button", { name: "Navigation", exact: true }).press("Enter");
-    await reader.getByRole("tab", { name: "Annotations", exact: true }).press("Enter");
+    await reader.keyboard.press("Control+Shift+a");
     const panel = reader.getByRole("tabpanel", { name: "Annotations" });
+    await expect(panel).toBeFocused();
     const page = panel.getByRole("combobox", { name: "Page" });
     await panel.getByRole("button", { name: "Next", exact: true }).press("Enter");
     await expect(page).toHaveValue("2");
@@ -63,7 +66,13 @@ test("filtering a card onto the previous page leaves focus on Filter Options", a
     const tag = cards.first().getByRole("button", { name: /Opening$/ });
     await tag.focus();
     const handoff = await tag.evaluateHandle(button => {
-        const state = { target: "" };
+        const messages: string[] = [];
+        const status = button.closest('[role="tabpanel"]').querySelector('[role="status"]');
+        const observer = new MutationObserver(() => {
+            if (status.textContent) messages.push(status.textContent);
+        });
+        observer.observe(status, { childList: true, subtree: true, characterData: true });
+        const state = { target: "", messages, observer };
         button.addEventListener("blur", event => {
             if (event instanceof FocusEvent && event.relatedTarget instanceof HTMLElement) {
                 state.target = event.relatedTarget.getAttribute("aria-label") || "";
@@ -76,7 +85,12 @@ test("filtering a card onto the previous page leaves focus on Filter Options", a
     await expect(cards.first()).toContainText("Letter 0");
     await expect(panel.getByRole("status")).toHaveText("Filter by Tag: Opening. 6 matches");
     await expect(panel.getByRole("button", { name: "Filter Options (1)", exact: true })).toBeFocused();
+    await expect(panel.getByRole("button", { name: "Filter Options (1)", exact: true })).toHaveAttribute("title", "Filter Options (1)");
     expect(await handoff.evaluate(state => state.target)).toMatch(/^Filter Options/);
+    expect(await handoff.evaluate(state => {
+        state.observer.disconnect();
+        return state.messages;
+    })).toEqual(["Filter by Tag: Opening. 6 matches"]);
     await handoff.dispose();
 });
 
@@ -204,5 +218,71 @@ for (const kind of ["Bookmark", "Annotation"]) {
         const destination = rows.getByRole("button", { name: /^Go to the content/ });
         await expect(destination).toHaveAttribute("id", remaining);
         await expect(destination).toBeFocused();
+    });
+}
+
+for (const kind of ["Bookmark", "Annotation"] as const) {
+    test(`${kind} tag and creator filters expose distinct status messages for the same count with optimization on`, { tag: "@screen-reader" }, async ({ app, library, reader }) => {
+        await enableScreenReader(app, library, reader);
+        await library.bringToFront();
+        const settings = library.getByRole("button", { name: "Application Settings" });
+        await settings.press("Enter");
+        const dialog = library.getByRole("dialog", { name: "Settings", exact: true });
+        await dialog.getByRole("tab", { name: "Advanced", exact: true }).press("Enter");
+        const creator = dialog.getByRole("textbox", { name: "Name", exact: true });
+        await creator.fill("Alex");
+        await dialog.getByRole("button", { name: "Close", exact: true }).press("Enter");
+        await expect(settings).toBeFocused();
+        // The creator is saved on a debounce. Reopen settings until the saved value is available.
+        await expect.poll(async () => {
+            await settings.press("Enter");
+            await dialog.getByRole("tab", { name: "Advanced", exact: true }).press("Enter");
+            const saved = await creator.inputValue();
+            await dialog.getByRole("button", { name: "Close", exact: true }).press("Enter");
+            return saved;
+        }).toBe("Alex");
+        await reader.bringToFront();
+
+        await selectPreface(reader, app);
+        await reader.keyboard.press(kind === "Bookmark" ? "Alt+Shift+b" : "Alt+Shift+a");
+        const editor = reader.getByRole("dialog", { name: kind, exact: true });
+        await editor.getByRole("textbox", { name: kind + " note" }).fill("Keep this note");
+        const tag = editor.getByRole("combobox", { name: "Tag" });
+        await tag.fill("Opening");
+        await tag.press("Tab");
+        await editor.getByRole("button", { name: "Save", exact: true }).press("Enter");
+        await expect(editor).toBeHidden();
+        // Switch immediately, before the highlight finishes redrawing in the publication.
+        await reader.keyboard.press(kind === "Bookmark" ? "Control+Shift+b" : "Control+Shift+a");
+        const section = kind + "s";
+        const panel = reader.getByRole("tabpanel", { name: section });
+        await expect(panel).toBeFocused();
+        await reader.keyboard.press(kind === "Bookmark" ? "Control+Shift+a" : "Control+Shift+b");
+        await expect(reader.getByRole("tabpanel", { name: kind === "Bookmark" ? "Annotations" : "Bookmarks" })).toBeFocused();
+        await reader.keyboard.press(kind === "Bookmark" ? "Control+Shift+b" : "Control+Shift+a");
+        await expect(panel).toBeFocused();
+        // Recreate the Windows focus gap between Control and the rest of the chord.
+        await reader.keyboard.down("Control");
+        try {
+            await panel.evaluate((element: HTMLElement) => element.blur());
+            await reader.keyboard.press(kind === "Bookmark" ? "Shift+a" : "Shift+b");
+        } finally {
+            await reader.keyboard.up("Control");
+        }
+        await expect(reader.getByRole("tabpanel", { name: kind === "Bookmark" ? "Annotations" : "Bookmarks" })).toBeFocused();
+        await reader.keyboard.press(kind === "Bookmark" ? "Control+Shift+b" : "Control+Shift+a");
+        await expect(panel).toBeFocused();
+        const card = panel.locator("ol > li").first();
+        const status = panel.getByRole("status");
+        await expect(card).toContainText("Keep this note");
+        for (const [label, expected] of [
+            ["Tag Opening", "Filter by Tag: Opening. 1 match"],
+            ["Filter by Alex", "Filter by Creator: Alex. 1 match"],
+        ]) {
+            const filter = card.getByRole("button", { name: label, exact: true });
+            await filter.press("Space");
+            await expect(filter).toBeFocused();
+            await expect(status).toHaveText(expected);
+        }
     });
 }

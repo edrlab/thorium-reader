@@ -1,7 +1,7 @@
 import { expect } from "@playwright/test";
 import { copyFile, mkdir } from "node:fs/promises";
 import * as path from "node:path";
-import { test } from "./fixtures";
+import { enableScreenReader, test } from "./fixtures";
 
 test("table search, Enter and filter removal stay in sync in both accessibility modes", { tag: "@screen-reader" }, async ({ app, library, reader }) => {
     await library.bringToFront();
@@ -67,9 +67,23 @@ test("table search, Enter and filter removal stay in sync in both accessibility 
         await expect.poll(readerOptimized).toBe(enabled);
         await expect(filters).toBeFocused();
     }
+    if (process.platform === "win32" && process.env.THORIUM_TEST_SCREEN_READER !== "1") {
+        // General accessibility stays on while a reader stops and restarts without a window or app event.
+        for (const detected of [false, true]) {
+            await app.evaluate(({ app }, present) => {
+                app.getAccessibilitySupportFeatures = () => present ? ["screenReader", "webContents"] : ["webContents"];
+            }, detected);
+            await expect.poll(readerOptimized, { timeout: 12000 }).toBe(detected);
+            await expect(submit).toHaveCount(detected ? 1 : 0);
+            await expect(filters).toBeFocused();
+        }
+    }
 });
 
-test("a missing publication's title and cover open recovery and return focus to the title", async ({ app, library, reader }, info) => {
+test("a missing publication's title and cover open recovery and return focus to the title", { tag: "@screen-reader" }, async ({ app, library, reader }, info) => {
+    if (process.env.THORIUM_TEST_SCREEN_READER === "1") {
+        await enableScreenReader(app, library, reader);
+    }
     await reader.getByRole("button", { name: /Close this reading window/ }).click();
     await library.bringToFront();
 
@@ -83,15 +97,22 @@ test("a missing publication's title and cover open recovery and return focus to 
         shell.openPath = async () => "";
     }, storage);
     const settings = library.getByRole("button", { name: "Application Settings" });
+    const dialog = library.getByRole("dialog", { name: "Settings", exact: true });
+    const focusedSettings = dialog.and(library.locator(":focus-within"));
+    const confirmation = library.getByRole("alertdialog");
     const tab = library.getByRole("tab", { name: "Storage" });
     const add = library.getByRole("button", { name: "Select an additional storage" });
     const remove = library.getByRole("button", { name: "Remove additional storage" });
     await settings.press("Enter");
     await tab.click();
     await add.press("Enter");
-    await library.getByRole("alertdialog").getByRole("button", { name: "Continue" }).press("Enter");
+    await confirmation.getByRole("button", { name: "Continue" }).press("Enter");
     await expect(remove).toBeVisible();
+    // The storage controls can update before the nested confirmation restores focus.
+    await expect(confirmation).toBeHidden();
+    await expect(focusedSettings).toBeVisible();
     await library.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
     await expect(settings).toBeFocused();
 
     await app.evaluate(({ dialog }, file) => {
@@ -102,10 +123,12 @@ test("a missing publication's title and cover open recovery and return focus to 
     await settings.press("Enter");
     await tab.click();
     await remove.press("Enter");
-    await library.getByRole("alertdialog").getByRole("button", { name: "Remove directory" }).press("Enter");
+    await confirmation.getByRole("button", { name: "Remove directory" }).press("Enter");
     await expect(add).toBeVisible();
-    await library.getByRole("dialog", { name: "Settings", exact: true })
-        .getByRole("button", { name: "Close", exact: true }).press("Enter");
+    await expect(confirmation).toBeHidden();
+    await expect(focusedSettings).toBeVisible();
+    await dialog.getByRole("button", { name: "Close", exact: true }).press("Enter");
+    await expect(dialog).toBeHidden();
     await expect(settings).toBeFocused();
     await library.getByRole("button", { name: "All publications", exact: true }).press("Enter");
     await library.getByRole("button", { name: "Table", exact: true }).press("Enter");
@@ -144,17 +167,29 @@ test("a missing publication's title and cover open recovery and return focus to 
     await expect(table.getByRole("button", { name: "Accessible EPUB 3", exact: true })).toHaveAccessibleDescription("Read");
     const cover = table.getByRole("img", { name: "Moby-Dick (cover image)", exact: true });
     const recovery = library.getByRole("alertdialog", { name: "Missing files", exact: true });
-    for (const source of ["title", "cover"]) {
-        if (source === "title") {
-            await title.press("Enter");
+    for (const source of ["Enter", "Space", "cover"]) {
+        if (source !== "cover") {
+            await title.focus();
+            await library.keyboard.press(source);
         } else {
             await header.getByRole("button").first().focus();
             await cover.locator("..").click();
         }
         await expect(recovery).toHaveAccessibleDescription(/Moby-Dick.*Re-import it, or go to Settings and then Storage/);
         await expect(recovery.getByRole("button", { name: "Cancel" })).toBeFocused();
-        await library.keyboard.press(source === "title" ? "Escape" : "Enter");
+        const restored = await library.evaluateHandle(() => {
+            const targets: Element[] = [];
+            const record = (e: FocusEvent) => targets.push(e.target as Element);
+            document.addEventListener("focusin", record);
+            return () => {
+                document.removeEventListener("focusin", record);
+                return targets.every(target => target === document.activeElement) && targets.length > 0;
+            };
+        });
+        await library.keyboard.press(source === "Enter" ? "Escape" : "Enter");
         await expect(recovery).toBeHidden();
         await expect(title).toBeFocused();
+        expect(await restored.evaluate(check => check())).toBe(true);
+        await restored.dispose();
     }
 });
