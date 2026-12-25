@@ -176,14 +176,14 @@
         "annotations": {
             "descAuthor": "di {{- author}}",
             "descCreator": "creata da",
-            "descList_one": "{{- count}} nota di {{- creator}} sarà associata a {{- title}} {{- author}}",
             "descList_many": "{{- count}} note di {{- creator}} saranno associate a {{- title}} {{- author}}",
+            "descList_one": "{{- count}} nota di {{- creator}} sarà associata a {{- title}} {{- author}}",
             "descList_other": "{{- count}} note di {{- creator}} saranno associate a {{- title}} {{- author}}",
-            "descNewer_one": "{{- count}} nuova versione di queste note è già associata alla pubblicazione",
             "descNewer_many": "{{- count}} nuove versioni di queste note sono già associate alla pubblicazione",
+            "descNewer_one": "{{- count}} nuova versione di queste note è già associata alla pubblicazione",
             "descNewer_other": "{{- count}} nuove versioni di queste note sono già associate alla pubblicazione",
-            "descOlder_one": "{{- count}} versione precedente di queste note è già associata alla pubblicazione",
             "descOlder_many": "{{- count}} versioni precedenti di queste note sono già associate alla pubblicazione",
+            "descOlder_one": "{{- count}} versione precedente di queste note è già associata alla pubblicazione",
             "descOlder_other": "{{- count}} versioni precedenti di queste note sono già associate alla pubblicazione",
             "descTitle": "Titolo delle note: ",
             "importAll": "Importa tutte le note",
@@ -201,12 +201,12 @@
             }
         },
         "deleteAnnotations": "Eliminare le note?",
-        "deleteAnnotationsText_one": "Vuoi eliminare {{- count}} nota?",
         "deleteAnnotationsText_many": "Vuoi eliminare {{- count}} note?",
+        "deleteAnnotationsText_one": "Vuoi eliminare {{- count}} nota?",
         "deleteAnnotationsText_other": "Vuoi eliminare {{- count}} note?",
         "deleteBookmarks": "Eliminare i segnalibri?",
-        "deleteBookmarksText_one": "Sei sicuro di voler eliminare {{- count}} segnalibro?",
         "deleteBookmarksText_many": "Sei sicuro di voler eliminare {{- count}} segnalibri?",
+        "deleteBookmarksText_one": "Sei sicuro di voler eliminare {{- count}} segnalibro?",
         "deleteBookmarksText_other": "Sei sicuro di voler eliminare {{- count}} segnalibri?",
         "deleteFeed": "Eliminare questo catalogo?",
         "deletePublication": "Eliminare questa pubblicazione?",
@@ -350,11 +350,11 @@
             "printLimit": "Il diritto di stampa per questa pubblicazione è scaduto.",
             "profileActivationFailed": "Impossibile attivare questo profilo. Controlla le informazioni del profilo o contatta il suo fornitore.",
             "profileBusy": "Un'altra operazione è in corso sul profilo. Attendi che sia conclusa e riprova.",
-            "profileDeleteFailed": "",
-            "profileOlderVersion": "",
+            "profileDeleteFailed": "Impossibile eliminare questo profilo. Si prega di riprovare.",
+            "profileOlderVersion": "Una nuova versione di questo profilo è già installata. Thorium la sta installando.",
             "profileProvisionFailed": "Impossibile installare questo profilo. Controlla le informazioni del profilo o contatta il suo fornitore.",
             "profileTimeout": "Il tempo per installare il profilo è scaduto. Controlla la tua connessione e riprova.",
-            "profileVersionConflict": "",
+            "profileVersionConflict": "La versione del profilo è la stessa, ma il contenuto è diverso. Thorium manterrà il profilo installato. Si prega di contattare il fornitore del profilo.",
             "publicationUnavailable": "Questa pubblicazione non è disponibile. Prova a reimportarla.",
             "readingPositionFailed": "Impossibile determinare la progressione di lettura. Si prega di riprovare.",
             "recoveryPartialFailure": "Recuperate {{- recovered}} pubblicazioni; {{- failed}} pubblicazioni non possono essere recuperate.",
@@ -371,8 +371,8 @@
         "storage": {
             "recovery": {
                 "failure": "Recupero delle pubblicazioni fallito.",
-                "success_one": "{{- count}} pubblicazione recuperata.",
                 "success_many": "{{- count}} pubblicazioni recuperate.",
+                "success_one": "{{- count}} pubblicazione recuperata.",
                 "success_other": "{{- count}} pubblicazioni recuperate."
             },
             "removed": "Cartella della pubblicazione eliminata.",
@@ -395,10 +395,10 @@
         "addMenu": "Aggiungi un catalogo OPDS",
         "breadcrumbRoot": "Cataloghi",
         "browserMenu": {
-            "history": "",
-            "options": "",
-            "profile": "",
-            "wishlist": ""
+            "history": "Cronologia",
+            "options": "Opzioni del catalogo",
+            "profile": "Profilo utente",
+            "wishlist": "Lista dei desideri"
         },
         "color": {
             "blue": "Blu",
@@ -631,10 +631,10 @@
         },
         "legal-considerations": {
             "legal-considerations-exempt": {
-                "compact": "",
-                "descriptive": ""
+                "compact": "Richiede un'esenzione dell'accessibilità in alcune giurisdizioni",
+                "descriptive": "L'editore richiede un'esenzione dai requisiti d'accessibilità in alcune giurisdizioni."
             },
-            "legal-considerations-title": ""
+            "legal-considerations-title": "Considerazioni legali"
         },
         "navigation": {
             "navigation-index": {
@@ -981,8 +981,8 @@
         },
         "picker": {
             "search": {
-                "founds_one": "{{- count}} risultato",
                 "founds_many": "{{- count}} risultati",
+                "founds_one": "{{- count}} risultato",
                 "founds_other": "{{- count}} risultati",
                 "input": "testo da cercare",
                 "next": "Prossimo",
@@ -1019,7 +1019,7 @@
                 "two": "2 colonne"
             },
             "customFontSelected": "Hai scelto un font personale",
-            "deactivateTextFormatting": "",
+            "deactivateTextFormatting": "Disattiva la formattazione del testo",
             "display": "Visualizzazione",
             "disposition": {
                 "title": "Impaginazione"
@@ -1067,7 +1067,7 @@
             "reduceMotion": "Riduci il movimento",
             "scrolled": "Scrollabile",
             "spacing": "Spaziatura",
-            "spacingCustomButton": "",
+            "spacingCustomButton": "Personalizza le opzioni di spaziatura",
             "spreadModeEven": "Pagine affiancate 'pari' (l'impostazione predefinita è 'dispari')",
             "text": "Testo",
             "theme": {
@@ -1124,7 +1124,7 @@
         "keyboard": {
             "advancedMenu": "Menu delle scorciatoie da tastiera",
             "cancel": "Annulla",
-            "disableTooltips": "",
+            "disableTooltips": "Disattiva i suggerimenti delle scorciatoie da tastiera",
             "disclaimer": "Le impostazioni predefinite dell'applicazione sono state progettate in base alla posizione fisica dei tasti in una tastiera QWERTY",
             "editUserJson": "Modifica il file utente...",
             "exportToHTML": "Esporta in HTML",
@@ -1398,17 +1398,17 @@
                 "title": "Thorium vanilla"
             },
             "update": {
-                "check": "",
-                "checking": "",
-                "invalid": "",
-                "lastChecked": "",
-                "nextRetry": "",
-                "older": "",
-                "retry": "",
-                "timeout": "",
-                "unavailable": "",
-                "unchanged": "",
-                "updated": ""
+                "check": "Verifica se ci sono aggiornamenti",
+                "checking": "Alla ricerca degli aggiornamenti…",
+                "invalid": "Thorium non ha potuto verificare l'aggiornamento. Il profilo installato non è stato modificato.",
+                "lastChecked": "Ultima verifica il {{- date}}",
+                "nextRetry": "Thorium riproverà nuovamente il {{- date}}.",
+                "older": "Il profilo installato è più recente della versione disponibile.",
+                "retry": "Riprova",
+                "timeout": "Il tempo per la verifica degli aggiornamenti è scaduto.",
+                "unavailable": "Non è stato possibile verificare gli aggiornamenti. Il profilo installato è ancora disponibile.",
+                "unchanged": "Aggiornato",
+                "updated": "Profilo aggiornato"
             },
             "version": "Versione: {{- version}}"
         },
@@ -1479,14 +1479,14 @@
                 "description": "Verifica dello spazio d'archiviazione per reperire le pubblicazioni che possono essere recuperate.",
                 "dialog": {
                     "confirm": "Recupero",
-                    "description_one": "Thorium ha trovato {{- count}} pubblicazione in memoria mancante nel database. Desideri importarla nuovamente su Thorium?",
                     "description_many": "Thorium ha trovato {{- count}} pubblicazioni in memoria mancanti nel database. Desideri importarle nuovamente su Thorium?",
+                    "description_one": "Thorium ha trovato {{- count}} pubblicazione in memoria mancante nel database. Desideri importarla nuovamente su Thorium?",
                     "description_other": "Thorium ha trovato {{- count}} pubblicazioni in memoria mancanti nel database. Desideri importarle nuovamente su Thorium?",
                     "title": "Recupera le pubblicazioni"
                 },
                 "none": "Non è stata trovata alcuna pubblicazione da recuperare.",
-                "recoverableCount_one": "{{- count}} pubblicazione può essere recuperata con l'identificante originale d'archiviazione.",
                 "recoverableCount_many": "{{- count}} pubblicazioni possono essere recuperate con l'identificante originale d'archiviazione.",
+                "recoverableCount_one": "{{- count}} pubblicazione può essere recuperata con l'identificante originale d'archiviazione.",
                 "recoverableCount_other": "{{- count}} pubblicazioni possono essere recuperate con l'identificante originale d'archiviazione.",
                 "title": "Recupero delle pubblicazioni"
             }
