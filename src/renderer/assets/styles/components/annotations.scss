@@ -589,14 +589,22 @@
     margin-right: 10px;
     padding-top: 10px;
 
-    .tag a {
+    .tag button {
       font-size: 14px;
+      width: auto;
+      height: auto;
+      min-width: 0;
+      margin: 0;
+      padding: 0;
+      white-space: normal;
+      overflow-wrap: anywhere;
+      color: inherit;
     }
+  }
 
-    &:has(.annotation_name:focus) {
-      outline: 2px solid var(--color-brand-primary);
-      border-radius: 5px;
-    }
+  button:focus-visible {
+    outline: 2px solid var(--color-brand-primary);
+    outline-offset: 1px;
   }
 
   .annotation_name {
@@ -609,12 +617,9 @@
 
     p {
       text-align: left;
-      overflow: hidden;
-      text-overflow: ellipsis;
       width: 100%;
-      display: -webkit-box;
-      -webkit-box-orient: vertical;
-      -webkit-line-clamp: 4;
+      white-space: normal;
+      overflow-wrap: anywhere;
       margin: 0;
       padding: 8px;
       padding-bottom: 0;
@@ -655,22 +660,22 @@
 
   .annotation_edit {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     padding: 0 5px;
 
     p {
       padding-left: 0;
-      max-width: 100px;
-      overflow: hidden;
-      text-overflow: ellipsis;
+      overflow-wrap: anywhere;
     }
 
     >div {
       display: inherit;
       align-items: center;
-      overflow: hidden;
-      padding: 2px;
+      flex-wrap: wrap;
+      min-width: 0;
+      padding: 4px;
 
       button {
         padding: 5px;
@@ -681,8 +686,14 @@
         display: flex;
         gap: 5px;
         align-items: center;
+        min-width: 0;
 
-        a {
+        button {
+          min-width: 0;
+          height: auto;
+          white-space: normal;
+          overflow-wrap: anywhere;
+
           &:hover {
             cursor: pointer;
             text-decoration: underline;

@@ -144,7 +144,7 @@ export const FeedCard: React.FC<IFeedCardProps> = (props) => {
                 <SVG svg={StarIcon} ariaHidden className={feed.favorite ? stylesCatalogs.catalog_favorite_icon_true : stylesCatalogs.catalog_favorite_icon_false} />
             </button>
             {feed.authenticationUrl &&
-                <button className={stylesCatalogs.button_login} title={__("opds.shelf")} aria-label={__("opds.shelf")}
+                <button className={stylesCatalogs.button_login} title={__("opds.shelf")} aria-label={`${__("opds.shelf")} (${feed.title})`}
                     disabled={openingBookshelf} onClick={() => { void openBookshelf(); }}>
                     <SVG ariaHidden={true} svg={AvatarIcon} />
                 </button>}
@@ -152,6 +152,8 @@ export const FeedCard: React.FC<IFeedCardProps> = (props) => {
                 <button
                     className={stylesCatalogs.button_edit}
                     title={__("catalog.update")}
+                    aria-label={`${__("catalog.update")} (${feed.title})`}
+                    aria-haspopup="dialog"
                 >
                     <SVG ariaHidden={true} svg={EditIcon} />
                 </button>
@@ -160,9 +162,10 @@ export const FeedCard: React.FC<IFeedCardProps> = (props) => {
             />
             <DeleteOpdsFeedConfirm trigger={(
                 <button
-                    // onClick={(e) => this.deleteFeed(e, feed)}
                     className={stylesCatalogs.button_delete}
                     title={__("catalog.delete")}
+                    aria-label={`${__("catalog.delete")} (${feed.title})`}
+                    aria-haspopup="dialog"
                 >
                     <SVG ariaHidden={true} svg={DeleteIcon} />
                 </button>

@@ -25,6 +25,7 @@ let root: Root;
 let host: HTMLDivElement;
 let dom: JSDOM;
 const globals = new Map<string, PropertyDescriptor | undefined>();
+const notifyResize = new WeakMap<Element, () => void>();
 
 beforeAll(() => {
     dom = new JSDOM("<!doctype html><html><body></body></html>", { pretendToBeVisual: true, url: "http://localhost" });
@@ -61,8 +62,11 @@ beforeAll(() => {
         IS_REACT_ACT_ENVIRONMENT: true,
         CSS: { escape: require("css.escape") as (value: string) => string },
         ResizeObserver: class {
-            observe() {}
-            unobserve() {}
+            constructor(private readonly callback: ResizeObserverCallback) {}
+            observe(target: Element) {
+                notifyResize.set(target, () => this.callback([{ target } as ResizeObserverEntry], this));
+            }
+            unobserve(target: Element) { notifyResize.delete(target); }
             disconnect() {}
         },
         HTMLSelectElement: dom.window.HTMLSelectElement,
@@ -283,6 +287,60 @@ test("nested dialogs close independently and return focus to their parent", asyn
     await escape();
     expect(document.querySelectorAll("[role=\"dialog\"]")).toHaveLength(1);
     expect(document.activeElement).toBe(trigger);
+});
+
+test("the publication menu reveals only the current command and leaves nested dialog scrolling alone", async () => {
+    const Menu = (require("readium-desktop/renderer/common/components/menu/Menu") as
+        typeof import("readium-desktop/renderer/common/components/menu/Menu")).default;
+    const reveal = jest.fn();
+    const track = (button: HTMLButtonElement) => {
+        if (button) button.scrollIntoView = (options) => reveal(button.textContent, options);
+    };
+    await React.act(async () => root.render(
+        <Menu label="Actions" button={<span>Actions</span>}>
+            <Dialog.Root>
+                <Dialog.Trigger asChild>
+                    <button data-info ref={track}>About publication</button>
+                </Dialog.Trigger>
+                <Dialog.Portal>
+                    <Dialog.Content>
+                        <Dialog.Title>About publication</Dialog.Title>
+                        <button data-inner ref={track}>More information</button>
+                    </Dialog.Content>
+                </Dialog.Portal>
+            </Dialog.Root>
+            <button data-export ref={track}>Export notes</button>
+        </Menu>,
+    ));
+    await click(host.querySelector("button"));
+    const info = document.querySelector<HTMLButtonElement>("[data-info]");
+    const last = document.querySelector<HTMLButtonElement>("[data-export]");
+    expect(document.activeElement).toBe(info);
+    reveal.mockClear();
+    await React.act(async () => {
+        last.focus();
+        info.focus();
+        last.focus({ preventScroll: true });
+        await settle();
+    });
+    expect(reveal.mock.calls).toEqual([["Export notes", { block: "nearest", inline: "nearest", behavior: "instant" }]]);
+    reveal.mockClear();
+    const resize = notifyResize.get(last.closest("[data-publication-menu]"));
+    await React.act(async () => {
+        resize();
+        await settle();
+    });
+    expect(reveal.mock.calls.map(([command]) => command)).toEqual(["Export notes"]);
+    reveal.mockClear();
+    await click(info);
+    const inner = document.querySelector<HTMLButtonElement>("[data-inner]");
+    await React.act(async () => {
+        inner.focus();
+        resize();
+        await settle();
+    });
+    expect(document.activeElement).toBe(inner);
+    expect(reveal.mock.calls.map(([command]) => command)).not.toContain("More information");
 });
 
 test("a dialog opened from a menu stays above the popover and closes independently", async () => {
@@ -622,6 +680,7 @@ for (const initialKey of ["lastCreated", undefined]) {
 
 
 jest.mock("readium-desktop/renderer/assets/styles/components/alert.modals.scss", () => ({}));
+jest.mock("readium-desktop/renderer/assets/styles/components/dropdown.scss", () => ({}));
 jest.mock("readium-desktop/renderer/assets/styles/components/buttons.scss", () => ({}));
 jest.mock("readium-desktop/renderer/common/hooks/useTranslator", () => ({
     useTranslator: () => [(key: string) => key],

@@ -6,7 +6,6 @@
 // ==LICENSE-END==
 
 import * as stylesSettings from "readium-desktop/renderer/assets/styles/components/settings.scss";
-import * as stylesGlobal from "readium-desktop/renderer/assets/styles/global.scss";
 
 import * as React from "react";
 
@@ -77,44 +76,12 @@ export const ReadingDisplayCol = ({ isPdf, spreadModeEven, pdfCol, dockedMode }:
             {!isPdf || pdfCol === "auto" || pdfCol === "1" /* disabled={pdfCol === "auto" || pdfCol === "1"} */
                 ? <></> :
                 <div className={stylesSettings.display_options} style={{marginBottom: "20px"}}>
-                    <input type="checkbox"
-                        checked={!!spreadModeEven}
-                        onChange={() => { createOrGetPdfEventBus().dispatch("spreadModeEven", !(!!spreadModeEven)); }}
-                        id="spreadModeEvenCheckbox" name="spreadModeEvenCheckbox" className={stylesGlobal.checkbox_custom_input} />
-                    {/* label htmlFor clicked with mouse cursor causes onChange() of input (which is display:none), but keyboard interaction (tab stop and space bar toggle) occurs with the div role="checkbox" below! (onChange is not called, only onKeyUp) */}
-                    <label htmlFor="spreadModeEvenCheckbox" className={stylesGlobal.checkbox_custom_label}>
-                        <div
-                            tabIndex={0}
-                            role="checkbox"
-                            aria-checked={!!spreadModeEven}
-                            aria-label={__("reader.settings.spreadModeEven")}
-                            onKeyDown={(e) => {
-                                // if (e.code === "Space") {
-                                if (e.key === " ") {
-                                    e.preventDefault(); // prevent scroll
-                                }
-                            }}
-                            onKeyUp={(e) => {
-                                // Includes screen reader tests:
-                                // if (e.code === "Space") { WORKS
-                                // if (e.key === "Space") { DOES NOT WORK
-                                // if (e.key === "Enter") { WORKS
-                                if (e.key === " ") { // WORKS
-                                    e.preventDefault();
-                                    createOrGetPdfEventBus().dispatch("spreadModeEven", !(!!spreadModeEven));
-                                }
-                            }}
-                            className={stylesGlobal.checkbox_custom}
-                            style={{ border: !!spreadModeEven ? "2px solid transparent" : "2px solid var(--color-text-primary)", backgroundColor: !!spreadModeEven ? "var(--color-brand-primary)" : "transparent" }}>
-                            {!!spreadModeEven ?
-                                <SVG ariaHidden svg={CheckIcon} className={stylesGlobal.checkbox_customsvg} />
-                                :
-                                <></>
-                            }
-                        </div>
-                        <span aria-hidden>
-                            {__("reader.settings.spreadModeEven")}
-                        </span>
+                    <label className={stylesSettings.settings_checkbox}>
+                        <input type="checkbox" id="spreadModeEvenCheckbox" name="spreadModeEvenCheckbox"
+                            checked={!!spreadModeEven}
+                            onChange={() => createOrGetPdfEventBus().dispatch("spreadModeEven", !spreadModeEven)} />
+                        <span aria-hidden>{spreadModeEven && <SVG ariaHidden svg={CheckIcon} />}</span>
+                        <span>{__("reader.settings.spreadModeEven")}</span>
                     </label>
                 </div>
             }

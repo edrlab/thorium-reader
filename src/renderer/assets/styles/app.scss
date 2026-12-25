@@ -173,6 +173,76 @@
   }
 }
 
+.settings_dialog {
+  .settings_tabslist [role="tab"] {
+    height: auto;
+    min-height: 20px;
+
+    span {
+      max-width: none;
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+  }
+
+  .my_combobox_container {
+    max-width: 100%;
+    box-sizing: border-box;
+
+    input {
+      flex: 1;
+      min-width: 0;
+    }
+
+    button {
+      margin-left: 0;
+    }
+  }
+
+  .profile_selection_form {
+    margin-inline: 0;
+  }
+
+  .profile_selection_input {
+    box-sizing: border-box;
+  }
+
+  @media (width <= 800px) {
+    .settings_tab_title {
+      position: static;
+      flex-wrap: wrap;
+      margin: 16px 12px;
+      overflow-wrap: anywhere;
+
+      h2 {
+        margin: 0;
+      }
+    }
+
+    .settings_tab {
+      margin: 16px 12px;
+      overflow-wrap: anywhere;
+    }
+
+    .settings_tab .section {
+      width: 100%;
+      box-sizing: border-box;
+    }
+
+    .section .btn_primary {
+      min-height: 35px;
+      height: auto;
+      max-width: 100%;
+      white-space: normal;
+    }
+  }
+}
+
+.my_item:has(bdi[lang]) {
+  text-wrap: wrap;
+  overflow-wrap: anywhere;
+}
+
 .CSS_END_app {
   display: none;
 }

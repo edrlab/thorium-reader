@@ -259,38 +259,39 @@ export default class App extends React.Component<{}, undefined> {
         return (
             <Provider store={getStore()} >
                 <TranslatorContext.Provider value={getTranslator()}>
-                    <DocumentLanguage />
-                    <HistoryRouter history={getReduxHistory()}>
-                        <Dropzone
-                            getFilesFromEvent={this.getFiles}
-                            onDrop={this.onDrop}
-                            noClick={true}
-                            noPaste={true}
-                        >
-                            {({ getRootProps, getInputProps }) => {
-                                const rootProps = getRootProps({ onClick: (e) => e.stopPropagation() } as DropzoneRootProps);
-                                const inputProps = getInputProps({ onClick: (evt) => evt.preventDefault() });
-                                rootProps.tabIndex = -1;
-                                return <div
-                                    {...rootProps}
-                                    className={classNames(stylesInputs.dropzone)}
-                                    onFocus={null}
-                                    onBlur={null}
-                                >
-                                    <DownloadsPanel />
-                                    <input aria-hidden {
-                                        ...inputProps
-                                    }
-                                    />
-                                    <PageManager />
-                                    <DialogManager />
-                                    <LoaderMainLoad />
-                                    <ToastManager />
-                                    <CustomizationProfileDialog />
-                                </div>;
-                            }}
-                        </Dropzone>
-                    </HistoryRouter>
+                    <DocumentLanguage>
+                        <HistoryRouter history={getReduxHistory()}>
+                            <Dropzone
+                                getFilesFromEvent={this.getFiles}
+                                onDrop={this.onDrop}
+                                noClick={true}
+                                noPaste={true}
+                            >
+                                {({ getRootProps, getInputProps }) => {
+                                    const rootProps = getRootProps({ onClick: (e) => e.stopPropagation() } as DropzoneRootProps);
+                                    const inputProps = getInputProps({ onClick: (evt) => evt.preventDefault() });
+                                    rootProps.tabIndex = -1;
+                                    return <div
+                                        {...rootProps}
+                                        className={classNames(stylesInputs.dropzone)}
+                                        onFocus={null}
+                                        onBlur={null}
+                                    >
+                                        <DownloadsPanel />
+                                        <input aria-hidden {
+                                            ...inputProps
+                                        }
+                                        />
+                                        <PageManager />
+                                        <DialogManager />
+                                        <LoaderMainLoad />
+                                        <ToastManager />
+                                        <CustomizationProfileDialog />
+                                    </div>;
+                                }}
+                            </Dropzone>
+                        </HistoryRouter>
+                    </DocumentLanguage>
                 </TranslatorContext.Provider>
             </Provider>
         );

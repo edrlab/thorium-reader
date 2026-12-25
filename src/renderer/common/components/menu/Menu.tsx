@@ -13,24 +13,51 @@ import { FocusScope } from "react-aria";
 import { DialogTrigger, Pressable, Popover, Dialog as PopoverDialog } from "react-aria-components";
 import classNames from "classnames";
 
-// eslint-disable-next-line @typescript-eslint/no-empty-interface
 interface IBaseProps {
     button: React.ReactElement;
+    label: string;
     noCollisionPadding?: boolean;
 }
 
 const Menu = (props: React.PropsWithChildren<IBaseProps>) => {
 
     const [triggerOpen, setTriggerOpen] = React.useState(false);
+    const popover = React.useRef<HTMLDivElement>(null);
+    const menu = React.useRef<HTMLDivElement>(null);
+    const frame = React.useRef<number>();
+    const revealCommand = React.useCallback(() => {
+        cancelAnimationFrame(frame.current);
+        frame.current = requestAnimationFrame(() => {
+            // Focus can have moved to another command or a nested dialog.
+            const active = document.activeElement;
+            if (menu.current?.contains(active)) {
+                active.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
+            }
+        });
+    }, []);
+
+    React.useLayoutEffect(() => {
+        if (!triggerOpen || !popover.current || !menu.current) return undefined;
+        // React Aria can resize the scrollable popover after its first command receives focus.
+        const observer = new ResizeObserver(revealCommand);
+        observer.observe(popover.current);
+        observer.observe(menu.current);
+        return () => {
+            observer.disconnect();
+            cancelAnimationFrame(frame.current);
+        };
+    }, [triggerOpen, revealCommand]);
 
     return (
         <DialogTrigger onOpenChange={setTriggerOpen}>
             <Pressable>
-                <button className={classNames(stylesDropDown.dropdown_trigger, triggerOpen ? "popover_open" : "")}>
+                <button type="button" aria-label={props.label} aria-haspopup="dialog"
+                    className={classNames(stylesDropDown.dropdown_trigger, triggerOpen ? "popover_open" : "")}>
                     {props.button}
                 </button>
             </Pressable>
             <Popover
+                ref={popover}
                 // Cancel can receive focus before a nested confirmation's focus scope mounts.
                 shouldCloseOnInteractOutside={(element) => !element.closest("[role=\"alertdialog\"]")}
                 placement="bottom end"
@@ -38,11 +65,13 @@ const Menu = (props: React.PropsWithChildren<IBaseProps>) => {
                 crossOffset={0}
                 containerPadding={props.noCollisionPadding ? 0 : 12}
                 className={stylesDropDown.PopoverContent}
-                style={{ zIndex: OVERLAY_Z_INDEX }}
+                style={{ zIndex: OVERLAY_Z_INDEX, overflow: "auto", overscrollBehavior: "contain", maxWidth: "calc(100dvw - 24px)" }}
             >
-                <PopoverDialog>
+                <PopoverDialog aria-label={props.label}>
                     <FocusScope autoFocus>
-                        <div className={stylesDropDown.dropdown_menu}>{props.children}</div>
+                        <div ref={menu} className={stylesDropDown.dropdown_menu} data-publication-menu="" onFocus={revealCommand}>
+                            {props.children}
+                        </div>
                         <PopoverArrow className={stylesDropDown.PopoverArrow} aria-hidden />
                     </FocusScope>
                 </PopoverDialog>

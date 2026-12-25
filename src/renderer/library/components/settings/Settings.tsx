@@ -82,15 +82,6 @@ export const Settings: React.FC<ISettingsProps> = () => {
 
     const [selectedTab, setSelectedTab] = React.useState("tab-general");
 
-    const tabTitle = {
-        "tab-general": __("settings.tabs.general"),
-        "tab-keyboardShortcuts": __("settings.tabs.keyboardShortcuts"),
-        "tab-profiles": __("settings.tabs.profiles"),
-        "tab-storage": __("settings.tabs.storage"),
-        "tab-advanced": __("settings.tabs.advanced"),
-    }[selectedTab] || __("settings.tabs.general");
-
-
     // https://github.com/edrlab/thorium-reader/discussions/3177#discussioncomment-14752676
     // <DirectionProvider dir={isRTL ? "rtl" : "ltr"}> ... </DirectionProvider>
     return <Dialog.Root onOpenChange={(open) => {
@@ -99,20 +90,16 @@ export const Settings: React.FC<ISettingsProps> = () => {
         }
     }}>
         <Dialog.Trigger asChild>
-            <button title={__("header.settings")} aria-label={__("header.settingsLabel")} className="R2_CSS_CLASS__FORCE_NO_FOCUS_OUTLINE">
+            <button title={__("header.settings")} aria-label={__("header.settingsLabel")} aria-haspopup="dialog" className="R2_CSS_CLASS__FORCE_NO_FOCUS_OUTLINE">
                 <SVG ariaHidden svg={GearIcon} />
                 <span dir={isRTL ? "rtl" : "ltr"}>{__("header.settings")}</span>
             </button>
         </Dialog.Trigger>
         <Dialog.Portal className={stylesModals.modal_dialog_overlay}>
             <Dialog.Content style={{ overflowY: "hidden" }} className={classNames(stylesModals.modal_dialog, stylesSettings.settings_dialog)} aria-describedby={undefined}>
-                {
-                    // FALSE this to test sourcemaps:
-                    true &&
-                    <VisuallyHidden>
-                        <Dialog.Title asChild><h1>{__("header.settings")}</h1></Dialog.Title>
-                    </VisuallyHidden>
-                }
+                <VisuallyHidden>
+                    <Dialog.Title asChild><h1>{__("header.settings")}</h1></Dialog.Title>
+                </VisuallyHidden>
                 <Tabs selectedKey={selectedTab} onSelectionChange={(key) => setSelectedTab(key.toString())} data-orientation="vertical" orientation="vertical" className={stylesSettings.settings_container}>
                     <TabList aria-label={__("header.settingsLabel")} className={stylesSettings.settings_tabslist} data-orientation="vertical" aria-orientation="vertical">
                         <Tab id="tab-general">
@@ -136,53 +123,51 @@ export const Settings: React.FC<ISettingsProps> = () => {
                             <span dir={isRTL ? "rtl" : "ltr"}>{__("settings.tabs.advanced")}</span>
                         </Tab>
                     </TabList>
-                    <TabTitle title={tabTitle}>
-                        {
-                            tabTitle === __("settings.tabs.keyboardShortcuts") ?
-                                <AdvancedTrigger />
-                                : <></>
-                        }
-                    </TabTitle>
-                    <div className={stylesSettings.settings_content} style={{ marginTop: "70px" }}>
-                            <TabPanels>
+                    <div className={stylesSettings.settings_content}>
+                        <TabPanels>
                             <TabPanel id="tab-general">
-                            <div className={stylesSettings.settings_tab}>
-                                <section className={stylesSettings.section} style={{ gap: "10px" }}>
-                                    <LanguageSettings />
-                                    <Themes />
-                                </section>
-                                <ScreenReaderSettings />
-                                <WindowBehaviorSettings />
-                                {/* <SaveSessionSettings /> */}
-                            </div>
-                        </TabPanel>
-                        <TabPanel id="tab-keyboardShortcuts">
-                            <div className={stylesSettings.settings_tab}>
-                                <KeyboardSettings />
-                            </div>
-                        </TabPanel>
-                        <TabPanel id="tab-profiles">
-                            <div className={stylesSettings.settings_tab}>
-                                <ProfilesSettings />
-                            </div>
-                        </TabPanel>
-                        <TabPanel id="tab-storage">
-                            <div className={stylesSettings.settings_tab}>
-                                <StorageSettings />
-                            </div>
-                        </TabPanel>
-                        <TabPanel id="tab-advanced">
-                            <div className={stylesSettings.settings_tab}>
-                                <ConnectionSettings />
-                                <ManageAccessToCatalogSettings />
-                                <SharedComputerSettings />
-                                <section className={stylesSettings.section} style={{ gap: "10px" }}>
-                                    <SaveCreatorSettings />
-                                    <OverloadNoteExportToHtml />
-                                </section>
-                                <TelemetrySettings />
-                            </div>
-                        </TabPanel>
+                                <TabTitle title={__("settings.tabs.general")} />
+                                <div className={stylesSettings.settings_tab}>
+                                    <section className={stylesSettings.section} style={{ gap: "10px" }}>
+                                        <LanguageSettings />
+                                        <Themes />
+                                    </section>
+                                    <ScreenReaderSettings />
+                                    <WindowBehaviorSettings />
+                                    {/* <SaveSessionSettings /> */}
+                                </div>
+                            </TabPanel>
+                            <TabPanel id="tab-keyboardShortcuts">
+                                <TabTitle title={__("settings.tabs.keyboardShortcuts")}><AdvancedTrigger /></TabTitle>
+                                <div className={stylesSettings.settings_tab}>
+                                    <KeyboardSettings />
+                                </div>
+                            </TabPanel>
+                            <TabPanel id="tab-profiles">
+                                <TabTitle title={__("settings.tabs.profiles")} />
+                                <div className={stylesSettings.settings_tab}>
+                                    <ProfilesSettings />
+                                </div>
+                            </TabPanel>
+                            <TabPanel id="tab-storage">
+                                <TabTitle title={__("settings.tabs.storage")} />
+                                <div className={stylesSettings.settings_tab}>
+                                    <StorageSettings />
+                                </div>
+                            </TabPanel>
+                            <TabPanel id="tab-advanced">
+                                <TabTitle title={__("settings.tabs.advanced")} />
+                                <div className={stylesSettings.settings_tab}>
+                                    <ConnectionSettings />
+                                    <ManageAccessToCatalogSettings />
+                                    <SharedComputerSettings />
+                                    <section className={stylesSettings.section} style={{ gap: "10px" }}>
+                                        <SaveCreatorSettings />
+                                        <OverloadNoteExportToHtml />
+                                    </section>
+                                    <TelemetrySettings />
+                                </div>
+                            </TabPanel>
                         </TabPanels>
                     </div>
                     <ModalControlButton />

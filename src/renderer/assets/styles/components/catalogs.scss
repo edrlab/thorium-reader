@@ -82,13 +82,9 @@ $entry-card-colors-dark: (
         text-decoration: none;
         outline: none;
 
-        span {
-            display: -webkit-box;
-            overflow: hidden;
-            text-overflow: ellipsis;
-            -webkit-line-clamp: 2;
-            line-clamp: 2;
-            -webkit-box-orient: vertical;
+        > .entryTitle {
+            min-width: 0;
+            overflow-wrap: anywhere;
         }
 
         &[aria-current="page"] {
@@ -383,15 +379,12 @@ $entry-card-colors-dark: (
             line-height: 1;
             background: var(--entry-card-background-start);
             color: var(--color-text-primary);
-            -webkit-line-clamp: unset;
-                    line-clamp: unset;
             overflow: hidden;
         }
 
         // Le titre prend la place restante
         .entryTitle {
             flex: 1;
-            min-width: 0;
         }
 
         // Le nombre d'éléments reste compact
@@ -455,8 +448,6 @@ $entry-card-colors-dark: (
                 display: block;
                 max-height: none;
                 overflow: visible;
-                -webkit-line-clamp: unset;
-                line-clamp: unset;
                 overflow-wrap: anywhere;
             }
 
@@ -736,12 +727,6 @@ main.opds_browser {
         margin: 4px;
     }
 
-    .heading_link h3 > a {
-        margin: 0;
-        border: 0;
-        padding: 0;
-    }
-
     @include mx.scrollbar_styling;
 
     .loader {
@@ -796,15 +781,6 @@ main.opds_browser {
 
         .card_substitute {
             display: none;
-        }
-    }
-
-    .entryList_ul li a > .entryTitle {
-        overflow-wrap: anywhere;
-        display: block;
-
-        span {
-            display: inline;
         }
     }
 }

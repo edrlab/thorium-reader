@@ -186,13 +186,21 @@ test("OPDS catalogs, shelves and paginated results reflow", async ({ app, librar
             await catalogs.press("Space");
             await expectLibraryOutline(library, "Catalogs");
             await expect(main.getByRole("heading", { level: 2, name: "My catalogs" })).toBeVisible();
+            const list = main.getByRole("list", { name: "My catalogs" });
+            await expect(list.locator(":scope > :not(li)")).toHaveCount(0);
+            const card = list.getByRole("listitem").filter({ hasText: title });
+            await expect(card.getByRole("img")).toHaveCount(0);
+            await expect(card.getByRole("button", { name: "Favorite catalog: " + title, exact: true })).toHaveAttribute("aria-pressed", "false");
+            const edit = card.getByRole("button", { name: `Edit (${title})`, exact: true });
+            await expect(edit).toHaveAttribute("aria-haspopup", "dialog");
+            await expect(card.getByRole("button", { name: `Delete (${title})`, exact: true })).toHaveAttribute("aria-haspopup", "dialog");
             await expectReflow(main);
             await expect.poll(() => catalog.evaluate((link) => {
                 const label = link.querySelector("p")!;
                 const edit = link.parentElement.querySelector(".button_edit")!;
                 return label.scrollHeight <= label.clientHeight + 1 && label.getBoundingClientRect().bottom <= edit.getBoundingClientRect().top;
             })).toBe(true);
-            await main.getByRole("button", { name: "Edit", exact: true }).press("Enter");
+            await edit.press("Enter");
             const editDialog = library.getByRole("dialog", { name: "Edit OPDS feed" });
             await expect(editDialog).toBeInViewport({ ratio: 0.99 });
             await expectReflow(editDialog);
@@ -310,6 +318,30 @@ test("OPDS catalogs, shelves and paginated results reflow", async ({ app, librar
         await catalog.press("Enter");
         await expectCatalogHeader(main, title, "Mes catalogues", "Rechercher");
         await expect(main.getByRole("link", { name: category + " Nombre d'articles 12345", exact: true })).toBeVisible();
+        await setAppZoom(app, library, 4);
+        await expectReflow(main);
+        const options = main.getByRole("button", { name: "Options du catalogue" });
+        await options.press("Enter");
+        const menu = library.getByRole("menu", { name: "Options du catalogue" });
+        await expect(menu.getByRole("menuitem", { name: "Étagère" })).toBeFocused();
+        await library.keyboard.press("ArrowDown");
+        await expect(menu.getByRole("menuitem", { name: "Liste de souhaits" })).toBeFocused();
+        await expectReflow(menu);
+        await library.keyboard.press("Escape");
+        await expect(options).toBeFocused();
+        await main.getByRole("link", { name: "Loans and holds" }).press("Enter");
+        await expectCatalogHeader(main, "Loans and holds", "Mes catalogues", "Rechercher");
+        const trigger = main.getByRole("button", { name: "Reserved book " + author, exact: true });
+        await trigger.press("Enter");
+        const info = library.getByRole("dialog", { name: "À propos", exact: true });
+        await info.locator(".cover_zoom").press("Tab");
+        const action = info.getByRole("button", { name: "Annuler la réservation" });
+        await expect(action).toBeFocused();
+        await expect(action).toBeInViewport({ ratio: 0.98 });
+        expect(await action.evaluate(el => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
+        await expectReflow(info);
+        await library.keyboard.press("Escape");
+        await expect(trigger).toBeFocused();
     } finally {
         server.close();
     }

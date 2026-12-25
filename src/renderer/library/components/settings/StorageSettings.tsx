@@ -189,11 +189,10 @@ const StorageSettings: React.FC<{}> = () => {
 
                     <section className={stylesSettings.section} style={{ position: "relative", gap: "14px" }}>
                         <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
-                            <h3>Configuration</h3>
+                            <h3>{__("settings.storage.locations.externalStorage")}</h3>
                             {userDirectory ?
 
                                 <div className={stylesSettings.storage_location} style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
-                                    <p style={{ margin: 0 }}><strong>{__("settings.storage.locations.externalStorage")}</strong></p>
                                     <button className={stylesButtons.button_nav_tertiary} title={userDirectory}
                                         type="button"
                                         aria-description={__("catalog.openFolder")}

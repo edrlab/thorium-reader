@@ -5,8 +5,7 @@
 // that can be found in the LICENSE file exposed on Github (readium) in the project repository.
 // ==LICENSE-END==
 
-import * as stylesGlobal from "readium-desktop/renderer/assets/styles/global.scss";
-import * as stylesReader from "readium-desktop/renderer/assets/styles/reader-app.scss";
+import * as stylesSettings from "readium-desktop/renderer/assets/styles/components/settings.scss";
 
 import * as React from "react";
 
@@ -105,49 +104,11 @@ export const ReadingDisplayCheckboxSettings = ({
     return (
         <div>
             {options.map((option) => (
-                <section key={option.id}>
-                    <div className={stylesReader.display_checkbox_section}>
-                        <input
-                            id={option.id}
-                            type="checkbox"
-                            name={option.name}
-                            onChange={option.onChange}
-                            defaultChecked={option.checked}
-                            className={stylesGlobal.checkbox_custom_input}
-                        />
-                        <label htmlFor={option.id} style={{ margin: "0 5px", height: "unset" }} className={stylesGlobal.checkbox_custom_label}>
-                            <div
-                                tabIndex={0}
-                                role="checkbox"
-                                aria-checked={option.checked}
-                                aria-label={option.label}
-                                onKeyDown={(e) => {
-                                    // if (e.code === "Space") {
-                                    if (e.key === " ") {
-                                        e.preventDefault(); // prevent scroll
-                                    }
-                                }}
-                                onKeyUp={(e) => {
-                                    // if (e.code === "Space") {
-                                    if (e.key === " ") {
-                                        e.preventDefault();
-                                        option.onChange();
-                                    }
-                                }}
-                                className={stylesGlobal.checkbox_custom}
-                                style={{ border: option.checked ? "2px solid transparent" : "2px solid var(--color-text-primary)", backgroundColor: option.checked ? "var(--color-brand-primary)" : "transparent" }}>
-                                {option.checked ?
-                                    <SVG ariaHidden svg={CheckIcon} />
-                                    :
-                                    <></>
-                                }
-                            </div>
-                            <span aria-hidden>
-                                {option.label}
-                            </span>
-                        </label>
-                    </div>
-                </section>
+                <label key={option.id} className={stylesSettings.settings_checkbox}>
+                    <input type="checkbox" id={option.id} name={option.name} checked={option.checked} onChange={option.onChange} />
+                    <span aria-hidden>{option.checked && <SVG ariaHidden svg={CheckIcon} />}</span>
+                    <span>{option.label}</span>
+                </label>
 
             ))}
         </div>

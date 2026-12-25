@@ -1,6 +1,7 @@
 import * as React from "react";
 import { act } from "react";
 import { createRoot, Root } from "react-dom/client";
+import { useLocale } from "react-aria-components";
 import { JSDOM } from "jsdom";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, jest, test } from "@jest/globals";
 import { Slider } from "readium-desktop/renderer/reader/components/ReaderSettings/Slider";
@@ -93,22 +94,29 @@ test("unknown spacing values fall back to a valid index and external values resy
     expect(save).toHaveBeenLastCalledWith({ wordSpacing: "0.1875rem" });
 });
 
-test("document language follows Redux locale including regional language tags", () => {
+test("document and React Aria follow Redux language and direction including regional language tags", () => {
+    const LocaleProbe = () => {
+        const { locale, direction } = useLocale();
+        return <span lang={locale} dir={direction} />;
+    };
     const store = createStore((state = { i18n: { locale: "en" } }, action: { type: string; locale?: string }) =>
         action.type === "locale" ? { i18n: { locale: action.locale! } } : state,
     );
     act(() =>
         root.render(
             <Provider store={store}>
-                <DocumentLanguage />
+                <DocumentLanguage><LocaleProbe /></DocumentLanguage>
             </Provider>,
         ),
     );
     expect(document.documentElement.lang).toBe("en");
-    for (const locale of ["fr", "pt-BR", ""]) {
+    for (const locale of ["ar", "fr", "he-IL", "pt-BR", "fa", ""]) {
         act(() => {
             store.dispatch({ type: "locale", locale });
         });
         expect(document.documentElement.lang).toBe(locale || "en");
+        expect(document.documentElement.dir).toBe(["ar", "he-IL", "fa"].includes(locale) ? "rtl" : "ltr");
+        expect(host.firstElementChild.getAttribute("lang")).toBe(document.documentElement.lang);
+        expect(host.firstElementChild.getAttribute("dir")).toBe(document.documentElement.dir);
     }
 });

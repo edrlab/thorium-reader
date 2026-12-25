@@ -30,7 +30,7 @@ import classNames from "classnames";
 import debug_ from "debug";
 import * as React from "react";
 import { FocusScope } from "react-aria";
-import { DialogTrigger, Focusable, OverlayTriggerStateContext, Popover, Dialog as PopoverDialog, Pressable, TooltipTrigger, VisuallyHidden } from "react-aria-components";
+import { Button, DialogTrigger, Focusable, OverlayTriggerStateContext, Popover, Dialog as PopoverDialog, TooltipTrigger, VisuallyHidden } from "react-aria-components";
 import { connect } from "react-redux";
 import { useOverlayTriggerState } from "react-stately";
 import { isAudiobookFn } from "readium-desktop/common/isManifestType";
@@ -214,6 +214,7 @@ export class ReaderHeader extends React.Component<IProps, IState> {
 
 
     private navigationMenuButtonRef: React.RefObject<HTMLButtonElement>;
+    private settingsMenuButtonRef: React.RefObject<HTMLButtonElement>;
     private infoMenuButtonRef: React.RefObject<HTMLButtonElement>;
     private webSpeechVoiceManager: WebSpeechVoiceManager | undefined;
 
@@ -223,6 +224,7 @@ export class ReaderHeader extends React.Component<IProps, IState> {
     constructor(props: IProps) {
         super(props);
         this.navigationMenuButtonRef = React.createRef<HTMLButtonElement>();
+        this.settingsMenuButtonRef = React.createRef<HTMLButtonElement>();
         this.infoMenuButtonRef = React.createRef<HTMLButtonElement>();
 
         // this.focusNaviguationMenuButton = this.focusNaviguationMenuButton.bind(this);
@@ -882,24 +884,31 @@ export class ReaderHeader extends React.Component<IProps, IState> {
                                             }
                                             <li>
                                                 <DialogTrigger isOpen={this.state.ttsPopoverOpen} onOpenChange={(open) => this.setState({ ttsPopoverOpen: open })}>
-                                                    <Pressable>
-                                                        <button
-                                                            className={stylesReader.menu_button}
-                                                            style={{ backgroundColor: this.state.ttsPopoverOpen ? "var(--color-brand-primary)" : "" }}
-                                                            aria-label={__("reader.tts.options")}
-                                                            title={__("reader.tts.options")}
-                                                        >
-                                                            <SVG
-                                                                ariaHidden
-                                                                svg={HeadphoneIcon}
-                                                                className={this.state.ttsPopoverOpen ? stylesReaderHeader.active_svg : ""}
-                                                            />
-                                                        </button>
-                                                    </Pressable>
+                                                    <Button
+                                                        className={stylesReader.menu_button}
+                                                        style={{ backgroundColor: this.state.ttsPopoverOpen ? "var(--color-brand-primary)" : "" }}
+                                                        aria-label={__("reader.tts.options")} aria-haspopup="dialog"
+                                                        render={buttonProps => <button {...buttonProps} title={__("reader.tts.options")} />}
+                                                    >
+                                                        <SVG
+                                                            ariaHidden
+                                                            svg={HeadphoneIcon}
+                                                            className={this.state.ttsPopoverOpen ? stylesReaderHeader.active_svg : ""}
+                                                        />
+                                                    </Button>
                                                     <Popover placement="bottom" offset={0} crossOffset={0} containerPadding={0} style={{ zIndex: OVERLAY_Z_INDEX }}>
-                                                        <PopoverDialog>
+                                                        <PopoverDialog aria-label={__("reader.tts.options")}>
                                                             <FocusScope autoFocus>
-                                                                <div className={stylesReaderHeader.Tts_popover_container}>
+                                                                <div className={stylesReaderHeader.Tts_popover_container}
+                                                                    onKeyDownCapture={event => {
+                                                                        // A collapsed combo box consumes Escape. Let open lists dismiss first.
+                                                                        if (event.key === "Escape" && !event.nativeEvent.isComposing &&
+                                                                            !event.currentTarget.querySelector("[role=combobox][aria-expanded=true]")) {
+                                                                            event.preventDefault();
+                                                                            event.stopPropagation();
+                                                                            this.setState({ ttsPopoverOpen: false });
+                                                                        }
+                                                                    }}>
                                                                     <div
                                                                         style={{
                                                                             paddingRight: 25 /* , borderRight: "1px solid var(--color-gray-250)" */,
@@ -970,7 +979,7 @@ export class ReaderHeader extends React.Component<IProps, IState> {
                                                                         ttsResume={this.props.handleTTSResume}
                                                                     />
                                                                 </div>
-                                                                <PopoverArrow className={stylesReaderHeader.popover_arrow} />
+                                                                <PopoverArrow aria-hidden className={stylesReaderHeader.popover_arrow} />
                                                             </FocusScope>
                                                         </PopoverDialog>
                                                     </Popover>
@@ -1058,19 +1067,10 @@ export class ReaderHeader extends React.Component<IProps, IState> {
                             <Dialog.Root
                                 isOpen={this.props.menuOpen}
                                 onOpenChange={(open) => {
-                                    console.log("MENU DialogOnOpenChange", open);
-                                    // this.props.handleMenuClick(open);
-
-                                    this.props.toggleMenu({ open });
-                                    if (open) {
-                                        // if (!this.props.isDivina  && !this.props.isPdf) {
-                                        //     stealFocusDisable(true);
-                                        // }
-                                    } else {
-                                        // if (!this.props.isDivina  && !this.props.isPdf) {
-                                        //     stealFocusDisable(false);
-                                        // }
+                                    if (!open && isDockedMode) {
+                                        this.navigationMenuButtonRef.current?.focus();
                                     }
+                                    this.props.toggleMenu({ open });
                                 }}
                                 modal={!isDockedMode}
                             >
@@ -1169,18 +1169,10 @@ export class ReaderHeader extends React.Component<IProps, IState> {
                             <Dialog.Root
                                 isOpen={this.props.settingsOpen}
                                 onOpenChange={(open) => {
-                                    console.log("SETTINGS DialogOnOpenChange", open);
+                                    if (!open && isDockedMode) {
+                                        this.settingsMenuButtonRef.current?.focus();
+                                    }
                                     this.props.toggleSettings({ open });
-                                    // this.props.handleSettingsClick(open);
-                                    // if (open) {
-                                    //     if (!this.props.isDivina  && !this.props.isPdf) {
-                                    //         stealFocusDisable(true);
-                                    //     }
-                                    // } else {
-                                    //     if (!this.props.isDivina  && !this.props.isPdf) {
-                                    //         stealFocusDisable(false);
-                                    //     }
-                                    // }
                                 }}
                                 modal={!isDockedMode}
                             >
@@ -1195,18 +1187,12 @@ export class ReaderHeader extends React.Component<IProps, IState> {
                                         aria-pressed={this.props.settingsOpen}
                                         aria-label={__("reader.navigation.settingsTitle")}
                                         className={stylesReader.menu_button}
-                                        // onClick={() => this.props.handleSettingsClick()}
-                                        // ref={this.settingsMenuButtonRef}
+                                        ref={this.settingsMenuButtonRef}
                                     >
                                         <SVG ariaHidden={true} svg={SettingsIcon} className={this.props.settingsOpen ? stylesReaderHeader.active_svg : ""} />
                                     </button>
                                 </Dialog.Trigger>
                                 <Dialog.Portal>
-                                    <VisuallyHidden>
-                                        <Dialog.Title asChild>
-                                            <h1>{__("reader.navigation.settingsTitle")}</h1>
-                                        </Dialog.Title>
-                                    </VisuallyHidden>
                                     {isDockedMode ? (
                                         <Dialog.DockedContent
                                             className={containerClassName}

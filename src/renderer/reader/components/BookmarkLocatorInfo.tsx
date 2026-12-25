@@ -59,5 +59,5 @@ const getBookmarkLocatorInfo = (locatorExtended: MiniLocatorExtended | undefined
 
 export const BookmarkLocatorInfo: React.FC<{fallback: string, locatorExtended?: MiniLocatorExtended}> = ({locatorExtended, fallback}) => {
 
-    return <>{getBookmarkLocatorInfo(locatorExtended, fallback)}</>;
+    return <>{getBookmarkLocatorInfo(locatorExtended, fallback) || fallback}</>;
 };

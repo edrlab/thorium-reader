@@ -120,21 +120,12 @@ function renderSearchLinks(label: string, foundArray: ISearchResult[], nMatchPag
                     const startIndex = nMatchPage * MAX_MATCHES_PER_PAGE;
                     if (iMatch >= startIndex && iMatch < (startIndex + MAX_MATCHES_PER_PAGE)) {
 
-                        const isRTL = false; // TODO RTL (see ReaderMenu.tsx)
-
                         k++;
                         const jsx = (
-                            <li
-                                key={`found_${k}`}
-                                aria-level={1}
-                                role={"listitem"}
-                            >
+                            <li key={`found_${k}`}>
                                 <a
-                                    className={
-                                        classNames(stylesReader.line,
-                                            stylesReader.active,
-                                            isRTL ? stylesReader.rtlDir : " ")
-                                    }
+                                    role="link"
+                                    className={classNames(stylesReader.line, stylesReader.active)}
                                     style={{
                                         fontWeight: "normal",
                                     }}
@@ -157,11 +148,11 @@ function renderSearchLinks(label: string, foundArray: ISearchResult[], nMatchPag
                                         }
                                     data-href={v.href}
                                 >
-                                    <span dir={isRTL ? "rtl" : "ltr"}>{
+                                    <span lang={thiz.props.publicationLanguage} dir="auto">{
                                     `...${v.cleanBefore}`
-                                    }<span style={{backgroundColor: "var(--color-brand-primary)", color: "white", padding: "0 2px"}}>{
+                                    }<mark style={{backgroundColor: "var(--color-brand-primary)", color: "var(--color-neutral-base)", padding: "0 2px"}}>{
                                     `${v.cleanText}`
-                                    }</span>{
+                                    }</mark>{
                                     `${v.cleanAfter}...`
                                     }</span>
                                 </a>
@@ -187,7 +178,7 @@ function renderSearchLinks(label: string, foundArray: ISearchResult[], nMatchPag
                 <li
                     className={stylesPopoverDialog.subheading}
                     key={`found_${k}`}>
-                    <span>{title ? title : `#${j} ${spineLink.Href}`}</span>
+                    <span lang={thiz.props.publicationLanguage} dir="auto">{title || `#${j + 1} ${spineLink.Href}`}</span>
                 </li>
                 );
                 pv.push(jsxHead);
@@ -523,7 +514,9 @@ const handleSearchClickFuncDebounced = debounce(handleSearchClickFunc, 300);
 // const fn = computeLinks();
 const mapStateToProps = (state: IReaderRootState, _props: IBaseProps) => {
 
+    const language = state.reader?.info?.r2Publication?.Metadata?.Language;
     return {
+        publicationLanguage: Array.isArray(language) ? language[0] : language,
         // links: fn(state.search?.foundArray, state.reader?.info?.r2Publication?.TOC),
         // foundNumber: state.search.foundArray?.length || 0,
         foundArray: state.search?.foundArray,

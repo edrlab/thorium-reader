@@ -286,10 +286,11 @@ url("${rcssPath}/fonts/iAWriterDuospace-Regular.ttf") format("truetype");
         return (
             <Provider store={getStore()}>
                 <TranslatorContext.Provider value={getTranslator()}>
-                    <DocumentLanguage />
-                    <Reader />
-                    <ToastManager />
-                    <ImageClickManagerImgViewerOnly />
+                    <DocumentLanguage>
+                        <Reader />
+                        <ToastManager />
+                        <ImageClickManagerImgViewerOnly />
+                    </DocumentLanguage>
                 </TranslatorContext.Provider>
             </Provider>
         );

@@ -22,7 +22,8 @@ jest.mock("readium-desktop/renderer/library/components/catalog/AboutThoriumButto
 jest.mock("readium-desktop/renderer/library/components/catalog/Header", () => ({}));
 jest.mock("readium-desktop/renderer/library/components/publication/menu/CatalogMenu", () => () => <></>);
 jest.mock("readium-desktop/renderer/library/components/publication/PublicationCard", () => ({}));
-jest.mock("readium-desktop/renderer/common/components/menu/Menu", () => () => <></>);
+jest.mock("readium-desktop/renderer/common/components/menu/Menu", () =>
+    ({ label }: { label: string }) => <button aria-label={label} />);
 jest.mock("readium-desktop/renderer/common/components/Select", () => ({ Select: () => <></> }));
 jest.mock("readium-desktop/renderer/common/components/ComboBox", () => ({ ComboBox: () => <></> }));
 jest.mock("readium-desktop/renderer/common/components/SVG", () => () => <></>);
@@ -189,7 +190,11 @@ test("covers target their own title even when identical titles change order or a
                 expect(cover.closest("label").control).toBe(title);
                 expect(title.tabIndex).toBe(0);
                 expect(title.textContent).toBe("Same book");
+                expect(title.lang).toBe("en");
+                expect(title.dir).toBe("auto");
                 expect(title.getAttribute("aria-label")).toBe(title.textContent);
+                expect(title.getAttribute("aria-description")).toBe(book.isOpenable ? "Read" : null);
+                expect(row.querySelector("button[aria-label=\"Actions (Same book)\"]")).not.toBeNull();
                 const description = document.getElementById(title.getAttribute("aria-describedby"));
                 expect(description?.textContent).toBe(book.isOpenable ? undefined : "Missing files");
                 openReader.mockClear();

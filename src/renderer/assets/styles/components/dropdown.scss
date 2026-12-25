@@ -4,7 +4,9 @@
 
 .dropdown{
   &_description {
-    width: 400px;
+    box-sizing: border-box;
+    width: min(400px, calc(100dvw - 32px));
+    overflow-wrap: anywhere;
     height: fit-content;
     box-shadow: 0 3px 10px 5px var(--color-gray-50);
     border-width: 1px;
@@ -96,6 +98,23 @@
       height: 1px;
     }
 
+    &[data-publication-menu] {
+      width: min(16rem, calc(100dvw - 40px));
+      box-sizing: border-box;
+
+      > button {
+        height: auto;
+        min-height: 2.5rem;
+        white-space: normal;
+        overflow-wrap: anywhere;
+        text-align: start;
+
+        svg {
+          flex: none;
+        }
+      }
+    }
+
     button {
       cursor: pointer;
       display: flex;
@@ -154,6 +173,23 @@
 
 .PopoverContent {
   z-index: 10000;
+
+  @media (height <= 300px) {
+    // At 400% there may only be room for one command above or below the trigger.
+    &:has([data-publication-menu]) {
+      inset-block: 8px auto !important;
+      max-height: calc(100dvh - 16px) !important;
+
+      .PopoverArrow {
+        display: none;
+      }
+
+      [data-publication-menu] > button {
+        min-height: 2rem;
+        padding-block: 2px;
+      }
+    }
+  }
 
   &[data-placement^="top"] {
     .dropdown_menu {

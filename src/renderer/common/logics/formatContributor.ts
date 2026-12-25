@@ -7,52 +7,27 @@
 
 import { availableLanguages } from "readium-desktop/common/services/translator";
 import { IOpdsContributorView } from "readium-desktop/common/views/opds";
-import { convertMultiLangStringToString } from "readium-desktop/common/language-string";
+import { convertMultiLangStringToLangString } from "readium-desktop/common/language-string";
 import { IStringMap } from "@r2-shared-js/models/metadata-multilang";
 
-export const formatContributorToString = (
+export const formatContributors = (
     publicationLanguages: Array<string> | undefined,
     contributors: (string | IStringMap)[] | IOpdsContributorView[] | undefined,
-    locale: keyof typeof availableLanguages): string => {
+    locale: keyof typeof availableLanguages) => {
 
-    let retString = "";
-
-    if (Array.isArray(contributors)) {
-
-        for (const contributor of contributors) {
-            const newContributor = contributor;
-            if (retString !== "") {
-                retString += ", ";
-            }
-
-            if (typeof newContributor === "string") {
-
-                const textObj = newContributor;
-                const pubLangs = publicationLanguages;
-                const pubLang = pubLangs ? pubLangs[0] : undefined; // TODO: OPF xml:lang on title meta is actually the lang, not the declared pub lang(s)!
-                const textObj_ = pubLang && typeof textObj === "string" ? { [pubLang]: textObj } : textObj;
-                retString += convertMultiLangStringToString(textObj_, locale);
-            } else if (newContributor.nameLangString) {
-
-                const textObj = newContributor.nameLangString;
-                const pubLangs = publicationLanguages;
-                const pubLang = pubLangs ? pubLangs[0] : undefined; // TODO: OPF xml:lang on title meta is actually the lang, not the declared pub lang(s)!
-                const textObj_ = pubLang && typeof textObj === "string" ? { [pubLang]: textObj } : textObj;
-                retString += convertMultiLangStringToString(textObj_, locale);
-            } else {
-
-                const textObj = newContributor as IStringMap;
-                const pubLangs = publicationLanguages;
-                const pubLang = pubLangs ? pubLangs[0] : undefined; // TODO: OPF xml:lang on title meta is actually the lang, not the declared pub lang(s)!
-                const textObj_ = pubLang && typeof textObj === "string" ? { [pubLang]: textObj } : textObj;
-                retString += convertMultiLangStringToString(textObj_, locale);
-                // const textLangStr = convertMultiLangStringToLangString(stringMap, locale);
-                // const textLang = textLangStr && textLangStr[0] ? textLangStr[0].toLowerCase() : "";
-                // const textIsRTL = langStringIsRTL(textLang);
-                // const textStr = textLangStr && textLangStr[1] ? textLangStr[1] : "";
-            }
+    const names: Array<{ lang: string; name: string }> = [];
+    const publicationLang = publicationLanguages?.[0];
+    for (const contributor of contributors || []) {
+        const text = typeof contributor === "string" ? contributor : contributor.nameLangString || contributor as IStringMap;
+        const [lang, name] = convertMultiLangStringToLangString(
+            publicationLang && typeof text === "string" ? { [publicationLang]: text } : text, locale,
+        );
+        if (name) {
+            names.push({ lang, name });
         }
     }
-
-    return retString;
+    return names;
 };
+
+export const formatContributorToString = (...args: Parameters<typeof formatContributors>): string =>
+    formatContributors(...args).map(({ name }) => name).join(", ");

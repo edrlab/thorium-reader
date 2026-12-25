@@ -22,7 +22,7 @@ import Cover from "readium-desktop/renderer/common/components/Cover";
 import Menu from "readium-desktop/renderer/common/components/menu/Menu";
 import SVG from "readium-desktop/renderer/common/components/SVG";
 import {
-    formatContributorToString,
+    formatContributors,
 } from "readium-desktop/renderer/common/logics/formatContributor";
 import { TDispatch } from "readium-desktop/typings/redux";
 
@@ -63,7 +63,8 @@ class PublicationCard extends React.Component<IProps> {
     public render(): React.ReactElement<{}> {
         const { __, locale, publicationViewMaybeOpds, isOpds } = this.props;
 
-        const authors = formatContributorToString(publicationViewMaybeOpds.languages, publicationViewMaybeOpds.authorsLangString, locale);
+        const contributors = formatContributors(publicationViewMaybeOpds.languages, publicationViewMaybeOpds.authorsLangString, locale);
+        const authors = contributors.map(({ name }) => name).join(", ");
 
         const textObj = (publicationViewMaybeOpds as PublicationView).publicationTitle || publicationViewMaybeOpds.documentTitle;
         const pubLangs = (publicationViewMaybeOpds as PublicationView).languages || publicationViewMaybeOpds.languages;
@@ -72,7 +73,7 @@ class PublicationCard extends React.Component<IProps> {
         const pubTitleLangStr = convertMultiLangStringToLangString(textObj_, locale);
         const pubTitleLang = pubTitleLangStr && pubTitleLangStr[0] ? pubTitleLangStr[0].toLowerCase() : "";
         const pubTitleIsRTL = langStringIsRTL(pubTitleLang);
-        const pubTitleStr = pubTitleLangStr && pubTitleLangStr[1] ? pubTitleLangStr[1] : "";
+        const pubTitleStr = pubTitleLangStr?.[1] || publicationViewMaybeOpds.documentTitle;
         const publicationLabel = `${pubTitleStr}${authors ? ` - ${authors}` : ""}`;
 
         const publicationView = publicationViewMaybeOpds as PublicationView;
@@ -128,6 +129,7 @@ class PublicationCard extends React.Component<IProps> {
         const publicationButton = (
             <button
                 type="button"
+                aria-description={canOpenLocalPublication ? __("catalog.readBook") : isOpds ? __("catalog.bookInfo") : __("catalog.missing")}
                 aria-haspopup={canOpenLocalPublication ? undefined : "dialog"}
                 onClick={canOpenLocalPublication ? () => this.props.openReader(publicationView) : undefined}
                 title={publicationLabel}
@@ -142,12 +144,18 @@ class PublicationCard extends React.Component<IProps> {
                 />
                 <span className={stylesPublications.publication_title_wrapper}>
                     <span className={stylesPublications.publication_title}
-                        dir={pubTitleIsRTL ? "rtl" : undefined}
+                        dir={pubTitleIsRTL ? "rtl" : "auto"}
                         lang={pubTitleLang || undefined}
                     >
                         {pubTitleStr}
                     </span>
-                    {authors && <span className={stylesPublications.publication_authors}>{authors}</span>}
+                    {authors && <span className={stylesPublications.publication_authors}>
+                        {contributors.map(({ lang, name }, index) => (
+                            <React.Fragment key={index}>
+                                {index > 0 && ", "}<bdi lang={lang || undefined}>{name}</bdi>
+                            </React.Fragment>
+                        ))}
+                    </span>}
                 </span>
             </button>
         );
@@ -206,9 +214,8 @@ class PublicationCard extends React.Component<IProps> {
                             : <div style={{ display: "flex", alignItems: "end", height: "50px", width: "100%", justifyContent: "space-between" }}>
                                 <span className={stylesButtons.button_secondary_blue}>{pubFormat}</span>
                                 <Menu
-                                    button={(
-                                        <SVG title={`${__("accessibility.bookMenu")} (${publicationViewMaybeOpds.documentTitle})`} svg={MenuIcon} />
-                                    )}
+                                    label={`${__("accessibility.bookMenu")} (${pubTitleStr})`}
+                                    button={<SVG ariaHidden svg={MenuIcon} />}
                                 >
                                     <CatalogMenu
                                         publicationView={publicationViewMaybeOpds as PublicationView}

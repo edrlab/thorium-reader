@@ -20,8 +20,11 @@ jest.mock("readium-desktop/renderer/assets/icons/chevron-down.svg", () => ({}));
 jest.mock("readium-desktop/renderer/common/components/SVG", () => ({ __esModule: true, default: () => <span /> }));
 jest.mock("readium-desktop/renderer/common/hooks/useReaderConfig", () => ({
     useSaveReaderConfig: () => () => {},
+    useSaveReaderConfigDebounced: () => jest.fn(),
     useReaderConfig: (key: keyof typeof mockConfig) => mockConfig[key],
 }));
+jest.mock("readium-desktop/renderer/common/analytics", () => ({}));
+jest.mock("readium-desktop/renderer/assets/styles/components/switch.scss", () => ({}));
 jest.mock("readium-desktop/renderer/common/hooks/useTranslator", () => ({
     useTranslator: () => [(key: string, values?: { count: number }) =>
         key === "reader.picker.search.founds" ? `${values.count} results` : key],
@@ -39,15 +42,18 @@ jest.mock("readium-desktop/renderer/common/hooks/useSelector", () => ({
 jest.mock("readium-desktop/renderer/common/hooks/useDispatch", () => ({ useDispatch: () => jest.fn() }));
 jest.mock("readium-desktop/common/redux/actions", () => ({}));
 jest.mock("readium-desktop/renderer/reader/redux/actions", () => ({}));
-jest.mock("readium-desktop/renderer/reader/pdf/driver", () => ({}));
+jest.mock("readium-desktop/renderer/reader/pdf/driver", () => ({
+    createOrGetPdfEventBus: () => ({ dispatch: mockPdfDispatch }),
+}));
 jest.mock("readium-desktop/renderer/reader/components/ReaderMenuSearch", () => ({}));
 jest.mock("readium-desktop/renderer/reader/components/ReaderMenu/BookmarkList", () => ({ BookmarkList: () => <></> }));
 jest.mock("readium-desktop/renderer/reader/components/ReaderMenu/AnnotationList", () => ({ AnnotationList: () => <></> }));
 jest.mock("readium-desktop/renderer/reader/components/ReaderMenu/GoToPageSection", () => ({ GoToPageSection: () => <></> }));
 
-const mockConfig = { readerDockingMode: "full", readerMenuSection: "tab-landmark" };
+const mockPdfDispatch = jest.fn();
+const mockConfig = { readerDockingMode: "full", readerMenuSection: "tab-landmark", readerSettingsSection: "tab-text" };
 const mockState = {
-    reader: { config: mockConfig, info: { r2Publication: {
+    reader: { config: mockConfig, allowCustomConfig: { state: true }, info: { r2Publication: {
         TOC: [{ Title: "Part", Children: [
             { Title: "Chapter", Href: "chapter.xhtml" },
             { Title: "Details", Href: "chapter.xhtml#d%C3%A9tail" },
@@ -290,6 +296,35 @@ test("TOC marks one matching link without focusing it or adding a tab stop to it
     expect(handleLinkClick).toHaveBeenCalledWith(expect.anything(), "chapter.xhtml#d%C3%A9tail", false);
 });
 
+test.each(["full", "right"])("PDF settings replace an unavailable text tab with Zoom in %s mode", async mode => {
+    const { ReaderSettings } = require("readium-desktop/renderer/reader/components/ReaderSettings/ReaderSettings") as
+        typeof import("readium-desktop/renderer/reader/components/ReaderSettings/ReaderSettings");
+    mockConfig.readerDockingMode = mode;
+    mockConfig.readerSettingsSection = "tab-text";
+    const settings = <ReaderSettings isPdf isFXL={false} isDivina={false}
+        pdfPlayerZoom="page-fit" pdfPlayerSpreadMode={2} disableRTLFlip={false} setDisableRTLFlip={jest.fn()}
+        divinaReadingMode="single" divinaReadingModeSupported={[]} handleDivinaReadingMode={jest.fn()}
+        fxlZoomPercent={0} zenMode={false} setZenModeAndFXLZoom={jest.fn()} />;
+    await React.act(async () => root.render(settings));
+    const panel = host.querySelector('[data-focus-id="readerSettings_tabs-tab-pdfzoom"]');
+    expect(panel?.getAttribute("role")).toBe(mode === "full" ? "tabpanel" : "region");
+    expect(panel?.classList.contains("R2_CSS_CLASS__FORCE_NO_FOCUS_OUTLINE")).toBe(false);
+    expect(Array.from(host.querySelectorAll("h1, h2"), heading => heading.textContent)).toEqual([
+        "reader.navigation.settingsTitle", "reader.settings.pdfZoom.title",
+    ]);
+    expect(panel.querySelector("[role=radiogroup]")?.getAttribute("aria-label")).toBe("reader.settings.pdfZoom.title");
+    mockConfig.readerSettingsSection = "tab-display";
+    await React.act(async () => root.render(React.cloneElement(settings)));
+    expect(host.querySelector("h2")?.textContent).toBe("reader.settings.display");
+    expect(host.querySelectorAll('input[type="checkbox"], [role=checkbox]')).toHaveLength(1);
+    const spread = host.querySelector<HTMLInputElement>("#spreadModeEvenCheckbox");
+    expect(spread.checked).toBe(true);
+    mockPdfDispatch.mockClear();
+    await click(spread.labels[0]);
+    expect(mockPdfDispatch).toHaveBeenCalledTimes(1);
+    expect(mockPdfDispatch).toHaveBeenCalledWith("spreadModeEven", false);
+});
+
 test("Escape closes sort options, keeps the selected order and restores focus to its updated trigger", async () => {
     const { SortPopover } = require("readium-desktop/renderer/reader/components/ReaderMenu/SortPopover") as
         typeof import("readium-desktop/renderer/reader/components/ReaderMenu/SortPopover");
@@ -316,17 +351,17 @@ test("Escape closes sort options, keeps the selected order and restores focus to
 test("the card status distinguishes equal result counts, then stays silent when the filter dialog takes over", async () => {
     const { useCardFilters } = require("readium-desktop/renderer/reader/components/ReaderMenu/FilterPopover") as
         typeof import("readium-desktop/renderer/reader/components/ReaderMenu/FilterPopover");
-    function Cards() {
+    function Cards({ results = 2 }: { results?: number }) {
         const [tags, setTags] = React.useState<Selection>(new Set());
         const [creators, setCreators] = React.useState<Selection>(new Set());
         const [open, setOpen] = React.useState(false);
         const selected = (tags === "all" ? 1 : tags.size) + (creators === "all" ? 1 : creators.size);
-        const cards = useCardFilters(selected ? 2 : 5, selected, open, setTags, setCreators);
+        const cards = useCardFilters(selected ? results : 5, selected, open, setTags, setCreators);
         return <>
             {cards.status}
-            <button onClick={() => cards.setTagFilter("Intro")}>Intro</button>
-            <button onClick={() => cards.setTagFilter("Outro")}>Outro</button>
-            <button onClick={() => cards.setCreatorFilter("Alice")}>Alice</button>
+            <button onClick={event => cards.setTagFilter("Intro", event.currentTarget)}>Intro</button>
+            <button onClick={event => cards.setTagFilter("Outro", event.currentTarget)}>Outro</button>
+            <button onClick={event => cards.setCreatorFilter("Alice", event.currentTarget)}>Alice</button>
             <button onClick={() => setOpen(!open)}>Filter options</button>
         </>;
     }
@@ -340,6 +375,12 @@ test("the card status distinguishes equal result counts, then stays silent when 
     expect(status.textContent).toBe("reader.annotations.filter.filterByTag: Outro. 2 results");
     await click(buttons[2]);
     expect(status.textContent).toBe("reader.annotations.filter.filterByCreator: Alice. 2 results");
+    await React.act(async () => root.render(<Cards results={1} />));
+    expect(status.textContent).toBe("");
+    await React.act(async () => root.render(<Cards />));
+    expect(status.textContent).toBe("");
+    await click(buttons[2]);
+    expect(status.textContent).toBe("reader.annotations.filter.filterByCreator: Alice. 2 results");
     await click(buttons[3]);
     expect(status.textContent).toBe("");
     await click(buttons[3]);
@@ -347,35 +388,60 @@ test("the card status distinguishes equal result counts, then stays silent when 
     expect(status.textContent).toBe("");
 });
 
-test.each(["tag", "creator"])("a card %s filter restores focus only when the source leaves the results page", async kind => {
+test.each(["tag", "creator"])("a card %s filter hands off focus before removal only if the source still owns focus", async kind => {
     const { default: FilterPopover, useCardFilters } = require("readium-desktop/renderer/reader/components/ReaderMenu/FilterPopover") as
         typeof import("readium-desktop/renderer/reader/components/ReaderMenu/FilterPopover");
+    function Card({ name, filters }: { name: string, filters: ReturnType<typeof useCardFilters> }) {
+        const { createCardRef } = filters;
+        const cardRef = React.useMemo(() => createCardRef(), [createCardRef]);
+        const filter = kind === "tag" ? filters.setTagFilter : filters.setCreatorFilter;
+        return <li ref={cardRef}><button onClick={event => filter("Intro", event.currentTarget)}>{name}</button></li>;
+    }
     function Cards() {
         const [selected, setSelected] = React.useState<Selection>(new Set());
         const count = selected === "all" ? 1 : selected.size;
         const options = [{ name: "Intro" }];
         const cards = useCardFilters(count ? 6 : 7, count, false, setSelected, setSelected);
-        const filter = kind === "tag" ? cards.setTagFilter : cards.setCreatorFilter;
         return <>
             <FilterPopover triggerRef={cards.triggerRef} filterOpen={false} setFilterOpen={jest.fn()} nbOfFilters={count}
                 colorSet={[]} colorArrayFilter={new Set()} setColorArrayFilter={jest.fn()}
                 selectTagOption={options} tagArrayFilter={selected} setTagArrayFilter={setSelected}
                 selectCreatorOptions={options} creatorArrayFilter={selected} setCreatorArrayFilter={setSelected} />
             {cards.status}
-            {!count && <button onClick={() => filter("Intro")}>Sixth</button>}
-            <button onClick={() => filter("Intro")}>Seventh</button>
+            <ol>
+                {!count && <Card name="Sixth" filters={cards} />}
+                <Card name="Seventh" filters={cards} />
+            </ol>
         </>;
     }
     await React.act(async () => root.render(<Cards />));
     const [trigger, sixth, seventh] = Array.from(host.querySelectorAll("button"));
+    const status = host.querySelector("[role=status]");
+    const handoffs: { connected: boolean, status: string }[] = [];
+    trigger.addEventListener("focus", () => handoffs.push({ connected: sixth.isConnected, status: status.textContent }));
     await React.act(async () => sixth.focus());
     await click(sixth);
+    expect(handoffs).toEqual([{ connected: true, status: "" }]);
     expect(sixth.isConnected).toBe(false);
     expect(document.activeElement).toBe(trigger);
     expect(trigger.getAttribute("aria-label")).toBe("reader.annotations.filter.filterOptions (1)");
+    expect(trigger.title).toBe(trigger.getAttribute("aria-label"));
+    expect(status.textContent).toContain("Intro. 6 results");
+    const announcement = status.firstChild;
     await React.act(async () => seventh.focus());
     await click(seventh);
     expect(document.activeElement).toBe(seventh);
+    expect(status.firstChild).toBe(announcement);
+
+    await React.act(async () => root.render(<Cards key="redirected" />));
+    const [, source, other] = Array.from(host.querySelectorAll("button"));
+    await React.act(async () => {
+        source.focus();
+        source.click();
+        other.focus();
+    });
+    expect(source.isConnected).toBe(false);
+    expect(document.activeElement).toBe(other);
 });
 
 test("Escape dismisses the filter without clearing the selection or resetting its accessible count", async () => {
@@ -405,4 +471,49 @@ test("Escape dismisses the filter without clearing the selection or resetting it
     expect(document.querySelector("[role=dialog]")).toBeNull();
     expect(document.activeElement).toBe(trigger);
     expect(trigger.getAttribute("aria-label")).toBe("reader.annotations.filter.filterOptions (1)");
+});
+
+test.each(["tabpanel", "region"])("deletion in a %s skips disabled targets and falls back when the list empties", async role => {
+    const { DeleteNoteDialog } = require("readium-desktop/renderer/reader/components/ReaderMenu/DeleteNoteDialog") as
+        typeof import("readium-desktop/renderer/reader/components/ReaderMenu/DeleteNoteDialog");
+    const removed = jest.fn();
+    function Notes() {
+        const [ids, setIds] = React.useState(["first", "second", "third"]);
+        return <section role={role} aria-label="Annotations">
+            <button id="options">Sort</button>
+            <ol>
+                {ids.map(id => <li key={id}>
+                    <button id={id} disabled={id === "third"}>{id}</button>
+                    <button id={id + "-edit"}>Edit</button>
+                    <DeleteNoteDialog noteId={id} onDelete={() => {
+                        removed(id);
+                        setIds(previous => previous.filter(key => key !== id));
+                    }} />
+                </li>)}
+            </ol>
+        </section>;
+    }
+    await React.act(async () => root.render(<Notes />));
+    const open = async (id: string) => {
+        const trigger = host.querySelector<HTMLButtonElement>(`[aria-describedby="${id}"]`);
+        await React.act(async () => trigger.focus());
+        await press(" ", "Space");
+        const dialog = document.querySelector("[role=dialog]");
+        expect(dialog.getAttribute("aria-describedby")).toBe(id);
+        const [cancel, confirm] = Array.from(dialog.querySelectorAll("button"));
+        expect(document.activeElement).toBe(cancel);
+        expect(cancel.textContent).toBe("dialog.cancel");
+        return { trigger, confirm };
+    };
+    const { trigger } = await open("second");
+    await escape();
+    expect(removed).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(trigger);
+    for (const [id, focus] of [["second", "third-edit"], ["third", "first"], ["first", "options"]]) {
+        const { confirm } = await open(id);
+        await click(confirm);
+        expect(document.querySelector("[role=dialog]")).toBeNull();
+        expect(document.activeElement?.id).toBe(focus);
+    }
+    expect(removed.mock.calls).toEqual([["second"], ["third"], ["first"]]);
 });
