@@ -4,6 +4,8 @@ import { afterAll, afterEach, beforeAll, beforeEach, expect, jest, test } from "
 import { JSDOM } from "jsdom";
 import type { Root } from "react-dom/client";
 import type { Selection } from "react-aria-components";
+import { createStore } from "redux";
+import type { PublicationView } from "readium-desktop/common/views/publication";
 
 let Dialog: typeof import("readium-desktop/renderer/common/components/Dialog");
 let AlertDialog: typeof import("readium-desktop/renderer/common/components/AlertDialog");
@@ -169,8 +171,22 @@ test("opens, labels, dismisses, and restores focus using the default portal", as
     expect(document.querySelector("[role=\"dialog\"]")).toBeNull();
 });
 
-test("confirmation focuses cancel, ignores outside clicks, and runs the action once", async () => {
+test.each(["click", "Enter", "Space"])("confirmation focuses cancel and runs only the chosen action once via %s", async (input) => {
     const confirm = jest.fn();
+    const cancel = jest.fn();
+    const activate = async (button: HTMLButtonElement) => {
+        if (input === "click") {
+            await click(button);
+            return;
+        }
+        await React.act(async () => {
+            button.focus();
+            const init = { key: input === "Space" ? " " : input, code: input, bubbles: true, cancelable: true };
+            button.dispatchEvent(new KeyboardEvent("keydown", init));
+            button.dispatchEvent(new KeyboardEvent("keyup", init));
+            await settle();
+        });
+    };
     await React.act(async () =>
         root.render(
             <AlertDialog.Root>
@@ -181,11 +197,11 @@ test("confirmation focuses cancel, ignores outside clicks, and runs the action o
                     <AlertDialog.Content>
                         <AlertDialog.Title>Delete book?</AlertDialog.Title>
                         <AlertDialog.Description>This removes the book.</AlertDialog.Description>
-                        <AlertDialog.Cancel asChild>
+                        <AlertDialog.Cancel asChild onClick={cancel}>
                             <button data-cancel>Cancel</button>
                         </AlertDialog.Cancel>
                         <AlertDialog.Action asChild>
-                            <button onClick={confirm}>Confirm</button>
+                            <button type="button" onClick={confirm}>Confirm</button>
                         </AlertDialog.Action>
                     </AlertDialog.Content>
                 </AlertDialog.Portal>
@@ -200,7 +216,13 @@ test("confirmation focuses cancel, ignores outside clicks, and runs the action o
     );
     await click(document.querySelector(".thorium-dialog-overlay")!);
     expect(document.querySelector("[role=\"alertdialog\"]")).toBe(dialog);
-    await click(dialog.querySelector("button:last-child")!);
+    await activate(dialog.querySelector<HTMLButtonElement>("button:last-child")!);
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(cancel).not.toHaveBeenCalled();
+    expect(document.querySelector("[role=\"alertdialog\"]")).toBeNull();
+    await click(host.querySelector("button")!);
+    await activate(document.querySelector<HTMLButtonElement>("[data-cancel]")!);
+    expect(cancel).toHaveBeenCalledTimes(1);
     expect(confirm).toHaveBeenCalledTimes(1);
     expect(document.querySelector("[role=\"alertdialog\"]")).toBeNull();
 });
@@ -604,6 +626,176 @@ jest.mock("readium-desktop/renderer/assets/styles/components/buttons.scss", () =
 jest.mock("readium-desktop/renderer/common/hooks/useTranslator", () => ({
     useTranslator: () => [(key: string) => key],
 }));
+
+function deletionFixture() {
+    const { default: DeletePublicationConfirm } = require("readium-desktop/renderer/library/components/dialog/DeletePublicationConfirm") as
+        typeof import("readium-desktop/renderer/library/components/dialog/DeletePublicationConfirm");
+    const { Provider } = require("react-redux") as typeof import("react-redux");
+    const store = createStore(() => ({ api: {} }));
+    const dispatch = jest.spyOn(store, "dispatch");
+    const renderBooks = (...identifiers: string[]) => React.act(async () => root.render(<Provider store={store}>
+        {identifiers.map((identifier, row) => <DeletePublicationConfirm key={row}
+            publicationView={{ identifier, documentTitle: identifier } as PublicationView}
+            trigger={<button>Delete {identifier}</button>} />)}
+    </Provider>));
+    return { dispatch, renderBooks };
+}
+
+test("a virtual confirmation submits only one deletion and cancellation leaves its sibling untouched", async () => {
+    const { dispatch, renderBooks } = deletionFixture();
+    const notes = jest.spyOn(globalThis, "fetch").mockImplementation(async () => Response.json(false));
+    try {
+        await renderBooks("first", "second");
+        const [first, second] = host.querySelectorAll("button");
+        await React.act(async () => first.focus());
+        await click(first);
+        await click(document.querySelector('[role="alertdialog"] button')!);
+        expect(document.activeElement).toBe(first);
+        expect(dispatch).not.toHaveBeenCalled();
+        await React.act(async () => second.focus());
+        await click(second);
+        const yes = document.querySelector<HTMLButtonElement>('[role="alertdialog"] button:last-child')!;
+        await React.act(async () => {
+            yes.click();
+            yes.click();
+        });
+        await React.act(settle);
+        expect(document.querySelector('[role="alertdialog"]')).toBeNull();
+        expect(document.activeElement).toBe(second);
+        const requests = dispatch.mock.calls.map(([action]) => action).filter(({ type }) => type === "API_REQUEST");
+        expect(requests).toMatchObject([{ payload: ["second"], meta: { api: { moduleId: "publication", methodId: "delete" } } }]);
+    } finally {
+        notes.mockRestore();
+    }
+});
+
+test("cancelling while notes load discards the old result and a fresh check must finish before deletion", async () => {
+    const { dispatch, renderBooks } = deletionFixture();
+    let stale: (response: Response) => void;
+    let current: (response: Response) => void;
+    const notes = jest.spyOn(globalThis, "fetch")
+        .mockImplementationOnce(() => new Promise(resolve => { stale = resolve; }))
+        .mockImplementationOnce(() => new Promise(resolve => { current = resolve; }));
+    try {
+        await renderBooks("first");
+        const trigger = host.querySelector("button")!;
+        await React.act(async () => trigger.focus());
+        await click(trigger);
+        expect(document.querySelector('[role="alertdialog"]')).toBeNull();
+        expect(trigger.getAttribute("aria-busy")).toBe("true");
+        expect(notes.mock.calls[0][0]).toMatch(/\/publication-notes\/first\?presence$/);
+        expect(document.querySelector('[role="status"]').textContent).toBe("accessibility.loading");
+        await click(trigger);
+        expect(notes).toHaveBeenCalledTimes(1);
+        await React.act(async () => {
+            trigger.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+        });
+        expect(document.activeElement).toBe(trigger);
+        expect(notes.mock.calls[0][1].signal.aborted).toBe(true);
+
+        await click(trigger);
+        await React.act(async () => stale(Response.json(false)));
+        expect(document.querySelector('[role="alertdialog"]')).toBeNull();
+        await React.act(async () => current(Response.json(true)));
+        const yes = document.querySelector<HTMLButtonElement>('[role="alertdialog"] button:last-child')!;
+        expect(document.querySelector('[role="alertdialog"]').textContent).toContain("dialog.deletePublicationWithNotes");
+        expect(yes.disabled).toBe(false);
+        expect(dispatch).not.toHaveBeenCalled();
+        await click(yes);
+        const requests = dispatch.mock.calls.map(([action]) => action).filter(({ type }) => type === "API_REQUEST");
+        expect(requests).toMatchObject([{ payload: ["first"] }]);
+    } finally {
+        notes.mockRestore();
+    }
+});
+
+test("returning from another reader rechecks notes and keeps focus on Cancel through an obsolete response", async () => {
+    const { dispatch, renderBooks } = deletionFixture();
+    let stale: (response: Response) => void;
+    let current: (response: Response) => void;
+    const notes = jest.spyOn(globalThis, "fetch")
+        .mockResolvedValueOnce(Response.json(false))
+        .mockImplementationOnce(() => new Promise(resolve => { stale = resolve; }))
+        .mockImplementationOnce(() => new Promise(resolve => { current = resolve; }));
+    try {
+        await renderBooks("book");
+        await click(host.querySelector("button")!);
+        const [cancel, yes] = document.querySelectorAll<HTMLButtonElement>('[role="alertdialog"] button');
+        expect(yes.disabled).toBe(false);
+        await React.act(async () => yes.focus());
+        await React.act(async () => { window.dispatchEvent(new window.Event("focus")); });
+        expect(yes.disabled).toBe(true);
+        expect(document.activeElement).toBe(cancel);
+        await React.act(async () => { window.dispatchEvent(new window.Event("focus")); });
+        await React.act(async () => stale(Response.json(false)));
+        expect(yes.disabled).toBe(true);
+        await React.act(async () => current(Response.json(true)));
+        expect(document.querySelector('[role="alertdialog"]').textContent).toContain("dialog.deletePublicationWithNotes");
+        expect(yes.disabled).toBe(false);
+        expect(document.activeElement).toBe(cancel);
+        await click(cancel);
+        await React.act(async () => { window.dispatchEvent(new window.Event("focus")); });
+        expect(notes).toHaveBeenCalledTimes(3);
+        expect(dispatch).not.toHaveBeenCalled();
+    } finally {
+        notes.mockRestore();
+    }
+});
+
+test("HTTP errors, invalid note data and rejected requests leave cancellation available and allow a fresh retry", async () => {
+    const { dispatch, renderBooks } = deletionFixture();
+    const notes = jest.spyOn(globalThis, "fetch")
+        .mockResolvedValueOnce(Response.json(false, { status: 500 }))
+        .mockResolvedValueOnce(Response.json([]))
+        .mockRejectedValueOnce(new Error("offline"))
+        .mockResolvedValueOnce(Response.json(false));
+    try {
+        await renderBooks("book");
+        const trigger = host.querySelector("button")!;
+        await React.act(async () => trigger.focus());
+        for (let attempt = 0; attempt < 3; attempt++) {
+            await click(trigger);
+            const [cancel, retry, confirm] = document.querySelectorAll<HTMLButtonElement>('[role="alertdialog"] button');
+            expect(document.activeElement).toBe(cancel);
+            expect(confirm.disabled).toBe(true);
+            expect(document.querySelector('[role="alertdialog"]').textContent).toContain("message.notifications.deleteFailed");
+            await React.act(async () => confirm.click());
+            expect(dispatch).not.toHaveBeenCalled();
+            if (attempt === 2) {
+                await click(retry);
+            } else {
+                await click(cancel);
+                expect(document.activeElement).toBe(trigger);
+            }
+        }
+        expect(document.querySelector('[role="alertdialog"]').textContent).not.toContain("message.notifications.deleteFailed");
+        expect(document.querySelector<HTMLButtonElement>('[role="alertdialog"] button:last-child').disabled).toBe(false);
+    } finally {
+        notes.mockRestore();
+    }
+});
+
+test("a confirmation describes lost notes and cannot silently switch targets when a row is reused", async () => {
+    const { dispatch, renderBooks } = deletionFixture();
+    const notes = jest.spyOn(globalThis, "fetch").mockResolvedValueOnce(Response.json(true)).mockResolvedValueOnce(Response.json(false));
+    const description = () => document.getElementById(document.querySelector('[role="alertdialog"]')!.getAttribute("aria-describedby")!)!;
+    try {
+        await renderBooks("annotated");
+        await click(host.querySelector("button")!);
+        const initial = description();
+        expect(initial.textContent).toBe("annotated dialog.deletePublicationWithNotes");
+        expect(document.querySelector('[role="status"]')).toBeNull();
+        expect(document.querySelector<HTMLButtonElement>('[role="alertdialog"] button:last-child').disabled).toBe(false);
+        await renderBooks("other");
+        expect(document.querySelector('[role="alertdialog"]')).toBeNull();
+        expect(dispatch).not.toHaveBeenCalled();
+        await click(host.querySelector("button")!);
+        expect(description().textContent.trim()).toBe("other");
+        expect(initial.isConnected).toBe(false);
+    } finally {
+        notes.mockRestore();
+    }
+});
 
 test.each(["accept", "cancel"])("OPDS resume prompt opens without a trigger and handles %s", async (action) => {
     const { OpdsProgressionDialog } = require("readium-desktop/renderer/reader/components/OpdsProgressionDialog");
