@@ -189,25 +189,17 @@ const Header = () => {
     React.useEffect(() => {
 
         const accessibilitySupportChanged = (_e: Electron.IpcRendererEvent, accessibilitySupportEnabled: boolean) => {
-            console.log("LIBRARYHEADER.tsx ipcRenderer.on - accessibility-support-changed-raw: ", accessibilitySupportEnabled);
-
-            if (accessibilitySupportEnabled !== isAccessibilitySupportEnabled) {
-                setAccessibilitySupportEnabled(accessibilitySupportEnabled);
-            }
+            setAccessibilitySupportEnabled(accessibilitySupportEnabled);
         };
 
         ipcRenderer.on("accessibility-support-changed-raw", accessibilitySupportChanged);
 
-        // note that "@r2-navigator-js/electron/main/browser-window-tracker"
-        // uses "accessibility-support-changed" instead of "accessibility-support-query",
-        // so there is no duplicate event handler.
-        console.log("LIBRARYHEADER.tsx componentDidMount() ipcRenderer.send - accessibility-support-query-raw");
         ipcRenderer.send("accessibility-support-query-raw");
 
         return () => {
             ipcRenderer.off("accessibility-support-changed-raw", accessibilitySupportChanged);
         };
-    }, [isAccessibilitySupportEnabled]);
+    }, []);
 
     const customizationCatalogs = customizationManifest?.links?.filter(({ rel }) => rel === "catalog");
     if (customizationCatalogs?.length) {

@@ -1115,6 +1115,7 @@ declare const data = {
       "advancedMenu": "",
       "cancel": "",
       "captureShortcut": "",
+      "conflict": "{{commands}}",
       "disableTooltips": "",
       "disclaimer": "",
       "editUserJson": "",

@@ -29,12 +29,12 @@ interface IProps extends IBaseProps {
 }
 
 export class GridView extends React.Component<IProps, undefined> {
-    private ref: React.RefObject<HTMLDivElement>;
+    private ref: React.RefObject<HTMLUListElement>;
 
     constructor(props: IProps) {
         super(props);
 
-        this.ref = React.createRef<HTMLDivElement>();
+        this.ref = React.createRef<HTMLUListElement>();
     }
 
     public componentDidUpdate(oldProps: IProps) {
@@ -47,18 +47,16 @@ export class GridView extends React.Component<IProps, undefined> {
         const { isOpdsView } = this.props;
 
         return (
-            <div ref={this.ref} className={stylesPublicationView.card_wrapper} id="card_wrapper">
+            <ul ref={this.ref} className={stylesPublicationView.card_wrapper} id="card_wrapper">
                 {this.props.normalOrOpdsPublicationViews.map((pub) =>
-                    <PublicationCard
-                        key={`gridview-${pub.workIdentifier}`}
-                        publicationViewMaybeOpds={pub}
-                        isOpds={isOpdsView}
-                    />,
+                    <li key={`gridview-${pub.workIdentifier}`}>
+                        <PublicationCard publicationViewMaybeOpds={pub} isOpds={isOpdsView} />
+                    </li>,
                 )}
                 {[...Array(6).keys()].map((__, index) => {
-                    return <div key={index} className={stylesPublicationView.card_substitute}></div>;
+                    return <li key={index} aria-hidden="true" className={stylesPublicationView.card_substitute} />;
                 })}
-            </div>
+            </ul>
         );
     }
 

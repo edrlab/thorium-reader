@@ -1136,6 +1136,7 @@
             "advancedMenu": "Zaawansowane menu skrótów klawiszowych",
             "cancel": "Anuluj",
             "captureShortcut": "",
+            "conflict": "",
             "disableTooltips": "Wyłącz podpowiedzi skrótów klawiszowych",
             "disclaimer": "Domyślne ustawienia aplikacji zostały zaprojektowane na podstawie fizycznego rozmieszczenia klawiszy w układzie QWERTY",
             "editUserJson": "Edytuj plik użytkownika...",

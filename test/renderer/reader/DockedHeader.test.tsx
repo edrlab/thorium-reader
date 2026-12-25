@@ -3,10 +3,15 @@ import * as React from "react";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, jest, test } from "@jest/globals";
 import { JSDOM } from "jsdom";
 import type { Root } from "react-dom/client";
+import type { Selection } from "react-aria-components";
+import { locatorInitialState } from "readium-desktop/common/redux/states/locatorInitialState";
 
 jest.mock("readium-desktop/renderer/assets/styles/components/buttons.scss", () => ({}));
 jest.mock("readium-desktop/renderer/assets/styles/components/popoverDialog.scss", () => ({}));
 jest.mock("readium-desktop/renderer/assets/styles/components/combobox.scss", () => ({}));
+jest.mock("readium-desktop/renderer/assets/styles/components/dropdown.scss", () => ({}));
+jest.mock("readium-desktop/renderer/assets/icons/filter3-icon.svg", () => ({}));
+jest.mock("readium-desktop/renderer/assets/icons/sort-icon.svg", () => ({}));
 jest.mock("readium-desktop/renderer/assets/icons/close-icon.svg", () => ({}));
 jest.mock("readium-desktop/renderer/assets/icons/dockleft-icon.svg", () => ({}));
 jest.mock("readium-desktop/renderer/assets/icons/dockright-icon.svg", () => ({}));
@@ -18,7 +23,8 @@ jest.mock("readium-desktop/renderer/common/hooks/useReaderConfig", () => ({
     useReaderConfig: (key: keyof typeof mockConfig) => mockConfig[key],
 }));
 jest.mock("readium-desktop/renderer/common/hooks/useTranslator", () => ({
-    useTranslator: () => [(key: string) => key],
+    useTranslator: () => [(key: string, values?: { count: number }) =>
+        key === "reader.picker.search.founds" ? `${values.count} results` : key],
 }));
 jest.mock("readium-desktop/renderer/common/components/ComboBox", () => ({
     ComboBoxItem: require("react-aria-components").ListBoxItem,
@@ -42,7 +48,10 @@ jest.mock("readium-desktop/renderer/reader/components/ReaderMenu/GoToPageSection
 const mockConfig = { readerDockingMode: "full", readerMenuSection: "tab-landmark" };
 const mockState = {
     reader: { config: mockConfig, info: { r2Publication: {
-        TOC: [{ Title: "Part", Href: "part.xhtml", Children: [{ Title: "Chapter", Href: "chapter.xhtml" }] }],
+        TOC: [{ Title: "Part", Children: [
+            { Title: "Chapter", Href: "chapter.xhtml" },
+            { Title: "Details", Href: "chapter.xhtml#d%C3%A9tail" },
+        ] }],
     } } },
     search: { enable: false, textSearch: "" },
 };
@@ -235,7 +244,7 @@ test.each(["full", "right"])("unavailable navigation sections fall back to a nam
         heading.getAttribute("aria-level") || heading.tagName.slice(1), heading.textContent,
     ])).toEqual([
         ["1", "reader.navigation.openTableOfContentsTitle"], ["2", "reader.marks.toc"],
-        ["3", "Part"], ["4", "Chapter"],
+        ["3", "Part"], ["4", "Chapter"], ["4", "Details"],
     ]);
     expect(host.querySelector('[role=region]:not([aria-label]):not([aria-labelledby])')).toBeNull();
     if (mode === "full") {
@@ -248,4 +257,152 @@ test.each(["full", "right"])("unavailable navigation sections fall back to a nam
             .toEqual(["reader.marks.landmarks", "reader.marks.goTo"]);
         await escape();
     }
+});
+
+test("TOC marks one matching link without focusing it or adding a tab stop to its parent heading", async () => {
+    const { ReaderMenu } = require("readium-desktop/renderer/reader/components/ReaderMenu/ReaderMenu") as
+        typeof import("readium-desktop/renderer/reader/components/ReaderMenu/ReaderMenu");
+    const scroll = jest.fn<() => void>();
+    dom.window.HTMLElement.prototype.scrollIntoView = scroll;
+    const handleLinkClick = jest.fn();
+    const renderLocation = (headings?: typeof locatorInitialState.headings) => React.act(async () => root.render(
+        <ReaderMenu isPdf={false} isAudiobook={false} isDivina={false} pdfNumberOfPages={0} pdfToc={[]}
+            currentLocation={{ ...locatorInitialState, locator: { href: "chapter.xhtml", locations: {} }, headings }}
+            handleLinkClick={handleLinkClick} goToLocator={jest.fn()}
+            goToPdfAnnotation={jest.fn()} focusMainAreaLandmarkAndCloseMenu={jest.fn()} />,
+    ));
+    mockConfig.readerDockingMode = "right";
+    await renderLocation();
+    const links = Array.from(host.querySelectorAll<HTMLElement>("[role=link]"));
+    expect(links.map(link => [link.textContent, link.tabIndex])).toEqual([["Chapter", 0], ["Details", 0]]);
+    expect(host.querySelector('[aria-level="3"] [tabindex]')).toBeNull();
+    expect(host.querySelector("[aria-current=location]")).toBe(links[0]);
+    await React.act(async () => links[0].focus());
+    const headings = [{ id: "détail", txt: "Details", level: 2 }];
+    await renderLocation(headings);
+    await renderLocation([...headings]);
+    expect(scroll).toHaveBeenCalledTimes(2);
+    expect(document.activeElement).toBe(links[0]);
+    expect(Array.from(host.querySelectorAll("[aria-current=location]"))).toEqual([links[1]]);
+    await React.act(async () => links[1].focus());
+    await press("Enter", "Enter");
+    expect(handleLinkClick).toHaveBeenCalledTimes(1);
+    expect(handleLinkClick).toHaveBeenCalledWith(expect.anything(), "chapter.xhtml#d%C3%A9tail", false);
+});
+
+test("Escape closes sort options, keeps the selected order and restores focus to its updated trigger", async () => {
+    const { SortPopover } = require("readium-desktop/renderer/reader/components/ReaderMenu/SortPopover") as
+        typeof import("readium-desktop/renderer/reader/components/ReaderMenu/SortPopover");
+    function Sort() {
+        const [open, setOpen] = React.useState(false);
+        const [keys, setKeys] = React.useState<Selection>(new Set(["lastCreated"]));
+        return <SortPopover isOpen={open} onOpenChange={setOpen} selectedKeys={keys} onSelectionChange={setKeys}
+            buttonClass="sort" popoverClass="options" />;
+    }
+    await React.act(async () => root.render(<Sort />));
+    const trigger = host.querySelector("button");
+    await React.act(async () => trigger.focus());
+    await press(" ", "Space");
+    expect(document.querySelector("[role=option][aria-selected=true]")?.textContent).toBe("reader.annotations.sorting.lastcreated");
+    await press("Home", "Home");
+    await press(" ", "Space");
+    expect(document.querySelector("[role=option][aria-selected=true]")?.textContent).toBe("reader.annotations.sorting.progression");
+    await escape();
+    expect(document.querySelector("[role=listbox]")).toBeNull();
+    expect(document.activeElement).toBe(trigger);
+    expect(document.getElementById(trigger.getAttribute("aria-describedby"))?.textContent).toBe("reader.annotations.sorting.progression");
+});
+
+test("the card status distinguishes equal result counts, then stays silent when the filter dialog takes over", async () => {
+    const { useCardFilters } = require("readium-desktop/renderer/reader/components/ReaderMenu/FilterPopover") as
+        typeof import("readium-desktop/renderer/reader/components/ReaderMenu/FilterPopover");
+    function Cards() {
+        const [tags, setTags] = React.useState<Selection>(new Set());
+        const [creators, setCreators] = React.useState<Selection>(new Set());
+        const [open, setOpen] = React.useState(false);
+        const selected = (tags === "all" ? 1 : tags.size) + (creators === "all" ? 1 : creators.size);
+        const cards = useCardFilters(selected ? 2 : 5, selected, open, setTags, setCreators);
+        return <>
+            {cards.status}
+            <button onClick={() => cards.setTagFilter("Intro")}>Intro</button>
+            <button onClick={() => cards.setTagFilter("Outro")}>Outro</button>
+            <button onClick={() => cards.setCreatorFilter("Alice")}>Alice</button>
+            <button onClick={() => setOpen(!open)}>Filter options</button>
+        </>;
+    }
+    await React.act(async () => root.render(<Cards />));
+    const status = host.querySelector("[role=status]");
+    const buttons = host.querySelectorAll("button");
+    expect(status.textContent).toBe("");
+    await click(buttons[0]);
+    expect(status.textContent).toBe("reader.annotations.filter.filterByTag: Intro. 2 results");
+    await click(buttons[1]);
+    expect(status.textContent).toBe("reader.annotations.filter.filterByTag: Outro. 2 results");
+    await click(buttons[2]);
+    expect(status.textContent).toBe("reader.annotations.filter.filterByCreator: Alice. 2 results");
+    await click(buttons[3]);
+    expect(status.textContent).toBe("");
+    await click(buttons[3]);
+    expect(host.querySelector("[role=status]")).toBe(status);
+    expect(status.textContent).toBe("");
+});
+
+test.each(["tag", "creator"])("a card %s filter restores focus only when the source leaves the results page", async kind => {
+    const { default: FilterPopover, useCardFilters } = require("readium-desktop/renderer/reader/components/ReaderMenu/FilterPopover") as
+        typeof import("readium-desktop/renderer/reader/components/ReaderMenu/FilterPopover");
+    function Cards() {
+        const [selected, setSelected] = React.useState<Selection>(new Set());
+        const count = selected === "all" ? 1 : selected.size;
+        const options = [{ name: "Intro" }];
+        const cards = useCardFilters(count ? 6 : 7, count, false, setSelected, setSelected);
+        const filter = kind === "tag" ? cards.setTagFilter : cards.setCreatorFilter;
+        return <>
+            <FilterPopover triggerRef={cards.triggerRef} filterOpen={false} setFilterOpen={jest.fn()} nbOfFilters={count}
+                colorSet={[]} colorArrayFilter={new Set()} setColorArrayFilter={jest.fn()}
+                selectTagOption={options} tagArrayFilter={selected} setTagArrayFilter={setSelected}
+                selectCreatorOptions={options} creatorArrayFilter={selected} setCreatorArrayFilter={setSelected} />
+            {cards.status}
+            {!count && <button onClick={() => filter("Intro")}>Sixth</button>}
+            <button onClick={() => filter("Intro")}>Seventh</button>
+        </>;
+    }
+    await React.act(async () => root.render(<Cards />));
+    const [trigger, sixth, seventh] = Array.from(host.querySelectorAll("button"));
+    await React.act(async () => sixth.focus());
+    await click(sixth);
+    expect(sixth.isConnected).toBe(false);
+    expect(document.activeElement).toBe(trigger);
+    expect(trigger.getAttribute("aria-label")).toBe("reader.annotations.filter.filterOptions (1)");
+    await React.act(async () => seventh.focus());
+    await click(seventh);
+    expect(document.activeElement).toBe(seventh);
+});
+
+test("Escape dismisses the filter without clearing the selection or resetting its accessible count", async () => {
+    const { default: FilterPopover } = require("readium-desktop/renderer/reader/components/ReaderMenu/FilterPopover") as
+        typeof import("readium-desktop/renderer/reader/components/ReaderMenu/FilterPopover");
+    function Filter() {
+        const [open, setOpen] = React.useState(false);
+        const [colors, setColors] = React.useState<Selection>(new Set());
+        const colorSet = [{ name: "Yellow", hex: "#ff0" }, { name: "Green", hex: "#0f0" }];
+        return <FilterPopover filterOpen={open} setFilterOpen={setOpen} nbOfFilters={colors === "all" ? colorSet.length : colors.size}
+            colorSet={colorSet} colorArrayFilter={colors} setColorArrayFilter={setColors}
+            selectTagOption={[]} tagArrayFilter={new Set()} setTagArrayFilter={jest.fn()}
+            selectCreatorOptions={[]} creatorArrayFilter={new Set()} setCreatorArrayFilter={jest.fn()} />;
+    }
+    await React.act(async () => root.render(<Filter />));
+    const trigger = host.querySelector("button");
+    await React.act(async () => trigger.focus());
+    await press(" ", "Space");
+    const status = document.querySelector("[role=status]");
+    expect(status?.textContent).toBe("reader.annotations.filter.filterOptions (0)");
+    const yellow = document.querySelector<HTMLElement>("[role=row]");
+    await React.act(async () => yellow.focus());
+    await press(" ", "Space");
+    expect(yellow.getAttribute("aria-selected")).toBe("true");
+    expect(status.textContent).toBe("reader.annotations.filter.filterOptions (1)");
+    await escape();
+    expect(document.querySelector("[role=dialog]")).toBeNull();
+    expect(document.activeElement).toBe(trigger);
+    expect(trigger.getAttribute("aria-label")).toBe("reader.annotations.filter.filterOptions (1)");
 });

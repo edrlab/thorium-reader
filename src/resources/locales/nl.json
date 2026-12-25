@@ -1122,6 +1122,7 @@
             "advancedMenu": "Menu",
             "cancel": "Annuleer",
             "captureShortcut": "",
+            "conflict": "",
             "disableTooltips": "",
             "disclaimer": "Snelkoppelingen zijn gedefinieerd op basis van de QWERTY-toetsenbordindeling",
             "editUserJson": "Wijzig gebruikersbestand...",

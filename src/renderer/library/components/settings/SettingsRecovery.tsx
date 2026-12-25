@@ -72,6 +72,7 @@ const SettingsRecovery = (props: {
     const [isRecoveryLoading, setIsRecoveryLoading] = React.useState(false);
     const [isRecoveryChecked, setIsRecoveryChecked] = React.useState(false);
     const [isRecovering, setIsRecovering] = React.useState(false);
+    const checkButton = React.useRef<HTMLButtonElement>(null);
     const [findAllRecoverableResult, findAllRecoverableAction] = useApi(undefined, "publication/findAllRecoverable");
     const [recoverResult, recoverAction] = useApi(undefined, "publication/recover");
     const findAllRecoverableTime = findAllRecoverableResult?.data?.time;
@@ -109,6 +110,24 @@ const SettingsRecovery = (props: {
         setIsRecoveryChecked(false);
     }, [props.defaultDirectory, props.userDirectory]);
 
+    React.useEffect(() => {
+        // The Recover button is disabled and can disappear after a successful recovery.
+        if (isRecovering) checkButton.current?.focus();
+    }, [isRecovering]);
+
+    React.useLayoutEffect(() => {
+        // Zoom and shorter status messages can both move the focused control off screen.
+        const reveal = () => {
+            const button = checkButton.current;
+            if (button && button === document.activeElement) {
+                button.scrollIntoView({ block: "nearest", inline: "nearest" });
+            }
+        };
+        reveal();
+        window.addEventListener("resize", reveal);
+        return () => window.removeEventListener("resize", reveal);
+    }, [isRecoveryChecked, isRecoveryLoading, isRecovering]);
+
     const recoverPublications = React.useCallback(() => {
         setConfirmRecoveryOpen(false);
         setIsRecovering(true);
@@ -134,31 +153,33 @@ const SettingsRecovery = (props: {
                             {__("settings.storage.recovery.description")}
                         </p>
                     ) : null}
-                    {isRecoveryLoading ? (
-                        <p style={{ margin: 0 }}>{__("settings.storage.recovery.checking")}</p>
-                    ) : null}
-                    {isRecoveryChecked && !isRecoveryLoading && recoverablePublicationsCount ? (
-                        <div className={stylesSettings.session_text} style={{ margin: 0, alignItems: "flex-start" }}>
-                            <SVG ariaHidden svg={InfoIcon} />
-                            <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
-                                <p style={{ margin: 0, fontWeight: 600 }}>
-                                    {__("settings.storage.recovery.available")}
-                                </p>
-                                <p style={{ margin: 0 }}>
-                                    {__("settings.storage.recovery.recoverableCount", { count: recoverablePublicationsCount })}
-                                </p>
+                    <div role="status" aria-atomic="true">
+                        {isRecovering && <p style={{ margin: 0 }}>{__("settings.storage.recovery.actions.recovering")}</p>}
+                        {isRecoveryLoading && <p style={{ margin: 0 }}>{__("settings.storage.recovery.checking")}</p>}
+                        {isRecoveryChecked && !isRecoveryLoading && !isRecovering && (recoverablePublicationsCount ? (
+                            <div className={stylesSettings.session_text} style={{ margin: 0, alignItems: "flex-start" }}>
+                                <SVG ariaHidden svg={InfoIcon} />
+                                <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
+                                    <p style={{ margin: 0, fontWeight: 600 }}>
+                                        {__("settings.storage.recovery.available")}
+                                    </p>
+                                    <p style={{ margin: 0 }}>
+                                        {__("settings.storage.recovery.recoverableCount", { count: recoverablePublicationsCount })}
+                                    </p>
+                                </div>
                             </div>
-                        </div>
-                    ) : null}
-                    {isRecoveryChecked && !isRecoveryLoading && !recoverablePublicationsCount ? (
-                        <p style={{ margin: 0 }}>{__("settings.storage.recovery.none")}</p>
-                    ) : null}
+                        ) : (
+                            <p style={{ margin: 0 }}>{findAllRecoverableResult?.data?.error ?
+                                __("message.storage.recovery.failure") : __("settings.storage.recovery.none")}</p>
+                        ))}
+                    </div>
                 </div>
 
                 <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
                     {isRecoveryChecked && recoverablePublicationsCount ? (
                         <button
                             className={stylesSettings.btn_primary}
+                            aria-haspopup="dialog"
                             disabled={isRecoveryLoading || isRecovering}
                             onClick={() => setConfirmRecoveryOpen(true)}
                         >
@@ -168,12 +189,13 @@ const SettingsRecovery = (props: {
                         </button>
                     ) : null}
                     <button
+                        ref={checkButton}
                         className={stylesButtons.button_secondary_blue}
                         aria-disabled={isRecoveryLoading || isRecovering}
                         onClick={() => {
-                                if (isRecoveryLoading || isRecovering) return;
-                                checkRecoverablePublications();
-                            }}
+                            if (isRecoveryLoading || isRecovering) return;
+                            checkRecoverablePublications();
+                        }}
                     >
                         {isRecoveryChecked ?
                             __("settings.storage.recovery.actions.checkAgain") :

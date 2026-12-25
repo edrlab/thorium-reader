@@ -3010,6 +3010,7 @@ declare namespace typed_i18n {
     readonly "advancedMenu": string,
     readonly "cancel": string,
     readonly "captureShortcut": string,
+    readonly "conflict": string,
     readonly "disableTooltips": string,
     readonly "disclaimer": string,
     readonly "editUserJson": string,
@@ -3431,6 +3432,7 @@ declare namespace typed_i18n {
   readonly "advancedMenu": string,
   readonly "cancel": string,
   readonly "captureShortcut": string,
+  readonly "conflict": string,
   readonly "disableTooltips": string,
   readonly "disclaimer": string,
   readonly "editUserJson": string,
@@ -3692,6 +3694,7 @@ declare namespace typed_i18n {
   (_: "settings.keyboard.advancedMenu", __?: {}): string;
   (_: "settings.keyboard.cancel", __?: {}): string;
   (_: "settings.keyboard.captureShortcut", __?: {}): string;
+  (_: "settings.keyboard.conflict", __?: {}): string;
   (_: "settings.keyboard.disableTooltips", __?: {}): string;
   (_: "settings.keyboard.disclaimer", __?: {}): string;
   (_: "settings.keyboard.editUserJson", __?: {}): string;

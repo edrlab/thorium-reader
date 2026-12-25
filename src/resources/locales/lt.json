@@ -1136,6 +1136,7 @@
             "advancedMenu": "Išplėstinis sparčiųjų klavišų meniu",
             "cancel": "Nutraukti",
             "captureShortcut": "",
+            "conflict": "",
             "disableTooltips": "Išjungti klaviatūros sparčiųjų klavišų patarimus",
             "disclaimer": "Programos numatytieji nustatymai buvo sukurti atsižvelgiant į fizinę klavišų vietą QWERTY klaviatūroje",
             "editUserJson": "Keisti naudotojo failą...",

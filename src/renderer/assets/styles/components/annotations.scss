@@ -27,11 +27,16 @@
   &_container {
     width: fit-content;
     padding: 15px 5px;
+    overflow: auto;
 
     & .my_item {
       font-weight: 600;
-      outline: solid 2px transparent !important;
       border-radius: 4px;
+
+      &[data-focus-visible] {
+        outline: 2px solid currentcolor !important;
+        outline-offset: -2px;
+      }
 
       &::before {
         background-color: var(--color-brand-primary) !important;
@@ -51,6 +56,7 @@
     }
 
     .button_primary_blue:hover {
+      color: var(--color-neutral-base);
       background-color: var(--color-brand-primary);
     }
   }
@@ -58,9 +64,13 @@
   &_nbOfFilters {
     position: absolute;
     color: var(--color-neutral-base);
-    width: 10px;
-    height: 10px;
-    padding: 4px;
+    display: grid;
+    place-items: center;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 2px;
+    box-sizing: border-box;
+    font-size: 12px;
     border-radius: 50px;
     background-color: var(--color-brand-primary);
     top: -8px;
@@ -169,13 +179,29 @@
   }
 
   &_color {
-    width: 20px;
-    height: 20px;
-    border-radius: 50%;
-    border: 2px solid var(--color-gray-50);
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px;
+    color: var(--color-text-primary);
+    border: 2px solid transparent;
+    border-radius: 5px;
+
+    span[aria-hidden] {
+      display: inline-block;
+      width: 16px;
+      height: 16px;
+      border: 1px solid currentcolor;
+      border-radius: 50%;
+    }
 
     &[data-selected] {
-      outline: 2px solid;
+      border-color: currentcolor;
+      font-weight: bold;
+    }
+
+    &[data-focus-visible] {
+      outline: 2px solid var(--color-brand-primary);
       outline-offset: 2px;
     }
   }
@@ -185,6 +211,11 @@
     height: 20px;
     padding: 5px;
     border-radius: 5px;
+
+    &[data-focus-visible] {
+      outline: 2px solid var(--color-brand-primary);
+      outline-offset: 2px;
+    }
 
     svg {
       width: 20px;

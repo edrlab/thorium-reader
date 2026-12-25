@@ -1115,6 +1115,7 @@
             "advancedMenu": "メニュー",
             "cancel": "キャンセル",
             "captureShortcut": "",
+            "conflict": "",
             "disableTooltips": "",
             "disclaimer": "ショートカットは、QWERTY配列のキーボードレイアウトから定義されました。",
             "editUserJson": "ユーザーファイルを編集…",

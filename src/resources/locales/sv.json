@@ -1122,6 +1122,7 @@
             "advancedMenu": "Avancerade kortkommandon",
             "cancel": "Avbryt",
             "captureShortcut": "",
+            "conflict": "",
             "disableTooltips": "Inaktivera hjälprutor för tangentbordsgenvägar",
             "disclaimer": "Kortkommandona baseras på den fysiska positionen för knappar på QWERTY-tangentbord",
             "editUserJson": "Redigera användarfil ...",

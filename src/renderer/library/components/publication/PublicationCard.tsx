@@ -125,21 +125,32 @@ class PublicationCard extends React.Component<IProps> {
             }
         }
 
-        // let tagString = "";
-        // if (publicationViewMaybeOpds.tags) {
-        //     for (const tag of publicationViewMaybeOpds.tags) {
-        //         if (typeof tag === "string") {
-        //             tagString = tag;
-        //         } else {
-        //             tagString = tag.name;
-        //         }
-        //     };
-        // }
-
-        // console.log(publicationView.documentTitle, publicationView.readingFinished)
-
-        // aria-haspopup="dialog"
-        // aria-controls="dialog"
+        const publicationButton = (
+            <button
+                type="button"
+                aria-haspopup={canOpenLocalPublication ? undefined : "dialog"}
+                onClick={canOpenLocalPublication ? () => this.props.openReader(publicationView) : undefined}
+                title={publicationLabel}
+                className={classNames(stylesPublications.publication_main_container, {
+                    [stylesPublications.expired]: isLocalPublication && (hasEnded || showUnavailablePublicationState),
+                })}
+            >
+                <Cover
+                    publicationViewMaybeOpds={publicationViewMaybeOpds}
+                    isDownloading={isOpds && this.props.isDownloading}
+                    isPublicationUnavailable={showUnavailablePublicationState}
+                />
+                <span className={stylesPublications.publication_title_wrapper}>
+                    <span className={stylesPublications.publication_title}
+                        dir={pubTitleIsRTL ? "rtl" : undefined}
+                        lang={pubTitleLang || undefined}
+                    >
+                        {pubTitleStr}
+                    </span>
+                    {authors && <span className={stylesPublications.publication_authors}>{authors}</span>}
+                </span>
+            </button>
+        );
 
         return (
             <div className={stylesPublications.publication_wrapper}>
@@ -149,89 +160,17 @@ class PublicationCard extends React.Component<IProps> {
                             opdsPublicationView={opdsPublicationView}
                         >
                             <PublicationInfoOpdsWithRACTrigger asChild>
-                                <button
-                                   className={classNames(
-                                        stylesPublications.publication_main_container,
-                                    )}
-                                    aria-label={publicationLabel}
-                                    title={publicationLabel}
-                                    tabIndex={0}
-                                >
-                                    <Cover
-                                        publicationViewMaybeOpds={publicationViewMaybeOpds}
-                                        isDownloading={this.props.isDownloading}
-                                    />
-                                    <div className={stylesPublications.publication_title_wrapper}>
-                                        <p aria-hidden className={stylesPublications.publication_title}
-                                            dir={pubTitleIsRTL ? "rtl" : undefined}
-                                            lang={pubTitleLang ? pubTitleLang : undefined}
-                                        >
-                                            {pubTitleStr}
-                                        </p>
-                                        <p aria-hidden className={stylesPublications.publication_authors}>
-                                            {authors}
-                                        </p>
-                                    </div>
-                                </button>
+                                {publicationButton}
                             </PublicationInfoOpdsWithRACTrigger>
                             <PublicationInfoOpdsWithRACContent />
                         </PublicationInfoOpdsWithRAC>
                         :
                         canOpenLocalPublication ?
-                            <button
-                                type="button"
-                                onClick={() => this.props.openReader(publicationView)}
-                                aria-label={publicationLabel}
-                                title={publicationLabel}
-                                className={classNames(
-                                            stylesPublications.publication_main_container,
-                                            { [stylesPublications.expired]: hasEnded || showUnavailablePublicationState },
-                                        )}
-                            >
-                                <Cover
-                                    publicationViewMaybeOpds={publicationViewMaybeOpds}
-                                    isPublicationUnavailable={showUnavailablePublicationState}
-                                />
-                                <div className={stylesPublications.publication_title_wrapper}>
-                                    <p aria-hidden className={stylesPublications.publication_title}
-                                        dir={pubTitleIsRTL ? "rtl" : undefined}
-                                        lang={pubTitleLang ? pubTitleLang : undefined}
-                                    >
-                                        {pubTitleStr}
-                                    </p>
-                                    <p aria-hidden className={stylesPublications.publication_authors}>
-                                        {authors}
-                                    </p>
-                                </div>
-                            </button>
+                            publicationButton
                         :
                             <AlertDialog.Root>
                                 <AlertDialog.Trigger asChild>
-                                    <button
-                                        type="button"
-                                        aria-label={publicationLabel}
-                                        title={publicationLabel}
-                                        className={classNames(
-                                                    stylesPublications.publication_main_container,
-                                                    { [stylesPublications.expired]: hasEnded || showUnavailablePublicationState },
-                                                )}
-                                    >
-                                        <Cover
-                                            publicationViewMaybeOpds={publicationViewMaybeOpds}
-                                            isPublicationUnavailable={showUnavailablePublicationState}
-                                        />
-                                        <div className={stylesPublications.publication_title_wrapper}>
-                                            <p aria-hidden className={stylesPublications.publication_title}
-                                                dir={pubTitleIsRTL ? "rtl" : undefined}
-                                                lang={pubTitleLang ? pubTitleLang : undefined}
-                                            >
-                                                {pubTitleStr}
-                                            </p>
-                                            <p aria-hidden className={stylesPublications.publication_authors}>
-                                                {authors}
-                                            </p>
-                                        </div>
-                                    </button>
+                                    {publicationButton}
                                 </AlertDialog.Trigger>
                                 <MissingPublicationDialog __={__} title={pubTitleStr} titleLang={pubTitleLang} />
                             </AlertDialog.Root>

@@ -3,6 +3,72 @@ import { copyFile, mkdir } from "node:fs/promises";
 import * as path from "node:path";
 import { test } from "./fixtures";
 
+test("table search, Enter and filter removal stay in sync in both accessibility modes", { tag: "@screen-reader" }, async ({ app, library, reader }) => {
+    await library.bringToFront();
+    await library.getByRole("button", { name: "All publications", exact: true }).press("Enter");
+    await library.getByRole("button", { name: "Table", exact: true }).press("Enter");
+    const table = library.getByRole("table", { name: "All publications" });
+    await table.getByRole("checkbox", { name: "Add filters" }).press("Space");
+    const header = table.getByRole("columnheader", { name: "Format", exact: true });
+    const field = header.getByRole("searchbox", { name: "Search (Format)" });
+    const submit = header.getByRole("button", { name: "Search (Format)" });
+    const book = table.getByRole("rowheader", { name: "Accessible EPUB 3", exact: true });
+    const readerOptimized = () => reader.evaluate(() =>
+        (window as Window & { READIUM2?: { accessibilitySupportEnabled: boolean } }).READIUM2?.accessibilitySupportEnabled,
+    );
+    for (const enabled of [false, true]) {
+        if (enabled) {
+            const invite = library.getByRole("alert").filter({ hasText: "Optimize for screen reader" });
+            if (process.env.THORIUM_TEST_SCREEN_READER !== "1") {
+                // Simulate late detection only in the isolated process. General support alone is insufficient.
+                await app.evaluate(({ app }) => {
+                    app.getAccessibilitySupportFeatures = () => ["webContents"];
+                    app.setAccessibilitySupportEnabled(true);
+                    app.emit("accessibility-support-changed", {} as Electron.Event, true);
+                });
+                await expect(invite).toHaveCount(0);
+                await app.evaluate(({ app }) => {
+                    app.getAccessibilitySupportFeatures = () => ["webContents", "screenReader"];
+                });
+            }
+            const yes = invite.getByRole("link", { name: "Yes", exact: true });
+            await expect(yes).toBeVisible();
+            await expect(submit).toHaveCount(0);
+            await yes.press("Enter");
+            await expect(yes).toBeHidden();
+        }
+        await expect.poll(readerOptimized).toBe(enabled);
+        await expect(submit).toHaveCount(enabled ? 1 : 0);
+        await field.fill(" PDF ");
+        if (enabled) {
+            await expect(book).toBeVisible();
+            await field.press("Tab");
+            await expect(submit).toBeFocused();
+            await library.keyboard.press("Space");
+            await expect(submit).toBeFocused();
+        }
+        const pdf = library.getByRole("button", { name: "Remove filter (Format: PDF)" });
+        await expect(pdf).toBeVisible();
+        await expect(book).toHaveCount(0);
+        await field.fill("EPUB");
+        await field.press("Enter");
+        await expect(field).toBeFocused();
+        await expect(pdf).toHaveCount(0);
+        await expect(book).toBeVisible();
+        await library.getByRole("button", { name: "Remove filter (Format: EPUB)" }).press("Enter");
+        await expect(field).toHaveValue("");
+        await expect(library.locator("#globalSearchInput")).toBeFocused();
+    }
+    const filters = table.getByRole("checkbox", { name: "Add filters" });
+    await filters.focus();
+    for (const enabled of [false, true]) {
+        await library.keyboard.press("Control+Shift+F12");
+        await expect(submit).toHaveCount(enabled ? 1 : 0);
+        await expect.poll(readerOptimized).toBe(enabled);
+        await expect(filters).toBeFocused();
+    }
+});
+
 test("a missing publication's title and cover open recovery and return focus to the title", async ({ app, library, reader }, info) => {
     await reader.getByRole("button", { name: /Close this reading window/ }).click();
     await library.bringToFront();
@@ -70,6 +136,9 @@ test("a missing publication's title and cover open recovery and return focus to 
     const rowHeader = table.getByRole("rowheader", { name: "Moby-Dick", exact: true });
     await expect(rowHeader).toHaveAttribute("scope", "row");
     const title = rowHeader.getByRole("button", { name: "Moby-Dick", exact: true });
+    for (const element of [rowHeader, title]) {
+        await expect(element).not.toHaveAttribute("lang", "und");
+    }
     await expect(title).toHaveAccessibleDescription("Missing files");
     await expect(title).toHaveAttribute("aria-haspopup", "dialog");
     await expect(table.getByRole("button", { name: "Accessible EPUB 3", exact: true })).toHaveAccessibleDescription("Read");

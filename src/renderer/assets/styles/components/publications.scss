@@ -143,8 +143,8 @@
     text-align: start;
     overflow-wrap: anywhere;
 
-    & p {
-      margin: 0;
+    & > span {
+      display: block;
     }
 
     & .publication_title {

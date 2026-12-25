@@ -20,6 +20,7 @@ import {
     stopMeasurementProtocolQueue,
 } from "readium-desktop/main/analytics/measurementProtocolQueue";
 import { flushActiveWindowFocus } from "readium-desktop/main/analytics/windowFocus";
+import { observeScreenReaderSupport } from "readium-desktop/main/screenReaderSupport";
 import { error } from "readium-desktop/main/tools/error";
 import { _APP_NAME } from "readium-desktop/preprocessor-directives";
 // eslint-disable-next-line local-rules/typed-redux-saga-use-typed-effects
@@ -97,12 +98,7 @@ export function* init() {
     //     setTimeout(() => app.exit(0), 2000);
     // });
 
-    app.on("accessibility-support-changed", (_e, accessibilitySupportEnabled) => {
-        const accessibilitySupportFeatureScreenReader = app.getAccessibilitySupportFeatures().includes("screenReader");
-        console.log("app.on - accessibility-support-changed: ", accessibilitySupportEnabled, accessibilitySupportFeatureScreenReader);
-        if (app.accessibilitySupportEnabled !== accessibilitySupportEnabled) { // .isAccessibilitySupportEnabled()
-            console.log("!!?? app.accessibilitySupportEnabled !== app.on - accessibility-support-changed");
-        }
+    const screenReaderDetected = observeScreenReaderSupport((detected) => {
         const browserWindows = [];
         try {
             const libraryWin = getLibraryWindowFromDi();
@@ -128,10 +124,9 @@ export function* init() {
             if (!win.isDestroyed() && !win.webContents.isDestroyed()) {
                 const store = diMainGet("store");
                 const screenReaderActivated = store.getState().screenReader.activate;
-                console.log("webContents.send - accessibility-support-changed: ", accessibilitySupportEnabled, accessibilitySupportFeatureScreenReader, screenReaderActivated, win.id);
                 try {
-                    win.webContents.send("accessibility-support-changed", accessibilitySupportEnabled && accessibilitySupportFeatureScreenReader && screenReaderActivated);
-                    win.webContents.send("accessibility-support-changed-raw", accessibilitySupportEnabled && accessibilitySupportFeatureScreenReader);
+                    win.webContents.send("accessibility-support-changed", detected && screenReaderActivated);
+                    win.webContents.send("accessibility-support-changed-raw", detected);
                 } catch (e) {
                     debug("webContents.send - accessibility-support-changed ERROR?", e);
                 }
@@ -142,20 +137,12 @@ export function* init() {
     // uses "accessibility-support-changed" instead of "accessibility-support-query",
     // so there is no duplicate event handler.
     ipcMain.on("accessibility-support-query", (e) => {
-        const accessibilitySupportEnabled = app.accessibilitySupportEnabled; // .isAccessibilitySupportEnabled()
-        const accessibilitySupportFeatureScreenReader = app.getAccessibilitySupportFeatures().includes("screenReader");
-        const store = diMainGet("store");
-        const screenReaderActivated = store.getState().screenReader.activate;
-        console.log("ipcMain.on - accessibility-support-query, sender.send - accessibility-support-changed: ", accessibilitySupportEnabled, accessibilitySupportFeatureScreenReader, screenReaderActivated);
-        const v = accessibilitySupportEnabled && accessibilitySupportFeatureScreenReader && screenReaderActivated;
+        const v = screenReaderDetected() && diMainGet("store").getState().screenReader.activate;
         e.sender.send("accessibility-support-changed", v);
         e.returnValue = v; // for .sendSync()
     });
     ipcMain.on("accessibility-support-query-raw", (e) => {
-        const accessibilitySupportEnabled = app.accessibilitySupportEnabled; // .isAccessibilitySupportEnabled()
-        const accessibilitySupportFeatureScreenReader = app.getAccessibilitySupportFeatures().includes("screenReader");
-        console.log("ipcMain.on - accessibility-support-query-raw, sender.send - accessibility-support-changed: ", accessibilitySupportEnabled, accessibilitySupportFeatureScreenReader);
-        const v = accessibilitySupportEnabled && accessibilitySupportFeatureScreenReader;
+        const v = screenReaderDetected();
         e.sender.send("accessibility-support-changed-raw", v);
         e.returnValue = v; // for .sendSync()
     });

@@ -43,11 +43,8 @@ export const OpdsFeedColorPicker: React.FC<IProps> = ({ value, onChange }) => {
     const [__] = useTranslator();
 
     return (
-        <div
-            className={stylesCatalogs.catalog_color_picker}
-            role="radiogroup"
-            aria-label={__("opds.color.title")}
-        >
+        <fieldset className={stylesCatalogs.catalog_color_picker}>
+            <legend>{__("opds.color.title")}</legend>
             {opdsFeedColors.map((color) => {
                 const label = __(getColorTranslatorKey(color));
 
@@ -60,21 +57,20 @@ export const OpdsFeedColorPicker: React.FC<IProps> = ({ value, onChange }) => {
                             value={color}
                             onChange={() => onChange(color)}
                             checked={value === color}
-                            aria-label={label}
                         />
-                        <label
-                            aria-hidden={true}
-                            title={label}
-                            htmlFor={`${uuid}_color-${color}`}
-                            className={stylesCatalogs.catalog_color_swatch}
-                            data-color={color}
-                            data-selected={value === color || undefined}
-                        >
-                            {value === color ? <SVG ariaHidden svg={CheckIcon} /> : <></>}
+                        <label htmlFor={`${uuid}_color-${color}`}>
+                            <span
+                                className={stylesCatalogs.catalog_color_swatch}
+                                data-color={color}
+                                aria-hidden="true"
+                            >
+                                {value === color && <SVG ariaHidden svg={CheckIcon} />}
+                            </span>
+                            {label}
                         </label>
                     </div>
                 );
             })}
-        </div>
+        </fieldset>
     );
 };

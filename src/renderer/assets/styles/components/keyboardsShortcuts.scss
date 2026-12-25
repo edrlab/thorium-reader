@@ -155,6 +155,26 @@
     gap: 10px;
 }
 
+.shortcutHelpButton {
+    flex: none;
+    width: 24px;
+    height: 24px;
+    padding: 4px;
+    margin-inline-start: 3px;
+}
+
+.shortcutTooltip > p.tooltipKeyboardShortcut_p {
+    box-sizing: border-box;
+    max-width: min(28rem, calc(100dvw - 24px));
+    overflow-wrap: anywhere;
+}
+
+.shortcutDescription:not([hidden]) {
+    display: block;
+    margin: 0 5px 10px;
+    overflow-wrap: anywhere;
+}
+
 .advanced_trigger {
     min-width: 20px!important;
     height: 20px;

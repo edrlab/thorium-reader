@@ -1,0 +1,117 @@
+import { expect, type Locator } from "@playwright/test";
+import { selectPreface, test } from "./fixtures";
+
+async function textContrast(element: Locator) {
+    return element.evaluate(node => {
+        const luminance = (color: string) => {
+            const [r, g, b] = color.match(/[\d.]+/g)!.map(Number).map(value => value / 255)
+                .map(channel => channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4);
+            return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        };
+        const style = getComputedStyle(node);
+        const fg = luminance(style.color);
+        const bg = luminance(style.backgroundColor);
+        return (Math.max(fg, bg) + 0.05) / (Math.min(fg, bg) + 0.05);
+    });
+}
+
+for (const kind of ["Bookmark", "Annotation"]) {
+    test(`${kind} sorting and filters retain their selections and report changes on Escape`, async ({ app, reader }) => {
+        const { selection } = await selectPreface(reader, app);
+        const editor = reader.getByRole("dialog", { name: kind, exact: true });
+        const first = "First section note";
+        const second = "Second section note";
+        for (const note of [first, second]) {
+            if (note === second) {
+                await reader.keyboard.press("Control+PageDown");
+                await expect.poll(() => app.evaluate(({ webContents }) => webContents.getAllWebContents()
+                    .find(wc => wc.getType() === "webview" && wc.getURL().includes("/pr01s02.xhtml") && !wc.isLoading())
+                    ?.executeJavaScript("document.hasFocus() && getSelection().type"))).toBe("Caret");
+                for (let i = 0; i < 5; i++) {
+                    await reader.keyboard.press("Shift+ArrowRight");
+                }
+            }
+            await reader.keyboard.press(kind === "Bookmark" ? "Alt+Shift+b" : "Alt+Shift+a");
+            await editor.getByRole("textbox", { name: `${kind} note` }).fill(note);
+            if (note === second) {
+                await editor.getByRole("radio", { name: "Green", exact: true }).press("Space");
+            }
+            await editor.getByRole("button", { name: "Save", exact: true }).press("Enter");
+            await expect(editor).toBeHidden();
+            if (note === first) {
+                await expect.poll(selection).toMatchObject({ focused: true });
+            }
+        }
+
+        await reader.getByRole("button", { name: "Navigation", exact: true }).press("Enter");
+        const name = `${kind}s`;
+        await reader.getByRole("tab", { name, exact: true }).press("Enter");
+        const panel = reader.getByRole("tabpanel", { name });
+        const notes = panel.locator("ol > li").filter({ hasText: /section note/ });
+        await expect(notes).toHaveCount(2);
+        await expect(notes.first()).toContainText(second);
+        const sort = panel.getByRole("button", { name: "Sorting Options", exact: true });
+        await expect(sort).toHaveAccessibleDescription("Last created");
+        await sort.press("Space");
+        const list = reader.getByRole("listbox", { name: "Sorting Options" });
+        await expect(list.getByRole("option", { name: "Last created", selected: true })).toBeVisible();
+        await reader.keyboard.press("Home");
+        const progression = list.getByRole("option", { name: "Progression" });
+        await expect(progression).toBeFocused();
+        await expect(progression).toHaveCSS("outline-style", "solid");
+        await reader.keyboard.press("Space");
+        await expect(progression).toHaveAttribute("aria-selected", "true");
+        await reader.keyboard.press("Escape");
+        await expect(sort).toBeFocused();
+        await expect(sort).toHaveAccessibleDescription("Progression");
+        await expect(notes.first()).toContainText(first);
+
+        const filter = panel.getByRole("button", { name: /^Filter Options/ });
+        await expect(filter).toHaveAccessibleName("Filter Options (0)");
+        await filter.press("Enter");
+        const dialog = reader.getByRole("dialog", { name: "Filter Options", exact: true });
+        const status = dialog.getByRole("status");
+        await expect(status).toHaveText("Filter Options (0)");
+        const green = dialog.getByRole("row", { name: "Green", exact: true });
+        await expect(green.locator("span[aria-hidden]")).toBeVisible();
+        await green.press("Space");
+        await expect(green).toHaveAttribute("aria-selected", "true");
+        await expect(status).toHaveText("Filter Options (1)");
+        await reader.keyboard.press("Escape");
+        await expect(filter).toBeFocused();
+        await expect(filter).toHaveAccessibleName("Filter Options (1)");
+        await expect(notes).toHaveCount(1);
+        await expect(notes.first()).toContainText(second);
+        const badge = filter.locator("span[aria-hidden]");
+        await expect(badge).toHaveText("1");
+        await expect.poll(() => textContrast(badge)).toBeGreaterThanOrEqual(4.5);
+
+        await filter.press("Enter");
+        await expect(green).toHaveAttribute("aria-selected", "true");
+        const all = dialog.getByRole("button", { name: "All: Filter by Color" });
+        const none = dialog.getByRole("button", { name: "None: Filter by Color" });
+        await all.press("Enter");
+        const colors = dialog.getByRole("grid", { name: "Filter by Color" }).getByRole("row");
+        await expect(status).toHaveText(`Filter Options (${await colors.count()})`);
+        await none.focus();
+        await all.hover();
+        for (const theme of ["light", "dark"]) {
+            await reader.evaluate(value => document.body.dataset.theme = value, theme);
+            await expect.poll(() => textContrast(all)).toBeGreaterThanOrEqual(4.5);
+        }
+        await none.press("Enter");
+        await expect(status).toHaveText("Filter Options (0)");
+        if (kind === "Annotation") {
+            const underline = dialog.getByRole("row", { name: "Underline", exact: true });
+            await underline.press("Space");
+            await expect(underline).toHaveAttribute("aria-selected", "true");
+            await expect(status).toHaveText("Filter Options (1)");
+            await underline.press("Space");
+            await expect(status).toHaveText("Filter Options (0)");
+        }
+        await reader.keyboard.press("Escape");
+        await expect(filter).toBeFocused();
+        await expect(filter).toHaveAccessibleName("Filter Options (0)");
+        await expect(notes).toHaveCount(2);
+    });
+}

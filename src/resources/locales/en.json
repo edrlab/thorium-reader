@@ -1122,6 +1122,7 @@
             "advancedMenu": "Keyboard shortcuts advanced menu",
             "cancel": "Cancel",
             "captureShortcut": "Press a key combination",
+            "conflict": "This shortcut is also assigned to {{- commands}}.",
             "disableTooltips": "Disable keyboard shortcuts tooltips",
             "disclaimer": "The application defaults were designed based on the physical location of keys on a QWERTY layout",
             "editUserJson": "Edit user file...",
@@ -1237,7 +1238,7 @@
                     "name": "Search Command"
                 },
                 "FocusToolbar": {
-                    "description": "Move the keyboard focus to the landmark area of the graphical user interface immediately before the 'skip link' (which itself moves the focus to the main content area of the library or reader window)",
+                    "description": "Move keyboard focus to the Bookshelf menu in the library or to the toolbar in the reader.",
                     "name": "Focus on Toolbar"
                 },
                 "NavigateNextChapter": {

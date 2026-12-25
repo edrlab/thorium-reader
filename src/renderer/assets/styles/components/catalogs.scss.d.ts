@@ -31,6 +31,7 @@ export declare const entryList_ul: string;
 export declare const entryNumber: string;
 export declare const entryTitle: string;
 export declare const form_group: string;
+export declare const heading_link: string;
 export declare const loader: string;
 export declare const modal_dialog_body: string;
 export declare const noPublication: string;

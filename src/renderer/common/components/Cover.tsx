@@ -139,13 +139,11 @@ class Cover extends React.Component<IProps, IState> {
                     : <></>
                     }
                 <img
-                    tabIndex={(this.props.imgRadixProp || this.props.onKeyUp) ? 0 : -1}
+                    tabIndex={(this.props.imgRadixProp || this.props.onKeyUp) ? 0 : undefined}
                     className={stylesPublications.cover_img}
                     onClick={this.props.onClick}
                     onKeyUp={this.props.onKeyUp}
-                    role={this.props.imageAlt ? undefined : "presentation"}
                     alt={this.props.imageAlt ?? ((this.props.imgRadixProp || this.props.onKeyUp) ? this.props.__("publication.cover.img") : "")}
-                    // aria-hidden={(this.props.imgRadixProp || this.props.onKeyUp) ? undefined : true}
                     ref={this.props.forwardedRef}
                     src={this.state.imgUrl}
                     onError={this.imageOnError}

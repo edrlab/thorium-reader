@@ -1122,6 +1122,7 @@
             "advancedMenu": "Pikanäppäinten valikko",
             "cancel": "Peruuta",
             "captureShortcut": "",
+            "conflict": "",
             "disableTooltips": "Poista pikanäppäinten vinkit käytöstä",
             "disclaimer": "Oletuspikanäppäimet perustuvat QWERTY-näppäinasetteluun",
             "editUserJson": "Muokkaa käyttäjän tiedostoa...",

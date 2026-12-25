@@ -1129,6 +1129,7 @@
             "advancedMenu": "Menu",
             "cancel": "Cancelar",
             "captureShortcut": "",
+            "conflict": "",
             "disableTooltips": "Desativar dicas de atalhos de teclado",
             "disclaimer": "Os atalhos foram definidos a partir do layout de teclado QWERTY",
             "editUserJson": "Editar arquivo de usuário...",

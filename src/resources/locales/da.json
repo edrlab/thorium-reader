@@ -1122,6 +1122,7 @@
             "advancedMenu": "Menu for avancerede tastaturgenveje",
             "cancel": "Annullér",
             "captureShortcut": "",
+            "conflict": "",
             "disableTooltips": "Deaktiver værktøjstips for tastaturgenveje",
             "disclaimer": "Standard tastaturgenveje er designet ud fra et QWERTY tastaturlayout",
             "editUserJson": "Rediger brugerfilen...",

@@ -9,16 +9,18 @@ import * as stylesButtons from "readium-desktop/renderer/assets/styles/component
 import * as stylesCatalogs from "readium-desktop/renderer/assets/styles/components/catalogs.scss";
 
 import * as React from "react";
+import { VisuallyHidden } from "react-aria-components";
 import { connect } from "react-redux";
 import { Link, matchPath } from "react-router-dom";
 import { IOpdsNavigationLinkView } from "readium-desktop/common/views/opds";
+import { TranslatorProps, withTranslator } from "readium-desktop/renderer/common/components/hoc/translator";
 
 import { buildOpdsBrowserRoute } from "readium-desktop/renderer/library/opds/route";
 import { ILibraryRootState } from "readium-desktop/common/redux/states/renderer/libraryRootState";
 import { IOpdsBrowse, resolveDisplayType, routes } from "readium-desktop/renderer/library/routing";
 
 // eslint-disable-next-line @typescript-eslint/no-empty-interface
-interface IBaseProps {
+interface IBaseProps extends TranslatorProps {
     level?: number;
     entry: IOpdsNavigationLinkView;
     variant?: "facet" | "list";
@@ -41,6 +43,8 @@ class Entry extends React.Component<IProps, undefined> {
         const { entry } = this.props;
 
         const { level, variant } = this.props;
+        const subtitle = entry.subtitle?.trim();
+        const title = entry.title.trim() || subtitle || entry.url;
 
         const rootFeedIdentifier = matchPath<keyof IOpdsBrowse, string>(
             routes["/opds/browse"].path,
@@ -49,7 +53,7 @@ class Entry extends React.Component<IProps, undefined> {
 
         const route = buildOpdsBrowserRoute(
             rootFeedIdentifier,
-            entry.title,
+            title,
             entry.url,
             level,
         );
@@ -91,29 +95,15 @@ class Entry extends React.Component<IProps, undefined> {
                     }
                 }}
             >
-                {variant === "list" ?
-                    <span className={stylesCatalogs.entryNumber} aria-hidden="true">
-                        {
-                    (entry.numberOfItems) ?
-                        (
-                            <span className={stylesCatalogs.numberOfItems} style={{marginLeft: 0}}>
-                                {entry.numberOfItems}
-                            </span>
-                        ) :
-                        (<></>)
-                }
-                    </span>
-                    : <></>}
-                <span>
-                    <span title={entry.subtitle ? entry.subtitle : entry.title}>{entry.title}</span>
-                    {
-                        (entry.subtitle && entry.subtitle !== entry.title) ?
-                            (<span title={entry.subtitle} aria-label={entry.subtitle}>
-                                <br />{entry.subtitle.substr(0, 40) + (entry.subtitle.length > 40 ? "..." : "")}
-                            </span>) :
-                            (<></>)
-                    }
+                <span className={stylesCatalogs.entryTitle}>
+                    <span title={title}>{title}</span>
+                    {subtitle && subtitle !== title && <span title={subtitle}><br />{subtitle}</span>}
                 </span>
+                {variant === "list" && typeof entry.numberOfItems === "number" &&
+                    <span className={stylesCatalogs.entryNumber}>
+                        <VisuallyHidden elementType="span"> {this.props.__("catalog.opds.info.numberOfItems")} </VisuallyHidden>
+                        <span className={stylesCatalogs.numberOfItems}>{entry.numberOfItems}</span>
+                    </span>}
             </Link>
         );
     }
@@ -124,4 +114,4 @@ const mapStateToProps = (state: ILibraryRootState) => ({
     libraryView: state.settings.libraryView,
 });
 
-export default connect(mapStateToProps)(Entry);
+export default connect(mapStateToProps)(withTranslator(Entry));

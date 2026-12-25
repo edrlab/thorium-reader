@@ -47,9 +47,13 @@ test.each(["library", "unavailable", "OPDS"])("%s cards display the complete loc
             </TranslatorContext.Provider>
         </Provider>,
     ));
-    const heading = card.querySelector("p[lang=ar][dir=rtl]");
+    const heading = card.querySelector("span[lang=ar][dir=rtl]");
     const byline = names.map(name => name.ar).join(", ");
     expect(heading?.textContent).toBe(title);
     expect(heading.nextElementSibling?.textContent).toBe(byline);
-    expect(heading.closest("[aria-label]").getAttribute("aria-label")).toBe(`${title} - ${byline}`);
+    const button = heading.closest("button");
+    expect(button.getAttribute("title")).toBe(`${title} - ${byline}`);
+    expect(button.hasAttribute("aria-label")).toBe(false);
+    expect(button.querySelector("[aria-hidden]")).toBeNull();
+    expect(button.getAttribute("aria-haspopup")).toBe(variant === "library" ? null : "dialog");
 });

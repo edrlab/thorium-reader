@@ -6,6 +6,7 @@
 // ==LICENSE-END==
 
 import debug_ from "debug";
+import { app } from "electron";
 import { syncIpc } from "readium-desktop/common/ipc";
 import { ActionWithDestination, ActionWithReaderPublicationIdentifierDestination, ActionWithSender, SenderType } from "readium-desktop/common/models/sync";
 import {
@@ -32,6 +33,9 @@ import { RootState } from "../states";
 import { getToastDestination } from "./toastDestination";
 
 const debug = debug_("readium-desktop:sync");
+
+const canSendToWindow = (win: Electron.BrowserWindow) => !win.isDestroyed() &&
+    !win.webContents?.isDestroyed() && !win.webContents?.isCrashed() && !win.webContents.mainFrame?.isDestroyed();
 
 // Actions that can be synchronized
 const SYNCHRONIZABLE_ACTIONS: string[] = [
@@ -223,8 +227,7 @@ export const reduxSyncMiddleware: Middleware
                             const a = ActionSerializer.serialize(action as ActionWithSender);
                             // debug(a);
                             try {
-                                // TODO: factor-out this guard!
-                                if (!win.isDestroyed() && !win.webContents?.isDestroyed() && !win.webContents?.isCrashed() && !win.webContents.mainFrame?.isDestroyed()) {
+                                if (canSendToWindow(win)) {
                                     win.webContents.send(syncIpc.CHANNEL, {
                                         type: syncIpc.EventType.MainAction,
                                         payload: {
@@ -268,6 +271,21 @@ export const reduxSyncMiddleware: Middleware
                 //     }
                 // }
 
-                return next(action);
-
+                const previous = (action as ActionWithSender).type === screenReaderActions.save.ID
+                    ? store.getState().screenReader.activate : undefined;
+                const result = next(action);
+                // Redux skips the sender, but its open table and all reader guests also need the effective setting.
+                if (previous !== undefined && previous !== store.getState().screenReader.activate) {
+                    // A reader may still be optimized after the OS silently drops the feature.
+                    const active = store.getState().screenReader.activate && app.accessibilitySupportEnabled &&
+                        app.getAccessibilitySupportFeatures().includes("screenReader");
+                    browserWin.forEach((win) => {
+                        try {
+                            if (canSendToWindow(win)) win.webContents.send("accessibility-support-changed", active);
+                        } catch (error) {
+                            debug("Cannot update screen reader support", error);
+                        }
+                    });
+                }
+                return result;
             });
