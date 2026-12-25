@@ -19,6 +19,25 @@ export function focusAfterNavigation(viewport: HTMLElement, focus: () => void) {
     }, 800);
 }
 
+export function trackPublicationFocus(viewport: HTMLElement): () => void {
+    const doc = viewport.ownerDocument;
+    const win = doc.defaultView;
+    // Tabbing into an Electron guest can blur the host window without matching :focus-within.
+    const sync = () => {
+        const active = doc.activeElement;
+        viewport.toggleAttribute("data-webview-focus",
+            doc.hasFocus() && active?.tagName === "WEBVIEW" && viewport.contains(active));
+    };
+    win.addEventListener("focus", sync, true);
+    win.addEventListener("blur", sync, true);
+    sync();
+    return () => {
+        win.removeEventListener("focus", sync, true);
+        win.removeEventListener("blur", sync, true);
+        viewport.removeAttribute("data-webview-focus");
+    };
+}
+
 export function restoreFocusAfterAnnotation(doc: Document, requestFocus: (deep: boolean) => void) {
     // A second focus request blurs the guest and can interrupt the next Shift+Arrow selection.
     setTimeout(() => {

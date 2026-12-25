@@ -61,7 +61,7 @@ import { NavigationAnnouncement, NavigationAnnouncementHandle } from "readium-de
 import ReaderFooter from "readium-desktop/renderer/reader/components/ReaderFooter";
 import ReaderHeader from "readium-desktop/renderer/reader/components/ReaderHeader";
 import { normalizeLocatorProgressionForPublication } from "readium-desktop/renderer/reader/locatorProgression";
-import { focusAfterNavigation } from "readium-desktop/renderer/reader/publicationFocus";
+import { focusAfterNavigation, trackPublicationFocus } from "readium-desktop/renderer/reader/publicationFocus";
 import {
     TKeyboardEventOnAnchor, TMouseEventOnAnchor,
     TMouseEventOnSpan,
@@ -325,6 +325,8 @@ class Reader extends React.Component<IProps, IState> {
     private fastLinkRef: React.RefObject<HTMLAnchorElement>;
     private refToolbar: React.RefObject<HTMLAnchorElement>;
     private mainElRef: React.RefObject<HTMLDivElement>;
+    private readonly zenModeButtonRef = React.createRef<HTMLButtonElement>();
+    private stopTrackingPublicationFocus: () => void;
 
     private currentDivinaPlayer: any;
 
@@ -510,6 +512,7 @@ class Reader extends React.Component<IProps, IState> {
     }
 
     public componentDidMount() {
+        this.stopTrackingPublicationFocus = trackPublicationFocus(this.mainElRef.current);
         // navigatorTTSVoicesSetter(this.props.ttsVoices);
 
         ipcRenderer.on("accessibility-support-changed", this.accessibilitySupportChanged);
@@ -869,6 +872,7 @@ class Reader extends React.Component<IProps, IState> {
     }
 
     public componentWillUnmount() {
+        this.stopTrackingPublicationFocus();
         ipcRenderer.off("accessibility-support-changed", this.accessibilitySupportChanged);
         this.unsubscribePdfAnnotationEvents();
 
@@ -1067,7 +1071,13 @@ class Reader extends React.Component<IProps, IState> {
         if (this.state.fxlZoomPercent !== fxlZoom) {
             this.fixedLayoutZoomPercentDebounced(fxlZoom);
         }
-        this.setState({ zenMode: zen, fxlZoomPercent: fxlZoom });
+        const changingMode = zen !== this.state.zenMode;
+        const focused = document.activeElement;
+        this.setState({ zenMode: zen, fxlZoomPercent: fxlZoom }, () => {
+            if (changingMode && !focused?.isConnected && document.activeElement === document.body) {
+                this.zenModeButtonRef.current?.focus();
+            }
+        });
     }
 
     public render(): React.ReactElement<{}> {
@@ -1191,6 +1201,7 @@ class Reader extends React.Component<IProps, IState> {
                 <div className={stylesReader.root}>
                     {!this.state.zenMode ?
                 <ReaderHeader
+                        zenModeButtonRef={this.zenModeButtonRef}
                         shortcutEnable={this.state.shortcutEnable}
                         setShortcutEnable={(value: boolean) => this.setState({ "shortcutEnable": value })}
                         infoOpen={this.props.infoOpen}
@@ -1216,8 +1227,6 @@ class Reader extends React.Component<IProps, IState> {
 
                         // handleMenuClick={this.handleMenuButtonClick}
                         // handleSettingsClick={this.handleSettingsClick}
-                        fullscreen={this.state.fullscreen}
-                        // handleFullscreenClick={this.handleFullscreenClick}
                         handleReaderClose={this.handleReaderClose}
                         isOnSearch={this.props.searchEnable}
                         ReaderSettingsProps={ReaderSettingsProps}
@@ -1247,12 +1256,11 @@ class Reader extends React.Component<IProps, IState> {
 
                         <TooltipTrigger delay={TOOLTIP_HOVER_DELAY} closeDelay={0} trigger="hover">
                         <Focusable>
-                        <button onClick={() => {
-                            // this.setState({ zenMode: false });
+                        <button ref={this.zenModeButtonRef} onClick={() => {
                             ReaderSettingsProps.setZenModeAndFXLZoom(false, this.state.fxlZoomPercent);
                         }}
                         className={stylesReader.button_exitZen}
-                        style={{ opacity: isPaginated ? "1" : "0" }}
+                        data-scrolled={!isPaginated || undefined}
                         aria-label={this.props.__("reader.navigation.ZenModeExit")}
                         >
                             <SVG ariaHidden svg={exitZenModeIcon} />
@@ -1261,7 +1269,7 @@ class Reader extends React.Component<IProps, IState> {
                         <ToolTippy
                             immediate={true}
                             placement="bottom"
-                            label={this.props.__("reader.navigation.ZenModeTitle")}
+                            label={this.props.__("reader.navigation.ZenModeExit")}
                             tooltipkeyboardShortcuts={[this.props.keyboardShortcuts.ToggleReaderZenMode, this.props.keyboardShortcuts.ToggleReaderFullscreen]}
                             tooltipkeyboardShortcutsNames={[this.props.__("settings.keyboard.list.ToggleReaderZenMode.name"), this.props.__("settings.keyboard.list.ToggleReaderFullscreen.name")]}
                             tooltipkeyboardShortcutsDescriptions={[this.props.__("settings.keyboard.list.ToggleReaderZenMode.description"), this.props.__("settings.keyboard.list.ToggleReaderFullscreen.description")]} />

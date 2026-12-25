@@ -1,5 +1,5 @@
-import { expect } from "@playwright/test";
-import { applyTextSpacing, selectPreface, setAppZoom, test } from "./fixtures";
+import { expect, type Page } from "@playwright/test";
+import { applyTextSpacing, openPreface, selectPreface, setAppZoom, test } from "./fixtures";
 
 test("the library grid and table fit the main area at 400% zoom", async ({ library, reader, app }) => {
     await reader.getByRole("button", { name: /Close this reading window/ }).click();
@@ -16,6 +16,86 @@ test("the library grid and table fit the main area at 400% zoom", async ({ libra
     }
 });
 
+async function expectPublicationFocus(reader: Page, focused: boolean) {
+    await expect.poll(() => reader.locator("#publication_viewport").evaluate((viewport) => {
+        const ring = getComputedStyle(viewport, "::after");
+        return {
+            webview: document.activeElement?.tagName === "WEBVIEW",
+            width: ring.borderTopWidth,
+            style: ring.borderTopStyle,
+            pointerEvents: ring.pointerEvents,
+        };
+    })).toMatchObject(focused ?
+        { webview: true, width: "2px", style: "solid", pointerEvents: "none" } :
+        { webview: false, width: "0px" });
+}
+
+test("Tab and Shift+Tab mark the publication focus stop in a chapter without links", async ({ reader, app }) => {
+    const guest = await openPreface(reader, app);
+    const zen = reader.getByRole("button", { name: "Zen mode", exact: true });
+    await zen.focus();
+    await expect(zen).toBeFocused();
+    await expectPublicationFocus(reader, false);
+    // An inset outline behind the opaque webview can pass a computed-style check.
+    const { x, y } = await reader.locator("#publication_viewport").boundingBox();
+    const edge = () => reader.screenshot({ clip: { x: x + 12, y, width: 20, height: 2 } });
+    const unfocused = await edge();
+    await reader.keyboard.press("Tab");
+    await expectPublicationFocus(reader, true);
+    await expect.poll(edge).not.toEqual(unfocused);
+    const guestState = () => app.evaluate(({ webContents }, id) => webContents.fromId(id)?.executeJavaScript(
+        "({focused: document.hasFocus(), links: document.querySelectorAll('a[href], area[href], [role=link]').length})"), guest);
+    await expect.poll(guestState).toEqual({ focused: true, links: 0 });
+
+    await reader.keyboard.press("Tab");
+    await expect(reader.getByRole("button", { name: "Go backward", exact: true })).toBeFocused();
+    await expectPublicationFocus(reader, false);
+    await expect.poll(edge).toEqual(unfocused);
+    await reader.keyboard.press("Shift+Tab");
+    await expectPublicationFocus(reader, true);
+    await reader.keyboard.press("Shift+Tab");
+    await expect(zen).toBeFocused();
+    await expectPublicationFocus(reader, false);
+});
+
+test("scrollable Zen mode keeps the exit button visible on focus and restores the toolbar", async ({ reader, app }) => {
+    const guest = await openPreface(reader, app);
+    await reader.getByRole("button", { name: "Reader settings" }).click();
+    await reader.getByRole("tab", { name: "Display", exact: true }).click();
+    const scrollable = reader.getByRole("radio", { name: "Scrollable", exact: true });
+    await scrollable.press("Space");
+    await expect(scrollable).toBeChecked();
+    await reader.keyboard.press("Escape");
+    await expect(scrollable).toBeHidden();
+    await expect.poll(() => app.evaluate(({ webContents }, id) => webContents.fromId(id)?.executeJavaScript(
+        "!document.documentElement.classList.contains('r2-css-paginated')"), guest)).toBe(true);
+    await reader.mouse.move(10, 10);
+
+    const zen = reader.getByRole("button", { name: "Zen mode", exact: true });
+    const exit = reader.getByRole("button", { name: "Exit Zen mode", exact: true });
+    await zen.press("Enter");
+    await expect(exit).toBeFocused();
+    await expect(exit).toHaveCSS("opacity", "1");
+    await expect(exit).toHaveCSS("outline-style", "solid");
+    await reader.keyboard.press("Tab");
+    await expectPublicationFocus(reader, true);
+    await reader.keyboard.press("Shift+Tab");
+    await expect(exit).toBeFocused();
+    await expect(exit).toHaveCSS("opacity", "1");
+    await expectPublicationFocus(reader, false);
+    await reader.keyboard.press("Enter");
+    await expect(zen).toBeFocused();
+
+    await reader.keyboard.press("Tab");
+    await expectPublicationFocus(reader, true);
+    await reader.keyboard.press("Control+Shift+F11");
+    await expect(exit).toBeAttached();
+    await expectPublicationFocus(reader, true);
+    await reader.keyboard.press("Control+Shift+F11");
+    await expect(zen).toBeAttached();
+    await expectPublicationFocus(reader, true);
+});
+
 test("F7 enables keyboard text selection in the EPUB guest", async ({ reader, app }) => {
     const { enabled } = await selectPreface(reader, app);
     await reader.keyboard.press("Alt+Shift+a");
@@ -26,6 +106,18 @@ test("F7 enables keyboard text selection in the EPUB guest", async ({ reader, ap
     await reader.getByRole("button", { name: "Navigation", exact: true }).focus();
     await reader.keyboard.press("F7");
     await expect.poll(enabled).toBe(false);
+});
+
+test("Tab reaches Find after the search field with its own visible outline", async ({ reader }) => {
+    await reader.getByRole("button", { name: "Search publication" }).click();
+    const input = reader.getByRole("searchbox");
+    await input.fill("book");
+    await input.press("Tab");
+    const find = reader.getByRole("button", { name: "Find", exact: true });
+    await expect(find).toBeFocused();
+    await expect(find).toHaveCSS("outline-style", "solid");
+    await reader.keyboard.press("Shift+Tab");
+    await expect(input).toBeFocused();
 });
 
 for (const zoom of [2, 4] as const) {
