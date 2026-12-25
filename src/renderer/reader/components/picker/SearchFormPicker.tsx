@@ -104,12 +104,10 @@ class SearchFormPicker extends React.Component<IProps, IState> {
                     aria-label={__("reader.navigation.magnifyingGlassButton")}
                     placeholder={__("reader.picker.search.input")}
                     onChange={(e: React.ChangeEvent<HTMLInputElement>) => this.setState({ inputValue: e.target.value })}
-                    className="R2_CSS_CLASS__FORCE_NO_FOCUS_OUTLINE"
                     defaultValue={this.state.initialValue}
                 />
                     <button
                     disabled={!this.state.inputValue}
-                    className="R2_CSS_CLASS__FORCE_NO_FOCUS_OUTLINE"
                     style={{
                         width: "25px",
                         padding: "4px",
