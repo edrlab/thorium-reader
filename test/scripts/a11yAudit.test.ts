@@ -106,6 +106,23 @@ test("the deletion and EPUB selection PRs match both the page and the finding wi
     ]));
 });
 
+test("publication focus and the formatting switch share keyboard tests but have separate PRs", () => {
+    const focus = ["AI109", "Focus visible", "2.4.7", "", "", "", "", "high", "", "no"];
+    const { rows, summary: totals } = reconcile([{
+        "List 1": [["27 - Search", "", "", "1"], ["37 - Settings", "", "", "2"]],
+        Summary: [["Page", "low", "medium", "high", "total"], ["27 - Search", "0", "0", "1", "1"],
+            ["37 - Settings", "0", "0", "2", "2"]],
+        "Page 27": [columns, focus],
+        "Page 37": [columns, focus, ["MI1", "Formatting switch", "3.2.2", "", "", "", "", "high", "", "no"]],
+    }]);
+    expect(totals).toMatchObject({ discrepancies: [], priorities: { P0: 3 } });
+    expect(rows).toEqual(expect.arrayContaining([
+        expect.objectContaining({ key: "P27-AI109", pr: 4260, candidateTest: "test/accessibility/keyboard.e2e.ts" }),
+        expect.objectContaining({ key: "P37-AI109", pr: 4245 }),
+        expect.objectContaining({ key: "P37-MI1", pr: 4245, candidateTest: "test/accessibility/keyboard.e2e.ts" }),
+    ]));
+});
+
 test("the zoom PR covers the ten audited rows without capturing other findings on the same screens", () => {
     const screens = [
         [5, "AI66", "AI90"], [9, "AI102", "AI135"], [12, "AI56", "AI60"],

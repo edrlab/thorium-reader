@@ -171,6 +171,7 @@ function reconcile(books, decisions = {}) {
                 const match = candidate(page, level, title, criterion, element);
                 if (key === "P4-AI40") match.pr = 4253;
                 if (key === "P23-AI69") match.pr = 4258;
+                if (key === "P27-AI109") match.pr = 4260;
                 if (zoomFindings.has(key)) match.pr = 4256;
                 issues.set(key, { key, page, level, criterion, title, ...match,
                     reportedDuplicate: duplicate === "yes", status: "unverified" });
