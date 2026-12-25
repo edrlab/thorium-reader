@@ -58,6 +58,7 @@ import { sqliteTableHasNotesWherePubId } from "../db/sqlite/note";
 import { diMainGet } from "../di";
 import { getNotesFromMainWinState } from "../redux/sagas/note";
 import { profileAssetResponse } from "./profileAssetResponse";
+import { PublicationCache } from "./publicationCache";
 import { transformPublicationStream } from "./transformPublicationStream";
 
 // import { clearSessions } from "@r2-navigator-js/electron/main/sessions";
@@ -1856,9 +1857,8 @@ export function initSessions() {
     });
 }
 
-interface IPathPublicationMap { [key: string]: R2Publication; }
 const _publications: string[] = [];
-const _pathPublicationMap: IPathPublicationMap = {};
+const publicationCache = new PublicationCache<R2Publication>(PublicationParsePromise);
 
 export function streamerAddPublications(pubs: string[]): string[] {
     pubs.forEach((pub) => {
@@ -1890,23 +1890,12 @@ export function streamerRemovePublications(pubs: string[]): string[] {
 
 export async function streamerLoadOrGetCachedPublication(filePath: string): Promise<R2Publication> {
 
-    let publication = streamerCachedPublication(filePath);
-    if (!publication) {
-
-        // const fileName = path.basename(pathBase64Str);
-        // const ext = path.extname(fileName).toLowerCase();
-
-        try {
-            publication = await PublicationParsePromise(filePath);
-        } catch (err) {
-            debug(err);
-            return Promise.reject(err);
-        }
-
-        streamerCachePublication(filePath, publication);
+    try {
+        return await publicationCache.load(filePath);
+    } catch (err) {
+        debug(err);
+        throw err;
     }
-    // return Promise.resolve(publication);
-    return publication;
 }
 
 export function streamerIsPublicationCached(filePath: string): boolean {
@@ -1914,33 +1903,18 @@ export function streamerIsPublicationCached(filePath: string): boolean {
 }
 
 export function streamerCachedPublication(filePath: string): R2Publication | undefined {
-    return _pathPublicationMap[filePath];
+    return publicationCache.get(filePath);
 }
 
 export function streamerCachePublication(filePath: string, pub: R2Publication) {
     // TODO: implement LRU caching algorithm? Anything smarter than this will do!
-    if (!streamerIsPublicationCached(filePath)) {
-        _pathPublicationMap[filePath] = pub;
-    }
+    publicationCache.cache(filePath, pub);
 }
 
 export function streamerUncachePublication(filePath: string) {
-    if (streamerIsPublicationCached(filePath)) {
-        const pub = streamerCachedPublication(filePath);
-        if (pub) {
-            pub.freeDestroy();
-        }
-        _pathPublicationMap[filePath] = undefined;
-        delete _pathPublicationMap[filePath];
-    }
+    publicationCache.remove(filePath);
 }
 
 // export function streamerGetPublications(): string[] {
 //     return _publications;
-// }
-
-// export function streamerUncachePublications() {
-//     Object.keys(_pathPublicationMap).forEach((filePath) => {
-//         streamerUncachePublication(filePath);
-//     });
 // }
