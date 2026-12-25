@@ -77,6 +77,10 @@ async function tables(data) {
 }
 
 const severity = ["low", "medium", "high"];
+const zoomFindings = new Set([
+    "P5-AI66", "P5-AI90", "P9-AI102", "P9-AI135",
+    "P12-AI56", "P12-AI60", "P14-AI209", "P16-AI57", "P17-AI55", "P24-AI64",
+]);
 
 function candidate(page, level, title, criterion, element) {
     const keyboard = /^(2\.1\.1|2\.4\.7|3\.2\.2|1\.4\.(4|10|12))$/.test(criterion);
@@ -166,6 +170,7 @@ function reconcile(books, decisions = {}) {
                 if (!title) throw new Error("Missing title for " + key);
                 const match = candidate(page, level, title, criterion, element);
                 if (key === "P4-AI40") match.pr = 4253;
+                if (zoomFindings.has(key)) match.pr = 4256;
                 issues.set(key, { key, page, level, criterion, title, ...match,
                     reportedDuplicate: duplicate === "yes", status: "unverified" });
             }

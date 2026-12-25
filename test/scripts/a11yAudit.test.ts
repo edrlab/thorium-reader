@@ -105,6 +105,30 @@ test("the dedicated deletion PR owns only the matching page and finding within P
     ]));
 });
 
+test("the zoom PR covers the ten audited rows without capturing other findings on the same screens", () => {
+    const screens = [
+        [5, "AI66", "AI90"], [9, "AI102", "AI135"], [12, "AI56", "AI60"],
+        [14, "AI209"], [16, "AI57"], [17, "AI55"], [24, "AI64"],
+    ] as const;
+    const sample = screens.map(([pageNumber, ...ids]) => {
+        const label = pageNumber + " - Example";
+        const count = String(ids.length + 1);
+        const findings = [...ids, "AI1"].map(id =>
+            [id, "Reflow", "1.4.10", "", "", "", "", "high", "", "no"]);
+        return { label, count, sheet: "Page " + pageNumber, findings };
+    });
+    const report = reconcile([{
+        "List 1": sample.map(({ label, count }) => [label, "", "", count]),
+        Summary: [["Page", "low", "medium", "high", "total"],
+            ...sample.map(({ label, count }) => [label, "0", "0", count, count])],
+        ...Object.fromEntries(sample.map(({ sheet, findings }) => [sheet, [columns, ...findings]])),
+    }]);
+    expect(report.summary).toMatchObject({ discrepancies: [], priorities: { P0: 17 } });
+    for (const row of report.rows) {
+        expect(row.pr).toBe(row.key.endsWith("-AI1") ? 4245 : 4256);
+    }
+});
+
 const summary = [["Page", "low", "medium", "high", "total"], ["3 - Example", "0", "1", "2", "3"],
     ["999 - Unmapped", "2", "0", "0", "2"], ["Total"], ["5 - Not a page", "bad"]];
 const page = [columns,
