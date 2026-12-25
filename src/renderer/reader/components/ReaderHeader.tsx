@@ -134,8 +134,7 @@ interface IBaseProps extends TranslatorProps {
     // settingsOpen: boolean;
     // handleMenuClick: (open?: boolean) => void;
     // handleSettingsClick: (open?: boolean) => void;
-    fullscreen: boolean;
-    // handleFullscreenClick: () => void;
+    zenModeButtonRef: React.RefObject<HTMLButtonElement>;
 
     handleTTSPlay: () => void;
     handleTTSPause: () => void;
@@ -213,8 +212,6 @@ interface IState {
 export class ReaderHeader extends React.Component<IProps, IState> {
 
 
-    private enableFullscreenRef: React.RefObject<HTMLButtonElement>;
-    private disableFullscreenRef: React.RefObject<HTMLButtonElement>;
     private navigationMenuButtonRef: React.RefObject<HTMLButtonElement>;
     private infoMenuButtonRef: React.RefObject<HTMLButtonElement>;
     private webSpeechVoiceManager: WebSpeechVoiceManager | undefined;
@@ -224,8 +221,6 @@ export class ReaderHeader extends React.Component<IProps, IState> {
 
     constructor(props: IProps) {
         super(props);
-        this.enableFullscreenRef = React.createRef<HTMLButtonElement>();
-        this.disableFullscreenRef = React.createRef<HTMLButtonElement>();
         this.navigationMenuButtonRef = React.createRef<HTMLButtonElement>();
         this.infoMenuButtonRef = React.createRef<HTMLButtonElement>();
 
@@ -312,15 +307,6 @@ export class ReaderHeader extends React.Component<IProps, IState> {
 
         if (oldState.divinaSoundEnabled !== this.state.divinaSoundEnabled) {
             this.props.divinaSoundPlay(this.state.divinaSoundEnabled);
-        }
-
-        if (this.props.fullscreen !== oldProps.fullscreen) {
-            // TODO: why steal focus here? (for example if the fullscreen/zenmode feature is activated via keyboard shortcut instead of button click!)
-            if (this.props.fullscreen && this.disableFullscreenRef?.current) {
-                this.disableFullscreenRef.current.focus();
-            } else if (!this.props.fullscreen && this.enableFullscreenRef?.current) {
-                this.enableFullscreenRef.current.focus();
-            }
         }
 
         if (this.props.infoOpen !== oldProps.infoOpen &&
@@ -554,7 +540,6 @@ export class ReaderHeader extends React.Component<IProps, IState> {
         return (
             <nav
                 className={classNames(stylesReaderHeader.toolbar_navigation,
-                    // this.props.fullscreen ? stylesReader.main_navigation_fullscreen : undefined,
                     showAudioTTSToolbar || this.props.isDivina ? stylesReader.hasTtsAudio : undefined,
                     (useMO &&
                         this.props.mediaOverlaysState !== MediaOverlaysStateEnum.STOPPED
@@ -1398,8 +1383,7 @@ export class ReaderHeader extends React.Component<IProps, IState> {
                                 onClick={() => {
                                     this.props.ReaderSettingsProps.setZenModeAndFXLZoom(!this.props.ReaderSettingsProps.zenMode, this.props.ReaderSettingsProps.fxlZoomPercent);
                                 }}
-                                ref={this.enableFullscreenRef}
-                                aria-pressed={this.props.fullscreen}
+                                ref={this.props.zenModeButtonRef}
                                 aria-label={__("reader.navigation.ZenModeTitle")}
                             >
                                 <SVG ariaHidden={true} svg={viewMode} />
