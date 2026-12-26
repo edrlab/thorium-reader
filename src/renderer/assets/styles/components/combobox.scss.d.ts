@@ -11,8 +11,3 @@ export declare const react_aria_Label: string;
 export declare const react_aria_ListBox: string;
 export declare const react_aria_Popover: string;
 export declare const selected: string;
-export declare const shortcutTooltip: string;
-export declare const shortcutTrigger: string;
-export declare const tooltipKeyboardShortcut_name: string;
-export declare const tooltipKeyboardShortcut_pretty: string;
-export declare const tooltipKeyboardShortcut_secondary: string;
