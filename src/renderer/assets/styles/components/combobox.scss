@@ -163,6 +163,45 @@
     }
   }
 
+.shortcutTrigger {
+  width: 15px;
+  height: 15px;
+  float: right;
+  margin-right: 10px;
+
+  &[aria-describedby] {
+    anchor-name: --combobox-help;
+  }
+}
+
+// A parent popover can move after React Aria has measured its nested tooltip.
+.shortcutTooltip {
+  --arrow-inset: 16px;
+
+  left: auto !important;
+  right: calc(anchor(--combobox-help center) - var(--arrow-inset));
+  max-width: calc(100dvw - 24px);
+
+  &[data-placement="bottom"] {
+    top: anchor(--combobox-help bottom) !important;
+  }
+
+  .react-aria-OverlayArrow {
+    left: calc(100% - var(--arrow-inset)) !important;
+  }
+
+  > div.tooltipKeyboardShortcut_secondary > div {
+    display: flex;
+    align-items: center;
+    margin-bottom: 0;
+
+    > p.tooltipKeyboardShortcut_pretty, > p.tooltipKeyboardShortcut_name {
+      padding: 0.1em;
+      margin: 0;
+    }
+  }
+}
+
 .CSS_END_components_combobox {
   display: none;
 }
