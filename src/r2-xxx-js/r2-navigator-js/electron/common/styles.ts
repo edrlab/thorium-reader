@@ -1939,9 +1939,10 @@ export const audioCssStyles = `
     padding: 0 !important;
     margin-top: 0 !important;
     margin-bottom: 0 !important;
-    height: 100vh !important;
+    min-height: 100vh !important;
+    height: auto !important;
     display: flex !important;
-    align-items: center;
+    align-items: safe center;
     justify-content: center;
     user-select: none;
 }
@@ -1949,7 +1950,8 @@ export const audioCssStyles = `
 #${AUDIO_SECTION_ID} {
     margin: 0;
     padding: 0;
-    min-width: 500px;
+    min-width: min(500px, 100%);
+    max-width: 100%;
 }
 
 #${AUDIO_TITLE_ID} {
@@ -1961,14 +1963,16 @@ export const audioCssStyles = `
     max-width: 800px;
     width: 80%;
     text-align: center;
+    overflow-wrap: anywhere;
 }
 
 #${AUDIO_COVER_ID} {
     display: block;
     margin-left: auto;
     margin-right: auto;
-    max-width: 500px !important;
+    max-width: min(500px, 100%) !important;
     max-height: 250px !important;
+    object-fit: contain;
     margin-top: 0.4em;
     margin-bottom: 0.6em;
     cursor: pointer;
@@ -1979,7 +1983,7 @@ export const audioCssStyles = `
 }
 
 #${AUDIO_BUFFER_CANVAS_ID} {
-    width: 500px;
+    width: min(500px, 100%);
     height: 20px;
 
     margin-left: auto;
@@ -2000,16 +2004,9 @@ export const audioCssStyles = `
 }
 
 #${AUDIO_CONTROLS_ID} {
-    display: block;
-    padding: 0;
-    margin: 0;
-    margin-left: auto;
-    margin-right: auto;
-
-    max-width: 500px;
-    min-width: 500px;
-    width: 500px;
-    height: auto;
+    padding: 4px 0;
+    margin: 0 auto;
+    width: min(500px, 100% - 12px);
 
     display: grid;
     grid-column-gap: 0px;
@@ -2078,10 +2075,7 @@ export const audioCssStyles = `
     border-radius: 50%;
 
     position: absolute;
-    width: 60px;
-    height: 60px;
-    left: 0px;
-    top: 0px;
+    inset: 0;
 
     transform: translateZ(0);
     animation: readium2ElectronAnimation_audioLoad-spin 1.1s infinite linear;
@@ -2124,6 +2118,55 @@ export const audioCssStyles = `
     grid-row-end: 2;
 
     justify-self: left;
+}
+
+@media (max-width: 520px), (max-height: 160px) {
+    #${AUDIO_CONTROLS_ID} {
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        grid-template-rows: auto 24px auto;
+    }
+
+    #${AUDIO_CONTROLS_ID} button {
+        max-width: 100%;
+        min-width: 0;
+        overflow-wrap: anywhere;
+    }
+
+    #${AUDIO_CONTROLS_ID} button svg {
+        max-width: 100%;
+        max-height: 100%;
+        vertical-align: middle;
+    }
+
+    #${AUDIO_CONTROLS_ID} #${AUDIO_TIME_ID} {
+        grid-column: 1 / 3;
+    }
+
+    #${AUDIO_CONTROLS_ID} #${AUDIO_PERCENT_ID} {
+        grid-column: 4 / 6;
+    }
+
+    #${AUDIO_CONTROLS_ID} :is(#${AUDIO_TIME_ID}, #${AUDIO_PERCENT_ID}, #${AUDIO_RATE_ID}) {
+        min-height: 24px;
+        margin-top: 0;
+    }
+}
+
+@media (max-height: 400px) {
+    #${AUDIO_SECTION_ID} {
+        display: flex;
+        flex-direction: column;
+    }
+
+    #${AUDIO_CONTROLS_ID} {
+        order: -1;
+    }
+}
+
+@media (max-height: 160px) {
+    #${AUDIO_CONTROLS_ID} button {
+        max-height: 30px;
+    }
 }
 
 #${AUDIO_CONTROLS_ID} #${AUDIO_NEXT_ID} {
@@ -2169,7 +2212,7 @@ export const audioCssStyles = `
     grid-row-end: 4;
 
     font-size: 0.8em !important;
-    width: 4em;
+    width: min(5em, 100%);
 
     justify-self: center;
 
@@ -2216,6 +2259,7 @@ export const audioCssStyles = `
 :root #${AUDIO_SLIDER_ID} {
 padding: 0;
 margin: 0;
+min-width: 0;
 
 display: block;
 

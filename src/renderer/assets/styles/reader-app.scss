@@ -197,6 +197,7 @@ button {
 }
 
 .content_root {
+  min-height: 0;
   height: 100%;
   display: flex;
   align-items: stretch;
@@ -236,34 +237,42 @@ button {
   }
 }
 
-.docked {
-  &_left {
-    left: 422px!important;
+// At narrow widths the dock overlays the book instead of reserving a column.
+@media (width > 600px) {
+  .docked {
+    &_left {
+      left: 422px!important;
 
-    &_pdf {
-      left: 370px!important;
-    }
-  }
-
-  &_right {
-    right: 423px!important;
-
-    &_pdf {
-      right: 370px!important;
+      &_pdf {
+        left: 370px!important;
+      }
     }
 
-    &_scrollable {
-      right: 370px!important;
+    &_right {
+      right: 423px!important;
+
+      &_pdf, &_scrollable {
+        right: 370px!important;
+      }
     }
   }
 }
 
 .isOnSearch {
-  top: 75px!important;
+  top: clamp(50px, 12dvh, 75px)!important;
 }
 
 .isOnSearchScroll {
   top: 50px!important;
+}
+
+.publication_viewport:is(.isOnSearch, .isOnSearchScroll) + nav button {
+  top: max(50px, 50% - 150px);
+  height: min(300px, 100% - 50px);
+
+  svg {
+    max-height: 100%;
+  }
 }
 
 .isOnSearch.popover_dialog_reader {

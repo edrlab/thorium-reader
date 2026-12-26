@@ -4,18 +4,35 @@
 
 .publication_wrapper {
   width: 200px;
-  height: 400px;
+  max-width: calc(100% - 4px);
+  min-height: 400px;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   justify-content: space-between;
   margin: 2px;
+
+  &[data-local] {
+    .publication_title {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .publication_authors {
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      overflow: hidden;
+    }
+  }
 }
 
 .publication_main_container {
   transition: 200ms linear;
   border: 1px solid transparent;
-  width: calc(100% - 14px);
+  box-sizing: border-box;
+  width: 100%;
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -134,11 +151,12 @@
 }
 
   & .publication_title_wrapper {
-    overflow: hidden;
     min-height: 30px;
-    margin-left: 4px;
+    box-sizing: border-box;
+    padding-inline-start: 4px;
     width: 100%;
     text-align: start;
+    overflow-wrap: anywhere;
 
     & p {
       margin: 0;
@@ -146,10 +164,6 @@
 
     & .publication_title {
       font-weight: 600;
-      max-width: 100%;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-      overflow: hidden;
       line-height: 1.2em;
       font-size: 14px;
       margin-bottom: 5px;
@@ -157,13 +171,7 @@
 
     & .publication_authors {
       font-weight: 300;
-      overflow-wrap: break-word;
       line-height: 1.2em;
-      max-height: 2.4em;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      display: -webkit-box;
-      line-clamp: 2;
     }
   }
 
@@ -202,7 +210,7 @@
     align-items: flex-start;
     justify-content: space-between;
     width: 100%;
-    height: 50px;
+    min-height: 50px;
 
     & span {
       height: 20px;

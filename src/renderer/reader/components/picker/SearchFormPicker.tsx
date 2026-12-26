@@ -113,9 +113,6 @@ class SearchFormPicker extends React.Component<IProps, IState> {
                     style={{
                         width: "25px",
                         padding: "4px",
-                        marginLeft: "0.4em",
-                        position: "absolute",
-                        left: "0",
                     }}
                     title={__("reader.picker.search.submit")}
                 >                {

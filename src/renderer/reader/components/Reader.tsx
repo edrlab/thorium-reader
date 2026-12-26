@@ -1307,7 +1307,7 @@ class Reader extends React.Component<IProps, IState> {
                                     style={{
                                         // left: this.props.readerConfig.readerDockingMode === "left" && this.isFixedLayout() ? "372px" : undefined,
                                         // right: this.props.readerConfig.readerDockingMode === "right" && this.isFixedLayout() ? "373px" : undefined,
-                                        inset: this.state.currentLocation?.docInfo?.isVerticalWritingMode || isAudioBook || !this.props.readerConfig.paged || this.props.isPdf || this.props.isDivina ? "0" : this.isFixedLayout() ? "0px 50px" : "75px 50px",
+                                        inset: this.state.currentLocation?.docInfo?.isVerticalWritingMode || isAudioBook || !this.props.readerConfig.paged || this.props.isPdf || this.props.isDivina ? "0" : this.isFixedLayout() ? "0px 50px" : "clamp(0px, 25dvh - 75px, 75px) 50px",
                                         // opacity: this.state.blackoutMask ? 0 : 1,
                                     }}>
                                 </div>
@@ -1359,7 +1359,6 @@ class Reader extends React.Component<IProps, IState> {
                                         }}
                                             aria-label={isRTL ? this.props.__("reader.navigation.screenPrevious") : this.props.__("reader.navigation.screenNext")}
                                             className={(this.props.settingsOpen || this.props.menuOpen) ? (this.props.readerConfig.readerDockingMode === "right" ? stylesReaderFooter.navigation_arrow_docked_right :  stylesReaderFooter.navigation_arrow_right) : stylesReaderFooter.navigation_arrow_right}
-                                            style={{ right: !this.props.readerConfig.paged ? ((this.props.settingsOpen || this.props.menuOpen) && this.props.readerConfig.readerDockingMode === "right" ? "384px" : "15px") : ((this.props.settingsOpen || this.props.menuOpen) && this.props.readerConfig.readerDockingMode === "right" ? "373px" : "4px") }}
                                         >
                                             <SVG ariaHidden={true} svg={ArrowRightIcon} aria-label={this.props.__("reader.svg.right")}/>
                                         </button>

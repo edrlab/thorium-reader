@@ -27,6 +27,7 @@ export declare const my_combobox_container: string;
 export declare const notification_preset: string;
 export declare const off: string;
 export declare const on: string;
+export declare const popover_dialog_reader: string;
 export declare const position: string;
 export declare const preset_settings_container: string;
 export declare const profile_selection_actions: string;

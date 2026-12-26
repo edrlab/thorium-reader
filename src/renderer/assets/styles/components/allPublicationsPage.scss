@@ -7,37 +7,36 @@
 .allBooks {
     &_header {
         font-size: 20px;
-        max-width: 80%;
-        text-overflow: ellipsis;
-        overflow: hidden;
-        text-wrap: nowrap;
+        overflow-wrap: anywhere;
         margin-bottom: 10px;
 
 
         &_navigation {
             background-color: var(--color-gray-50);
             border-radius: 6px;
-            height: 75px;
+            min-height: 75px;
             display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
             align-items: center;
             justify-content: space-between;
-            padding: 5px 20px 0;
+            padding: 5px 20px;
             margin: 10px 0 0;
             width: inherit;
 
-            // @media screen and (width <= 1072px) {
-            //     height: 125px;
-            // }
-
             &_inputs {
                 display: flex;
+                flex-wrap: wrap;
                 align-items: end;
                 gap: 10px;
-                height: 56px;
+                padding-top: 20px;
+                max-width: 100%;
             }
 
             .form_group {
                 width: 260px!important;
+                max-width: 100%;
+                box-sizing: border-box;
                 height: 30px!important;
 
                 @media screen and (width <= 860px) {
@@ -72,6 +71,7 @@
 
                 #globalSearchInput {
                     width: 100%;
+                    min-width: 0;
                     padding: 0.2em;
                     height: 30px;
 
@@ -98,6 +98,7 @@
             align-items: center;
             justify-content: center;
             gap: 5px;
+            max-width: 100%;
 
             &_title {
                 font-size: 14px;
@@ -111,6 +112,9 @@
             &_container {
                 display: flex;
                 align-items: center;
+                max-width: 100%;
+                flex-wrap: wrap;
+                justify-content: center;
 
                 button[disabled] {
                     color: gray;
@@ -180,11 +184,15 @@
         &_filters {
             background-color: var(--color-gray-50);
             border-radius: 6px;
-            height: 60px;
             display: flex;
+            flex-wrap: wrap;
             align-items: center;
-            padding: 5px 20px 0;
+            padding: 10px 20px;
             gap: 10px;
+
+            &:empty {
+                display: none;
+            }
 
             .addFilterButton {
                 border-radius: 6px;
@@ -204,7 +212,9 @@
                 color: var(--color-brand-primary);
                 border: 1px solid var(--color-brand-primary);
                 padding: 2px 5px;
-                height: 30px;
+                min-height: 30px;
+                min-width: 0;
+                overflow-wrap: anywhere;
                 display: flex;
                 align-items: center;
                 transition: 200ms;
@@ -226,6 +236,25 @@
 
                 }
             }
+        }
+    }
+}
+
+@media (width <= 600px) {
+    .allBooks_header_navigation, .allBooks_header_filters {
+        padding: 10px 6px;
+        justify-content: center;
+    }
+
+    .allBooks_header_pagination_container {
+        .allBooks_header_pagination_select,
+        .allBooks_header_pagination_opds_currentPage {
+            min-width: 5em;
+        }
+
+        .allBooks_header_pagination_arrow {
+            width: 26px;
+            justify-content: center;
         }
     }
 }
@@ -324,21 +353,17 @@
         align-items: center;
         justify-content: start;
         padding-top: 0.2em;
-        overflow: hidden auto;
-        height: 100px;
         margin-right: 2px;
 
         &:has(.button_nav_primary), &:has(.dropdown_trigger) {
             justify-content: center;
         }
 
-        &:hover {
-            &::-webkit-scrollbar-thumb {
-                background-color: var(--color-brand-primary);
-            }
+        .button_nav_primary {
+            height: auto;
+            box-sizing: border-box;
+            max-width: 100%;
         }
-
-        @include mx.scrollbar_styling
     }
 
     &_multi_langs {
@@ -349,9 +374,9 @@
         align-items: start;
         justify-content: start!important;
         gap: 5px;
-        max-height: 90px;
 
         li {
+            max-width: 100%;
             margin: 0;
             padding: 0;
         }
@@ -388,6 +413,17 @@
 }
 */
 
+@media (width > 600px) and (height > 500px) {
+    main:has(> .allBook_table_wrapper) {
+        display: flex;
+        flex-direction: column;
+
+        > * {
+            flex-shrink: 0;
+        }
+    }
+}
+
 .allBook_table {
     border-radius: 8px;
     padding: 4px;
@@ -396,18 +432,27 @@
     width: 100%;
     position: relative;
 
+    &[role="table"] td {
+        overflow-wrap: anywhere;
+    }
+
+    &[role="presentation"] {
+        display: block;
+        box-sizing: border-box;
+
+        tr, td {
+            display: grid;
+            min-width: 0;
+        }
+    }
+
     &_wrapper {
         overflow: auto;
-        inset: 240px 20px 75px 26px;
+        flex: 1 0 160px;
         padding: 0;
-        margin-top: 0;
+        margin-top: 10px;
         margin-bottom: 0.4em;
-        position: absolute;
         background-color: var(--color-neutral-base);
-
-        @media screen and (width <= 1072px) {
-            inset: 280px 20px 75px 26px;
-        }
 
         @include mx.scrollbar_styling;
 
@@ -444,7 +489,7 @@
     }
 
     &_body {
-        grid-template-columns: repeat(auto-fill, 210px);
+        grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 210px));
         // grid-gap: 15px;
         row-gap: 30px;
         margin-bottom: 20px;

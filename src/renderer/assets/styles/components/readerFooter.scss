@@ -7,25 +7,35 @@
 }
 
 .navigation_arrow {
-    &_left {
+    &_left, &_docked_left {
         left: 2px;
     }
 
-    &_right {
+    &_right, &_docked_right {
         right: 4px;
+
+        .arrows:not(.isPaginated) & {
+            right: 15px;
+        }
     }
 
-    &_docked_left {
-        left: 372px;
-    }
+    @media (width > 600px) {
+        &_docked_left {
+            left: 372px;
+        }
 
-    &_docked_right {
-        right: 373px;
+        &_docked_right {
+            right: 373px;
+
+            .arrows:not(.isPaginated) & {
+                right: 384px;
+            }
+        }
     }
 }
 
 .arrows {
-    height: 300px;
+    height: min(300px, 100%);
     width: 50px;
     z-index: 1;
 
@@ -40,9 +50,9 @@
 
 .arrows button {
     width: 50px;
-    height: 300px;
+    height: min(300px, 100%);
     position: absolute;
-    top: calc(50dvh - 220px);
+    top: max(0px, 50% - 150px);
     z-index: 10;
     transition: 200ms;
 
