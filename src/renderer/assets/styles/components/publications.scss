@@ -11,6 +11,21 @@
   align-items: flex-start;
   justify-content: space-between;
   margin: 2px;
+
+  &[data-local] {
+    .publication_title {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .publication_authors {
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      overflow: hidden;
+    }
+  }
 }
 
 .publication_main_container {

@@ -35,7 +35,7 @@ async function thoriumWindow(app: ElectronApplication, kind: "library" | "reader
     return find()!;
 }
 
-export async function setAppZoom(app: ElectronApplication, page: Page, zoom: 2 | 4) {
+export async function setAppZoom(app: ElectronApplication, page: Page, zoom: 1 | 2 | 4) {
     const win = await app.browserWindow(page);
     await win.evaluate((window, factor) => {
         window.setContentSize(1280, 800);

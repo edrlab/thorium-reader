@@ -441,7 +441,8 @@
         box-sizing: border-box;
 
         tr, td {
-            display: block;
+            display: grid;
+            min-width: 0;
         }
     }
 

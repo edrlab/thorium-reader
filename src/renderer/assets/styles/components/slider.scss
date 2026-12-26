@@ -25,6 +25,10 @@
     margin: 0;
     padding: 0;
 
+    > li:has(> .publication_wrapper) {
+      display: grid;
+    }
+
     & > *:not(:first-child) {
       margin-left: 15px;
     }

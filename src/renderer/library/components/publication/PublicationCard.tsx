@@ -142,7 +142,7 @@ class PublicationCard extends React.Component<IProps> {
         // aria-controls="dialog"
 
         return (
-            <div className={stylesPublications.publication_wrapper}>
+            <div className={stylesPublications.publication_wrapper} data-local={isLocalPublication || undefined}>
                 {
                     isOpds ?
                         <PublicationInfoOpdsWithRAC

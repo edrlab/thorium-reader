@@ -42,15 +42,33 @@ async function expectCards(main: Locator, container: Locator) {
     await expectNoHorizontalOverflow(container);
     const metadata = container.locator(".publication_title_wrapper").filter({ hasText: title });
     await expect(metadata.getByText(author, { exact: true })).toBeVisible();
-    for (const text of [title, author]) {
-        await expectNoHorizontalOverflow(metadata.getByText(text, { exact: true }));
+    const publication = container.locator(".publication_main_container").filter({ hasText: title });
+    await expect(publication).toHaveAttribute("aria-label", `${title} - ${author}`);
+    await expect(publication).toHaveAttribute("title", `${title} - ${author}`);
+    await expect(metadata.getByText(title, { exact: true })).toHaveCSS("text-overflow", "ellipsis");
+    for (const [text, lines] of [[title, 1], [author, 2]] as const) {
+        const label = metadata.getByText(text, { exact: true });
+        await expect(label).toHaveCSS("overflow", "hidden");
+        const height = await label.evaluate(el => el.clientHeight / parseFloat(getComputedStyle(el).lineHeight));
+        expect(height).toBeLessThanOrEqual(lines + 0.05);
+    }
+    const rows = new Map<number, number[]>();
+    for (const card of await container.locator(".publication_wrapper").all()) {
+        const [top, badge, trigger] = await card.evaluate(el => [
+            el, el.querySelector(".publication_infos span"), el.querySelector(".dropdown_trigger"),
+        ].map(item => Math.round(item.getBoundingClientRect().top)));
+        if (rows.has(top)) {
+            expect([badge, trigger]).toEqual(rows.get(top));
+        } else {
+            rows.set(top, [badge, trigger]);
+        }
     }
     const menu = container.getByRole("button", { name: new RegExp("Menu.*" + title) });
     await menu.focus();
     await expect(menu).toBeInViewport({ ratio: 0.9 });
 }
 
-test("populated library shelves and grid wrap at 200% and 400% and only the data table scrolls sideways", async ({ app, library, reader }, info) => {
+test("library cards align at 100%, 200% and 400% and only the data table scrolls sideways", async ({ app, library, reader }, info) => {
     await reader.getByRole("button", { name: /Close this reading window/ }).click();
     await library.bringToFront();
     const titles = [title, "Seabirds", "Tidal pools"];
@@ -69,15 +87,19 @@ test("populated library shelves and grid wrap at 200% and 400% and only the data
         await expect(shelf.locator(".publication_title_wrapper").getByText(name, { exact: true })).toHaveCount(1);
     }
     await expect(homeCards.getByText("Accessible EPUB 3", { exact: true })).toHaveCount(1);
-    await applyTextSpacing(library);
-
-    for (const zoom of [2, 4] as const) {
+    for (const zoom of [1, 2, 4] as const) {
+        if (zoom === 2) {
+            await applyTextSpacing(library);
+        }
         await setAppZoom(app, library, zoom);
         await library.getByRole("button", { name: "Home", exact: true }).press("Enter");
         await expectCards(main, shelf);
         await library.getByRole("button", { name: "All publications", exact: true }).press("Enter");
         await main.getByRole("button", { name: "Grid", exact: true }).press("Enter");
         await expectCards(main, main.locator(".allBook_table_wrapper"));
+        if (zoom === 1) {
+            continue;
+        }
         const page = main.getByRole("combobox", { name: "Current page: 1/1" });
         await page.focus();
         await expect(page).toBeInViewport({ ratio: 0.9 });
