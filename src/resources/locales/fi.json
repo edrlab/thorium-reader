@@ -941,6 +941,9 @@
             "annotationTitle": "Muistiinpano",
             "backHomeTitle": "Sulje tämä lukuikkuna (siirry takaisin kirjahyllyyn)",
             "bookmarkTitle": "Kirjanmerkki",
+            "caretBrowsingOff": "",
+            "caretBrowsingOn": "",
+            "caretBrowsingUnavailable": "",
             "currentPage": "Nykyinen sivu: {{- current}}",
             "currentPageTotal": "Nykyinen sivu: {{- current}}/{{- total}}",
             "goTo": "Siirry",
@@ -959,6 +962,7 @@
             "printDisabled": "Tulostus kielletty",
             "screenNext": "Siirry eteenpäin",
             "screenPrevious": "Siirry taaksepäin",
+            "selectedText": "",
             "settingsTitle": "Lukuasetukset"
         },
         "notes": {
@@ -1350,6 +1354,10 @@
                 "ToggleBookmark": {
                     "description": "Lisää uusi kirjanmerkki tai poista valittuna oleva kirjanmerkki",
                     "name": "Siirrä kirjanmerkkiä"
+                },
+                "ToggleCaretBrowsing": {
+                    "description": "",
+                    "name": ""
                 },
                 "ToggleReaderFullscreen": {
                     "description": "Ota lukunäkymässä käyttöön tai poista käytöstä koko ruudun tila. Huomaa, että toiminto ei ole sama kuin keskittymistila, joka yksinkertaistaa käyttöliittymää",

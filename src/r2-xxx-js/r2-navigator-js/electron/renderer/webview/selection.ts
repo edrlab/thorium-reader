@@ -6,6 +6,7 @@
 // ==LICENSE-END==
 
 // import { convertRangeToTextFragment } from "./textFragment";
+import { randomUUID } from "node:crypto";
 import { IRangeInfo, ISelectedTextInfo, ISelectionInfo } from "../../common/selection"; // TextFragment
 
 // import { clipboard } from "electron";
@@ -76,6 +77,19 @@ function dumpDebug(
     }
     console.log("Offset: " + endOffset);
     console.log("$$$$$$$$$$$$$$$$$");
+}
+
+// Chromium replaces the live Range when a user selects again, even before selectionchange fires.
+const generations = new WeakMap<Range, string>();
+export function selectionGeneration(selection: Selection | null): string | undefined {
+    if (!selection || selection.isCollapsed || selection.rangeCount !== 1) return undefined;
+    const range = selection.getRangeAt(0);
+    let id = generations.get(range);
+    if (!id) {
+        id = randomUUID();
+        generations.set(range, id);
+    }
+    return id;
 }
 
 let _selectionChangeTimeout: number | undefined = undefined;

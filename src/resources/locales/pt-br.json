@@ -947,6 +947,9 @@
             "annotationTitle": "Anotação",
             "backHomeTitle": "voltar à estante",
             "bookmarkTitle": "Marcador",
+            "caretBrowsingOff": "",
+            "caretBrowsingOn": "",
+            "caretBrowsingUnavailable": "",
             "currentPage": "Página atual: {{- current}}",
             "currentPageTotal": "Página atual: {{- current}}/{{- total}}",
             "goTo": "Ir para",
@@ -965,6 +968,7 @@
             "printDisabled": "Impressão proibida",
             "screenNext": "Avançar",
             "screenPrevious": "Retornar",
+            "selectedText": "",
             "settingsTitle": "Configurações do leitor"
         },
         "notes": {
@@ -1357,6 +1361,10 @@
                 "ToggleBookmark": {
                     "description": "Adicionar um novo marcador ou remover um existente se ele estiver selecionado atualmente",
                     "name": "Ativar/desativar marcador"
+                },
+                "ToggleCaretBrowsing": {
+                    "description": "",
+                    "name": ""
                 },
                 "ToggleReaderFullscreen": {
                     "description": "Na janela do leitor, ativar a tela cheia do sistema ou restaurar o modo normal. Note que isso é diferente do 'modo Zen' que simplifica a interface do usuário",

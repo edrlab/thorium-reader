@@ -5,7 +5,7 @@
 // that can be found in the LICENSE file exposed on Github (readium) in the project repository.
 // ==LICENSE-END==
 
-import { ISelectionInfo } from "./selection";
+import { ISelectionInfo, sameRanges } from "./selection";
 
 export interface IColor {
     red: number;
@@ -50,6 +50,7 @@ export interface ITextPopup {
 }
 export interface IHighlightDefinition {
     selectionInfo: ISelectionInfo | undefined;
+    selectionGeneration?: string;
     range?: Range;
 
     color: IColor | undefined;
@@ -64,6 +65,16 @@ export interface IHighlightDefinition {
     marginText?: string;
 
     textPopup?: ITextPopup;
+}
+
+// The saved excerpt can be truncated and the reader may already have selected another passage.
+export function shouldClearHighlightSelection(
+    definitions: IHighlightDefinition[] | undefined, current: ISelectionInfo | undefined, generation?: string,
+): boolean {
+    if (definitions?.length !== 1 || !current) return false;
+    const saved = definitions[0];
+    if (saved.group === "annotation" && (!generation || saved.selectionGeneration !== generation)) return false;
+    return !!saved.selectionInfo && sameRanges(saved.selectionInfo.rangeInfo, current.rangeInfo);
 }
 
 export function convertColorHexadecimalToRGBA(cssHex: string, alpha?: number): string | undefined {

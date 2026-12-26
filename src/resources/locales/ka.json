@@ -941,6 +941,9 @@
             "annotationTitle": "",
             "backHomeTitle": "წიგნების თაროში დაბრუნება",
             "bookmarkTitle": "სანიშნე",
+            "caretBrowsingOff": "",
+            "caretBrowsingOn": "",
+            "caretBrowsingUnavailable": "",
             "currentPage": "წინა გვერდი: {{- current}}",
             "currentPageTotal": "მიმდინარე გვერდი: {{- current}}/{{- total}}",
             "goTo": "გადადით",
@@ -959,6 +962,7 @@
             "printDisabled": "",
             "screenNext": "",
             "screenPrevious": "",
+            "selectedText": "",
             "settingsTitle": "პარამეტრები"
         },
         "notes": {
@@ -1348,6 +1352,10 @@
                     "name": ""
                 },
                 "ToggleBookmark": {
+                    "description": "",
+                    "name": ""
+                },
+                "ToggleCaretBrowsing": {
                     "description": "",
                     "name": ""
                 },

@@ -947,6 +947,9 @@
             "annotationTitle": "Anotación",
             "backHomeTitle": "Volver a la biblioteca",
             "bookmarkTitle": "Marcador",
+            "caretBrowsingOff": "",
+            "caretBrowsingOn": "",
+            "caretBrowsingUnavailable": "",
             "currentPage": "Página actual: {{- current}}",
             "currentPageTotal": "Página actual: {{- current}}/{{- total}}",
             "goTo": "Ir a",
@@ -965,6 +968,7 @@
             "printDisabled": "No se permite imprimir",
             "screenNext": "Adelante",
             "screenPrevious": "Atrás",
+            "selectedText": "",
             "settingsTitle": "Ajustes de lectura"
         },
         "notes": {
@@ -1357,6 +1361,10 @@
                 "ToggleBookmark": {
                     "description": "Añade un nuevo marcador o elimina uno ya existente si está seleccionado actualmente",
                     "name": "Mostrar/ocultar marcadores"
+                },
+                "ToggleCaretBrowsing": {
+                    "description": "",
+                    "name": ""
                 },
                 "ToggleReaderFullscreen": {
                     "description": "En la ventana del lector, activa el modo de pantalla completa del sistema o vuelve al modo de ventana normal. Ten en cuenta que esto es diferente del «modo zen», que simplifica la interfaz de usuario",

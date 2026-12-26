@@ -953,6 +953,9 @@
             "annotationTitle": "anotace",
             "backHomeTitle": "Zavtřít toto čtecí okno (zpátky do knihovničky)",
             "bookmarkTitle": "záložka",
+            "caretBrowsingOff": "",
+            "caretBrowsingOn": "",
+            "caretBrowsingUnavailable": "",
             "currentPage": "Aktuální stránka: {{- current}}",
             "currentPageTotal": "Aktuální stránka: {{- current}}/{{- total}}",
             "goTo": "Jít na",
@@ -971,6 +974,7 @@
             "printDisabled": "",
             "screenNext": "",
             "screenPrevious": "",
+            "selectedText": "",
             "settingsTitle": "nastavení"
         },
         "notes": {
@@ -1362,6 +1366,10 @@
                     "name": ""
                 },
                 "ToggleBookmark": {
+                    "description": "",
+                    "name": ""
+                },
+                "ToggleCaretBrowsing": {
                     "description": "",
                     "name": ""
                 },

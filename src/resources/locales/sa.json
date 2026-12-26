@@ -941,6 +941,9 @@
             "annotationTitle": "अङ्कनम्",
             "backHomeTitle": "इदं पठनगवाक्षं पिधत्तु (पुस्तकफलकं प्रति)",
             "bookmarkTitle": "पुस्तकचिह्नम्",
+            "caretBrowsingOff": "",
+            "caretBrowsingOn": "",
+            "caretBrowsingUnavailable": "",
             "currentPage": "वर्तमानपृष्ठम्: {{- current}}",
             "currentPageTotal": "वर्तमानपृष्ठम्: {{- current}}/{{- total}}",
             "goTo": "तत्र गच्छतु",
@@ -959,6 +962,7 @@
             "printDisabled": "मुद्रणं निषिद्धम्",
             "screenNext": "अग्रे गच्छतु",
             "screenPrevious": "पृष्ठतः गच्छतु",
+            "selectedText": "",
             "settingsTitle": "पाठकस्य विन्यासः"
         },
         "notes": {
@@ -1350,6 +1354,10 @@
                 "ToggleBookmark": {
                     "description": "सम्प्रति चयनितं पुस्तकचिह्नम् अपाकरोतु, अन्यथा नूतनं पुस्तकचिह्नं योजयतु",
                     "name": "पुस्तकचिह्नस्य परिवर्तनम्"
+                },
+                "ToggleCaretBrowsing": {
+                    "description": "",
+                    "name": ""
                 },
                 "ToggleReaderFullscreen": {
                     "description": "पाठकगवाक्षे प्रणालीपूर्णपटस्य सक्रियीकरणं सामान्यगवाक्षविधेः पुनःस्थापनं वा। अवधेयम्, एतत् 'ध्यानविधेः' भिन्नम्, यया उपयोक्तृसन्धानस्य सरलीकरणम्",

@@ -941,6 +941,9 @@
             "annotationTitle": "Σχόλιο",
             "backHomeTitle": "Κλείσιμο παραθύρου ανάγνωσης (πίσω στη βιβλιοθήκη)",
             "bookmarkTitle": "Σελιδοδείκτης",
+            "caretBrowsingOff": "",
+            "caretBrowsingOn": "",
+            "caretBrowsingUnavailable": "",
             "currentPage": "Τρέχουσα σελίδα: {{- current}}",
             "currentPageTotal": "Τρέχουσα σελίδα: {{- current}}/{{- total}}",
             "goTo": "Μετάβαση σε",
@@ -959,6 +962,7 @@
             "printDisabled": "Η εκτύπωση απαγορεύεται",
             "screenNext": "Μετάβαση μπροστά",
             "screenPrevious": "Μετάβαση πίσω",
+            "selectedText": "",
             "settingsTitle": "Προσαρμοσμένες ρυθμίσεις"
         },
         "notes": {
@@ -1350,6 +1354,10 @@
                 "ToggleBookmark": {
                     "description": "Προσθήκη ενός νέου σελιδοδείκτη ή αφαίρεση ενός υπάρχοντος, εάν έχει ήδη επιλεγεί",
                     "name": "Εναλλαγή Σελιδοδείκτη"
+                },
+                "ToggleCaretBrowsing": {
+                    "description": "",
+                    "name": ""
                 },
                 "ToggleReaderFullscreen": {
                     "description": "Στο παράθυρο ανάγνωσης, ενεργοποίηση πλήρους οθόνης συστήματος ή επαναφορά κανονικής λειτουργίας παραθύρου. Να σημειωθεί ότι αυτό διαφέρει από τη 'λειτουργία zen' που απλοποιεί το περιβάλλον εργασίας του χρήστη",

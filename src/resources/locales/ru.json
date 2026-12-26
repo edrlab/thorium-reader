@@ -953,6 +953,9 @@
             "annotationTitle": "Аннотация",
             "backHomeTitle": "Назад к книжной полке",
             "bookmarkTitle": "Закладка",
+            "caretBrowsingOff": "",
+            "caretBrowsingOn": "",
+            "caretBrowsingUnavailable": "",
             "currentPage": "Текущая страница: {{- current}}",
             "currentPageTotal": "Текущая страница: {{- current}}/{{- total}}",
             "goTo": "Перейти на",
@@ -971,6 +974,7 @@
             "printDisabled": "Печать запрещена",
             "screenNext": "Вперёд",
             "screenPrevious": "Вернуться",
+            "selectedText": "",
             "settingsTitle": "Настройки ридера"
         },
         "notes": {
@@ -1364,6 +1368,10 @@
                 "ToggleBookmark": {
                     "description": "Добавить новую закладку или удалить существующую, если она в данный момент выбрана",
                     "name": "Установить/Удалить закладку"
+                },
+                "ToggleCaretBrowsing": {
+                    "description": "",
+                    "name": ""
                 },
                 "ToggleReaderFullscreen": {
                     "description": "В окне чтения войти или выйти из полноэкранного режима. Обратите внимание, что это отличается от «дзен-режима», который упрощает пользовательский интерфейс",

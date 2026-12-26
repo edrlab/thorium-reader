@@ -435,6 +435,10 @@ class KeyboardSettings extends React.Component<IProps, IState> {
                 name: `${__("settings.keyboard.list.ToggleReaderZenMode.name")}`,
                 description: `${__("settings.keyboard.list.ToggleReaderZenMode.description")}`,
             },
+            ToggleCaretBrowsing: {
+                name: __("settings.keyboard.list.ToggleCaretBrowsing.name"),
+                description: __("settings.keyboard.list.ToggleCaretBrowsing.description"),
+            },
             ToggleScreenReaderOptimize: {
                 name: `${__("settings.keyboard.list.ToggleScreenReaderOptimize.name")}`,
                 description: `${__("settings.keyboard.list.ToggleScreenReaderOptimize.description")}`,

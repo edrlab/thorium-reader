@@ -935,6 +935,9 @@
             "annotationTitle": "メモ",
             "backHomeTitle": "本棚にもどる",
             "bookmarkTitle": "しおりを挟む",
+            "caretBrowsingOff": "",
+            "caretBrowsingOn": "",
+            "caretBrowsingUnavailable": "",
             "currentPage": "現在のページ：{{- current}}",
             "currentPageTotal": "現在のページ：（{{- current}}/{{- total}}）",
             "goTo": "移動",
@@ -953,6 +956,7 @@
             "printDisabled": "",
             "screenNext": "",
             "screenPrevious": "",
+            "selectedText": "",
             "settingsTitle": "読書画面の設定"
         },
         "notes": {
@@ -1341,6 +1345,10 @@
                     "name": ""
                 },
                 "ToggleBookmark": {
+                    "description": "",
+                    "name": ""
+                },
+                "ToggleCaretBrowsing": {
                     "description": "",
                     "name": ""
                 },
