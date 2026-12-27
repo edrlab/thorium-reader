@@ -17,7 +17,6 @@ export function isReadingSelectionAnchor(target: HTMLElement) {
     return selection?.isCollapsed === false && target.contains(selection.anchorNode);
 }
 
-// A backwards selection moves its start. Measuring the whole range would follow the anchor instead.
 export function readingCaretRect(doc: Document) {
     const selection = doc.getSelection();
     const node = selection?.focusNode;
@@ -26,8 +25,10 @@ export function readingCaretRect(doc: Document) {
     }
     const range = doc.createRange();
     range.setStart(node, selection.focusOffset);
-    const rect = range.getBoundingClientRect();
-    if (rect.height || rect.width) {
+    // A selection spanning columns can have a page-sized bounding box.
+    range.collapse(true);
+    const rect = range.getClientRects()[0];
+    if (rect && (rect.height || rect.width)) {
         return rect;
     }
     // At a paragraph boundary Chromium may report an element offset with no caret box.

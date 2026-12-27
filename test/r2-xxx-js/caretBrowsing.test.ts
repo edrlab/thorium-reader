@@ -52,6 +52,51 @@ test("caret browsing follows each reader across chapters and both views of a spr
     expect(second.send).toHaveBeenLastCalledWith(R2_EVENT_CARET_BROWSING, false);
 });
 
+test("a reused guest loses caret mode outside the publication and restores it on return", () => {
+    const reader = createReader();
+    const guest = reader.attach();
+    expect(reader.toggle()).toBe(true);
+    guest.getURL = () => "thoriumhttps://reader/index_pdf.html";
+    guest.emit("dom-ready");
+    expect(guest.caretBrowsingEnabled).toBe(false);
+    expect(reader.toggle()).toBeUndefined();
+    expect(guest.send).toHaveBeenCalledTimes(1);
+    guest.getURL = () => "httpsr2://book/next.xhtml";
+    guest.emit("dom-ready");
+    expect(guest.caretBrowsingEnabled).toBe(true);
+    expect(guest.send).toHaveBeenCalledTimes(2);
+    expect(guest.send).toHaveBeenLastCalledWith(R2_EVENT_CARET_BROWSING, true);
+});
+
+test("paging uses paragraph geometry at a boundary and leaves an unmeasurable selection alone", () => {
+    const dom = new JSDOM("<p>First</p><p>Second</p>");
+    try {
+        const doc = dom.window.document;
+        const root = doc.documentElement;
+        Object.defineProperty(doc, "scrollingElement", { value: root });
+        const paragraph = doc.querySelector("p");
+        const selection = doc.getSelection();
+        const options = { previous: false, extend: true, horizontal: false, rtl: false };
+        expect(moveReadingCaretByPage(doc, options)).toBe(false);
+        dom.window.Range.prototype.getClientRects = () => [] as unknown as DOMRectList;
+        const rect = new dom.window.DOMRect(12, 14, 220, 32);
+        paragraph.getClientRects = () => [rect] as unknown as DOMRectList;
+        selection.collapse(paragraph, 0);
+        expect(readingCaretRect(doc)).toBe(rect);
+        selection.modify = jest.fn<Selection["modify"]>();
+        // A single screen has no further scroll offset in either direction.
+        expect(moveReadingCaretByPage(doc, options)).toBe(true);
+        expect(selection.modify).toHaveBeenCalledWith("extend", "forward", "documentboundary");
+        selection.extend(paragraph.firstChild, 3);
+        expect(moveReadingCaretByPage(doc, options)).toBe(false);
+        expect(revealScrollableSelection(doc)).toBe(false);
+        expect(selection.toString()).toBe("Fir");
+        expect(selection.modify).toHaveBeenCalledTimes(1);
+    } finally {
+        dom.window.close();
+    }
+});
+
 test("caret placement uses the current location and preserves an existing backwards selection", () => {
     const dom = new JSDOM("<p id='old'>Before</p><p id='current'>Now <em>read this</em></p>");
     try {
@@ -88,8 +133,9 @@ test("delayed focus at the anchor follows the moving endpoint in either directio
         const paragraph = doc.querySelector("p");
         const first = heading.querySelector("em").firstChild;
         const second = paragraph.firstChild;
-        dom.window.Range.prototype.getBoundingClientRect = function() {
-            return new dom.window.DOMRect(this.startContainer === first ? 20 : 900, 0, 0, 20);
+        dom.window.Range.prototype.getClientRects = function() {
+            expect(this.collapsed).toBe(true);
+            return [new dom.window.DOMRect(this.startContainer === first ? 20 : 900, 0, 0, 20)] as unknown as DOMRectList;
         };
         const selection = doc.getSelection();
         selection.collapse(first, 0);
@@ -119,9 +165,9 @@ test("scrollable reflow reveals only the moving edge of a forward or backward se
         Object.defineProperty(doc, "scrollingElement", { value: root });
         const [first, second] = Array.from(doc.querySelectorAll("p"), p => p.firstChild);
         const selection = doc.getSelection();
-        dom.window.Range.prototype.getBoundingClientRect = function() {
+        dom.window.Range.prototype.getClientRects = function() {
             const y = this.startContainer === first ? 12.5 : 518.75;
-            return new dom.window.DOMRect(5, y - root.scrollTop, 0, 20);
+            return [new dom.window.DOMRect(5, y - root.scrollTop, 0, 20)] as unknown as DOMRectList;
         };
         selection.collapse(first, 1);
         expect(revealScrollableSelection(doc)).toBe(false);
@@ -171,8 +217,8 @@ test("backwards RTL paging follows the moving endpoint and rolls back a hit on t
         const selection = doc.getSelection();
         selection.collapse(third, 3);
         selection.extend(second, 2);
-        dom.window.Range.prototype.getBoundingClientRect = function() {
-            return new dom.window.DOMRect(this.startContainer === second ? 420 : 123, 120, 0, 20);
+        dom.window.Range.prototype.getClientRects = function() {
+            return [new dom.window.DOMRect(this.startContainer === second ? 420 : 123, 120, 0, 20)] as unknown as DOMRectList;
         };
         const target = doc.createRange();
         target.setStart(first, 1);

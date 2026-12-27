@@ -167,9 +167,12 @@ for (const scrollable of [false, true]) {
             x: 0, y: 0, type: "Range", text: expect.stringContaining("But although"),
         });
         await reader.keyboard.press("Shift+ArrowLeft");
+        // The hit-tested column depends on the layout. Compare against the actual moving endpoint.
+        const selected = (await state()).text;
+        expect(selected).toMatch(/difficult concept .*But although/);
         await reader.keyboard.press("Alt+Shift+a");
         const dialog = reader.getByRole("dialog", { name: "Annotation", exact: true });
-        await expect(dialog).toContainText("Accessibility is a difficult concept");
+        await expect(dialog.locator("form p").first()).toContainText(selected.slice(0, 100));
         await dialog.getByRole("textbox", { name: "Annotation note" }).fill("Across paragraphs");
         await dialog.getByRole("button", { name: "Save", exact: true }).press("Enter");
         await expect(dialog).toBeHidden();
@@ -234,4 +237,92 @@ test("F7 stays on across chapter changes without carrying the previous annotatio
     await expect.poll(() => chapterState(app)).toMatchObject({
         type: "Range", text: expect.stringContaining("caution"),
     });
+});
+
+test("a delayed scroll preserves the focused keyboard selection and annotation target", async ({ app, reader }) => {
+    const win = await app.browserWindow(reader);
+    await win.evaluate(w => w.setContentSize(880, 550));
+    await selectPreface(reader, app);
+    const view = reader.locator("webview[src*='/pr01.xhtml']");
+    const pending = await view.evaluateHandle(element => {
+        const state = { text: "" };
+        const receive = (event: Event) => {
+            const message = event as Electron.IpcMessageEvent;
+            if (message.channel === "R2_EVENT_READING_LOCATION" && !message.args[0].userInteract) {
+                state.text = message.args[0].selectionInfo?.cleanText;
+                element.removeEventListener("ipc-message", receive);
+            }
+        };
+        element.addEventListener("ipc-message", receive);
+        return state;
+    });
+    await reader.keyboard.press("Shift+PageDown");
+    await expect.poll(() => chapterState(app)).toMatchObject({ x: 1, focused: true, visible: true, type: "Range" });
+    const text = (await chapterState(app)).text;
+    await expect.poll(() => pending.evaluate(state => state.text)).toBe(text);
+    await pending.dispose();
+    await expect.poll(() => chapterState(app)).toMatchObject({ text, x: 1, visible: true, focused: true });
+    const editor = reader.getByRole("dialog", { name: "Annotation", exact: true });
+    await reader.keyboard.press("Alt+Shift+a");
+    await expect(editor.locator("form p").first()).toContainText(text.slice(0, 100));
+});
+
+test("a pointer can replace a keyboard selection and Shift can shorten it again", async ({ app, reader }) => {
+    const { selection } = await selectPreface(reader, app);
+    const editor = reader.getByRole("dialog", { name: "Annotation", exact: true });
+    await reader.keyboard.press("ArrowRight");
+    await expect.poll(selection).toMatchObject({ type: "Caret", focused: true });
+    await app.evaluate(async ({ webContents }) => {
+        const guest = webContents.getAllWebContents().find(wc => wc.getType() === "webview" && wc.getURL().includes("/pr01.xhtml"));
+        const point = await guest.executeJavaScript(`(() => {
+            const range = document.createRange();
+            range.selectNodeContents(document.getElementById("preface_h"));
+            const r = range.getBoundingClientRect();
+            return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) };
+        })()`);
+        for (const clickCount of [1, 2]) {
+            guest.sendInputEvent({ type: "mouseDown", ...point, button: "left", clickCount });
+            guest.sendInputEvent({ type: "mouseUp", ...point, button: "left", clickCount });
+        }
+    });
+    await expect.poll(selection).toMatchObject({ text: "Preface" });
+    await reader.keyboard.press("Shift+ArrowLeft");
+    await expect.poll(selection).toMatchObject({ text: "Prefac" });
+    await reader.keyboard.press("Alt+Shift+a");
+    await expect(editor.locator("form p").first()).toHaveText("Prefac");
+});
+
+test("reopening restores the chapter and optimized keyboard selection updates the live region", async ({ app, reader, library }) => {
+    await selectPreface(reader, app);
+    await reader.keyboard.press("Control+PageDown");
+    const next = reader.locator("webview[src*='/pr01s02.xhtml']");
+    await expect(next).toBeVisible();
+    await expect.poll(() => chapterState(app, "pr01s02.xhtml")).toMatchObject({ type: "Caret", focused: true });
+    await reader.keyboard.press("Shift+End");
+    await expect.poll(() => chapterState(app, "pr01s02.xhtml")).toMatchObject({ text: expect.stringContaining("Using") });
+    await reader.keyboard.press("Alt+Shift+a");
+    const editor = reader.getByRole("dialog", { name: "Annotation", exact: true });
+    await expect(editor.locator("form p").first()).toContainText("Using");
+    await editor.getByRole("button", { name: "Cancel", exact: true }).press("Enter");
+    await expect(editor).toBeHidden();
+    await reader.getByRole("button", { name: /Close this reading window/ }).click();
+    await library.bringToFront();
+    await app.evaluate(({ app }) => app.setAccessibilitySupportFeatures([
+        "nativeAPIs", "webContents", "inlineTextBoxes", "extendedProperties", "screenReader", "html",
+    ]));
+    const invite = library.getByRole("alert").filter({ hasText: "Optimize for screen reader" });
+    await invite.getByRole("link", { name: "Yes", exact: true }).press("Enter");
+    await expect(invite).toBeHidden();
+    const opened = app.waitForEvent("window");
+    await library.getByRole("main").getByText("Accessible EPUB 3", { exact: true }).first().click();
+    const reopened = await opened;
+    await expect(reopened.locator("webview[src*='/pr01s02.xhtml']")).toBeVisible();
+    const { selection } = await selectPreface(reopened, app);
+    const live = reopened.locator("[aria-live='polite']").filter({ hasText: "Selected:" });
+    await expect(live).toHaveText("Selected: Preface");
+    await reopened.keyboard.press("Shift+ArrowLeft");
+    await expect.poll(selection).toMatchObject({ text: "Prefac" });
+    await expect(live).toHaveText("Selected: Prefac");
+    await reopened.keyboard.press("Alt+Shift+a");
+    await expect(reopened.getByRole("dialog", { name: "Annotation", exact: true }).locator("form p").first()).toHaveText("Prefac");
 });

@@ -84,7 +84,7 @@ test("annotation candidates must match a live selection in the active document, 
         getActiveWebViews: () => active, getFirstOrSecondWebView: () => active[0],
         getFirstWebView: () => active[0], getSecondWebView: () => active[1], destroySecondWebView: jest.fn(),
     };
-    const document = { documentElement: { style: { setProperty: jest.fn() } } };
+    const document = { activeElement: first as typeof second, documentElement: { style: { setProperty: jest.fn() } } };
     const originalWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
     Object.defineProperty(globalThis, "window", { configurable: true, value: { READIUM2, document } });
     try {
@@ -96,7 +96,7 @@ test("annotation candidates must match a live selection in the active document, 
                 endContainerElementCssSelector: "#p", endContainerChildTextNodeIndex: 0, endOffset: 250,
             };
             const payload = {
-                href: "", locations: {}, locEventID, selectionIsNew: true, selectionGeneration: path + ":" + locEventID,
+                href: "", locations: {}, docInfo: { isFixedLayout: active.length === 2 }, locEventID, selectionIsNew: true, selectionGeneration: path + ":" + locEventID,
                 selectionInfo: { cleanText: "a".repeat(250), rangeInfo },
             };
             locationHandleIpcMessage(R2_EVENT_READING_LOCATION, [payload, path], view as unknown as IReadiumElectronWebview);
@@ -114,6 +114,24 @@ test("annotation candidates must match a live selection in the active document, 
         expect(initial.selectionInfo).toBeDefined();
         expect(isCurrentReadingSelection(initial)).toBe(false);
         expect(currentReadingSelectionGeneration(initial)).toBeUndefined();
+
+        const reportOtherPage = () => locationHandleIpcMessage(R2_EVENT_READING_LOCATION, [
+            { href: "", locations: {}, docInfo: { isFixedLayout: true }, locEventID: 1, userInteract: true },
+        ], second as unknown as IReadiumElectronWebview);
+        const selected = publish(first, 2);
+        reportOtherPage();
+        expect(currentReadingSelectionGeneration(selected)).toBe("/first.xhtml:2");
+        document.activeElement = second;
+        reportOtherPage();
+        expect(getCurrentReadingLocation().locator.href).toBe("next.xhtml");
+        expect(isCurrentReadingSelection(selected)).toBe(false);
+
+        document.activeElement = first;
+        publish(first, 3);
+        first.READIUM2.DOMisReady = false;
+        reportOtherPage();
+        expect(getCurrentReadingLocation().locator.href).toBe("next.xhtml");
+        first.READIUM2.DOMisReady = true;
 
         const cached = publish(first, 2);
         const newer = publish(first, 3);

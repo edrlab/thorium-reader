@@ -404,10 +404,11 @@ function revealReadingCaret(reason: "key" | "resize" | "focus") {
         isVerticalWritingMode()) {
         return false;
     }
+    // Only continuous scrolling can adjust scrollTop directly. In paginated mode
+    // snap the moving endpoint to its spread, including the last odd column.
     if (!isPaginated(win.document)) {
         return reason === "resize" && revealScrollableSelection(win.document);
     }
-    // Native selection scrolls just enough to expose the next character, splitting the spread.
     const rect = readingCaretRect(win.document);
     if (!rect) return false;
     scrollIntoView(win.document.body, rect);
@@ -1676,8 +1677,14 @@ function scrollIntoView(element: HTMLElement, domRect: DOMRect | undefined) {
     if (!win.document || !win.document.documentElement || !win.document.body || !isPaginated(win.document)) {
         return;
     }
-    const maxScrollShift = calculateMaxScrollShift().maxScrollShift;
+    let { maxScrollShift } = calculateMaxScrollShift();
     const scrollLeftPotentiallyExcessive = getScrollOffsetIntoView(element, domRect);
+    // Reflow can temporarily remove the blank column that completes an odd spread.
+    if (caretBrowsing && Math.abs(scrollLeftPotentiallyExcessive[0]) > maxScrollShift &&
+        !win.document.getElementById(EXTRA_COLUMN_PAD_ID)) {
+        appendExtraColumnPadIfNecessary(false);
+        maxScrollShift = calculateMaxScrollShift().maxScrollShift;
+    }
     // if (Math.abs(scrollLeftPotentiallyExcessive) > maxScrollShift) {
     //     console.log("getScrollOffsetIntoView scrollLeft EXCESS");
     // }
@@ -2092,6 +2099,12 @@ function focusScrollRaw(el: HTMLOrSVGElement, doFocus: boolean, animate: boolean
 
     if (DEBUG_TRACE) debug("focusScrollRaw: ", getCssSelector(el as HTMLElement));
 
+    // Both focusin and a delayed reader focus request can still target the anchor.
+    if (isReadingSelectionAnchor(el as HTMLElement) && revealReadingCaret("focus")) {
+        notifyReadingLocationDebounced(true, true, true);
+        return;
+    }
+
     if (
         (!isPaginated(win.document) && !win.READIUM2.isFixedLayout && center) ||
         !isVisible(false, el as HTMLElement, domRect)) {
@@ -2144,11 +2157,6 @@ function handleFocusInRaw(target: HTMLElement, _tabKeyDownEvent: KeyboardEvent |
     if (DEBUG_TRACE) debug("handleFocusInRaw:", getCssSelector(target));
 
     if (!target || !win.document.body) {
-        return;
-    }
-    // A debounced focusin can arrive after Shift+Arrow has extended the range onto another page.
-    if (isReadingSelectionAnchor(target) && revealReadingCaret("focus")) {
-        notifyReadingLocationDebounced(true, true, true);
         return;
     }
     // _ignoreFocusInEvent = true;
