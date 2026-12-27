@@ -94,8 +94,11 @@ test("annotation candidates must match a live selection in the active document, 
     const originalWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
     Object.defineProperty(globalThis, "window", { configurable: true, value: { READIUM2, document } });
     try {
-        const { currentReadingSelectionGeneration, getCurrentReadingLocation, isCurrentReadingSelection, locationHandleIpcMessage, navPreviousOrNext } =
+        const { currentReadingSelectionGeneration, getCurrentReadingLocation, isCurrentReadingSelection, locationHandleIpcMessage, navPreviousOrNext, setReadingLocationSaver } =
             await import("@r2-navigator-js/electron/renderer/location");
+        const cleared = jest.fn();
+        const save = jest.fn();
+        setReadingLocationSaver(save, cleared);
         const publish = (view: typeof second, locEventID: number, startOffset = 0,
             path = new URL(view.src).pathname, selectionTime = locEventID) => {
             const rangeInfo = {
@@ -104,7 +107,7 @@ test("annotation candidates must match a live selection in the active document, 
             };
             const payload = {
                 href: "", locations: {}, docInfo: { isFixedLayout: active.length === 2 }, locEventID, selectionIsNew: true,
-                selectionGeneration: path + ":" + locEventID, selectionTime,
+                selectionGeneration: path + ":" + locEventID, selectionTime, keyboardSelection: true,
                 selectionInfo: { cleanText: "a".repeat(250), rangeInfo },
             };
             locationHandleIpcMessage(R2_EVENT_READING_LOCATION, [payload, path], view as unknown as IReadiumElectronWebview);
@@ -118,7 +121,10 @@ test("annotation candidates must match a live selection in the active document, 
         expect(getCurrentReadingLocation()).not.toHaveProperty("selectionTime");
         locationHandleIpcMessage(R2_EVENT_READING_LOCATION_CLEAR_SELECTION, [], second as unknown as IReadiumElectronWebview);
         expect(isCurrentReadingSelection(initial)).toBe(true);
+        expect(cleared).not.toHaveBeenCalled();
         locationHandleIpcMessage(R2_EVENT_READING_LOCATION_CLEAR_SELECTION, [], first as unknown as IReadiumElectronWebview);
+        expect(cleared).toHaveBeenCalledTimes(1);
+        expect(save).toHaveBeenCalledTimes(1);
         expect(getCurrentReadingLocation().selectionInfo).toBeUndefined();
         expect(initial.selectionInfo).toBeDefined();
         expect(isCurrentReadingSelection(initial)).toBe(false);

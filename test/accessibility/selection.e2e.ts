@@ -1,5 +1,5 @@
 import { expect, type ElectronApplication } from "@playwright/test";
-import { selectPreface, test } from "./fixtures";
+import { openPreface, selectPreface, test } from "./fixtures";
 
 function chapterState(app: ElectronApplication, chapter = "pr01.xhtml") {
     return app.evaluate(({ webContents }, file) => {
@@ -36,6 +36,22 @@ test("F7 enables keyboard text selection in the EPUB guest", async ({ reader, ap
     await reader.getByRole("button", { name: "Navigation", exact: true }).focus();
     await reader.keyboard.press("F7");
     await expect.poll(enabled).toBe(false);
+});
+
+test.describe("custom caret shortcut", () => {
+    test.use({ caretShortcut: "Home" });
+
+    test("Home toggles caret browsing both ways without leaving the publication", async ({ app, reader }) => {
+        const id = await openPreface(reader, app);
+        const enabled = () => app.evaluate(({ webContents }, guestId) => webContents.fromId(guestId)?.caretBrowsingEnabled, id);
+        await reader.keyboard.press("Home");
+        await expect.poll(enabled).toBe(true);
+        await reader.keyboard.press("Shift+ArrowRight");
+        await expect.poll(() => chapterState(app)).toMatchObject({ focused: true, text: "P" });
+        await reader.keyboard.press("Home");
+        await expect.poll(enabled).toBe(false);
+        await expect(reader.locator("webview[src*='/pr01.xhtml']")).toBeFocused();
+    });
 });
 
 for (const sameRange of [false, true]) {
@@ -363,8 +379,27 @@ test("reopening restores the chapter and optimized keyboard selection updates th
     await reopened.keyboard.up("ArrowRight");
     await expect.poll(selection).toMatchObject({ text: "Preface" });
     await expect(live).toHaveText("Selected: Preface");
+    await reopened.keyboard.press("Alt+Shift+q");
+    await expect.poll(selection).toMatchObject({ text: "", focused: true });
+    await expect(live).toHaveCount(0);
+    await reopened.keyboard.press("Home");
+    await reopened.keyboard.press("Shift+End");
+    await expect.poll(selection).toMatchObject({ text: "Preface" });
+    await expect(live).toHaveText("Selected: Preface");
     await reopened.keyboard.press("Alt+Shift+a");
-    await expect(reopened.getByRole("dialog", { name: "Annotation", exact: true }).locator("form p").first()).toHaveText("Preface");
+    const reopenedEditor = reopened.getByRole("dialog", { name: "Annotation", exact: true });
+    await expect(reopenedEditor.locator("form p").first()).toHaveText("Preface");
+    await reopenedEditor.getByRole("button", { name: "Cancel", exact: true }).press("Enter");
+    await expect.poll(selection).toMatchObject({ focused: true });
+    const view = reopened.locator("webview[src*='/pr01.xhtml']");
+    await view.evaluate(el => (el as Electron.WebviewTag).executeJavaScript(`(() => {
+        const heading = document.getElementById("preface_h");
+        heading.textContent = "A & B: 1 < 2";
+        getSelection().collapse(heading.firstChild, 0);
+    })()`));
+    await reopened.keyboard.press("Shift+End");
+    await expect.poll(selection).toMatchObject({ text: "A & B: 1 < 2" });
+    await expect(live).toHaveText("Selected: A & B: 1 < 2");
 });
 
 test("quick annotation clears the saved range without opening the editor or leaving the EPUB", async ({ app, reader }) => {

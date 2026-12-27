@@ -960,7 +960,7 @@
             "printDisabled": "Print forbidden",
             "screenNext": "Go forward",
             "screenPrevious": "Go backward",
-            "selectedText": "Selected: {{text}}",
+            "selectedText": "Selected: {{- text}}",
             "settingsTitle": "Reader settings"
         },
         "notes": {

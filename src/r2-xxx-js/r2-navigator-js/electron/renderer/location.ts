@@ -1869,16 +1869,20 @@ export interface LocatorExtended {
 let _lastSavedReadingLocation: LocatorExtended | undefined;
 let _selectionWebView: IReadiumElectronWebview | undefined;
 let _selectionGeneration: string | undefined;
-let _selectionTime: number | undefined;
+let _lastSelectionTime: number | undefined;
 
 function clearReadingSelection(webView: IReadiumElectronWebview) {
     if (_selectionWebView === webView && _lastSavedReadingLocation?.selectionInfo) {
+        const keyboardSelection = _lastSavedReadingLocation.keyboardSelection;
         _selectionWebView = undefined;
         _selectionGeneration = undefined;
-        _selectionTime = undefined;
+        _lastSelectionTime = undefined;
         _lastSavedReadingLocation = {
             ..._lastSavedReadingLocation, selectionInfo: undefined, selectionIsNew: undefined, keyboardSelection: undefined,
         };
+        if (keyboardSelection) {
+            _onKeyboardSelectionCleared?.();
+        }
     }
 }
 
@@ -1899,6 +1903,7 @@ export function currentReadingSelectionGeneration(candidate: LocatorExtended): s
 export function getCurrentReadingLocation(): LocatorExtended | undefined {
     return _lastSavedReadingLocation;
 }
+let _onKeyboardSelectionCleared: (() => void) | undefined;
 let _readingLocationSaver: ((locator: LocatorExtended) => void) | undefined;
 const _saveReadingLocation = (activeWebView: IReadiumElectronWebview, locator: IEventPayload_R2_EVENT_READING_LOCATION) => {
 
@@ -1925,7 +1930,7 @@ const _saveReadingLocation = (activeWebView: IReadiumElectronWebview, locator: I
         const focused = win.document.activeElement;
         const time = locator.selectionInfo ? locator.selectionTime : locator.locationTime;
         const stale = focused !== activeWebView && time !== undefined &&
-            _selectionTime !== undefined && time <= _selectionTime;
+            _lastSelectionTime !== undefined && time <= _lastSelectionTime;
         if (stale || (!locator.selectionInfo && focused === otherActive)) {
             return;
         }
@@ -1973,7 +1978,7 @@ const _saveReadingLocation = (activeWebView: IReadiumElectronWebview, locator: I
 
     _selectionWebView = locator.selectionInfo ? activeWebView : undefined;
     _selectionGeneration = locator.selectionInfo ? locator.selectionGeneration : undefined;
-    _selectionTime = locator.selectionInfo ? locator.selectionTime : undefined;
+    _lastSelectionTime = locator.selectionInfo ? locator.selectionTime : undefined;
     _lastSavedReadingLocation = {
         locEventID: locator.locEventID,
         audioPlaybackInfo: locator.audioPlaybackInfo,
@@ -2030,8 +2035,9 @@ const _saveReadingLocation = (activeWebView: IReadiumElectronWebview, locator: I
     //     }
     // })();
 };
-export function setReadingLocationSaver(func: (locator: LocatorExtended) => void) {
+export function setReadingLocationSaver(func: (locator: LocatorExtended) => void, onKeyboardSelectionCleared?: () => void) {
     _readingLocationSaver = func;
+    _onKeyboardSelectionCleared = onKeyboardSelectionCleared;
 }
 
 let __eventIDCounter = 0;

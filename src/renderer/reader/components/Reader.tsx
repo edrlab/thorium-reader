@@ -21,7 +21,7 @@ import { connect } from "react-redux";
 import { readerAnalyticsEvents } from "readium-desktop/common/analytics/reader";
 import { computeReadiumCssJsonMessage } from "readium-desktop/common/computeReadiumCssJsonMessage";
 import { isDivinaFn, isPdfFn } from "readium-desktop/common/isManifestType";
-import { DEBUG_KEYBOARD, keyboardShortcutsMatch } from "readium-desktop/common/keyboard";
+import { DEBUG_KEYBOARD, keyboardShortcutMatch, keyboardShortcutsMatch } from "readium-desktop/common/keyboard";
 import { DialogTypeName } from "readium-desktop/common/models/dialog";
 import {
     ReaderConfig,
@@ -699,8 +699,12 @@ class Reader extends React.Component<IProps, IState> {
             }
         } else {
             setKeyDownEventHandler(keyDownEventHandler);
-            setKeyUpEventHandler(keyUpEventHandler);
-            setReadingLocationSaver(this.handleReadingLocationChange);
+            setKeyUpEventHandler((event, name, attributes) => {
+                if (!event.caretNavigation || keyboardShortcutMatch(this.props.keyboardShortcuts.ToggleCaretBrowsing, event)) {
+                    keyUpEventHandler(event, name, attributes);
+                }
+            });
+            setReadingLocationSaver(this.handleReadingLocationChange, () => this.setState({ selectedText: undefined }));
             setEpubReadingSystemInfo({ name: _APP_NAME, version: _APP_VERSION });
             this.loadPublicationIntoViewport();
         }

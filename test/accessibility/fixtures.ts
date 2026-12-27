@@ -1,11 +1,18 @@
 import { _electron, expect, test as base, type ElectronApplication, type Page } from "@playwright/test";
+import { mkdir, writeFile } from "node:fs/promises";
 import * as path from "node:path";
 
 const root = path.resolve(__dirname, "../..");
 
-export const test = base.extend<{ app: ElectronApplication; library: Page; reader: Page; publicationPath: string }>({
+export const test = base.extend<{ app: ElectronApplication; library: Page; reader: Page; publicationPath: string; caretShortcut: string }>({
+    caretShortcut: ["", { option: true }],
     publicationPath: [path.join(root, "projects/opds-progression/fixtures/accessible_epub_3.epub"), { option: true }],
-    app: async ({ publicationPath }, use, info) => {
+    app: async ({ publicationPath, caretShortcut }, use, info) => {
+        if (caretShortcut) {
+            const folder = info.outputPath("profile", "keyboardShortcuts");
+            await mkdir(folder, { recursive: true });
+            await writeFile(path.join(folder, "user_.json"), JSON.stringify({ ToggleCaretBrowsing: { key: caretShortcut } }));
+        }
         const app = await _electron.launch({
             cwd: root,
             args: [

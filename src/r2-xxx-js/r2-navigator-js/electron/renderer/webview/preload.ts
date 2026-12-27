@@ -427,11 +427,13 @@ function keyDownUpEventHandler(ev: KeyboardEvent, keyDown: boolean) {
         return;
     }
     // Let Chromium move the caret. Forward modified shortcuts for chapter navigation.
-    if (isCaretNavigationKey(caretBrowsing, ev.code)) {
+    const caretKey = isCaretNavigationKey(caretBrowsing, ev.code);
+    const caretNavigation = caretKey && !ev.ctrlKey && !ev.metaKey && !ev.altKey;
+    if (caretKey) {
         if (keyDown && canMoveReadingCaret()) {
             shiftAtCaretKeyDown.set(ev.code, ev.shiftKey);
             ensureReadingCaret();
-            if (!ev.ctrlKey && !ev.metaKey && !ev.altKey && !win.READIUM2.isFixedLayout &&
+            if (caretNavigation && !win.READIUM2.isFixedLayout &&
                 (ev.code === "PageUp" || ev.code === "PageDown") &&
                 moveReadingCaretByPage(win.document, {
                     previous: ev.code === "PageUp", extend: ev.shiftKey,
@@ -450,7 +452,8 @@ function keyDownUpEventHandler(ev: KeyboardEvent, keyDown: boolean) {
             // The next shortcut may precede Chromium's coalesced selectionchange event.
             notifyReadingLocationDebounced(true, true, true);
         }
-        if (!ev.ctrlKey && !ev.metaKey && !ev.altKey) {
+        // Forward keyup so the reader can recognize a remapped caret toggle.
+        if (keyDown && caretNavigation) {
             return;
         }
     }
@@ -471,6 +474,7 @@ function keyDownUpEventHandler(ev: KeyboardEvent, keyDown: boolean) {
     }
     const payload: IEventPayload_R2_EVENT_WEBVIEW_KEYDOWN = { // same as IEventPayload_R2_EVENT_WEBVIEW_KEYUP
         altKey: ev.altKey,
+        caretNavigation,
         code: ev.code,
         ctrlKey: ev.ctrlKey,
         elementAttributes,

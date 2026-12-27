@@ -481,6 +481,7 @@ export interface IEventPayload_R2_EVENT_HIGHLIGHT_CLICK {
 export const R2_EVENT_WEBVIEW_KEYDOWN = "R2_EVENT_WEBVIEW_KEYDOWN";
 export const R2_EVENT_WEBVIEW_KEYUP = "R2_EVENT_WEBVIEW_KEYUP";
 export interface IKeyboardEvent {
+    caretNavigation?: boolean;
     altKey: boolean;
     ctrlKey: boolean;
     metaKey: boolean;
