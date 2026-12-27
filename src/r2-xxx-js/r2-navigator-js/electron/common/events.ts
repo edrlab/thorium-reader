@@ -135,6 +135,7 @@ export const R2_EVENT_READING_LOCATION_CLEAR_SELECTION = "R2_EVENT_READING_LOCAT
 export interface IEventPayload_R2_EVENT_READING_LOCATION extends Locator {
     locEventID?: number, // 1-based
     selectionTime?: number;
+    locationTime?: number;
     audioPlaybackInfo: IAudioPlaybackInfo | undefined;
     paginationInfo: IPaginationInfo | undefined;
     selectionInfo: ISelectionInfo | undefined;

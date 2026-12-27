@@ -45,7 +45,8 @@ test("a late location can only be ignored while the same spread still owns the s
         setReadingLocationSaver(save);
         const publish = (view: typeof left, text?: string, isFixedLayout = true, time?: number) => {
             const payload = {
-                selectionTime: time, docInfo: { isFixedLayout }, locations: {}, userInteract: true,
+                selectionTime: text ? time : undefined, locationTime: text ? undefined : time,
+                docInfo: { isFixedLayout }, locations: {}, userInteract: true,
                 selectionInfo: text ? { cleanText: text } : undefined,
             };
             locationHandleIpcMessage(R2_EVENT_READING_LOCATION, [payload], view as unknown as IReadiumElectronWebview);
@@ -75,6 +76,17 @@ test("a late location can only be ignored while the same spread still owns the s
         document.activeElement = right;
         expect(publish(right, "Bravo", true, 20).selectionInfo.cleanText).toBe("Bravo");
         expect(publish(left, "Legacy").selectionInfo.cleanText).toBe("Legacy");
+
+        // Empty reports can arrive after focus has moved to the toolbar too.
+        const selected = publish(right, "Bravo", true, 40);
+        document.activeElement = toolbar;
+        expect(publish(left, undefined, true, 35)).toBe(selected);
+        expect(publish(left, undefined, true, 40)).toBe(selected);
+        expect(publish(left, undefined, true, 41).selectionInfo).toBeUndefined();
+        publish(right, "Bravo", true, 50);
+        document.activeElement = left;
+        expect(publish(left, undefined, true, 49).selectionInfo).toBeUndefined();
+        document.activeElement = right;
 
         // A guest can be reused for a different spine item while it still has focus.
         publish(right, "Bravo");
