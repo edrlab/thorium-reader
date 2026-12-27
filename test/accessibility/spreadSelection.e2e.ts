@@ -54,25 +54,36 @@ async function headingCenter(view: Locator) {
     return { x: box.x + point.x * box.width, y: box.y + point.y * box.height };
 }
 
-for (const { side, word } of pages) {
-    const zoom = side === "left";
-    test(`a late location from the other page preserves the ${side} selection ${zoom ? "after zoom" : "without zoom"}`, async ({ app, reader }) => {
+for (const { side, word, delayed } of pages.flatMap(page => [
+    { ...page, delayed: "empty" },
+    { ...page, delayed: "selection" },
+    { ...page, delayed: "selection with toolbar focus" },
+])) {
+    const zoom = delayed === "empty" && side === "left";
+    const toolbar = delayed === "selection with toolbar focus";
+    const report = delayed === "empty" ? "empty location" : "selection";
+    const context = toolbar ? " with toolbar focus" : zoom ? " after zoom" : "";
+    test(`a late ${report} from the other page preserves the ${side} selection${context}`, async ({ app, reader }) => {
         const win = await app.browserWindow(reader);
         await win.evaluate(w => w.setContentSize(1000, 650));
         const views = reader.locator("webview[data-wv-fxl]");
         await expect(views).toHaveCount(2);
         const selected = reader.locator(`webview[data-wv-slot='${side}']`);
-        const other = reader.locator(`webview[data-wv-slot='${side === "left" ? "right" : "left"}']`);
-        await reader.getByRole("button", { name: "Navigation", exact: true }).press("Enter");
-        await reader.locator(`a[data-href='${side}.xhtml']`).press("Enter");
-        await expect(selected).toBeFocused();
+        const opposite = pages.find(page => page.side !== side);
+        const other = reader.locator(`webview[data-wv-slot='${opposite.side}']`);
+        const navigate = async (slot: string) => {
+            await reader.getByRole("button", { name: "Navigation", exact: true }).press("Enter");
+            await reader.locator(`a[data-href='${slot}.xhtml']`).press("Enter");
+            await expect(reader.locator(`webview[data-wv-slot='${slot}']`)).toBeFocused();
+        };
+        await navigate(delayed === "empty" ? side : opposite.side);
 
         // Hold the real click location until the opposite guest has published its selection.
-        const pending = await other.evaluateHandle(view => {
+        const pending = await other.evaluateHandle((view, expectedText) => {
             const state = { held: undefined as Event | undefined, release: () => view.dispatchEvent(state.held) };
             const receive = (event: Event) => {
                 const { channel, args } = event as Electron.IpcMessageEvent;
-                if (channel === "R2_EVENT_READING_LOCATION" && !args[0].selectionInfo) {
+                if (channel === "R2_EVENT_READING_LOCATION" && args[0].selectionInfo?.cleanText === expectedText) {
                     event.stopImmediatePropagation();
                     view.removeEventListener("ipc-message", receive, true);
                     state.held = event;
@@ -80,10 +91,15 @@ for (const { side, word } of pages) {
             };
             view.addEventListener("ipc-message", receive, true);
             return state;
-        });
+        }, delayed === "empty" ? undefined : opposite.word);
         const start = await headingCenter(other);
-        await reader.mouse.click(start.x, start.y);
+        if (delayed === "empty") {
+            await reader.mouse.click(start.x, start.y);
+        } else {
+            await reader.mouse.dblclick(start.x, start.y);
+        }
         await expect.poll(() => pending.evaluate(state => !!state.held)).toBe(true);
+        if (delayed !== "empty") await navigate(side);
         const published = await selected.evaluateHandle(view => {
             let text: string | undefined;
             const receive = (event: Event) => {
@@ -106,11 +122,13 @@ for (const { side, word } of pages) {
             await reader.keyboard.press("Control+9");
             await expect(selected).not.toHaveAttribute("data-wv-fxl", size);
         }
+        const trigger = toolbar ? reader.locator("#annotationButton") : selected;
+        if (toolbar) await trigger.focus();
         await pending.evaluate(state => state.release());
         await pending.dispose();
-        await expect(selected).toBeFocused();
+        await expect(trigger).toBeFocused();
         expect(await selected.evaluate(el => (el as Electron.WebviewTag).executeJavaScript("getSelection().toString().trim()"))).toBe(word);
-        await reader.keyboard.press("Alt+Shift+a");
+        await reader.keyboard.press(toolbar ? "Enter" : "Alt+Shift+a");
         const editor = reader.getByRole("dialog", { name: "Annotation", exact: true });
         await expect(editor.locator("form p").first()).toHaveText(word);
         await editor.getByRole("textbox", { name: "Annotation note" }).fill("Keep this quote");
