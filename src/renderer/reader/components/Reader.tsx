@@ -511,7 +511,7 @@ class Reader extends React.Component<IProps, IState> {
     }
 
     public componentDidMount() {
-        this.stopTrackingPublicationFocus = trackPublicationFocus(this.mainElRef.current);
+        this.stopTrackingPublicationFocus = trackPublicationFocus(this.mainElRef.current, ipcRenderer);
         // navigatorTTSVoicesSetter(this.props.ttsVoices);
 
         ipcRenderer.on("accessibility-support-changed", this.accessibilitySupportChanged);

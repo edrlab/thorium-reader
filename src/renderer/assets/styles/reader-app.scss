@@ -225,7 +225,7 @@ button {
   box-sizing: border-box;
   background: white;
 
-  :root.R2_CSS_CLASS__KEYBOARD_INTERACT &:is(:focus-within, [data-webview-focus])::after {
+  :root.R2_CSS_CLASS__KEYBOARD_INTERACT &[data-publication-focus]::after {
     content: "";
     position: absolute;
     inset: 0;

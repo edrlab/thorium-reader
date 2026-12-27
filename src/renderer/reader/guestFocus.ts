@@ -5,21 +5,33 @@
 // that can be found in the LICENSE file exposed on Github (readium) in the project repository.
 // ==LICENSE-END==
 
-export function trackPublicationFocus(viewport: HTMLElement): () => void {
+export function trackPublicationFocus(viewport: HTMLElement, windowEvents: NodeJS.EventEmitter): () => void {
     const doc = viewport.ownerDocument;
     const win = doc.defaultView;
-    // Tabbing into an Electron guest can blur the host window without matching :focus-within.
+    // Sample before the guest mounts. Entering a webview can blur the host document
+    // while the native reader window still has focus.
+    let windowFocused = doc.hasFocus();
     const sync = () => {
-        const active = doc.activeElement;
-        viewport.toggleAttribute("data-webview-focus",
-            doc.hasFocus() && active?.tagName === "WEBVIEW" && viewport.contains(active));
+        viewport.toggleAttribute("data-publication-focus", windowFocused && viewport.contains(doc.activeElement));
     };
+    const onWindowFocus = () => {
+        windowFocused = true;
+        sync();
+    };
+    const onWindowBlur = () => {
+        windowFocused = false;
+        sync();
+    };
+    windowEvents.on("window-focus", onWindowFocus);
+    windowEvents.on("window-blur", onWindowBlur);
     win.addEventListener("focus", sync, true);
     win.addEventListener("blur", sync, true);
     sync();
     return () => {
+        windowEvents.off("window-focus", onWindowFocus);
+        windowEvents.off("window-blur", onWindowBlur);
         win.removeEventListener("focus", sync, true);
         win.removeEventListener("blur", sync, true);
-        viewport.removeAttribute("data-webview-focus");
+        viewport.removeAttribute("data-publication-focus");
     };
 }

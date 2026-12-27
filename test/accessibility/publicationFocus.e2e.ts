@@ -15,7 +15,10 @@ async function expectPublicationFocus(reader: Page, focused: boolean) {
         { webview: false, width: "0px" });
 }
 
-test("Tab and Shift+Tab mark the publication focus stop in a chapter without links", async ({ reader, app }) => {
+test("Tab and Shift+Tab show EPUB focus without Playwright focus emulation", async ({ reader, library, app }) => {
+    // Emulation keeps document.hasFocus() true even when Electron transfers focus to the guest.
+    const session = await reader.context().newCDPSession(reader);
+    await session.send("Emulation.setFocusEmulationEnabled", { enabled: false });
     const guest = await openPreface(reader, app);
     const zen = reader.getByRole("button", { name: "Zen mode", exact: true });
     await zen.focus();
@@ -38,9 +41,22 @@ test("Tab and Shift+Tab mark the publication focus stop in a chapter without lin
     await expect.poll(edge).toEqual(unfocused);
     await reader.keyboard.press("Shift+Tab");
     await expectPublicationFocus(reader, true);
+    await expect.poll(edge).not.toEqual(unfocused);
     await reader.keyboard.press("Shift+Tab");
     await expect(zen).toBeFocused();
     await expectPublicationFocus(reader, false);
+
+    await reader.keyboard.press("Tab");
+    await expectPublicationFocus(reader, true);
+    await expect.poll(edge).not.toEqual(unfocused);
+    const readerWindow = await app.browserWindow(reader);
+    const libraryWindow = await app.browserWindow(library);
+    await libraryWindow.evaluate((win) => { win.show(); win.focus(); });
+    await expect.poll(() => readerWindow.evaluate((win) => win.isFocused())).toBe(false);
+    await expect.poll(edge).toEqual(unfocused);
+    await readerWindow.evaluate((win) => win.focus());
+    await expectPublicationFocus(reader, true);
+    await expect.poll(edge).not.toEqual(unfocused);
 });
 
 test("scrollable Zen mode keeps the exit button visible on focus and restores the toolbar", async ({ reader, app }) => {
