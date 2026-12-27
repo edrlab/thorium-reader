@@ -26,14 +26,16 @@ test("reselecting the same passage before selectionchange, including in another 
         };
         const firstSelection = select(first);
         const original = selectionGeneration(firstSelection);
-        expect(original).toBeTruthy();
+        expect(original.id).toBeTruthy();
+        expect(Number.isFinite(original.time)).toBe(true);
         expect(selectionGeneration(firstSelection)).toBe(original);
         const replacement = selectionGeneration(select(first));
         expect(replacement).toBeTruthy();
-        expect(replacement).not.toBe(original);
+        expect(replacement.id).not.toBe(original.id);
+        expect(replacement.time).toBeGreaterThanOrEqual(original.time);
         const other = selectionGeneration(select(second));
         expect(other).toBeTruthy();
-        expect(other).not.toBe(replacement);
+        expect(other.id).not.toBe(replacement.id);
         expect(selectionGeneration(firstSelection)).toBe(replacement);
     } finally {
         first.window.close();
@@ -77,26 +79,32 @@ test("annotation candidates must match a live selection in the active document, 
         READIUM2: { link: spine[0], DOMisReady: true },
         style: {}, src: "httpsr2://book/first.xhtml", setAttribute: jest.fn<(name: string, value: string) => void>(),
     };
-    const second = { READIUM2: { link: spine[1], DOMisReady: true } };
+    const second = { READIUM2: { link: spine[1], DOMisReady: true }, src: "httpsr2://book/next.xhtml" };
     let active = [first, second];
     const READIUM2 = {
         publication: { Spine: spine }, publicationURL: "httpsr2://idbook/xhttps/ip127.0.0.1/p8000/manifest.json",
         getActiveWebViews: () => active, getFirstOrSecondWebView: () => active[0],
         getFirstWebView: () => active[0], getSecondWebView: () => active[1], destroySecondWebView: jest.fn(),
     };
-    const document = { activeElement: first as typeof second, documentElement: { style: { setProperty: jest.fn() } } };
+    const toolbar = { id: "annotationButton" };
+    const document = {
+        activeElement: first as typeof second | typeof toolbar,
+        documentElement: { style: { setProperty: jest.fn() } },
+    };
     const originalWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
     Object.defineProperty(globalThis, "window", { configurable: true, value: { READIUM2, document } });
     try {
         const { currentReadingSelectionGeneration, getCurrentReadingLocation, isCurrentReadingSelection, locationHandleIpcMessage, navPreviousOrNext } =
             await import("@r2-navigator-js/electron/renderer/location");
-        const publish = (view: typeof first, locEventID: number, startOffset = 0, path = new URL(view.src).pathname) => {
+        const publish = (view: typeof second, locEventID: number, startOffset = 0,
+            path = new URL(view.src).pathname, selectionTime = locEventID) => {
             const rangeInfo = {
                 startContainerElementCssSelector: "#p", startContainerChildTextNodeIndex: 0, startOffset,
                 endContainerElementCssSelector: "#p", endContainerChildTextNodeIndex: 0, endOffset: 250,
             };
             const payload = {
-                href: "", locations: {}, docInfo: { isFixedLayout: active.length === 2 }, locEventID, selectionIsNew: true, selectionGeneration: path + ":" + locEventID,
+                href: "", locations: {}, docInfo: { isFixedLayout: active.length === 2 }, locEventID, selectionIsNew: true,
+                selectionGeneration: path + ":" + locEventID, selectionTime,
                 selectionInfo: { cleanText: "a".repeat(250), rangeInfo },
             };
             locationHandleIpcMessage(R2_EVENT_READING_LOCATION, [payload, path], view as unknown as IReadiumElectronWebview);
@@ -107,6 +115,7 @@ test("annotation candidates must match a live selection in the active document, 
         expect(isCurrentReadingSelection(initial)).toBe(true);
         expect(currentReadingSelectionGeneration(initial)).toBe("/first.xhtml:1");
         expect(getCurrentReadingLocation()).not.toHaveProperty("selectionGeneration");
+        expect(getCurrentReadingLocation()).not.toHaveProperty("selectionTime");
         locationHandleIpcMessage(R2_EVENT_READING_LOCATION_CLEAR_SELECTION, [], second as unknown as IReadiumElectronWebview);
         expect(isCurrentReadingSelection(initial)).toBe(true);
         locationHandleIpcMessage(R2_EVENT_READING_LOCATION_CLEAR_SELECTION, [], first as unknown as IReadiumElectronWebview);
@@ -118,6 +127,20 @@ test("annotation candidates must match a live selection in the active document, 
         const reportOtherPage = () => locationHandleIpcMessage(R2_EVENT_READING_LOCATION, [
             { href: "", locations: {}, docInfo: { isFixedLayout: true }, locEventID: 1, userInteract: true },
         ], second as unknown as IReadiumElectronWebview);
+        // Each page has a separate event counter. A late selection can have the higher ID.
+        publish(first, 2);
+        publish(second, 99, 0, undefined, 1);
+        expect(getCurrentReadingLocation().locator.href).toBe("first.xhtml");
+        document.activeElement = second;
+        const right = publish(second, 1, 0, undefined, 3);
+        publish(first, 2);
+        expect(currentReadingSelectionGeneration(right)).toBe("/next.xhtml:1");
+        document.activeElement = toolbar;
+        publish(first, 3);
+        expect(currentReadingSelectionGeneration(right)).toBe("/next.xhtml:1");
+        // Newer selections and real focus changes must still take precedence.
+        expect(publish(first, 4).locator.href).toBe("first.xhtml");
+        document.activeElement = first;
         const selected = publish(first, 2);
         reportOtherPage();
         expect(currentReadingSelectionGeneration(selected)).toBe("/first.xhtml:2");

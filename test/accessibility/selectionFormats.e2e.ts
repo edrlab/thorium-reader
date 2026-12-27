@@ -104,6 +104,64 @@ test("a delayed location from the other fixed-layout page preserves the focused 
     await selectLeftPage(reader, app, true);
 });
 
+for (const { start, toolbar } of [{ start: 0 }, { start: 1 }, { start: 0, toolbar: true }]) {
+    const words = ["Alpha", "Bravo"];
+    const end = 1 - start;
+    const trigger = toolbar ? "toolbar" : "shortcut";
+    test(`a delayed ${words[start]} selection cannot replace ${words[end]} via the ${trigger}`, async ({ reader, app }) => {
+        const win = await app.browserWindow(reader);
+        await win.evaluate(w => w.setContentSize(1000, 650));
+        await expect(reader.locator("webview[data-wv-fxl]")).toHaveCount(2);
+
+        const selectHeading = async (page: number) => {
+            await reader.getByRole("button", { name: "Navigation", exact: true }).press("Enter");
+            await reader.locator(`a[data-href='page${page}.xhtml']`).press("Enter");
+            const view = reader.locator(`webview[src*='/page${page}.xhtml']`);
+            await expect(view).toBeFocused();
+            if (page === start) await reader.keyboard.press("F7");
+            await expect.poll(() => guestState(app, page)).toMatchObject({ enabled: true });
+
+            // Wait for the actual IPC event on each page so the delivery order is deterministic.
+            const report = await view.evaluateHandle((element, { hold, word }) => {
+                const state = { event: undefined as Event | undefined, deliver: () => element.dispatchEvent(state.event) };
+                const receive = (event: Event) => {
+                    const { channel, args } = event as Electron.IpcMessageEvent;
+                    if (channel === "R2_EVENT_READING_LOCATION" && args[0].selectionInfo?.cleanText === word) {
+                        if (hold) event.stopImmediatePropagation();
+                        element.removeEventListener("ipc-message", receive, true);
+                        state.event = event;
+                    }
+                };
+                element.addEventListener("ipc-message", receive, true);
+                return state;
+            }, { hold: page === start, word: words[page] });
+            await reader.keyboard.press("Home");
+            await reader.keyboard.press("Shift+End");
+            await expect.poll(() => report.evaluate(state => !!state.event)).toBe(true);
+            return report;
+        };
+
+        const previous = await selectHeading(start);
+        const current = await selectHeading(end);
+        await current.dispose();
+        const target = toolbar ? reader.locator("#annotationButton") : reader.locator(`webview[src*='/page${end}.xhtml']`);
+        if (toolbar) await target.focus();
+        await previous.evaluate(state => state.deliver());
+        await previous.dispose();
+        await expect(target).toBeFocused();
+        await reader.keyboard.press(toolbar ? "Enter" : "Alt+Shift+a");
+        const editor = reader.getByRole("dialog", { name: "Annotation", exact: true });
+        await expect(editor.locator("form p").first()).toHaveText(words[end]);
+        await editor.getByRole("button", { name: "Save", exact: true }).press("Enter");
+        await expect(editor).toBeHidden();
+        const highlights = (page: number) => reader.locator(`webview[src*='/page${page}.xhtml']`).evaluate(
+            el => (el as Electron.WebviewTag).executeJavaScript(
+                "document.querySelectorAll('.R2_CLASS_HIGHLIGHT_CONTAINER[data-group=annotation]').length"));
+        await expect.poll(() => highlights(end)).toBe(1);
+        expect(await highlights(start)).toBe(0);
+    });
+}
+
 test("fixed-layout spread keeps selection and annotation on the active page", async ({ reader, app }) => {
     const { editor, activePage, navigation } = await selectLeftPage(reader, app, false);
     await editor.getByRole("button", { name: "Cancel", exact: true }).press("Enter");
