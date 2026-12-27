@@ -6,8 +6,9 @@
 // ==LICENSE-END=
 
 import debug_ from "debug";
-import { select as selectTyped, call as callTyped, spawn as spawnTyped } from "typed-redux-saga/macro";
+import { select as selectTyped, call as callTyped, spawn as spawnTyped, take as takeTyped } from "typed-redux-saga/macro";
 import { SagaGenerator } from "typed-redux-saga";
+import type { ExportDownloadResult } from "readium-desktop/common/ipc/exportDownload";
 import {
     buildPublicationUserAnalyticsParams,
     publicationAnalyticsEvents,
@@ -34,6 +35,7 @@ import { EXT_ANNOTATIONS, EXT_ANNOTATIONS_LEGACY } from "readium-desktop/common/
 import { mimeTypes } from "readium-desktop/utils/mimeTypes";
 import { logEvent } from "readium-desktop/renderer/common/analytics";
 import { createDetachedAnnotationPackage } from "./detachedPackage";
+import { exportDownloadEvents } from "./download";
 
 // Logger
 const debug = debug_("readium-desktop:renderer:common:redux:sagas:readiumAnnotation:export");
@@ -72,17 +74,23 @@ ${Buffer.from(JsonStringifySortedKeys(readiumAnnotation, 2)).toString("base64")}
 -->
 `;
 };
-const downloadAnnotationFile = (data: string | ArrayBuffer, filenameWithExtension: string, extension: typeof EXT_ANNOTATIONS | typeof EXT_ANNOTATIONS_LEGACY | ".html") => {
+function* downloadAnnotationFile(data: string | ArrayBuffer, filenameWithExtension: string, extension: typeof EXT_ANNOTATIONS | typeof EXT_ANNOTATIONS_LEGACY | ".html"): SagaGenerator<ExportDownloadResult> {
 
     const blob = new Blob([data], { type: extension === EXT_ANNOTATIONS ? mimeTypes.annotations : extension === EXT_ANNOTATIONS_LEGACY ? mimeTypes.annotation : "text/html" });
     const jsonObjectUrl = URL.createObjectURL(blob);
-    const anchorEl = document.createElement("a");
-    anchorEl.href = jsonObjectUrl;
-    anchorEl.download = filenameWithExtension;
-    anchorEl.click();
-    URL.revokeObjectURL(jsonObjectUrl);
-};
-export function* exportAnnotationSet(notes: INoteState[], publicationView: PublicationView, annoSetTitle?: string, fileType: "html" | "annotation" = "annotation"): SagaGenerator<void> {
+    const events = exportDownloadEvents(jsonObjectUrl);
+    try {
+        const anchorEl = document.createElement("a");
+        anchorEl.href = jsonObjectUrl;
+        anchorEl.download = filenameWithExtension;
+        anchorEl.click();
+        return yield* takeTyped(events);
+    } finally {
+        events.close();
+        URL.revokeObjectURL(jsonObjectUrl);
+    }
+}
+export function* exportAnnotationSet(notes: INoteState[], publicationView: PublicationView, annoSetTitle?: string, fileType: "html" | "annotation" = "annotation"): SagaGenerator<ExportDownloadResult> {
 
     debug("exportAnnotationSet just started !");
     debug("AnnotationArray: ", notes);
@@ -108,7 +116,8 @@ export function* exportAnnotationSet(notes: INoteState[], publicationView: Publi
 
     const filenameWithExtension = sanitizeForFilename(annoSetTitle + extension);
 
-    downloadAnnotationFile(fileData, filenameWithExtension, extension);
+    const result = yield* downloadAnnotationFile(fileData, filenameWithExtension, extension);
+    if (result !== "completed") return result;
     yield* spawnTyped(function*() {
         yield* callTyped(
             logEvent,
@@ -116,4 +125,5 @@ export function* exportAnnotationSet(notes: INoteState[], publicationView: Publi
             buildPublicationUserAnalyticsParams(publicationView),
         );
     });
+    return result;
 }

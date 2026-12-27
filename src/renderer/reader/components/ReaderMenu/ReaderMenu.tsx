@@ -23,8 +23,8 @@ import * as SearchIcon from "readium-desktop/renderer/assets/icons/search-icon.s
 import * as AnnotationIcon from "readium-desktop/renderer/assets/icons/annotations-icon.svg";
 
 import { Tab, TabList, TabPanelOrRegion, TabPanelsOrFragment, Tabs } from "readium-desktop/renderer/common/components/TabsComponent";
-import { MySelectProps, Select } from "readium-desktop/renderer/common/components/Select";
-import type { Selection } from "react-aria-components";
+import { type Selection, VisuallyHidden } from "react-aria-components";
+import * as Dialog from "readium-desktop/renderer/common/components/Dialog";
 
 import { MiniLocatorExtended } from "readium-desktop/common/redux/states/locatorInitialState";
 import { Link } from "@r2-shared-js/models/publication-link";
@@ -45,6 +45,7 @@ import { IReaderRootState } from "readium-desktop/common/redux/states/renderer/r
 import { AnnotationList } from "./AnnotationList";
 import { BookmarkList } from "./BookmarkList";
 import { GoToPageSection } from "./GoToPageSection";
+import { getPageNavigationSource } from "./pageNavigation";
 import { createOrGetPdfEventBus } from "../../pdf/driver";
 import { ModalControlButtons } from "readium-desktop/renderer/reader/components/ModalControlButtons";
 import { DockedHeader } from "readium-desktop/renderer/reader/components/DockedHeader";
@@ -290,7 +291,7 @@ const ReaderLinkTree = ({ currentLocation, isRTLfn, handleLinkClick, dockedMode,
                 >
                     {link.Children ? (
                         <>
-                            <div role={"heading"} aria-level={level}>
+                            <div role={"heading"} aria-level={level + 2}>
                                 <a
                                     ref={link === headingTrailLink ? linkRef : undefined}
                                     id={link === headingTrailLink ? "headingFocus" : undefined}
@@ -331,7 +332,7 @@ const ReaderLinkTree = ({ currentLocation, isRTLfn, handleLinkClick, dockedMode,
                             <ReaderLinkTree currentLocation={currentLocation} isRTLfn={isRTLfn} handleLinkClick={handleLinkClick} dockedMode={dockedMode} links={link.Children} level={level + 1} headingTrailLink={headingTrailLink} />
                         </>
                     ) : (
-                        <div role={"heading"} aria-level={level}>
+                        <div role={"heading"} aria-level={level + 2}>
                             <a
                                 ref={link === headingTrailLink ? linkRef : undefined}
                                 id={link === headingTrailLink ? "headingFocus" : undefined}
@@ -427,37 +428,14 @@ const selectionIsSet = (a: Selection): a is Set<string> => typeof a === "object"
 const MAX_MATCHES_PER_PAGE = 5;
 const START_PAGE = 1;
 
-const TabTitle = ({ value }: { value: string }) => {
-    let title: string;
+const TabTitle = ({ value, name, docked }: { value: string; name: string; docked: boolean }) => {
     const [__] = useTranslator();
     const searchText = useSelector((state: IReaderRootState) => state.search.textSearch);
-
-    switch (value) {
-        case "tab-toc":
-            title = __("reader.marks.toc");
-            break;
-        case "tab-landmark":
-            title = __("reader.marks.landmarks");
-            break;
-        case "tab-bookmark":
-            title = __("reader.marks.bookmarks");
-            break;
-        case "tab-search":
-            title = searchText ? __("reader.marks.searchResult", { searchText: searchText.slice(0, 20) })
-                : (__("reader.marks.search"));
-            break;
-        case "tab-gotopage":
-            title = (__("reader.navigation.goToTitle"));
-            break;
-        case "tab-annotation":
-            title = __("reader.marks.annotations");
-            break;
-    }
-    return (
-        <div className={stylesSettings.settings_tab_title}>
-            <h2>{title}</h2>
-        </div>
-    );
+    const title = value === "tab-search" && searchText ?
+        __("reader.marks.searchResult", { searchText: searchText.slice(0, 20) }) : name;
+    return docked ?
+        <VisuallyHidden elementType="div"><h2>{title}</h2></VisuallyHidden> :
+        <div className={stylesSettings.settings_tab_title}><h2>{title}</h2></div>;
 };
 
 export const ReaderMenu: React.FC<IBaseProps> = (props) => {
@@ -471,7 +449,7 @@ export const ReaderMenu: React.FC<IBaseProps> = (props) => {
     const setReaderConfig = useSaveReaderConfig();
     // memoization not needed here, onCick not passed as child component props (only event re-bind in local HTML element)
     // ... plus, see setDockingModeFull() and setDockingModeLeftSide() and setDockingModeRightSide() below which are the ones used in onClick!
-    const section = useReaderConfig("readerMenuSection");
+    const requestedSection = useReaderConfig("readerMenuSection");
     const setSection = (value: string) => {
         setReaderConfig({ readerMenuSection: value });
     };
@@ -484,10 +462,6 @@ export const ReaderMenu: React.FC<IBaseProps> = (props) => {
     // const bookmarks = useSelector((state: IReaderRootState) => state.reader.bookmark).map(([, v]) => v);
     // const annotations = useSelector((state: IReaderRootState) => state.reader.annotation).map(([, v]) => v);
     const readerConfig = useSelector((state: IReaderRootState) => state.reader.config);
-
-    // const isFixedLayoutPublication = r2Publication.Metadata?.Rendition?.Layout === "fixed";
-    // const isFixedLayoutWithPageList = isFixedLayoutPublication && r2Publication.PageList;
-    // const isFixedLayoutNoPageList = isFixedLayoutPublication && !!r2Publication.PageList;
 
     const dispatch = useDispatch();
 
@@ -545,12 +519,6 @@ export const ReaderMenu: React.FC<IBaseProps> = (props) => {
         return <>Critical Error no R2Publication available</>;
     }
 
-    // // currentLocation.docInfo.isFixedLayout
-
-    const isFixedLayoutPublication = r2Publication.Metadata?.Rendition?.Layout === "fixed";
-    // const isFixedLayoutWithPageList = isFixedLayoutPublication && r2Publication.PageList;
-    const isFixedLayoutNoPageList = isFixedLayoutPublication && !!r2Publication.PageList;
-
     const TabItem = [
         {
             id: 0,
@@ -580,7 +548,7 @@ export const ReaderMenu: React.FC<IBaseProps> = (props) => {
             id: 3,
             value: "tab-gotopage",
             name: __("reader.marks.goTo"),
-            disabled: !(isFixedLayoutNoPageList || r2Publication.PageList || isDivina || isPdf),
+            disabled: !getPageNavigationSource(r2Publication, props),
             svg: TargetIcon,
             show: isPdf || isEpub,
         },
@@ -604,12 +572,17 @@ export const ReaderMenu: React.FC<IBaseProps> = (props) => {
     ];
 
     const visibleTabs = TabItem.filter(tab => tab.show);
+    const options = visibleTabs.map(({ id, value, name, svg, disabled }) => ({ id, value, name, svg, disabled }));
+    const optionDisabled = options.filter(option => option.disabled).map(option => option.id);
+    const selected = options.find(option => option.value === requestedSection && !option.disabled)
+        ?? options.find(option => !option.disabled);
+    const section = selected.value;
 
     const TabTriggers = visibleTabs.map(tab => (
         <Tab
             key={tab.value}
             id={tab.value}
-            data-focus-id={`reader-menu-${tab.value}-trigger`}
+            data-focus-id={tab.value === section ? "reader-menu-nav" : undefined}
             data-separator-before={tab.separatorBefore || undefined}
             data-value={tab.value}
             isDisabled={tab.disabled}
@@ -619,14 +592,17 @@ export const ReaderMenu: React.FC<IBaseProps> = (props) => {
         </Tab>
     ));
 
-    const options = visibleTabs.map(({ id, value, name, svg, disabled }) => ({ id, value, name, svg, disabled }));
-    const optionSelected = options.find(({ value }) => value === section)?.id ?? 0;
+    const panelProps = (id: string, className?: string) => ({
+        id,
+        focusId: `reader-menu-${id}`,
+        selectedKey: section,
+        dockedMode,
+        label: options.find(option => option.value === id)?.name ?? "",
+        className: classNames(dockedMode ? stylesSettings.docked_settings_tab : stylesSettings.settings_tab, className),
+    });
 
     const isRTLFunction_ = isRTLFunction(r2Publication);
     const renderLinkList_ = renderLinkList(isRTLFunction_, handleLinkClick, dockedMode);
-
-    const SelectRef = React.forwardRef<HTMLButtonElement, MySelectProps<{ id: number, value: string, name: string, disabled: boolean, svg: {} }>>((props, forwardedRef) => <Select refButEl={forwardedRef} {...props}></Select>);
-    SelectRef.displayName = "Select";
 
     const advancedAnnotationsOnChange = () => {
         setSerialAnnotatorMode(!serialAnnotator);
@@ -655,105 +631,84 @@ export const ReaderMenu: React.FC<IBaseProps> = (props) => {
         dispatch(readerLocalActionLocatorHrefChanged.build(href1, href1, href2, href2));
     };
 
+    const panels = (
+        <div className={stylesSettings.settings_content} ref={popoverBoundary} style={{ marginTop: dockedMode ? 0 : undefined }}>
+            <TabPanelsOrFragment dockedMode={dockedMode}>
+                <TabTitle value={section} name={selected.name} docked={dockedMode} />
+                <TabPanelOrRegion {...panelProps("tab-toc")}>
+                    {(isPdf && pdfToc?.length && <ReaderLinkTree currentLocation={currentLocation} isRTLfn={isRTLFunction_} handleLinkClick={handleLinkClick} dockedMode={dockedMode} label={__("reader.marks.toc")} links={pdfToc} level={1} />) ||
+                        (isPdf && !pdfToc?.length && <p>{__("reader.toc.publicationNoToc")}</p>) ||
+                        (!isPdf && r2Publication.TOC?.length && <ReaderLinkTree currentLocation={currentLocation} isRTLfn={isRTLFunction_} handleLinkClick={handleLinkClick} dockedMode={dockedMode} label={__("reader.marks.toc")} links={r2Publication.TOC} level={1} />) ||
+                        (!isPdf && r2Publication.Spine && renderLinkList_(__("reader.marks.toc"), r2Publication.Spine))}
+                </TabPanelOrRegion>
+
+                <TabPanelOrRegion {...panelProps("tab-landmark")}>
+                    {r2Publication.Landmarks && renderLinkList_(__("reader.marks.landmarks"), r2Publication.Landmarks)}
+                </TabPanelOrRegion>
+
+                <TabPanelOrRegion {...panelProps("tab-bookmark", stylesBookmarks.bookmarks_tab)}>
+                    <BookmarkList popoverBoundary={popoverBoundary.current} goToLocator={goToLocator} hideBookmarkOnChange={hideAnnotationOnChange} START_PAGE={START_PAGE} selectionIsSet={selectionIsSet} MAX_MATCHES_PER_PAGE={MAX_MATCHES_PER_PAGE} />
+                </TabPanelOrRegion>
+
+                <TabPanelOrRegion {...panelProps("tab-annotation", dockedMode ? stylesAnnotations.docked_annotations_tab : stylesAnnotations.annotations_tab)}>
+                    <AnnotationList
+                        goToLocator={goToLocator}
+                        goToPdfAnnotation={goToPdfAnnotation}
+                        isPdf={isPdf}
+                        // resetAnnotationUUID={resetAnnotationUUID}
+                        // doFocus={doFocus}
+                        popoverBoundary={popoverBoundary.current}
+                        advancedAnnotationsOnChange={advancedAnnotationsOnChange}
+                        quickAnnotationsOnChange={quickAnnotationsOnChange}
+                        marginAnnotationsOnChange={marginAnnotationsOnChange}
+                        hideAnnotationOnChange={hideAnnotationOnChange}
+                        serialAnnotator={serialAnnotator}
+                        START_PAGE={START_PAGE}
+                        selectionIsSet={selectionIsSet}
+                        MAX_MATCHES_PER_PAGE={MAX_MATCHES_PER_PAGE}
+                    />
+                </TabPanelOrRegion>
+
+                <TabPanelOrRegion {...panelProps("tab-search", stylesPopoverDialog.search_container)}>
+                    {searchEnable
+                        ? <ReaderMenuSearch
+                            focusMainAreaLandmarkAndCloseMenu={focusMainAreaLandmarkAndCloseMenu}
+                            dockedMode={dockedMode}
+                        />
+                        : <p className={stylesPopoverDialog.correspondances}>{__("reader.picker.search.notFound")}</p>}
+                </TabPanelOrRegion>
+
+                <TabPanelOrRegion {...panelProps("tab-gotopage")}>
+                    <GoToPageSection totalPages={isPdf && pdfNumberOfPages ? pdfNumberOfPages : 0} {...props} />
+                </TabPanelOrRegion>
+            </TabPanelsOrFragment>
+        </div>
+    );
+
     return (
         <div style={{ minHeight: "inherit" }}>
-            <h1 style={{
-                position: "absolute",
-                width: "1px",
-                height: "1px",
-                padding: "0",
-                margin: "-1px",
-                overflow: "hidden",
-                clip: "rect(0, 0, 0, 0)",
-                whiteSpace: "nowrap",
-                borderWidth: "0",
-            }}>
-                {__("reader.navigation.openTableOfContentsTitle")}
-            </h1>
-            {dockedMode ? <DockedHeader dockedMode={dockedMode} dockingMode={dockingMode} isEpub={isEpub} setSection={setSection} dockedModeRef={dockedModeRef} options={options} optionSelected={optionSelected} section={section} panel={"menu"} /> : <></>}
-            <Tabs selectedKey={section} onSelectionChange={(key) => dockedMode ? undefined : setSection(key.toString())} data-orientation="vertical" orientation="vertical" className={stylesSettings.settings_container}>
-                {
-                    dockedMode ? <></> :
-                        <>
-                            <TabList aria-label={__("reader.navigation.openTableOfContentsTitle")} ref={tabModeRef} className={stylesSettings.settings_tabslist} aria-orientation="vertical" data-orientation="vertical">
-                                {TabTriggers}
-                            </TabList>
-                            <TabTitle value={section} />
-                        </>
-                }
-                <div className={stylesSettings.settings_content}
-                    ref={popoverBoundary}
-                    style={{ marginTop: dockedMode && "0" }}
-                    role="region"
-                    // aria-live="polite"
-                >
-                    <TabPanelsOrFragment dockedMode={dockedMode}>
-                    <TabPanelOrRegion id="tab-toc" focusId="reader-menu-tab-toc" selectedKey={section} dockedMode={dockedMode} label={options.find(({ value }) => value === "tab-toc")?.name ?? ""} className="R2_CSS_CLASS__FORCE_NO_FOCUS_OUTLINE">
-                        <div className={dockedMode ? stylesSettings.docked_settings_tab : stylesSettings.settings_tab}>
-                            {(isPdf && pdfToc?.length && <ReaderLinkTree currentLocation={currentLocation} isRTLfn={isRTLFunction_} handleLinkClick={handleLinkClick} dockedMode={dockedMode} label={__("reader.marks.toc")} links={pdfToc} level={1} />) ||
-                                (isPdf && !pdfToc?.length && <p>{__("reader.toc.publicationNoToc")}</p>) ||
-                                (!isPdf && r2Publication.TOC && <ReaderLinkTree currentLocation={currentLocation} isRTLfn={isRTLFunction_} handleLinkClick={handleLinkClick} dockedMode={dockedMode} label={__("reader.marks.toc")} links={r2Publication.TOC} level={1} />) ||
-                                (!isPdf && r2Publication.Spine && renderLinkList_(__("reader.marks.toc"), r2Publication.Spine))}
-                        </div>
-                    </TabPanelOrRegion>
-
-                    <TabPanelOrRegion id="tab-landmark" focusId="reader-menu-tab-landmark" selectedKey={section} dockedMode={dockedMode} label={options.find(({ value }) => value === "tab-landmark")?.name ?? ""} className="R2_CSS_CLASS__FORCE_NO_FOCUS_OUTLINE">
-                        <div className={dockedMode ? stylesSettings.docked_settings_tab : stylesSettings.settings_tab}>
-                            {r2Publication.Landmarks &&
-                                renderLinkList_(__("reader.marks.landmarks"), r2Publication.Landmarks)}
-                        </div>
-                    </TabPanelOrRegion>
-
-                    <TabPanelOrRegion id="tab-bookmark" focusId="reader-menu-tab-bookmark" selectedKey={section} dockedMode={dockedMode} label={options.find(({ value }) => value === "tab-bookmark")?.name ?? ""} className="R2_CSS_CLASS__FORCE_NO_FOCUS_OUTLINE">
-                        <div className={classNames(dockedMode ? stylesSettings.docked_settings_tab : stylesSettings.settings_tab, stylesBookmarks.bookmarks_tab)}>
-                            <BookmarkList popoverBoundary={popoverBoundary.current} goToLocator={goToLocator} hideBookmarkOnChange={hideAnnotationOnChange} START_PAGE={START_PAGE} selectionIsSet={selectionIsSet} MAX_MATCHES_PER_PAGE={MAX_MATCHES_PER_PAGE} />
-                        </div>
-                    </TabPanelOrRegion>
-
-                    <TabPanelOrRegion id="tab-annotation" focusId="reader-menu-tab-annotation" selectedKey={section} dockedMode={dockedMode} label={options.find(({ value }) => value === "tab-annotation")?.name ?? ""} className="R2_CSS_CLASS__FORCE_NO_FOCUS_OUTLINE">
-                        <div className={classNames(dockedMode ? stylesSettings.docked_settings_tab : stylesSettings.settings_tab, dockedMode ? stylesAnnotations.docked_annotations_tab: stylesAnnotations.annotations_tab)}>
-                            <AnnotationList
-                                goToLocator={goToLocator}
-                                goToPdfAnnotation={goToPdfAnnotation}
-                                isPdf={isPdf}
-                                // resetAnnotationUUID={resetAnnotationUUID}
-                                // doFocus={doFocus}
-                                popoverBoundary={popoverBoundary.current}
-                                advancedAnnotationsOnChange={advancedAnnotationsOnChange}
-                                quickAnnotationsOnChange={quickAnnotationsOnChange}
-                                marginAnnotationsOnChange={marginAnnotationsOnChange}
-                                hideAnnotationOnChange={hideAnnotationOnChange}
-                                serialAnnotator={serialAnnotator}
-                                START_PAGE={START_PAGE}
-                                selectionIsSet={selectionIsSet}
-                                MAX_MATCHES_PER_PAGE={MAX_MATCHES_PER_PAGE}
-                            />
-                        </div>
-                    </TabPanelOrRegion>
-
-                    <TabPanelOrRegion id="tab-search" focusId="reader-menu-tab-search" selectedKey={section} dockedMode={dockedMode} label={options.find(({ value }) => value === "tab-search")?.name ?? ""} className="R2_CSS_CLASS__FORCE_NO_FOCUS_OUTLINE">
-                        <div className={classNames(dockedMode ? stylesSettings.docked_settings_tab : stylesSettings.settings_tab, stylesPopoverDialog.search_container)}>
-                            {searchEnable
-                                ? <ReaderMenuSearch
-                                    focusMainAreaLandmarkAndCloseMenu={focusMainAreaLandmarkAndCloseMenu}
-                                    dockedMode={dockedMode}
-                                />
-                                : <></>}
-                        </div>
-                    </TabPanelOrRegion>
-
-                    <TabPanelOrRegion id="tab-gotopage" focusId="reader-menu-tab-gotopage" selectedKey={section} dockedMode={dockedMode} label={options.find(({ value }) => value === "tab-gotopage")?.name ?? ""} className="R2_CSS_CLASS__FORCE_NO_FOCUS_OUTLINE">
-                        <div className={dockedMode ? stylesSettings.docked_settings_tab : stylesSettings.settings_tab}>
-                            <GoToPageSection totalPages={
-                                isPdf && pdfNumberOfPages
-                                    ? pdfNumberOfPages
-                                    : 0} {...props} />
-                        </div>
-                    </TabPanelOrRegion>
-                    </TabPanelsOrFragment>
-                </div>
-                <ModalControlButtons dockedMode={dockedMode} />
-            </Tabs>
+            <VisuallyHidden elementType="div">
+                <Dialog.Title asChild>
+                    <h1>{__("reader.navigation.openTableOfContentsTitle")}</h1>
+                </Dialog.Title>
+            </VisuallyHidden>
+            {dockedMode ? (
+                <>
+                    <DockedHeader dockedMode dockingMode={dockingMode} isEpub={isEpub} setSection={setSection}
+                        dockedModeRef={dockedModeRef} options={options} optionSelected={selected.id}
+                        optionDisabled={optionDisabled} section={section} panel="menu" />
+                    <div className={stylesSettings.settings_container}>{panels}</div>
+                </>
+            ) : (
+                <Tabs selectedKey={section} onSelectionChange={(key) => setSection(key.toString())}
+                    orientation="vertical" className={stylesSettings.settings_container}>
+                    <TabList aria-label={__("reader.navigation.openTableOfContentsTitle")} ref={tabModeRef} className={stylesSettings.settings_tabslist} aria-orientation="vertical" data-orientation="vertical">
+                        {TabTriggers}
+                    </TabList>
+                    {panels}
+                    <ModalControlButtons dockedMode={false} />
+                </Tabs>
+            )}
         </div>
     );
 };

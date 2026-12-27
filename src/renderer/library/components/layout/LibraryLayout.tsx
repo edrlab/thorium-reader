@@ -7,6 +7,7 @@
 
 import classNames from "classnames";
 import * as React from "react";
+import { VisuallyHidden } from "react-aria-components";
 import { connect } from "react-redux";
 import { ToastType } from "readium-desktop/common/models/toast";
 import { screenReaderActions, toastActions } from "readium-desktop/common/redux/actions";
@@ -72,18 +73,12 @@ interface IProps extends IBaseProps, ReturnType<typeof mapDispatchToProps>, Retu
 }
 
 class LibraryLayout extends React.Component<IProps, undefined> {
-    private fastLinkRef: React.RefObject<HTMLAnchorElement>;
-    private refToolbar: React.RefObject<HTMLAnchorElement>;
-
     constructor(props: IProps) {
         super(props);
 
         this.onKeyboardFocusMain = this.onKeyboardFocusMain.bind(this);
         this.onKeyboardFocusToolbar = this.onKeyboardFocusToolbar.bind(this);
         this.onKeyboardToggleScreenReaderOptimize = this.onKeyboardToggleScreenReaderOptimize.bind(this);
-
-        this.fastLinkRef = React.createRef<HTMLAnchorElement>();
-        this.refToolbar = React.createRef<HTMLAnchorElement>();
     }
 
     public componentDidMount() {
@@ -103,8 +98,7 @@ class LibraryLayout extends React.Component<IProps, undefined> {
     }
 
     public render() {
-        const { page } = this.props;
-        const { __ } = this.props;
+        const { __, catalogHeader, catalogOptions, feedColor, page, title } = this.props;
 
         let helmetTitle = capitalizedAppName;
         if (page) {
@@ -113,69 +107,32 @@ class LibraryLayout extends React.Component<IProps, undefined> {
         window.document.title = helmetTitle;
 
         return (
-            <div role="region" aria-label={__("accessibility.toolbar")}>
-                <a
-                    role="heading"
-                    aria-level={2}
-                    className={stylesGlobal.anchor_link}
-                    ref={this.refToolbar}
-                    id="main-toolbar"
-                    title={__("accessibility.toolbar")}
-                    aria-label={__("accessibility.toolbar")}
+            <div style={{ display: "flex" }}>
+                <LibraryHeader />
+                <main
+                    id="main-content"
                     tabIndex={-1}
+                    aria-label={__("accessibility.mainContent")}
+                    className={classNames(stylesGlobal.main, this.props.mainClassName)}
                 >
-                    {__("accessibility.toolbar")}
-                </a>
-                <div style={{display: "flex"}}>
-                    <LibraryHeader />
-                    <main
-                        id="main"
-                        aria-label={__("accessibility.mainContent")}
-                        className={classNames(stylesGlobal.main, this.props.mainClassName)}
-                    >
-                        {this.props.secondaryHeader}
-                        {(page === __("opds.breadcrumbRoot")) ?
-                            <div className={stylesCatalogs.opds_header} data-color={this.props.feedColor}>
-                                <h1 className={stylesAllBooks.allBooks_header} style={{ overflowWrap: "anywhere", minWidth: 0 }}>{this.props.title || "-"}</h1>
-                                {this.props.catalogHeader ?
-                                    <div className={stylesCatalogs.opds_header_actions}>
-                                        {
-                                            !this.props.catalogOptions && this.home()
-                                        }
-                                        {
-                                            this.props.catalogOptions || this.bookshelf()
-                                        }
-                                        {
-                                            this.props.catalogOptions ? <></> : this.refresh()
-                                        }
-                                    </div>
-                                    : <></>
-                                }
+                    {!catalogHeader && title && <VisuallyHidden elementType="h1">{title}</VisuallyHidden>}
+                    {this.props.secondaryHeader}
+                    {catalogHeader && <>
+                        <div className={stylesCatalogs.opds_header} data-color={feedColor}>
+                            <h1 className={stylesAllBooks.allBooks_header} style={{ overflowWrap: "anywhere", minWidth: 0 }}>{title || page}</h1>
+                            <div className={stylesCatalogs.opds_header_actions}>
+                                {!catalogOptions && this.home()}
+                                {catalogOptions || this.bookshelf()}
+                                {!catalogOptions && this.refresh()}
                             </div>
-
-                            : <></>
-                        }
-                        {this.props.catalogHeader ?
-                        <div className={stylesCatalogs.catalog_breadcrumbSearch_Wrapper} data-color={this.props.feedColor}>
-                            { this.props.catalogHeader }
-                            { this.props.search? this.props.search : <></> }
                         </div>
-                        : <></>}
-                        <a
-                            role="heading"
-                            aria-level={2}
-                            className={stylesGlobal.anchor_link}
-                            ref={this.fastLinkRef}
-                            id="main-content"
-                            title={__("accessibility.mainContent")}
-                            aria-label={__("accessibility.mainContent")}
-                            tabIndex={-1}
-                        >
-                            {__("accessibility.mainContent")}
-                        </a>
-                        { this.props.children }
-                    </main>
-                </div>
+                        <div className={stylesCatalogs.catalog_breadcrumbSearch_Wrapper} data-color={feedColor}>
+                            {catalogHeader}
+                            {this.props.search}
+                        </div>
+                    </>}
+                    {this.props.children}
+                </main>
             </div>
         );
     }
@@ -204,14 +161,10 @@ class LibraryLayout extends React.Component<IProps, undefined> {
     }
 
     private onKeyboardFocusMain = () => {
-        if (this.fastLinkRef?.current) {
-            this.fastLinkRef.current.focus();
-        }
+        document.getElementById("main-content")?.focus();
     };
     private onKeyboardFocusToolbar = () => {
-        if (this.refToolbar?.current) {
-            this.refToolbar.current.focus();
-        }
+        document.getElementById("main-toolbar")?.focus();
     };
     private onKeyboardToggleScreenReaderOptimize = () => {
         const keyboardShortcutScreenReader = textualizeKeyboardShortcut(this.props.keyboardShortcuts.ToggleScreenReaderOptimize);

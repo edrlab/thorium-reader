@@ -223,7 +223,6 @@
         "allBooks": "அனைத்து வெளியீடுகளும்",
         "catalogs": "பட்டியல்கள்",
         "downloads": "பதிவிறக்கங்கள்",
-        "fitlerTagTitle": "குறிச்சொல் மூலம் வடிகட்டவும்",
         "gridTitle": "வலைவாய்",
         "home": "புத்தக அலமாரி பட்டியல்",
         "homeTitle": "வீடு",
@@ -241,6 +240,7 @@
         "filter": {
             "addFilters": "",
             "filterBy": "",
+            "remove": "",
             "selectOption": ""
         },
         "lcp": {
@@ -941,6 +941,9 @@
             "annotationTitle": "சிறுகுறி",
             "backHomeTitle": "இந்த வாசிப்பு சாளரத்தை மூடு (புத்தக அலமாரிக்கு திரும்பவும்)",
             "bookmarkTitle": "புத்தககுறி",
+            "caretBrowsingOff": "",
+            "caretBrowsingOn": "",
+            "caretBrowsingUnavailable": "",
             "currentPage": "தற்போதைய பக்கம்: {{- current}}",
             "currentPageTotal": "தற்போதைய பக்கம்: {{- current}}/{{- total}}",
             "goTo": "செல்",
@@ -959,6 +962,7 @@
             "printDisabled": "தடைசெய்யப்பட்ட அச்சு",
             "screenNext": "",
             "screenPrevious": "",
+            "selectedText": "",
             "settingsTitle": "அமைப்புகள்"
         },
         "notes": {
@@ -1117,6 +1121,7 @@
         "keyboard": {
             "advancedMenu": "விசைப்பலகை குறுக்குவழிகள் மேம்பட்ட பட்டியல்",
             "cancel": "ரத்துசெய்",
+            "captureShortcut": "",
             "disableTooltips": "",
             "disclaimer": "பயன்பாட்டு இயல்புநிலைகள் qwerty தளவமைப்பில் விசைகளின் இயற்பியல் இருப்பிடத்தின் அடிப்படையில் வடிவமைக்கப்பட்டன",
             "editUserJson": "பயனர் கோப்பைத் திருத்து ...",
@@ -1351,6 +1356,10 @@
                     "description": "புதிய புக்மார்க்கைச் சேர்க்கவும் அல்லது தற்போது தேர்ந்தெடுக்கப்பட்டால் ஏற்கனவே இருக்கும் ஒன்றை அகற்றவும்",
                     "name": "புத்தக்குறியை மாற்று"
                 },
+                "ToggleCaretBrowsing": {
+                    "description": "",
+                    "name": ""
+                },
                 "ToggleReaderFullscreen": {
                     "description": "ரீடர் சாளரத்தில், கணினி முழுத் திரையை செயல்படுத்தவும் அல்லது சாதாரண சாளர பயன்முறையை மீட்டெடுக்கவும். இது பயனர் இடைமுகத்தை எளிதாக்கும் 'சென் பயன்முறை' இலிருந்து வேறுபட்டது என்பதை நினைவில் கொள்க",
                     "name": "மாற்று முழுத்திரை"
@@ -1368,7 +1377,8 @@
             "noShortcutFound": "இந்த லேபிளுடன் குறுக்குவழி எதுவும் கிடைக்கவில்லை",
             "resetDefaults": "மீட்டமைக்கவும் (இயல்புநிலைகளை ஏற்றவும்)",
             "save": "சேமி",
-            "searchPlaceholder": "குறுக்குவழியைத் தேட தட்டச்சு செய்க"
+            "searchPlaceholder": "குறுக்குவழியைத் தேட தட்டச்சு செய்க",
+            "selectKey": ""
         },
         "language": {
             "languageChoice": "மொழி"

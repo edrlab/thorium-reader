@@ -235,6 +235,33 @@
   }
 }
 
+@media (width <= 600px), (height <= 400px) {
+  .popover_dialog_reader {
+    position: fixed;
+    top: 0!important;
+    margin-top: 0!important;
+    max-width: 100dvw;
+    height: 100dvh!important;
+    overflow: auto;
+
+    .docked_header {
+      flex: none;
+      flex-wrap: wrap;
+      height: auto;
+
+      .my_combobox_container {
+        max-width: 100%;
+        box-sizing: border-box;
+      }
+    }
+
+    .settings_container {
+      height: auto!important;
+      flex: 1 0 auto;
+    }
+  }
+}
+
 .toc_container {
   padding: 0;
   height: auto;

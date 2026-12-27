@@ -233,7 +233,6 @@
         "allBooks": "Visi leidiniai",
         "catalogs": "Katalogai",
         "downloads": "Atsiuntimai",
-        "fitlerTagTitle": "Filtruoti pagal žymę",
         "gridTitle": "Tinklelis",
         "home": "Lentynos meniu",
         "homeTitle": "Pradžia",
@@ -251,6 +250,7 @@
         "filter": {
             "addFilters": "Pridėti filtrus",
             "filterBy": "Filtruoti pagal",
+            "remove": "",
             "selectOption": "Pasirinkite"
         },
         "lcp": {
@@ -953,6 +953,9 @@
             "annotationTitle": "Pastaba",
             "backHomeTitle": "Užverti šį skaitytuvės langą (grįžti į knygų lentyną)",
             "bookmarkTitle": "Sukurti skirtuką",
+            "caretBrowsingOff": "",
+            "caretBrowsingOn": "",
+            "caretBrowsingUnavailable": "",
             "currentPage": "Dabartinis puslapis: {{- current}}",
             "currentPageTotal": "Dabartinis puslapis: {{- current}}/{{- total}}",
             "goTo": "Eiti į",
@@ -971,6 +974,7 @@
             "printDisabled": "Spausdinti draudžiama",
             "screenNext": "Eiti pirmyn",
             "screenPrevious": "Eiti atgal",
+            "selectedText": "",
             "settingsTitle": "Skaitytuvės nuostatos"
         },
         "notes": {
@@ -1131,6 +1135,7 @@
         "keyboard": {
             "advancedMenu": "Išplėstinis sparčiųjų klavišų meniu",
             "cancel": "Nutraukti",
+            "captureShortcut": "",
             "disableTooltips": "Išjungti klaviatūros sparčiųjų klavišų patarimus",
             "disclaimer": "Programos numatytieji nustatymai buvo sukurti atsižvelgiant į fizinę klavišų vietą QWERTY klaviatūroje",
             "editUserJson": "Keisti naudotojo failą...",
@@ -1365,6 +1370,10 @@
                     "description": "Pridėti naują skirtuką arba šalinti egzistuojantį, jei jis šiuo metu pažymėtas",
                     "name": "Perjungti skirtuką"
                 },
+                "ToggleCaretBrowsing": {
+                    "description": "",
+                    "name": ""
+                },
                 "ToggleReaderFullscreen": {
                     "description": "Skaitytuvės lange įjungti sistemos viso ekrano režimą arba atkurti įprastą lango režimą. Atkreipkite dėmesį, jog tai skiriasi nuo „zen“ režimo, kuris supaprastina naudotojo sąsają",
                     "name": "Perjungti viso ekrano režimą"
@@ -1382,7 +1391,8 @@
             "noShortcutFound": "Sparčiųjų klavišų su tokia etikete nerasta",
             "resetDefaults": "Atkurti numatytuosius",
             "save": "Įrašyti",
-            "searchPlaceholder": "Įveskite, kad ieškotumėte sparčiojo klavišo"
+            "searchPlaceholder": "Įveskite, kad ieškotumėte sparčiojo klavišo",
+            "selectKey": ""
         },
         "language": {
             "languageChoice": "Kalba"

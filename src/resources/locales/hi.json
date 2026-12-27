@@ -223,7 +223,6 @@
         "allBooks": "सभी प्रकाशन",
         "catalogs": "कैटलॉग",
         "downloads": "डाउनलोड",
-        "fitlerTagTitle": "टैग द्वारा फ़िल्टर करें",
         "gridTitle": "ग्रिड",
         "home": "बुकशेल्फ मेनू",
         "homeTitle": "होम",
@@ -241,6 +240,7 @@
         "filter": {
             "addFilters": "फ़िल्टर जोड़ें",
             "filterBy": "इस आधार पर फ़िल्टर करें",
+            "remove": "",
             "selectOption": "एक आइटम चुनें"
         },
         "lcp": {
@@ -941,6 +941,9 @@
             "annotationTitle": "टिप्पणी",
             "backHomeTitle": "इस पढ़ने की खिड़की को बंद करें (बुकशेल्फ पर वापस)",
             "bookmarkTitle": "बुकमार्क",
+            "caretBrowsingOff": "",
+            "caretBrowsingOn": "",
+            "caretBrowsingUnavailable": "",
             "currentPage": "वर्तमान पृष्ठ: {{- current}}",
             "currentPageTotal": "वर्तमान पृष्ठ: {{- current}}/{{- total}}",
             "goTo": "जाएँ",
@@ -959,6 +962,7 @@
             "printDisabled": "प्रिंट निषिद्ध",
             "screenNext": "आगे जाएँ",
             "screenPrevious": "पीछे जाएँ",
+            "selectedText": "",
             "settingsTitle": "रीडर सेटिंग्स"
         },
         "notes": {
@@ -1117,6 +1121,7 @@
         "keyboard": {
             "advancedMenu": "कीबोर्ड शॉर्टकट उन्नत मेनू",
             "cancel": "रद्द करें",
+            "captureShortcut": "",
             "disableTooltips": "कीबोर्ड शॉर्टकट के टूलटिप बंद करें",
             "disclaimer": "एप्लिकेशन डिफ़ॉल्ट्स को QWERTY लेआउट पर कुंजियों की भौतिक स्थिति के आधार पर डिज़ाइन किया गया था",
             "editUserJson": "उपयोगकर्ता फ़ाइल संपादित करें...",
@@ -1351,6 +1356,10 @@
                     "description": "एक नया बुकमार्क जोड़ें या यदि वर्तमान में चयनित है तो मौजूदा बुकमार्क हटाएँ",
                     "name": "बुकमार्क टॉगल करें"
                 },
+                "ToggleCaretBrowsing": {
+                    "description": "",
+                    "name": ""
+                },
                 "ToggleReaderFullscreen": {
                     "description": "रीडर विंडो में, सिस्टम फुलस्क्रीन सक्रिय करें या सामान्य विंडो मोड में पुनर्स्थापित करें। ध्यान दें कि यह 'ज़ेन मोड' से अलग है जो उपयोगकर्ता इंटरफ़ेस को सरल करता है",
                     "name": "फुलस्क्रीन टॉगल करें"
@@ -1368,7 +1377,8 @@
             "noShortcutFound": "इस लेबल के साथ कोई शॉर्टकट नहीं मिला",
             "resetDefaults": "रीसेट (डिफ़ॉल्ट लोड करें)",
             "save": "सहेजें",
-            "searchPlaceholder": "शॉर्टकट खोजने के लिए टाइप करें"
+            "searchPlaceholder": "शॉर्टकट खोजने के लिए टाइप करें",
+            "selectKey": ""
         },
         "language": {
             "languageChoice": "भाषा"

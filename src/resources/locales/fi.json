@@ -223,7 +223,6 @@
         "allBooks": "Kaikki julkaisut",
         "catalogs": "Luettelot",
         "downloads": "Lataukset",
-        "fitlerTagTitle": "Suodata tunnisteen perusteella",
         "gridTitle": "Ruudukko",
         "home": "Kirjahyllyn näkymä",
         "homeTitle": "Koti",
@@ -241,6 +240,7 @@
         "filter": {
             "addFilters": "Lisää suodattimia",
             "filterBy": "Suodata",
+            "remove": "",
             "selectOption": "Valitse kohde"
         },
         "lcp": {
@@ -941,6 +941,9 @@
             "annotationTitle": "Muistiinpano",
             "backHomeTitle": "Sulje tämä lukuikkuna (siirry takaisin kirjahyllyyn)",
             "bookmarkTitle": "Kirjanmerkki",
+            "caretBrowsingOff": "",
+            "caretBrowsingOn": "",
+            "caretBrowsingUnavailable": "",
             "currentPage": "Nykyinen sivu: {{- current}}",
             "currentPageTotal": "Nykyinen sivu: {{- current}}/{{- total}}",
             "goTo": "Siirry",
@@ -959,6 +962,7 @@
             "printDisabled": "Tulostus kielletty",
             "screenNext": "Siirry eteenpäin",
             "screenPrevious": "Siirry taaksepäin",
+            "selectedText": "",
             "settingsTitle": "Lukuasetukset"
         },
         "notes": {
@@ -1117,6 +1121,7 @@
         "keyboard": {
             "advancedMenu": "Pikanäppäinten valikko",
             "cancel": "Peruuta",
+            "captureShortcut": "",
             "disableTooltips": "Poista pikanäppäinten vinkit käytöstä",
             "disclaimer": "Oletuspikanäppäimet perustuvat QWERTY-näppäinasetteluun",
             "editUserJson": "Muokkaa käyttäjän tiedostoa...",
@@ -1351,6 +1356,10 @@
                     "description": "Lisää uusi kirjanmerkki tai poista valittuna oleva kirjanmerkki",
                     "name": "Siirrä kirjanmerkkiä"
                 },
+                "ToggleCaretBrowsing": {
+                    "description": "",
+                    "name": ""
+                },
                 "ToggleReaderFullscreen": {
                     "description": "Ota lukunäkymässä käyttöön tai poista käytöstä koko ruudun tila. Huomaa, että toiminto ei ole sama kuin keskittymistila, joka yksinkertaistaa käyttöliittymää",
                     "name": "Muuta koko ruudun tila"
@@ -1368,7 +1377,8 @@
             "noShortcutFound": "Tällä nimilapulla ei löydy pikanäppäintä",
             "resetDefaults": "Palauta (lataa oletusasetukset)",
             "save": "Tallenna",
-            "searchPlaceholder": "Kirjoita hakeaksesi pikanäppäimiä"
+            "searchPlaceholder": "Kirjoita hakeaksesi pikanäppäimiä",
+            "selectKey": ""
         },
         "language": {
             "languageChoice": "Kieli"

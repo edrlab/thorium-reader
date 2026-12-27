@@ -1,5 +1,4 @@
 export declare const active: string;
-export declare const anchor_link: string;
 export declare const blue: string;
 export declare const bookmark_infos: string;
 export declare const bookmark_name: string;
@@ -66,6 +65,7 @@ export declare const paperMode: string;
 export declare const popover_dialog_reader: string;
 export declare const publication_viewport: string;
 export declare const publication_viewport_container: string;
+export declare const R2_CSS_CLASS__KEYBOARD_INTERACT: string;
 export declare const react_aria_ComboBox: string;
 export declare const read_settings: string;
 export declare const read_settings_list: string;

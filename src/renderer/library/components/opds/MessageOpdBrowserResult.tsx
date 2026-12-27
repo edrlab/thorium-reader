@@ -32,7 +32,7 @@ export default class MessageOpdBrowserResult extends React.Component<IProps, und
         const { message, title } = this.props;
         return (
             <div className={stylesGlobal.text_center}>
-                <h3>{title}</h3>
+                <h2>{title}</h2>
                 {message ? <p>{message}</p> : <p>🙈</p>}
             </div>
         );

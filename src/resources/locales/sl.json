@@ -233,7 +233,6 @@
         "allBooks": "Vse publikacije",
         "catalogs": "Katalogi",
         "downloads": "Prenosi",
-        "fitlerTagTitle": "Filtriraj po oznaki",
         "gridTitle": "Mrežni pogled",
         "home": "Meni knjižne police",
         "homeTitle": "Domov",
@@ -251,6 +250,7 @@
         "filter": {
             "addFilters": "Dodaj filtre",
             "filterBy": "Filtriraj po",
+            "remove": "",
             "selectOption": "Izberi element"
         },
         "lcp": {
@@ -953,6 +953,9 @@
             "annotationTitle": "Pripis",
             "backHomeTitle": "Zapri to bralno okno (nazaj na knjižno polico)",
             "bookmarkTitle": "Zaznamek",
+            "caretBrowsingOff": "",
+            "caretBrowsingOn": "",
+            "caretBrowsingUnavailable": "",
             "currentPage": "Trenutna stran: {{- current}}",
             "currentPageTotal": "Trenutna stran: {{- current}}/{{- total}}",
             "goTo": "Pojdi na",
@@ -971,6 +974,7 @@
             "printDisabled": "Tiskanje prepovedano",
             "screenNext": "Pojdi naprej",
             "screenPrevious": "Pojdi nazaj",
+            "selectedText": "",
             "settingsTitle": "Nastavitve bralnika"
         },
         "notes": {
@@ -1131,6 +1135,7 @@
         "keyboard": {
             "advancedMenu": "Napredni meni bližnjic na tipkovnici",
             "cancel": "Prekliči",
+            "captureShortcut": "",
             "disableTooltips": "Onemogoči namige za tipkovnične bližnjice",
             "disclaimer": "Privzete nastavitve aplikacije so bile zasnovane na podlagi fizične lokacije tipk na postavitvi QWERTY.",
             "editUserJson": "Uredi datoteko uporabnika ...",
@@ -1365,6 +1370,10 @@
                     "description": "Dodaj nov zaznamek ali odstrani obstoječega, če je trenutno izbran",
                     "name": "Preklopi zaznamek"
                 },
+                "ToggleCaretBrowsing": {
+                    "description": "",
+                    "name": ""
+                },
                 "ToggleReaderFullscreen": {
                     "description": "V oknu bralnika aktivirajte celozaslonski način sistema ali obnovite običajni način okna. Upoštevajte, da se to razlikuje od »zen načina«, ki poenostavlja uporabniški vmesnik",
                     "name": "Preklopi celozaslonski način"
@@ -1382,7 +1391,8 @@
             "noShortcutFound": "S to oznako ni bilo najdene bližnjice",
             "resetDefaults": "Ponastavi (naloži privzete nastavitve)",
             "save": "Shrani",
-            "searchPlaceholder": "Vtipkajte za iskanje bližnjice"
+            "searchPlaceholder": "Vtipkajte za iskanje bližnjice",
+            "selectKey": ""
         },
         "language": {
             "languageChoice": "Jezik"

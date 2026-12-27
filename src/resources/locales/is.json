@@ -223,7 +223,6 @@
         "allBooks": "Bókakostur",
         "catalogs": "Safnskrár",
         "downloads": "Niðurhal",
-        "fitlerTagTitle": "Sía eftir merki",
         "gridTitle": "Reitasýn",
         "home": "Valmynd bókakosts",
         "homeTitle": "Heim",
@@ -241,6 +240,7 @@
         "filter": {
             "addFilters": "Bæta við síum",
             "filterBy": "Sía eftir",
+            "remove": "",
             "selectOption": "Veldu atriði"
         },
         "lcp": {
@@ -941,6 +941,9 @@
             "annotationTitle": "Glósa",
             "backHomeTitle": "Loka lestrarglugganum og fara í bókakost",
             "bookmarkTitle": "Bókamerki",
+            "caretBrowsingOff": "",
+            "caretBrowsingOn": "",
+            "caretBrowsingUnavailable": "",
             "currentPage": "Síða: {{- current}}",
             "currentPageTotal": "Síða: {{- current}}/{{- total}}",
             "goTo": "Fara á",
@@ -959,6 +962,7 @@
             "printDisabled": "Prentun er óheimil",
             "screenNext": "Áfram",
             "screenPrevious": "Til baka",
+            "selectedText": "",
             "settingsTitle": "Lestrarstillingar"
         },
         "notes": {
@@ -1117,6 +1121,7 @@
         "keyboard": {
             "advancedMenu": "Ítarleg valmynd flýtilykla",
             "cancel": "Hætta við",
+            "captureShortcut": "",
             "disableTooltips": "",
             "disclaimer": "Sjálfgefnu flýtilyklarnir miðast við staðsetningu lykla á QWERTY-lyklaborði",
             "editUserJson": "Breyta notandaskrá...",
@@ -1351,6 +1356,10 @@
                     "description": "Bæta við nýju bókamerki eða fjarlægja núverandi bókamerki ef það er valið",
                     "name": "Setja eða fjarlægja bókamerki"
                 },
+                "ToggleCaretBrowsing": {
+                    "description": "",
+                    "name": ""
+                },
                 "ToggleReaderFullscreen": {
                     "description": "Virkja fullskjá stýrikerfisins eða fara aftur í venjulegan glugga. Þetta er annað en einföld sýn, sem einfaldar viðmótið.",
                     "name": "Víxla skjáham"
@@ -1368,7 +1377,8 @@
             "noShortcutFound": "Enginn flýtilykill fannst með þessu heiti",
             "resetDefaults": "Endurstilla (hlaða sjálfgefnum gildum)",
             "save": "Vista",
-            "searchPlaceholder": "Sláðu inn til að leita"
+            "searchPlaceholder": "Sláðu inn til að leita",
+            "selectKey": ""
         },
         "language": {
             "languageChoice": "Tungumál"

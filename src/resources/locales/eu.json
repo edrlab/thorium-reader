@@ -223,7 +223,6 @@
         "allBooks": "Liburu guztiak",
         "catalogs": "Katalogoak",
         "downloads": "Deskargak",
-        "fitlerTagTitle": "Iragazi etiketaren arabera",
         "gridTitle": "Lauki-formako aurkezpena",
         "home": "Liburutegiko menu nagusia",
         "homeTitle": "Hasiera",
@@ -241,6 +240,7 @@
         "filter": {
             "addFilters": "",
             "filterBy": "",
+            "remove": "",
             "selectOption": ""
         },
         "lcp": {
@@ -941,6 +941,9 @@
             "annotationTitle": "oharpena",
             "backHomeTitle": "Itzuli liburutegira",
             "bookmarkTitle": "Markatzailea",
+            "caretBrowsingOff": "",
+            "caretBrowsingOn": "",
+            "caretBrowsingUnavailable": "",
             "currentPage": "Uneko orrialdea: {{- current}}",
             "currentPageTotal": "Uneko orrialdea: {{- current}}/{{- total}}",
             "goTo": "Joan hona",
@@ -959,6 +962,7 @@
             "printDisabled": "",
             "screenNext": "",
             "screenPrevious": "",
+            "selectedText": "",
             "settingsTitle": "Konfigurazio-aukerak"
         },
         "notes": {
@@ -1117,6 +1121,7 @@
         "keyboard": {
             "advancedMenu": "Menu nagusia",
             "cancel": "Indargabetu ",
+            "captureShortcut": "",
             "disableTooltips": "",
             "disclaimer": "Lasterbideak QWERTY teklatuaren diseinutik definitu ziren.",
             "editUserJson": "Editatu erabiltzaile-fitxategia",
@@ -1351,6 +1356,10 @@
                     "description": "",
                     "name": ""
                 },
+                "ToggleCaretBrowsing": {
+                    "description": "",
+                    "name": ""
+                },
                 "ToggleReaderFullscreen": {
                     "description": "",
                     "name": ""
@@ -1368,7 +1377,8 @@
             "noShortcutFound": "",
             "resetDefaults": "Lehenetsitako balioak berrezartzea",
             "save": "Gorde",
-            "searchPlaceholder": ""
+            "searchPlaceholder": "",
+            "selectKey": ""
         },
         "language": {
             "languageChoice": "Hizkuntza hautatzea"

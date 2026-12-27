@@ -116,9 +116,9 @@ export class BrowserResult extends React.Component<IProps, undefined> {
 
                     const facetsRender = opds.facets?.map((facet, facetId) =>
                         <section key={`facet-${facetId}`}>
-                            <div className={stylesGlobal.heading}>
-                                <h3>{facet.title}</h3>
-                            </div>
+                            {facet.title?.trim() && <div className={stylesGlobal.heading}>
+                                <h2>{facet.title}</h2>
+                            </div>}
                             <EntryList entries={facet.links}></EntryList>
                         </section>,
                     );
@@ -164,15 +164,15 @@ export class BrowserResult extends React.Component<IProps, undefined> {
                             }
 
                             {
-                                opds.groups?.map((group, i) =>
-                                    <section key={i}>
-                                        { group.publications?.length > 0 ?
-                                        <div className={stylesGlobal.heading_link}>
-                                            {group.selfLink ?
-                                                <Entry level={this.props.level} entry={group.selfLink}></Entry>
-                                                : <h3>{group.title}</h3>}
-                                        </div>
-                                        : <></>}
+                                opds.groups?.map((group, i) => {
+                                    const title = group.title?.trim() || group.selfLink?.title?.trim() || group.selfLink?.url;
+                                    return <section key={i}>
+                                        {title && (group.publications?.length > 0 || group.navigation?.length > 0) &&
+                                            <h2 className={stylesGlobal.heading_link}>
+                                                {group.selfLink ?
+                                                    <Entry level={this.props.level} entry={{ ...group.selfLink, title }} />
+                                                    : title}
+                                            </h2>}
                                         {
                                             group.navigation ?
                                             <EntryList entries={group.navigation} />
@@ -192,8 +192,8 @@ export class BrowserResult extends React.Component<IProps, undefined> {
                                                     />
                                                 : <></>
                                         }
-                                    </section>,
-                                )
+                                    </section>;
+                                })
                             }
                         </>
                     );

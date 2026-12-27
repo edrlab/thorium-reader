@@ -243,7 +243,6 @@
         "allBooks": "كل المنشورات",
         "catalogs": "الفهارس",
         "downloads": "التنزيلات",
-        "fitlerTagTitle": "تصفية حسب الوسم",
         "gridTitle": "شبكة",
         "home": "قائمة رف الكتب",
         "homeTitle": "الرئيسية",
@@ -261,6 +260,7 @@
         "filter": {
             "addFilters": "أضف عناصر تصفية",
             "filterBy": "التصفية بـ",
+            "remove": "",
             "selectOption": "اختر مادة"
         },
         "lcp": {
@@ -965,6 +965,9 @@
             "annotationTitle": "تعليق توضيحي",
             "backHomeTitle": "عودة إلى رف الكتب",
             "bookmarkTitle": "إشارة مرجعية",
+            "caretBrowsingOff": "",
+            "caretBrowsingOn": "",
+            "caretBrowsingUnavailable": "",
             "currentPage": "الصفحة الحالية: {{- current}}",
             "currentPageTotal": "الصفحة الحالية: {{- current}}/{{- total}}",
             "goTo": "الانتقال إلى",
@@ -983,6 +986,7 @@
             "printDisabled": "الطباعة محظورة",
             "screenNext": "تقدم للأمام",
             "screenPrevious": "تراجع للخلف",
+            "selectedText": "",
             "settingsTitle": "إعدادات القارئ"
         },
         "notes": {
@@ -1145,6 +1149,7 @@
         "keyboard": {
             "advancedMenu": "قائمة متقدمة لاختصارات لوحة المفاتيح",
             "cancel": "إلغاء",
+            "captureShortcut": "",
             "disableTooltips": "",
             "disclaimer": "تم تصميم الإعدادات الافتراضية للتطبيق بناءً على تخطيط لوحة مفاتيح كويرتي (QWERTY)",
             "editUserJson": "تحرير ملف المستخدم...",
@@ -1379,6 +1384,10 @@
                     "description": "إضافة إشارة مرجعية جديدة أو حذف الإشارة الحالية لو كانت محددة",
                     "name": "إضافة/إزالة إشارة مرجعية"
                 },
+                "ToggleCaretBrowsing": {
+                    "description": "",
+                    "name": ""
+                },
                 "ToggleReaderFullscreen": {
                     "description": "في نافذة القارئ، تفعيل وضع ملء الشاشة للنظام أو استعد الوضع العادي للنافذة. لاحظ أن هذا يختلف عن \"وضع zen\" الذي يبسط واجهة المستخدم",
                     "name": "تبديل وضع ملء الشاشة"
@@ -1396,7 +1405,8 @@
             "noShortcutFound": "لا يوجد اختصار مرتبط بهذا التصنيف",
             "resetDefaults": "إعادة ضبط (استعادة الإعدادات الافتراضية)",
             "save": "حفظ",
-            "searchPlaceholder": "اكتب للبحث عن اختصار"
+            "searchPlaceholder": "اكتب للبحث عن اختصار",
+            "selectKey": ""
         },
         "language": {
             "languageChoice": "اللغة"

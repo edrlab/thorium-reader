@@ -96,6 +96,7 @@ const Header = () => {
                     state={{ displayType: resolveDisplayType(nextLocation.state, savedDisplayTypeSetting) }}
                     replace={item.replace ?? true}
                     aria-pressed={active}
+                    aria-label={item.label}
                     role={"button"}
                     className={classNames(active ? stylesButtons.button_nav_primary : "", !active ? "R2_CSS_CLASS__FORCE_NO_FOCUS_OUTLINE" : "")}
                     title={item.label}
@@ -124,7 +125,7 @@ const Header = () => {
                     style={{ height: "auto" }}
                 >
                     {typeof item.svg === "string" ? <img alt="" aria-hidden width={"20px"} height={"20px"} src={item.svg}></img> : <SVG ariaHidden svg={item.svg} />}
-                    <h3>{item.label}</h3>
+                    <span>{item.label}</span>
                 </Link>
             </li>
         );
@@ -270,7 +271,7 @@ const Header = () => {
             tooltipkeyboardShortcutsDescriptions={[__("settings.keyboard.list.FocusMain.description")]}
         />
 
-        <nav className={stylesHeader.main_navigation_library} role="navigation" aria-label={__("header.home")}>
+        <nav id="main-toolbar" tabIndex={-1} className={stylesHeader.main_navigation_library} aria-label={__("header.home")}>
             {
                 customizationEnable ?
                     <div className={stylesHeader.profile_logo}>
@@ -278,7 +279,7 @@ const Header = () => {
                     </div>
                     : <></>
             }
-            <h1 className={customizationEnable ? stylesHeader.appName_profile : stylesHeader.appName} aria-label="Thorium"></h1>
+            <div className={customizationEnable ? stylesHeader.appName_profile : stylesHeader.appName} role="img" aria-label="Thorium" />
             <ul style={{ paddingTop: "10px", height: customizationEnable ? "calc(100% - 180px)" : "" }}>
                 {
                     headerNav.map(

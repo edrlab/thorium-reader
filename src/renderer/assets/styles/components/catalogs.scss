@@ -127,7 +127,7 @@ $entry-card-colors-dark: (
 
     .catalog_container {
         width: 260px;
-        height: 175px;
+        max-width: calc(100% - 10px);
         list-style-type: none;
         position: relative;
         transition: 200ms ease-in-out;
@@ -153,21 +153,19 @@ $entry-card-colors-dark: (
         border-width: 1px;
         border-style: solid;
         border-color: var(--entry-card-background-end);
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        width: 100%;
-        height: 100%;
+        display: block;
+        box-sizing: border-box;
+        min-height: 175px;
         text-decoration: none;
         box-shadow: 0 2px 15px rgb(0 0 0 / 0%);
         transition: all 0.3s;
-        padding: 0;
+        padding: 25px 20px 50px;
         background-color: var(--color-neutral-base);
 
         &::after {
             content: "";
-            width: inherit;
-            height: inherit;
+            width: 100%;
+            height: 100%;
             position: absolute;
             top: -8px;
             right: -10px;
@@ -183,34 +181,22 @@ $entry-card-colors-dark: (
             border-bottom: 1px solid var(--entry-card-background-end);
             position: absolute;
             top: 2px;
+            left: 0;
             pointer-events: none;
         }
 
-        // svg {
-        //     width: 101%;
-        //     position: absolute;
-        //     top: 1px;
-        //     left: 1px;
-        //     padding: 0;
-        // }
-
         .catalog_title {
-            position: absolute;
-            top: 25px;
-            left: 30px;
-            display: block;
+            position: relative;
 
             svg,
             .catalog_icon_image {
+                display: block;
                 width: 30px;
                 height: 30px;
-                margin-bottom: 30px;
+                margin-bottom: 5px;
                 background-color: var(--color-neutral-base);
                 padding: 11px;
                 border-radius: 50%;
-                position: absolute;
-                top: 0;
-                left: -10px;
             }
 
             svg {
@@ -225,19 +211,11 @@ $entry-card-colors-dark: (
             }
 
             p {
-                position: relative;
-                padding-right: 10px;
-                top: 35px;
-                left: -10px;
+                margin: 0;
                 color: var(--color-text-primary);
                 font-size: 14px;
                 font-weight: 600;
                 overflow-wrap: anywhere;
-                overflow: hidden;
-                display: -webkit-box;
-                -webkit-line-clamp: 4;
-                line-clamp: 4;
-                -webkit-box-orient: vertical;
             }
         }
     }
@@ -405,8 +383,8 @@ $entry-card-colors-dark: (
             flex: none;
             align-items: center;
             justify-content: center;
-            max-width: 34px;
-            height: 34px;
+            min-width: 24px;
+            min-height: 34px;
             padding: 0 5px;
             border-radius: 9px;
             font-size: 14px;
@@ -684,14 +662,29 @@ form.opds_search_form[role="search"] {
 }
 
 @container (width < 640px) {
+    .catalog_breadcrumbSearch_Wrapper > nav > div {
+        flex-wrap: wrap !important;
+
+        > a, > [aria-current] {
+            max-width: 100%;
+            white-space: normal !important;
+            overflow-wrap: anywhere;
+        }
+    }
+
     .catalog_search_toggle {
         display: flex;
     }
 
     .catalog_search {
         flex-basis: 100%;
+        max-width: 100%;
         min-width: 0;
         margin-left: 0;
+
+        .form_group {
+            box-sizing: border-box;
+        }
 
         &[data-open="false"] {
             display: none;
@@ -743,7 +736,7 @@ main.opds_browser {
     display: flex;
     flex-direction: column;
     min-width: 0;
-    overflow: hidden;
+    overflow: auto;
 
     > .opds_header,
     > .catalog_breadcrumbSearch_Wrapper {
@@ -754,8 +747,7 @@ main.opds_browser {
 .opds_browserResults {
     container-type: inline-size;
     overflow: auto;
-    flex: 1;
-    min-height: 0;
+    flex: 1 0 160px;
     padding: 0;
     position: relative;
     padding-right: 25px;
@@ -784,20 +776,51 @@ main.opds_browser {
     }
 }
 
+@media (width <= 600px), (height <= 500px) {
+    main.opds_browser {
+        display: block;
+    }
+
+    .opds_browserResults {
+        overflow: visible;
+        padding-right: 0;
+    }
+
+    .catalog_breadcrumbSearch_Wrapper {
+        margin-bottom: 12px;
+        padding: 8px;
+    }
+}
+
 @container (width <= 700px) {
-    .opds_browserResults .col_filter+.col {
-        .card_wrapper {
-            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    .opds_browserResults .row {
+        display: block;
 
-            >* {
-                margin-right: 0;
-            }
+        .col_filter, .col {
+            max-width: 100%;
+            padding: 0;
+        }
+    }
 
-            .card_substitute {
-                display: none;
-            }
+    .opds_browserResults .card_wrapper {
+        grid-template-columns: repeat(auto-fill, minmax(min(200px, 100%), 1fr));
+
+        > * {
+            margin-right: 0;
         }
 
+        .card_substitute {
+            display: none;
+        }
+    }
+
+    .entryList_ul li a > span:last-child {
+        overflow-wrap: anywhere;
+        display: block;
+
+        span {
+            display: inline;
+        }
     }
 }
 

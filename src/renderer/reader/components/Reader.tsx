@@ -58,9 +58,11 @@ import {
     registerKeyboardListener, unregisterKeyboardListener,
 } from "readium-desktop/renderer/common/keyboard";
 import { NavigationAnnouncement, NavigationAnnouncementHandle } from "readium-desktop/renderer/reader/components/NavigationAnnouncement";
+import { getPageNavigationSource } from "./ReaderMenu/pageNavigation";
 import ReaderFooter from "readium-desktop/renderer/reader/components/ReaderFooter";
 import ReaderHeader from "readium-desktop/renderer/reader/components/ReaderHeader";
 import { normalizeLocatorProgressionForPublication } from "readium-desktop/renderer/reader/locatorProgression";
+import { canSwitchNotePanels, focusAfterNavigation, trackPublicationFocus } from "readium-desktop/renderer/reader/publicationFocus";
 import {
     TKeyboardEventOnAnchor, TMouseEventOnAnchor,
     TMouseEventOnSpan,
@@ -68,7 +70,7 @@ import {
 import { TDispatch } from "readium-desktop/typings/redux";
 import { mimeTypes } from "readium-desktop/utils/mimeTypes";
 
-import { IEventPayload_R2_EVENT_CLIPBOARD_COPY, IEventPayload_R2_EVENT_LINK, R2_EVENT_LINK } from "@r2-navigator-js/electron/common/events";
+import { IEventPayload_R2_EVENT_CLIPBOARD_COPY, IEventPayload_R2_EVENT_LINK, R2_EVENT_CARET_BROWSING, R2_EVENT_LINK } from "@r2-navigator-js/electron/common/events";
 import { Locator as R2Locator } from "@r2-navigator-js/electron/common/locator";
 import {
     convertCustomSchemeToHttpUrl, READIUM2_ELECTRON_HTTP_PROTOCOL,
@@ -293,6 +295,7 @@ interface IState {
     // blackoutMask: boolean;
 
     currentLocation: MiniLocatorExtended;
+    selectedText?: string;
 
     divinaReadingModeSupported: TdivinaReadingMode[];
     divinaNumberOfPages: number;
@@ -320,9 +323,11 @@ class Reader extends React.Component<IProps, IState> {
 
     private _ttsOrMoStateTimeout: NodeJS.Timeout | undefined;
 
-    private fastLinkRef: React.RefObject<HTMLAnchorElement>;
-    private refToolbar: React.RefObject<HTMLAnchorElement>;
+    private readonly mainLandmarkRef = React.createRef<HTMLElement>();
+    private readonly refToolbar = React.createRef<HTMLElement>();
     private mainElRef: React.RefObject<HTMLDivElement>;
+    private readonly zenModeButtonRef = React.createRef<HTMLButtonElement>();
+    private stopTrackingPublicationFocus: () => void;
 
     private currentDivinaPlayer: any;
 
@@ -389,8 +394,6 @@ class Reader extends React.Component<IProps, IState> {
         this.onPdfAnnotationSelected = this.onPdfAnnotationSelected.bind(this);
         this.onPdfAnnotationSelectionError = this.onPdfAnnotationSelectionError.bind(this);
 
-        this.fastLinkRef = React.createRef<HTMLAnchorElement>();
-        this.refToolbar = React.createRef<HTMLAnchorElement>();
         this.mainElRef = React.createRef<HTMLDivElement>();
 
         this.state = {
@@ -508,6 +511,7 @@ class Reader extends React.Component<IProps, IState> {
     }
 
     public componentDidMount() {
+        this.stopTrackingPublicationFocus = trackPublicationFocus(this.mainElRef.current);
         // navigatorTTSVoicesSetter(this.props.ttsVoices);
 
         ipcRenderer.on("accessibility-support-changed", this.accessibilitySupportChanged);
@@ -867,6 +871,7 @@ class Reader extends React.Component<IProps, IState> {
     }
 
     public componentWillUnmount() {
+        this.stopTrackingPublicationFocus();
         ipcRenderer.off("accessibility-support-changed", this.accessibilitySupportChanged);
         this.unsubscribePdfAnnotationEvents();
 
@@ -1065,7 +1070,13 @@ class Reader extends React.Component<IProps, IState> {
         if (this.state.fxlZoomPercent !== fxlZoom) {
             this.fixedLayoutZoomPercentDebounced(fxlZoom);
         }
-        this.setState({ zenMode: zen, fxlZoomPercent: fxlZoom });
+        const changingMode = zen !== this.state.zenMode;
+        const focused = document.activeElement;
+        this.setState({ zenMode: zen, fxlZoomPercent: fxlZoom }, () => {
+            if (changingMode && !focused?.isConnected && document.activeElement === document.body) {
+                this.zenModeButtonRef.current?.focus();
+            }
+        });
     }
 
     public render(): React.ReactElement<{}> {
@@ -1145,7 +1156,9 @@ class Reader extends React.Component<IProps, IState> {
         // enabled = this.state.accessibilitySupportEnabled
         return (
             <>
-            <NavigationAnnouncement ref={this.screenReaderAnnouncementRef} enabled={true} />
+            <NavigationAnnouncement ref={this.screenReaderAnnouncementRef} enabled={true}
+                selection={this.state.accessibilitySupportEnabled && this.state.selectedText ?
+                    this.props.__("reader.navigation.selectedText", { text: this.state.selectedText }) : undefined} />
 
             <div className={classNames(
                 this.props.readerConfig.theme === "night" ? stylesReader.nightMode :
@@ -1160,25 +1173,10 @@ class Reader extends React.Component<IProps, IState> {
                 {/* Reader Lock DEMO !!! */}
                 {/* <h1 style={{zIndex: 999999, backgroundColor: "red", position: "absolute"}}>{this.props.lock ? "lock" : "no-lock"}</h1> */}
                 {/* Reader Lock DEMO !!! */}
-                <a
-                    role="heading"
-                    aria-level={2}
-                    className={stylesReader.anchor_link}
-                    ref={this.refToolbar}
-                    id="main-toolbar"
-                    title={this.props.__("accessibility.toolbar")}
-                    aria-label={this.props.__("accessibility.toolbar")}
-                    tabIndex={-1}>{this.props.__("accessibility.toolbar")}</a>
                 <SkipLink
-                    onClick={() => {
-                        // const element = document.getElementById("main-content");
-                        // if (element) {
-                        //     element.focus();
-                        // }
-                        this.focusMainArea(true, true); // keyboard FocusMainDeep
-                    }}
+                    onClick={() => this.focusMainArea(true, true)}
                     className={stylesReader.skip_link}
-                    anchorId="main-content"
+                    anchorId="main"
                     label={this.props.__("accessibility.skipLink")}
                     tooltipkeyboardShortcuts={ [this.props.keyboardShortcuts.FocusMain, this.props.keyboardShortcuts.FocusMainDeep, this.props.keyboardShortcuts.FocusToolbar] }
                     tooltipkeyboardShortcutsNames={[this.props.__("settings.keyboard.list.FocusMain.name"), this.props.__("settings.keyboard.list.FocusMainDeep.name"), this.props.__("settings.keyboard.list.FocusToolbar.name")]}
@@ -1187,6 +1185,8 @@ class Reader extends React.Component<IProps, IState> {
                 <div className={stylesReader.root}>
                     {!this.state.zenMode ?
                 <ReaderHeader
+                        toolbarRef={this.refToolbar}
+                        zenModeButtonRef={this.zenModeButtonRef}
                         shortcutEnable={this.state.shortcutEnable}
                         setShortcutEnable={(value: boolean) => this.setState({ "shortcutEnable": value })}
                         infoOpen={this.props.infoOpen}
@@ -1212,8 +1212,6 @@ class Reader extends React.Component<IProps, IState> {
 
                         // handleMenuClick={this.handleMenuButtonClick}
                         // handleSettingsClick={this.handleSettingsClick}
-                        fullscreen={this.state.fullscreen}
-                        // handleFullscreenClick={this.handleFullscreenClick}
                         handleReaderClose={this.handleReaderClose}
                         isOnSearch={this.props.searchEnable}
                         ReaderSettingsProps={ReaderSettingsProps}
@@ -1243,12 +1241,11 @@ class Reader extends React.Component<IProps, IState> {
 
                         <TooltipTrigger delay={TOOLTIP_HOVER_DELAY} closeDelay={0} trigger="hover">
                         <Focusable>
-                        <button onClick={() => {
-                            // this.setState({ zenMode: false });
+                        <button ref={this.zenModeButtonRef} onClick={() => {
                             ReaderSettingsProps.setZenModeAndFXLZoom(false, this.state.fxlZoomPercent);
                         }}
                         className={stylesReader.button_exitZen}
-                        style={{ opacity: isPaginated ? "1" : "0" }}
+                        data-scrolled={!isPaginated || undefined}
                         aria-label={this.props.__("reader.navigation.ZenModeExit")}
                         >
                             <SVG ariaHidden svg={exitZenModeIcon} />
@@ -1257,7 +1254,7 @@ class Reader extends React.Component<IProps, IState> {
                         <ToolTippy
                             immediate={true}
                             placement="bottom"
-                            label={this.props.__("reader.navigation.ZenModeTitle")}
+                            label={this.props.__("reader.navigation.ZenModeExit")}
                             tooltipkeyboardShortcuts={[this.props.keyboardShortcuts.ToggleReaderZenMode, this.props.keyboardShortcuts.ToggleReaderFullscreen]}
                             tooltipkeyboardShortcutsNames={[this.props.__("settings.keyboard.list.ToggleReaderZenMode.name"), this.props.__("settings.keyboard.list.ToggleReaderFullscreen.name")]}
                             tooltipkeyboardShortcutsDescriptions={[this.props.__("settings.keyboard.list.ToggleReaderZenMode.description"), this.props.__("settings.keyboard.list.ToggleReaderFullscreen.description")]} />
@@ -1273,19 +1270,11 @@ class Reader extends React.Component<IProps, IState> {
                         <div className={stylesReader.reader}>
                             <main
                                 id="main"
+                                ref={this.mainLandmarkRef}
+                                tabIndex={-1}
                                 aria-label={this.props.__("accessibility.mainContent")}
                                 className={stylesReader.publication_viewport_container}
                                 >
-                                <a
-                                    role="heading"
-                                    aria-level={2}
-                                    className={stylesReader.anchor_link}
-                                    ref={this.fastLinkRef}
-                                    id="main-content"
-                                    title={this.props.__("accessibility.mainContent")}
-                                    aria-label={this.props.__("accessibility.mainContent")}
-                                    tabIndex={-1}>{this.props.__("accessibility.mainContent")}</a>
-
                                 <div
                                     id="publication_viewport"
                                     // className={stylesReader.publication_viewport}
@@ -1307,7 +1296,7 @@ class Reader extends React.Component<IProps, IState> {
                                     style={{
                                         // left: this.props.readerConfig.readerDockingMode === "left" && this.isFixedLayout() ? "372px" : undefined,
                                         // right: this.props.readerConfig.readerDockingMode === "right" && this.isFixedLayout() ? "373px" : undefined,
-                                        inset: this.state.currentLocation?.docInfo?.isVerticalWritingMode || isAudioBook || !this.props.readerConfig.paged || this.props.isPdf || this.props.isDivina ? "0" : this.isFixedLayout() ? "0px 50px" : "75px 50px",
+                                        inset: this.state.currentLocation?.docInfo?.isVerticalWritingMode || isAudioBook || !this.props.readerConfig.paged || this.props.isPdf || this.props.isDivina ? "0" : this.isFixedLayout() ? "0px 50px" : "clamp(0px, 25dvh - 75px, 75px) 50px",
                                         // opacity: this.state.blackoutMask ? 0 : 1,
                                     }}>
                                 </div>
@@ -1359,7 +1348,6 @@ class Reader extends React.Component<IProps, IState> {
                                         }}
                                             aria-label={isRTL ? this.props.__("reader.navigation.screenPrevious") : this.props.__("reader.navigation.screenNext")}
                                             className={(this.props.settingsOpen || this.props.menuOpen) ? (this.props.readerConfig.readerDockingMode === "right" ? stylesReaderFooter.navigation_arrow_docked_right :  stylesReaderFooter.navigation_arrow_right) : stylesReaderFooter.navigation_arrow_right}
-                                            style={{ right: !this.props.readerConfig.paged ? ((this.props.settingsOpen || this.props.menuOpen) && this.props.readerConfig.readerDockingMode === "right" ? "384px" : "15px") : ((this.props.settingsOpen || this.props.menuOpen) && this.props.readerConfig.readerDockingMode === "right" ? "373px" : "4px") }}
                                         >
                                             <SVG ariaHidden={true} svg={ArrowRightIcon} aria-label={this.props.__("reader.svg.right")}/>
                                         </button>
@@ -1550,6 +1538,10 @@ class Reader extends React.Component<IProps, IState> {
             true, // listen for key up (not key down)
             this.props.keyboardShortcuts.FocusMainDeep,
             this.onKeyboardFocusMainDeep);
+        registerKeyboardListener(
+            true,
+            this.props.keyboardShortcuts.ToggleCaretBrowsing,
+            this.onKeyboardToggleCaretBrowsing);
 
         registerKeyboardListener(
             true, // listen for key up (not key down)
@@ -1595,13 +1587,14 @@ class Reader extends React.Component<IProps, IState> {
             this.props.keyboardShortcuts.FocusReaderGotoPage,
             this.onKeyboardShowGotoPage);
 
+        // A pending focus restoration can move keyup into a different document.
         registerKeyboardListener(
-            true, // listen for key up (not key down)
+            false,
             this.props.keyboardShortcuts.FocusReaderNavigationBookmarks,
             this.onKeyboardShowNavigationBookmarks);
 
         registerKeyboardListener(
-            true, // listen for key up (not key down)
+            false,
             this.props.keyboardShortcuts.FocusReaderNavigationAnnotations,
             this.onKeyboardShowNavigationAnnotations);
 
@@ -1685,6 +1678,7 @@ class Reader extends React.Component<IProps, IState> {
         unregisterKeyboardListener(this.onKeyboardSpineNavigationNext);
         unregisterKeyboardListener(this.onKeyboardFocusMain);
         unregisterKeyboardListener(this.onKeyboardFocusMainDeep);
+        unregisterKeyboardListener(this.onKeyboardToggleCaretBrowsing);
         unregisterKeyboardListener(this.onKeyboardFocusToolbar);
         unregisterKeyboardListener(this.onKeyboardFullScreen);
         unregisterKeyboardListener(this.onKeyboardZenMode);
@@ -1930,7 +1924,7 @@ class Reader extends React.Component<IProps, IState> {
 
         // prevents infinite loop via componentDidUpdate()
         if (accessibilitySupportEnabled !== this.state.accessibilitySupportEnabled) {
-            this.setState({ accessibilitySupportEnabled });
+            this.setState({ accessibilitySupportEnabled, selectedText: undefined });
         }
         if (accessibilitySupportEnabled && this.props.readerConfig.paged) {
             this.props.setConfig({ paged: false });
@@ -2361,7 +2355,7 @@ class Reader extends React.Component<IProps, IState> {
         // }
 
         // this.handleMenuButtonClick(true, this.state.openedSectionMenu, true);
-        this.props.toggleMenu({open: true, id: this.props.readerConfig.readerDockingMode === "full" ? `reader-menu-${this.props.readerConfig.readerMenuSection}-trigger` : "reader-menu-docked-trigger", focus: true });
+        this.props.toggleMenu({open: true, id: this.props.readerConfig.readerDockingMode === "full" ? "reader-menu-nav" : "reader-menu-docked-trigger", focus: true });
     };
     private onKeyboardFocusSettings = () => {
         if (!this.state.shortcutEnable) {
@@ -2383,10 +2377,6 @@ class Reader extends React.Component<IProps, IState> {
         }
 
         this.focusMainArea(false, true);
-        // if (this.fastLinkRef?.current) {
-        //     console.log("€€€€€ FOCUS READER MAIN");
-        //     this.fastLinkRef.current.focus();
-        // }
     };
     private onKeyboardFocusMainDeep = () => {
         if (!this.state.shortcutEnable) {
@@ -2397,10 +2387,28 @@ class Reader extends React.Component<IProps, IState> {
         }
 
         this.focusMainArea(true, true);
-        // if (this.fastLinkRef?.current) {
-        //     console.log("€€€€€ FOCUS READER MAIN");
-        //     this.fastLinkRef.current.focus();
-        // }
+    };
+
+    private onKeyboardToggleCaretBrowsing = () => {
+        if (!this.state.shortcutEnable) {
+            return;
+        }
+        const { __, isPdf, isDivina, isAudioBook, toastInfo } = this.props;
+        const unavailable = () => toastInfo(__("reader.navigation.caretBrowsingUnavailable"));
+        if (isPdf || isDivina || isAudioBook) {
+            unavailable();
+            return;
+        }
+        ipcRenderer.invoke(R2_EVENT_CARET_BROWSING).then((enabled: boolean | undefined) => {
+            if (enabled === undefined) {
+                unavailable();
+                return;
+            }
+            if (enabled && document.activeElement?.tagName !== "WEBVIEW") {
+                keyboardFocusRequest(false);
+            }
+            toastInfo(enabled ? __("reader.navigation.caretBrowsingOn") : __("reader.navigation.caretBrowsingOff"));
+        }).catch(unavailable);
     };
 
     private onKeyboardFocusToolbar = () => {
@@ -2411,9 +2419,7 @@ class Reader extends React.Component<IProps, IState> {
             return;
         }
 
-        if (this.refToolbar?.current) {
-            this.refToolbar.current.focus();
-        }
+        (this.refToolbar.current ?? this.zenModeButtonRef.current)?.focus();
     };
 
     private onKeyboardHistoryNavigationNext = () => {
@@ -2528,10 +2534,8 @@ class Reader extends React.Component<IProps, IState> {
 
         this.navLeftOrRight_(isPrevious, true);
 
-        if (this.fastLinkRef?.current) {
-            setTimeout(() => {
-                this.onKeyboardFocusMain();
-            }, 200);
+        if (this.mainElRef.current) {
+            focusAfterNavigation(this.mainElRef.current, this.onKeyboardFocusMain, "spine");
         }
     };
 
@@ -3083,7 +3087,7 @@ class Reader extends React.Component<IProps, IState> {
     }
 
     private onKeyboardShowNavigationBookmarks() {
-        if (!this.state.shortcutEnable) {
+        if (!this.state.shortcutEnable && !canSwitchNotePanels(document)) {
             if (DEBUG_KEYBOARD) {
                 console.log("!shortcutEnable (onKeyboardShowNavigationBookmarks)");
             }
@@ -3094,14 +3098,16 @@ class Reader extends React.Component<IProps, IState> {
     }
 
     private onKeyboardShowNavigationAnnotations() {
-        if (!this.state.shortcutEnable) {
+        if (!this.state.shortcutEnable && !canSwitchNotePanels(document)) {
             if (DEBUG_KEYBOARD) {
                 console.log("!shortcutEnable (onKeyboardShowNavigationAnnotations)");
             }
             return;
         }
 
-        this.props.toggleMenu({ open: true, section: "tab-annotation", id: "reader-menu-tab-annotation", focus: true });
+        if (!this.props.isAudioBook && !this.props.isDivina) {
+            this.props.toggleMenu({ open: true, section: "tab-annotation", id: "reader-menu-tab-annotation", focus: true });
+        }
     }
 
     private onKeyboardShowNavigationSearch() {
@@ -3112,9 +3118,7 @@ class Reader extends React.Component<IProps, IState> {
             return;
         }
 
-        if (this.props.isAudioBook || this.props.isDivina) {
-
-        } else {
+        if (!this.props.isAudioBook && !this.props.isDivina && !this.props.isPdf) {
             this.props.toggleMenu({ open: true, section: "tab-search", id: "reader-menu-tab-search", focus: true });
         }
     }
@@ -3128,7 +3132,10 @@ class Reader extends React.Component<IProps, IState> {
             return;
         }
 
-        // this.handleMenuButtonClick(true, "tab-gotopage", true);
+        const { r2Publication, isPdf, isDivina, isAudioBook } = this.props;
+        if (!getPageNavigationSource(r2Publication, { isPdf, isDivina, isAudiobook: isAudioBook })) {
+            return;
+        }
         this.props.toggleMenu({ open: true, section: "tab-gotopage", id: "reader-menu-tab-gotopage-input", focus: true });
     }
 
@@ -3238,7 +3245,11 @@ class Reader extends React.Component<IProps, IState> {
 
         const l = (this.props.isDivina || this.readiumPositionList) ? locatorExtended :
             (this.props.isPdf ? locatorExtended : (getCurrentReadingLocation() || locatorExtended));
-        this.setState({ currentLocation: l });
+        const selected = locatorExtended.keyboardSelection && this.state.accessibilitySupportEnabled &&
+            document.activeElement?.tagName === "WEBVIEW" ? locatorExtended.selectionInfo?.cleanText : undefined;
+        const preview = selected && selected.length > 120 ? Array.from(selected.slice(0, 242)) : undefined;
+        this.setState({ currentLocation: l, selectedText: preview?.length > 120 ?
+            preview.slice(0, 120).join("") + "…" : selected });
 
         if (locatorExtended?.locator?.href && window.history.length === 1 && !window.history.state) {
 
@@ -3250,14 +3261,13 @@ class Reader extends React.Component<IProps, IState> {
     }
 
     private focusMainArea(deep: boolean, immediate: boolean) {
-        if (this.fastLinkRef?.current) {
-            console.log("€€€€€ FOCUS READER MAIN");
-            this.fastLinkRef.current.focus();
-        }
+        this.mainLandmarkRef.current?.focus();
 
-        setTimeout(() => {
-            keyboardFocusRequest(deep);
-        }, immediate ? 0 : 800); // time for document load + render/paginate + reading location setter
+        if (immediate) {
+            setTimeout(() => keyboardFocusRequest(deep), 0);
+        } else if (this.mainElRef.current) {
+            focusAfterNavigation(this.mainElRef.current, () => keyboardFocusRequest(deep));
+        }
     }
 
     private closeMenu() {
@@ -3280,15 +3290,6 @@ class Reader extends React.Component<IProps, IState> {
 
         this.closeMenu();
         this.focusMainArea(deep, false);
-        // if (this.fastLinkRef?.current) {
-        //     // shortcutEnable must be true (see handleMenuButtonClick() above, and this.props.menuOpen))
-        //     console.log("@@@@@@@@@@@@@@@");
-        //     console.log();
-
-        //     console.log("@@@@@@@@@@@@@@@");
-
-        //     this.onKeyboardFocusMain();
-        // }
     }
 
     private navLeftOrRight_(left: boolean, spineNav?: boolean) {

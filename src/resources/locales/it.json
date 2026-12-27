@@ -228,7 +228,6 @@
         "allBooks": "Libreria",
         "catalogs": "Cataloghi",
         "downloads": "Download",
-        "fitlerTagTitle": "Filtra per tag",
         "gridTitle": "Vista a griglia",
         "home": "Menu principale",
         "homeTitle": "Home",
@@ -246,6 +245,7 @@
         "filter": {
             "addFilters": "Aggiungi filtri",
             "filterBy": "Filtra per",
+            "remove": "",
             "selectOption": "Seleziona un elemento"
         },
         "lcp": {
@@ -947,6 +947,9 @@
             "annotationTitle": "Annotazione",
             "backHomeTitle": "Ritorna alla libreria",
             "bookmarkTitle": "Segnalibro",
+            "caretBrowsingOff": "",
+            "caretBrowsingOn": "",
+            "caretBrowsingUnavailable": "",
             "currentPage": "Pagina attuale: {{- current}}",
             "currentPageTotal": "Pagina attuale: {{- current}}/{{- total}}",
             "goTo": "Vai a",
@@ -965,6 +968,7 @@
             "printDisabled": "La stampa non è autorizzata",
             "screenNext": "Vai avanti",
             "screenPrevious": "Vai indietro",
+            "selectedText": "",
             "settingsTitle": "Impostazioni di lettura"
         },
         "notes": {
@@ -1124,6 +1128,7 @@
         "keyboard": {
             "advancedMenu": "Menu delle scorciatoie da tastiera",
             "cancel": "Annulla",
+            "captureShortcut": "",
             "disableTooltips": "",
             "disclaimer": "Le impostazioni predefinite dell'applicazione sono state progettate in base alla posizione fisica dei tasti in una tastiera QWERTY",
             "editUserJson": "Modifica il file utente...",
@@ -1358,6 +1363,10 @@
                     "description": "Aggiungi un nuovo segnalibro o rimuovi uno esistente, se è attualmente selezionato",
                     "name": "Aggiungi/rimuovi segnalibro"
                 },
+                "ToggleCaretBrowsing": {
+                    "description": "",
+                    "name": ""
+                },
                 "ToggleReaderFullscreen": {
                     "description": "Nella finestra di lettura, attiva la modalità a schermo intero o ripristina la modalità finestra normale. Questa funzione è diversa dalla \"modalità zen\", che semplifica l'interfaccia utente",
                     "name": "Attiva/disattiva schermo intero"
@@ -1375,7 +1384,8 @@
             "noShortcutFound": "Nessuna scorciatoia trovata con questa etichetta",
             "resetDefaults": "Ripristina (carica predefiniti)",
             "save": "Salva",
-            "searchPlaceholder": "Digita per cercare una scorciatoia"
+            "searchPlaceholder": "Digita per cercare una scorciatoia",
+            "selectKey": ""
         },
         "language": {
             "languageChoice": "Scelta della lingua"

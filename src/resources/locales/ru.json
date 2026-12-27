@@ -233,7 +233,6 @@
         "allBooks": "Все книги",
         "catalogs": "Каталоги",
         "downloads": "Загрузки",
-        "fitlerTagTitle": "Фильтр по тегу",
         "gridTitle": "Сетка",
         "home": "Меню книжной полки",
         "homeTitle": "Начало",
@@ -251,6 +250,7 @@
         "filter": {
             "addFilters": "Добавить фильтры",
             "filterBy": "Фильтровать по",
+            "remove": "",
             "selectOption": "Выбрать элемент"
         },
         "lcp": {
@@ -953,6 +953,9 @@
             "annotationTitle": "Аннотация",
             "backHomeTitle": "Назад к книжной полке",
             "bookmarkTitle": "Закладка",
+            "caretBrowsingOff": "",
+            "caretBrowsingOn": "",
+            "caretBrowsingUnavailable": "",
             "currentPage": "Текущая страница: {{- current}}",
             "currentPageTotal": "Текущая страница: {{- current}}/{{- total}}",
             "goTo": "Перейти на",
@@ -971,6 +974,7 @@
             "printDisabled": "Печать запрещена",
             "screenNext": "Вперёд",
             "screenPrevious": "Вернуться",
+            "selectedText": "",
             "settingsTitle": "Настройки ридера"
         },
         "notes": {
@@ -1131,6 +1135,7 @@
         "keyboard": {
             "advancedMenu": "Меню",
             "cancel": "Отменить",
+            "captureShortcut": "",
             "disableTooltips": "Отключить всплывающие подсказки с комбинациями клавиш",
             "disclaimer": "Настройки приложения по умолчанию были разработаны на основе физического расположения клавиш на раскладке QWERTY",
             "editUserJson": "Редактировать файл пользователя...",
@@ -1365,6 +1370,10 @@
                     "description": "Добавить новую закладку или удалить существующую, если она в данный момент выбрана",
                     "name": "Установить/Удалить закладку"
                 },
+                "ToggleCaretBrowsing": {
+                    "description": "",
+                    "name": ""
+                },
                 "ToggleReaderFullscreen": {
                     "description": "В окне чтения войти или выйти из полноэкранного режима. Обратите внимание, что это отличается от «дзен-режима», который упрощает пользовательский интерфейс",
                     "name": "Во весь экран"
@@ -1382,7 +1391,8 @@
             "noShortcutFound": "Горячая клавиша с этой меткой не найдена",
             "resetDefaults": "Сбросить (до исходных значений)",
             "save": "Сохранить",
-            "searchPlaceholder": "Введите текст для поиска горячей клавиши"
+            "searchPlaceholder": "Введите текст для поиска горячей клавиши",
+            "selectKey": ""
         },
         "language": {
             "languageChoice": "Выбор языка"

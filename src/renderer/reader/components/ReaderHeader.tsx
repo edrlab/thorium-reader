@@ -76,6 +76,7 @@ import { ReaderSettings } from "readium-desktop/renderer/reader/components/Reade
 import { ReadingAudio } from "readium-desktop/renderer/reader/components/ReadingAudio";
 import { createOrGetPdfEventBus } from "readium-desktop/renderer/reader/pdf/driver";
 import { triggerPdfAnnotation } from "readium-desktop/renderer/reader/pdf/pdfAnnotationHost";
+import { restoreFocusAfterAnnotation } from "readium-desktop/renderer/reader/publicationFocus";
 import { TDispatch } from "readium-desktop/typings/redux";
 import { IPdfPlayerScale, TPdfAnnotationDraftTransport } from "../pdf/common/pdfReader.type";
 import { readerLocalActionAnnotations, readerLocalActionToggleMenu, readerLocalActionToggleSettings } from "../redux/actions";
@@ -133,8 +134,8 @@ interface IBaseProps extends TranslatorProps {
     // settingsOpen: boolean;
     // handleMenuClick: (open?: boolean) => void;
     // handleSettingsClick: (open?: boolean) => void;
-    fullscreen: boolean;
-    // handleFullscreenClick: () => void;
+    zenModeButtonRef: React.RefObject<HTMLButtonElement>;
+    toolbarRef: React.RefObject<HTMLElement>;
 
     handleTTSPlay: () => void;
     handleTTSPause: () => void;
@@ -212,8 +213,6 @@ interface IState {
 export class ReaderHeader extends React.Component<IProps, IState> {
 
 
-    private enableFullscreenRef: React.RefObject<HTMLButtonElement>;
-    private disableFullscreenRef: React.RefObject<HTMLButtonElement>;
     private navigationMenuButtonRef: React.RefObject<HTMLButtonElement>;
     private infoMenuButtonRef: React.RefObject<HTMLButtonElement>;
     private webSpeechVoiceManager: WebSpeechVoiceManager | undefined;
@@ -223,8 +222,6 @@ export class ReaderHeader extends React.Component<IProps, IState> {
 
     constructor(props: IProps) {
         super(props);
-        this.enableFullscreenRef = React.createRef<HTMLButtonElement>();
-        this.disableFullscreenRef = React.createRef<HTMLButtonElement>();
         this.navigationMenuButtonRef = React.createRef<HTMLButtonElement>();
         this.infoMenuButtonRef = React.createRef<HTMLButtonElement>();
 
@@ -311,15 +308,6 @@ export class ReaderHeader extends React.Component<IProps, IState> {
 
         if (oldState.divinaSoundEnabled !== this.state.divinaSoundEnabled) {
             this.props.divinaSoundPlay(this.state.divinaSoundEnabled);
-        }
-
-        if (this.props.fullscreen !== oldProps.fullscreen) {
-            // TODO: why steal focus here? (for example if the fullscreen/zenmode feature is activated via keyboard shortcut instead of button click!)
-            if (this.props.fullscreen && this.disableFullscreenRef?.current) {
-                this.disableFullscreenRef.current.focus();
-            } else if (!this.props.fullscreen && this.enableFullscreenRef?.current) {
-                this.enableFullscreenRef.current.focus();
-            }
         }
 
         if (this.props.infoOpen !== oldProps.infoOpen &&
@@ -552,8 +540,10 @@ export class ReaderHeader extends React.Component<IProps, IState> {
 
         return (
             <nav
+                ref={this.props.toolbarRef}
+                id="main-toolbar"
+                tabIndex={-1}
                 className={classNames(stylesReaderHeader.toolbar_navigation,
-                    // this.props.fullscreen ? stylesReader.main_navigation_fullscreen : undefined,
                     showAudioTTSToolbar || this.props.isDivina ? stylesReader.hasTtsAudio : undefined,
                     (useMO &&
                         this.props.mediaOverlaysState !== MediaOverlaysStateEnum.STOPPED
@@ -1092,6 +1082,7 @@ export class ReaderHeader extends React.Component<IProps, IState> {
                                     tooltipkeyboardShortcutsDescriptions={[this.props.__("settings.keyboard.list.FocusReaderNavigation.description"), this.props.__("settings.keyboard.list.FocusReaderNavigationTOC.description"), this.props.__("settings.keyboard.list.FocusReaderGotoPage.description")]}
                                 >
                                     <button
+                                        data-reader-navigation-trigger=""
                                         aria-pressed={this.props.menuOpen}
                                         aria-label={__("reader.navigation.openTableOfContentsTitle")}
                                         className={stylesReader.menu_button}
@@ -1102,11 +1093,6 @@ export class ReaderHeader extends React.Component<IProps, IState> {
                                     </button>
                                 </Dialog.Trigger>
                                 <Dialog.Portal>
-                                    <VisuallyHidden>
-                                        <Dialog.Title asChild>
-                                            <h1>{__("reader.navigation.openTableOfContentsTitle")}</h1>
-                                        </Dialog.Title>
-                                    </VisuallyHidden>
                                     {isDockedMode ? (
                                         <Dialog.DockedContent
                                             className={containerClassName}
@@ -1133,6 +1119,7 @@ export class ReaderHeader extends React.Component<IProps, IState> {
                                         </Dialog.DockedContent>
                                     ) : (
                                         <Dialog.Content
+                                            data-reader-menu=""
                                             // onFocusOutside={(e) => {
                                             // console.log(e);
                                             // }}
@@ -1396,8 +1383,7 @@ export class ReaderHeader extends React.Component<IProps, IState> {
                                 onClick={() => {
                                     this.props.ReaderSettingsProps.setZenModeAndFXLZoom(!this.props.ReaderSettingsProps.zenMode, this.props.ReaderSettingsProps.fxlZoomPercent);
                                 }}
-                                ref={this.enableFullscreenRef}
-                                aria-pressed={this.props.fullscreen}
+                                ref={this.props.zenModeButtonRef}
                                 aria-label={__("reader.navigation.ZenModeTitle")}
                             >
                                 <SVG ariaHidden={true} svg={viewMode} />
@@ -1723,18 +1709,14 @@ const mapDispatchToProps = (dispatch: TDispatch, _props: IBaseProps) => {
             dispatch(readerLocalActionAnnotations.enableMode.build(false, undefined,  undefined));
 
             if (fromKeyboard) {
-                setTimeout(() => {
-                    keyboardFocusRequest(true);
-                }, 200);
+                restoreFocusAfterAnnotation(document, keyboardFocusRequest);
             }
         },
         saveAnnotation: (fromKeyboard: boolean, color: IColor, comment: string, drawType: TDrawType, tags: string[]) => {
             dispatch(readerLocalActionAnnotations.createNote.build(color, comment, drawType, tags));
 
             if (fromKeyboard) {
-                setTimeout(() => {
-                    keyboardFocusRequest(true);
-                }, 200);
+                restoreFocusAfterAnnotation(document, keyboardFocusRequest);
             }
         },
         toggleMenu: (data: readerLocalActionToggleMenu.Payload) => {

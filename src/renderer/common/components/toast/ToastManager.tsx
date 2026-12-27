@@ -78,6 +78,7 @@ export class ToastManager extends React.Component<IProps> {
         return (
             <I18nProvider locale={this.props.locale}>
                 <ToastRegion
+                    data-toast-region=""
                     queue={this.queue}
                     className={stylesToasts.toasts_wrapper}
                 >

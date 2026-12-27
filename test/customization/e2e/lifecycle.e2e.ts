@@ -86,7 +86,7 @@ test("Switch before retry", async ({ profile }) => {
     await profile.activate();
     await profile.dismissWelcome();
     await expect(profile.status).toContainText("Thorium will try again on");
-    await profile.page.getByRole("heading", { name: "Thorium vanilla" }).click();
+    await profile.page.getByRole("radiogroup").getByText("Thorium vanilla", { exact: true }).click();
     await expect(profile.radio).not.toBeChecked();
     await expect(profile.status).not.toContainText("try again on");
     await expect(profile.status).toContainText("Could not check for updates");

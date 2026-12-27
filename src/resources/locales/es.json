@@ -228,7 +228,6 @@
         "allBooks": "Todos los libros",
         "catalogs": "Catálogos",
         "downloads": "Descargas",
-        "fitlerTagTitle": "Filtrar por etiqueta",
         "gridTitle": "Presentación en cuadrícula",
         "home": "Menú biblioteca",
         "homeTitle": "Inicio",
@@ -246,6 +245,7 @@
         "filter": {
             "addFilters": "Añadir filtros",
             "filterBy": "Filtrar por",
+            "remove": "",
             "selectOption": "Seleccionar un elemento"
         },
         "lcp": {
@@ -947,6 +947,9 @@
             "annotationTitle": "Anotación",
             "backHomeTitle": "Volver a la biblioteca",
             "bookmarkTitle": "Marcador",
+            "caretBrowsingOff": "",
+            "caretBrowsingOn": "",
+            "caretBrowsingUnavailable": "",
             "currentPage": "Página actual: {{- current}}",
             "currentPageTotal": "Página actual: {{- current}}/{{- total}}",
             "goTo": "Ir a",
@@ -965,6 +968,7 @@
             "printDisabled": "No se permite imprimir",
             "screenNext": "Adelante",
             "screenPrevious": "Atrás",
+            "selectedText": "",
             "settingsTitle": "Ajustes de lectura"
         },
         "notes": {
@@ -1124,6 +1128,7 @@
         "keyboard": {
             "advancedMenu": "Menú avanzado de atajos de teclado",
             "cancel": "Cancelar",
+            "captureShortcut": "",
             "disableTooltips": "",
             "disclaimer": "Los predeterminados de la aplicación se diseñó en función de la ubicación física de las teclas en un teclado QWERTY.",
             "editUserJson": "Editar archivo de usuario...",
@@ -1358,6 +1363,10 @@
                     "description": "Añade un nuevo marcador o elimina uno ya existente si está seleccionado actualmente",
                     "name": "Mostrar/ocultar marcadores"
                 },
+                "ToggleCaretBrowsing": {
+                    "description": "",
+                    "name": ""
+                },
                 "ToggleReaderFullscreen": {
                     "description": "En la ventana del lector, activa el modo de pantalla completa del sistema o vuelve al modo de ventana normal. Ten en cuenta que esto es diferente del «modo zen», que simplifica la interfaz de usuario",
                     "name": "Pantalla completa"
@@ -1375,7 +1384,8 @@
             "noShortcutFound": "No se ha encontrado ningún acceso directo con esta etiqueta",
             "resetDefaults": "Restablecer valores predeterminados",
             "save": "Guardar",
-            "searchPlaceholder": "Escribe para buscar un atajo"
+            "searchPlaceholder": "Escribe para buscar un atajo",
+            "selectKey": ""
         },
         "language": {
             "languageChoice": "Selección de idioma"

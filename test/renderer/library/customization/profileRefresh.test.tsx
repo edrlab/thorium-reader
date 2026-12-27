@@ -135,6 +135,11 @@ test("keeps keyboard focus on the same header destination when catalogs move and
     await render();
     expect(document.activeElement).toBe(books);
     expect(books.title).toBe("New title");
+    const navigation = host.querySelector("nav")!;
+    expect(navigation.querySelector("h1, h2, h3, [role=heading]")).toBeNull();
+    expect(Array.from(navigation.querySelectorAll("a"), link => link.getAttribute("aria-label"))).toEqual([
+        "header.homeTitle", "header.allBooks", "header.catalogs", "Other", "New title", "Help",
+    ]);
 });
 
 test("leaves outside focus on late initial load and falls back to the heading if a focused link becomes text", async () => {

@@ -126,11 +126,14 @@ const keyDownUpEventHandler = (
             }
             return;
         }
+        // Moving between the reader and its guest resets tracked modifiers. The
+        // letter can arrive on the other side while Ctrl+Shift are still held.
+        const ctrlShift = _isWindows && ev.ctrlKey && ev.shiftKey && !ev.altKey && !ev.metaKey;
         const ev_: IKeyboardEvent = {
             altKey: doc._keyModifierAlt, // ev.altKey
-            ctrlKey: doc._keyModifierControl, // ev.ctrlKey
+            ctrlKey: doc._keyModifierControl || ctrlShift,
             metaKey: doc._keyModifierMeta, // ev.metaKey
-            shiftKey: doc._keyModifierShift, // ev.shiftKey
+            shiftKey: doc._keyModifierShift || ctrlShift,
 
             code: ev.code,
         };

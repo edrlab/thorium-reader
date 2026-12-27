@@ -223,7 +223,6 @@
         "allBooks": "Todos os libros",
         "catalogs": "Catálogos",
         "downloads": "Descargas",
-        "fitlerTagTitle": "Filtrar por etiqueta",
         "gridTitle": "Presentación en cuadrícula",
         "home": "Menú biblioteca",
         "homeTitle": "Inicio",
@@ -241,6 +240,7 @@
         "filter": {
             "addFilters": "",
             "filterBy": "",
+            "remove": "",
             "selectOption": ""
         },
         "lcp": {
@@ -941,6 +941,9 @@
             "annotationTitle": "anotación",
             "backHomeTitle": "Volver á biblioteca",
             "bookmarkTitle": "Marcador",
+            "caretBrowsingOff": "",
+            "caretBrowsingOn": "",
+            "caretBrowsingUnavailable": "",
             "currentPage": "Páxina actual: {{- current}}",
             "currentPageTotal": "Páxina actual: {{- current}}/{{- total}}",
             "goTo": "Ir a",
@@ -959,6 +962,7 @@
             "printDisabled": "",
             "screenNext": "",
             "screenPrevious": "",
+            "selectedText": "",
             "settingsTitle": "Opcións de configuración"
         },
         "notes": {
@@ -1117,6 +1121,7 @@
         "keyboard": {
             "advancedMenu": "Menú",
             "cancel": "Cancelar",
+            "captureShortcut": "",
             "disableTooltips": "",
             "disclaimer": "Os atallos definíronse a partir da distribución do teclado QWERTY.",
             "editUserJson": "Editar arquivo de usuario",
@@ -1351,6 +1356,10 @@
                     "description": "",
                     "name": ""
                 },
+                "ToggleCaretBrowsing": {
+                    "description": "",
+                    "name": ""
+                },
                 "ToggleReaderFullscreen": {
                     "description": "",
                     "name": ""
@@ -1368,7 +1377,8 @@
             "noShortcutFound": "",
             "resetDefaults": "Restablecer valores predeterminados",
             "save": "Gardar",
-            "searchPlaceholder": ""
+            "searchPlaceholder": "",
+            "selectKey": ""
         },
         "language": {
             "languageChoice": "Selección de idioma"

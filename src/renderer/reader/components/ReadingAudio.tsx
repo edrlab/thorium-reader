@@ -39,6 +39,8 @@ const noteColorCodeToColorTranslatorKeySet_ = {
 
 export const ReadingAudio = ({ useMO, ttsState, ttsPause, ttsResume }: { useMO: boolean, ttsState: TTSStateEnum, ttsPause: () => void, ttsResume: () => void }) => {
     const [__] = useTranslator();
+    const mainColorLabelId = React.useId();
+    const wordColorLabelId = React.useId();
 
     // : Pick<ReaderConfig, "ttsEnableOverlayMode" | "mediaOverlaysEnableCaptionsMode" | "ttsAndMediaOverlaysDisableContinuousPlay" | "mediaOverlaysEnableSkippability" | "ttsEnableSentenceDetection">
     const config = useReaderConfigAll();
@@ -366,9 +368,9 @@ export const ReadingAudio = ({ useMO, ttsState, ttsPause, ttsResume }: { useMO: 
                                         {item => <ComboBoxItem>{item.description}</ComboBoxItem>}
                                     </ComboBox>
                                 </div>
-                                <div role="radiogroup">
-                                    <p style={{ marginBottom: 4, paddingBottom: 0, fontWeight: "bold", fontSize: "120%" }}>{__("tts.highlight.mainColor")}</p>
-                                    <div style={{ width: "fit-content" }} className={stylesAnnotations.colorPicker} role="radiogroup">
+                                <div>
+                                    <p id={mainColorLabelId} style={{ marginBottom: 4, paddingBottom: 0, fontWeight: "bold", fontSize: "120%" }}>{__("tts.highlight.mainColor")}</p>
+                                    <div style={{ width: "fit-content" }} className={stylesAnnotations.colorPicker} role="radiogroup" aria-labelledby={mainColorLabelId}>
                                         {
                                             Object.entries(noteColorCodeToColorTranslatorKeySet_).map(([colorHex, translatorKey]) => {
                                                 const ttsHighlightColorHex = rgbToHex(ttsHighlightColor || readerConfigInitialState.ttsHighlightColor);
@@ -408,8 +410,8 @@ export const ReadingAudio = ({ useMO, ttsState, ttsPause, ttsResume }: { useMO: 
                                             })
                                         }
                                     </div>
-                                    <p style={{ textDecoration: useMO ? "line-through" : undefined, marginBottom: 4, paddingBottom: 0, fontWeight: "bold", fontSize: "120%" }}>{__("tts.highlight.wordColor")}</p>
-                                    <div style={{ filter: useMO ? "grayscale(100%)" : undefined, width: "fit-content" }} className={stylesAnnotations.colorPicker} role="radiogroup">
+                                    <p id={wordColorLabelId} style={{ textDecoration: useMO ? "line-through" : undefined, marginBottom: 4, paddingBottom: 0, fontWeight: "bold", fontSize: "120%" }}>{__("tts.highlight.wordColor")}</p>
+                                    <div style={{ filter: useMO ? "grayscale(100%)" : undefined, width: "fit-content" }} className={stylesAnnotations.colorPicker} role="radiogroup" aria-labelledby={wordColorLabelId}>
                                         {
                                             Object.entries(noteColorCodeToColorTranslatorKeySet_).map(([colorHex, translatorKey]) => {
                                                 const ttsHighlightColor_WORDHex = rgbToHex(ttsHighlightColor_WORD || readerConfigInitialState.ttsHighlightColor_WORD);
@@ -453,9 +455,7 @@ export const ReadingAudio = ({ useMO, ttsState, ttsPause, ttsResume }: { useMO: 
                                 </div>
                             </div>
                             <div style={{ flexBasis: "100%", height: 0 }}></div>
-                            <details
-                                aria-hidden={true}
-                                open={false}>
+                            <details>
                                 <summary style={
                                     {
                                         cursor: "pointer",

@@ -73,6 +73,18 @@ async function advance(milliseconds: number) {
 
 const alert = () => host.querySelector("[role=alert]")!;
 
+test("selection updates use one polite region, separate from explicit navigation speech", async () => {
+    const region = host.querySelector('[aria-live="polite"]');
+    await announce("Next screen");
+    for (const selection of ["Selected: Preface", "Selected: Prefac", undefined]) {
+        await React.act(async () => root.render(<NavigationAnnouncement ref={announcement} enabled selection={selection} />));
+        expect(host.querySelector('[aria-live="polite"]')).toBe(region);
+        expect(region.textContent).toBe(selection || "");
+    }
+    await advance(400);
+    expect(alert().textContent).toBe("Next screen");
+});
+
 test("announces navigation after 400 ms without creating notification controls or moving focus", async () => {
     const outside = document.createElement("button");
     document.body.appendChild(outside);

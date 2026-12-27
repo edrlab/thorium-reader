@@ -137,7 +137,11 @@ test("heading navigation restores reader controls before loading the target", as
             </PublicationInfoReaderWithRAC>
         </Provider>,
     ));
-    expect(document.querySelector("[role=dialog]")).not.toBeNull();
+    const dialog = document.querySelector("[role=dialog]")!;
+    const title = dialog.querySelector("h1")!;
+    expect(title.textContent).toBe("catalog.bookInfo");
+    expect(dialog.querySelectorAll("h1, h2, [role=heading]")).toHaveLength(1);
+    expect(document.getElementById(dialog.getAttribute("aria-labelledby")!)).toBe(title);
     await React.act(async () => document.querySelector<HTMLAnchorElement>("a[href='#heading']")!.click());
     expect(handlePublicationInfo).toHaveBeenCalledWith(false);
     expect(store.getState().dialog.open).toBe(false);

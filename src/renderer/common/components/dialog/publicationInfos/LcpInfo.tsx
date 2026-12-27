@@ -121,7 +121,7 @@ class LcpInfo extends React.Component<IProps, undefined> {
         return (
             <>
                 <div className={stylePublication.publicationInfo_heading}>
-                    <h4>{__("publication.licenceLCP")}</h4>
+                    <h3>{__("publication.licenceLCP")}</h3>
                 </div>
                 <div className={classNames(stylesBookDetailsDialog.allowUserSelect)}>
                     {(lsdStatus &&

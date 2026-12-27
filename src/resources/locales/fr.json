@@ -228,7 +228,6 @@
         "allBooks": "Mes livres",
         "catalogs": "Catalogues",
         "downloads": "Téléchargements",
-        "fitlerTagTitle": "Filtrer par mot-clé",
         "gridTitle": "Grille",
         "home": "Menu Principal",
         "homeTitle": "Accueil",
@@ -246,6 +245,7 @@
         "filter": {
             "addFilters": "Ajouter des filtres",
             "filterBy": "Filtrer par",
+            "remove": "",
             "selectOption": "Sélectionner un élément"
         },
         "lcp": {
@@ -947,6 +947,9 @@
             "annotationTitle": "Annotation",
             "backHomeTitle": "Retour à la bibliothèque",
             "bookmarkTitle": "Marque-page",
+            "caretBrowsingOff": "",
+            "caretBrowsingOn": "",
+            "caretBrowsingUnavailable": "",
             "currentPage": "Page courante : {{- current}}",
             "currentPageTotal": "Page courante : {{- current}}/{{- total}}",
             "goTo": "Aller à",
@@ -965,6 +968,7 @@
             "printDisabled": "Impression non autorisée",
             "screenNext": "Avancer",
             "screenPrevious": "Reculer",
+            "selectedText": "",
             "settingsTitle": "Préférences du lecteur"
         },
         "notes": {
@@ -1124,6 +1128,7 @@
         "keyboard": {
             "advancedMenu": "Menu avancé raccourcis clavier",
             "cancel": "Annuler",
+            "captureShortcut": "",
             "disableTooltips": "Désactiver les infobulles des raccourcis clavier",
             "disclaimer": "Les paramètres par défaut de l'application ont été conçus en fonction de l'emplacement physique des touches sur une disposition QWERTY",
             "editUserJson": "Modifier le fichier utilisateur…",
@@ -1358,6 +1363,10 @@
                     "description": "Dans la fenêtre du lecteur, bascule le signet (une notification est produite pour que les lecteurs d'écran annoncent le changement).",
                     "name": "Basculer le signet"
                 },
+                "ToggleCaretBrowsing": {
+                    "description": "",
+                    "name": ""
+                },
                 "ToggleReaderFullscreen": {
                     "description": "Dans la fenêtre du lecteur, bascule en plein écran. Notez que cela est différent du mode Zen. Le raccourci clavier est le seul moyen de passer en plein écran.",
                     "name": "Basculer en plein écran"
@@ -1375,7 +1384,8 @@
             "noShortcutFound": "Aucun raccourci trouvé avec ce label",
             "resetDefaults": "Réinitialiser (défaut)",
             "save": "Enregistrer",
-            "searchPlaceholder": "Cherchez un raccourci"
+            "searchPlaceholder": "Cherchez un raccourci",
+            "selectKey": ""
         },
         "language": {
             "languageChoice": "Choix de la langue"

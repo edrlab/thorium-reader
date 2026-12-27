@@ -223,7 +223,6 @@
         "allBooks": "Alle bøger",
         "catalogs": "Kataloger",
         "downloads": "Downloads",
-        "fitlerTagTitle": "Filtrer efter tag",
         "gridTitle": "Gittervisning",
         "home": "Boghylde-menu",
         "homeTitle": "Hjem",
@@ -241,6 +240,7 @@
         "filter": {
             "addFilters": "Tilføj filtre",
             "filterBy": "Filtrer efter",
+            "remove": "",
             "selectOption": "Vælg et element"
         },
         "lcp": {
@@ -941,6 +941,9 @@
             "annotationTitle": "Note",
             "backHomeTitle": "tilbage til boghylden",
             "bookmarkTitle": "Bogmærke",
+            "caretBrowsingOff": "",
+            "caretBrowsingOn": "",
+            "caretBrowsingUnavailable": "",
             "currentPage": "Nuværende side: {{- current}}",
             "currentPageTotal": "Nuværende side: {{- current}}/{{- total}}",
             "goTo": "Gå til",
@@ -959,6 +962,7 @@
             "printDisabled": "Print ikke tilladt",
             "screenNext": "Gå frem",
             "screenPrevious": "Gå tilbage",
+            "selectedText": "",
             "settingsTitle": "Læserindstillinger"
         },
         "notes": {
@@ -1117,6 +1121,7 @@
         "keyboard": {
             "advancedMenu": "Menu for avancerede tastaturgenveje",
             "cancel": "Annullér",
+            "captureShortcut": "",
             "disableTooltips": "Deaktiver værktøjstips for tastaturgenveje",
             "disclaimer": "Standard tastaturgenveje er designet ud fra et QWERTY tastaturlayout",
             "editUserJson": "Rediger brugerfilen...",
@@ -1351,6 +1356,10 @@
                     "description": "Tilføj et nyt bogmærke eller fjern et eksisterende der er markeret",
                     "name": "Slå bogmærke til/fra"
                 },
+                "ToggleCaretBrowsing": {
+                    "description": "",
+                    "name": ""
+                },
                 "ToggleReaderFullscreen": {
                     "description": "I læseren - Aktivér systemets fuldskærmstilstand eller gå tilbage til normalt vindue. Bemærk at dette er anderledes end 'zen mode', hvilket simplificerer brugergrænsefladen",
                     "name": "Slå Fuldskærm Til/Fra"
@@ -1368,7 +1377,8 @@
             "noShortcutFound": "Ingen genveje fundet med dette navn",
             "resetDefaults": "Nulstil (standardindstillinger)",
             "save": "Gem",
-            "searchPlaceholder": "Skriv her for at søge efter en genvej"
+            "searchPlaceholder": "Skriv her for at søge efter en genvej",
+            "selectKey": ""
         },
         "language": {
             "languageChoice": "Sprog"

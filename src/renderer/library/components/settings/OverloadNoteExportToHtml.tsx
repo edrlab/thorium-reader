@@ -6,17 +6,14 @@
 // ==LICENSE-END==
 
 import * as stylesButtons from "readium-desktop/renderer/assets/styles/components/buttons.scss";
-import * as stylesGlobal from "readium-desktop/renderer/assets/styles/global.scss";
-import * as stylesAnnotations from "readium-desktop/renderer/assets/styles/components/annotations.scss";
 import { langStringIsRTL } from "@r2-shared-js/_utils/language-string";
 import * as React from "react";
-import SVG from "readium-desktop/renderer/common/components/SVG";
 import { useTranslator } from "readium-desktop/renderer/common/hooks/useTranslator";
 import { useSelector } from "readium-desktop/renderer/common/hooks/useSelector";
 import { useDispatch } from "readium-desktop/renderer/common/hooks/useDispatch";
 import { noteExport } from "readium-desktop/common/redux/actions";
 import { ICommonRootState } from "readium-desktop/common/redux/states/commonRootState";
-import * as CheckIcon from "readium-desktop/renderer/assets/icons/singlecheck-icon.svg";
+import { SettingsCheckbox } from "./SettingsCheckbox";
 import debounce from "debounce";
 import { ILibraryRootState } from "readium-desktop/common/redux/states/renderer/libraryRootState";
 import { TextArea } from "react-aria-components";
@@ -60,39 +57,9 @@ const OverloadNoteExportToHtml: React.FC<{}> = () => {
         <section style={{ position: "relative" }}>
 
             <h3 id={templateLabelId} dir={isRTL ? "rtl" : "ltr"}>{__("settings.note.export.overrideHTMLTemplate")}</h3>
-            <input type="checkbox" className={stylesGlobal.checkbox_custom_input} name="enableCheckbox" />
-            <div dir={isRTL ? "rtl" : "ltr"} className={stylesAnnotations.annotations_checkbox}>
-                <input type="checkbox" id="enableCheckbox" className={stylesGlobal.checkbox_custom_input} name="enableCheckbox" checked={enableCheckbox} onChange={toggleEnableCheckbox} />
-                <label htmlFor="enableCheckbox" className={stylesGlobal.checkbox_custom_label}>
-                    <div
-                        tabIndex={0}
-                        role="checkbox"
-                        aria-checked={enableCheckbox}
-                        aria-label={__("settings.note.export.enableCheckbox")}
-                        onKeyDown={(e) => {
-                            // if (e.code === "Space") {
-                            if (e.key === " ") {
-                                e.preventDefault(); // prevent scroll
-                            }
-                        }}
-                        onKeyUp={(e) => {
-                            // if (e.code === "Space") {
-                            if (e.key === " ") {
-                                e.preventDefault();
-                                toggleEnableCheckbox();
-                            }
-                        }}
-                        className={stylesGlobal.checkbox_custom}
-                        style={{ border: enableCheckbox ? "2px solid transparent" : "2px solid var(--color-text-primary)", backgroundColor: enableCheckbox ? "var(--color-brand-primary)" : "transparent" }}>
-                        {enableCheckbox ?
-                            <SVG ariaHidden svg={CheckIcon} />
-                            :
-                            <></>
-                        }
-                    </div>
-                    <span aria-hidden dir={isRTL ? "rtl" : "ltr"}>{__("settings.note.export.enableCheckbox")}</span>
-                </label>
-            </div>
+            <SettingsCheckbox name="enableCheckbox" dir={isRTL ? "rtl" : "ltr"}
+                checked={enableCheckbox} onChange={toggleEnableCheckbox}
+                label={__("settings.note.export.enableCheckbox")} />
             {
                 enableCheckbox ? <>
                     <TextArea aria-labelledby={templateLabelId} style={{ minWidth: "-webkit-fill-available", maxWidth: "-webkit-fill-available" }} name="htmlContent" wrap="hard" ref={textAreaRef} defaultValue={htmlContent} maxLength={MAX_LEN} onChange={(a) => updateHtmlContentDebounced(a.currentTarget.value)}></TextArea>

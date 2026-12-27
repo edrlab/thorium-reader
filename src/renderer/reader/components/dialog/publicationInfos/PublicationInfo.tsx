@@ -10,7 +10,7 @@ import * as stylesModals from "readium-desktop/renderer/assets/styles/components
 
 import debug_ from "debug";
 import * as React from "react";
-import { OverlayTriggerStateContext, VisuallyHidden } from "react-aria-components";
+import { OverlayTriggerStateContext } from "react-aria-components";
 import { DialogType, DialogTypeName } from "readium-desktop/common/models/dialog";
 import { IReaderRootState } from "readium-desktop/common/redux/states/renderer/readerRootState";
 import * as QuitIcon from "readium-desktop/renderer/assets/icons/close-icon.svg";
@@ -66,12 +66,8 @@ export const PublicationInfoReaderWithRACContent = React.forwardRef<HTMLElement>
         return (
             <Dialog.Portal className={stylesModals.modal_dialog_overlay}>
                 <Dialog.Content className={stylesModals.modal_dialog} {...props} ref={forwardRef} aria-describedby={undefined}>
-                    <VisuallyHidden>
-                        <Dialog.Title>{__("catalog.bookInfo")}</Dialog.Title>
-                    </VisuallyHidden>
                     <div className={stylesModals.modal_dialog_header}>
-                        {/* <Dialog.Title className="DialogTitle">{__("catalog.bookInfo")}</Dialog.Title> */}
-                        <h1>{__("catalog.bookInfo")}</h1>
+                        <Dialog.Title asChild><h1>{__("catalog.bookInfo")}</h1></Dialog.Title>
                         <Dialog.Close asChild>
                             <button
                                 data-css-override=""

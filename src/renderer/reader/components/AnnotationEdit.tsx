@@ -66,6 +66,8 @@ export const AnnotationEdit: React.FC<IProps> = (props) => {
     const displayFromReaderMenu = !!uuid;
     const [__] = useTranslator();
     const dispatch = useDispatch();
+    const colorLabelId = React.useId();
+    const highlightLabelId = React.useId();
 
     const [colorSelected, setColor] = React.useState(() => rgbToHex(color));
     const previousColorSelected = React.useRef<string>(colorSelected);
@@ -159,9 +161,9 @@ export const AnnotationEdit: React.FC<IProps> = (props) => {
         <div className={stylesAnnotations.annotation_actions}>
             {/* <div className={stylesReader.annotation_form_textarea_container}> */}
             <div className={stylesAnnotations.annotation_actions_container}>
-                <h4>{__("reader.annotations.Color")}</h4>
+                <h4 id={colorLabelId}>{__("reader.annotations.Color")}</h4>
                 <div className={stylesAnnotations.colorPicker}
-                    role="radiogroup">
+                    role="radiogroup" aria-labelledby={colorLabelId}>
                     {Object.entries(noteColorCodeToColorTranslatorKeySet).map(([colorHex, translatorKey]) => (
                         <div key={`${uuid}_color-${colorHex}`}>
                             <input type="radio"  id={`${uuid}_color-${colorHex}`} name="colorpicker" value={colorHex}
@@ -186,8 +188,8 @@ export const AnnotationEdit: React.FC<IProps> = (props) => {
                 </div>
             </div>
             <div className={stylesAnnotations.annotation_actions_container}>
-                <h4>{__("reader.annotations.highlight")}</h4>
-                <div role="radiogroup" className={stylesAnnotations.stylePicker}>
+                <h4 id={highlightLabelId}>{__("reader.annotations.highlight")}</h4>
+                <div role="radiogroup" aria-labelledby={highlightLabelId} className={stylesAnnotations.stylePicker}>
                     {noteDrawType.map((type, i) => (
                         <div key={type}>
                             <input type="radio" id={`${uuid}_drawtype-${type}`} name="drawtype" value={type}

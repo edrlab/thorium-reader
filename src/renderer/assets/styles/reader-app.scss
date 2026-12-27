@@ -21,21 +21,6 @@
   cursor: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII="), none !important;
 }
 
-.anchor_link {
-  position: absolute;
-  display: block;
-  width: 1px;
-  height: 1px;
-  top: 0;
-  left: 0;
-  opacity: 0.6;
-  background: transparent;
-  overflow: hidden;
-  color: transparent;
-  padding: 0;
-  margin: 0;
-}
-
 :root {
   user-select: none;
 
@@ -197,6 +182,7 @@ button {
 }
 
 .content_root {
+  min-height: 0;
   height: 100%;
   display: flex;
   align-items: stretch;
@@ -225,6 +211,20 @@ button {
   box-sizing: border-box;
   background: white;
 
+  :root.R2_CSS_CLASS__KEYBOARD_INTERACT &:is(:focus-within, [data-webview-focus])::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+    border: 2px solid var(--color-brand-primary);
+    box-shadow: inset 0 0 0 1px var(--color-neutral-base);
+
+    @media (forced-colors: active) {
+      border-color: Highlight;
+    }
+  }
+
 
   &_container {
     position: relative;
@@ -236,34 +236,42 @@ button {
   }
 }
 
-.docked {
-  &_left {
-    left: 422px!important;
+// At narrow widths the dock overlays the book instead of reserving a column.
+@media (width > 600px) {
+  .docked {
+    &_left {
+      left: 422px!important;
 
-    &_pdf {
-      left: 370px!important;
-    }
-  }
-
-  &_right {
-    right: 423px!important;
-
-    &_pdf {
-      right: 370px!important;
+      &_pdf {
+        left: 370px!important;
+      }
     }
 
-    &_scrollable {
-      right: 370px!important;
+    &_right {
+      right: 423px!important;
+
+      &_pdf, &_scrollable {
+        right: 370px!important;
+      }
     }
   }
 }
 
 .isOnSearch {
-  top: 75px!important;
+  top: clamp(50px, 12dvh, 75px)!important;
 }
 
 .isOnSearchScroll {
   top: 50px!important;
+}
+
+.publication_viewport:is(.isOnSearch, .isOnSearchScroll) + nav button {
+  top: max(50px, 50% - 150px);
+  height: min(300px, 100% - 50px);
+
+  svg {
+    max-height: 100%;
+  }
 }
 
 .isOnSearch.popover_dialog_reader {
@@ -1064,10 +1072,8 @@ input[type="radio"] + label {
   top: 0;
   right: 0;
 
-  &:hover {
-    .button_exitZen {
-    opacity: 1 !important;
-    }
+  &:not(:hover, :focus-within) .button_exitZen[data-scrolled] {
+    opacity: 0;
   }
 }
 
@@ -1078,7 +1084,15 @@ input[type="radio"] + label {
     right: 25px;
     top: 12px;
     z-index: 10;
-    transition: 200ms;
+    transition: opacity 200ms;
+
+    &:focus-visible {
+      @include mx.R2_MIXIN_FOCUS_OUTLINE;
+
+      outline-offset: 2px;
+      background-color: var(--color-neutral-base);
+      transition: none;
+    }
 
 
     svg {

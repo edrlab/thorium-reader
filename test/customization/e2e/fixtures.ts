@@ -138,7 +138,7 @@ class Publisher {
     get check() { return this.page.getByRole("button", { name: "Check for updates " + this.title, exact: true }); }
 
     async activate() {
-        await this.page.getByRole("radiogroup").getByRole("heading", { name: this.title }).click();
+        await this.page.getByRole("radiogroup").getByText(this.title, { exact: true }).click();
         await expect(this.radio).toBeChecked();
         await expect(this.page.getByRole("alertdialog")).toBeVisible();
     }

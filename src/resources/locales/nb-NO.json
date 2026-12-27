@@ -223,7 +223,6 @@
         "allBooks": "Alle bøker",
         "catalogs": "Kataloger",
         "downloads": "Nedlastinger",
-        "fitlerTagTitle": "Filtrer etter tagg",
         "gridTitle": "Gallerivisning",
         "home": "Bokhyllemeny",
         "homeTitle": "Hjem",
@@ -241,6 +240,7 @@
         "filter": {
             "addFilters": "Legg til filtre",
             "filterBy": "Filtrer etter",
+            "remove": "",
             "selectOption": "Velg et element"
         },
         "lcp": {
@@ -941,6 +941,9 @@
             "annotationTitle": "Notat",
             "backHomeTitle": "Tilbake til bokhyllen",
             "bookmarkTitle": "Bokmerke",
+            "caretBrowsingOff": "",
+            "caretBrowsingOn": "",
+            "caretBrowsingUnavailable": "",
             "currentPage": "Nåværende side: {{- current}}",
             "currentPageTotal": "Nåværende side: {{- current}}/{{- total}}",
             "goTo": "Gå til",
@@ -959,6 +962,7 @@
             "printDisabled": "Utskrift er ikke tillatt",
             "screenNext": "Gå fremover",
             "screenPrevious": "Gå bakover",
+            "selectedText": "",
             "settingsTitle": "Innstillinger"
         },
         "notes": {
@@ -1117,6 +1121,7 @@
         "keyboard": {
             "advancedMenu": "Meny",
             "cancel": "Avbryt",
+            "captureShortcut": "",
             "disableTooltips": "Skjul verktøytips for hurtigtaster",
             "disclaimer": "Programmets standardinnstillinger er utformet med utgangspunkt i den fysiske plasseringen av tastene på et QWERTY-tastatur",
             "editUserJson": "Rediger brukerfil...",
@@ -1351,6 +1356,10 @@
                     "description": "Legg til et nytt bokmerke, eller fjern det eksisterende bokmerket hvis posisjonen allerede er bokmerket",
                     "name": "Legg til eller fjern bokmerke"
                 },
+                "ToggleCaretBrowsing": {
+                    "description": "",
+                    "name": ""
+                },
                 "ToggleReaderFullscreen": {
                     "description": "Aktiver fullskjermmodus eller gå tilbake til vanlig vindusmodus. Dette er ikke det samme som «zen-modus», som forenkler brukergrensesnittet",
                     "name": "Slå fullskjerm av/på"
@@ -1368,7 +1377,8 @@
             "noShortcutFound": "Fant ingen hurtigtast med denne betegnelsen",
             "resetDefaults": "Tilbake til standard",
             "save": "Lagre",
-            "searchPlaceholder": "Skriv for å søke etter en hurtigtast"
+            "searchPlaceholder": "Skriv for å søke etter en hurtigtast",
+            "selectKey": ""
         },
         "language": {
             "languageChoice": "Språkvalg"

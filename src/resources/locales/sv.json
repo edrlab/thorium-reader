@@ -223,7 +223,6 @@
         "allBooks": "Alla böcker",
         "catalogs": "Kataloger",
         "downloads": "Nedladdningar",
-        "fitlerTagTitle": "Filtrera efter etikett",
         "gridTitle": "Galleri",
         "home": "Bokhyllemeny",
         "homeTitle": "Hem",
@@ -241,6 +240,7 @@
         "filter": {
             "addFilters": "Lägg till filter",
             "filterBy": "Filtrera efter",
+            "remove": "",
             "selectOption": "Välj ett alternativ"
         },
         "lcp": {
@@ -941,6 +941,9 @@
             "annotationTitle": "Anteckning",
             "backHomeTitle": "Tillbaka till bokhyllan",
             "bookmarkTitle": "Bokmärke",
+            "caretBrowsingOff": "",
+            "caretBrowsingOn": "",
+            "caretBrowsingUnavailable": "",
             "currentPage": "Aktuell sida: {{- current}}",
             "currentPageTotal": "Aktuell sida: {{- current}}/{{- total}}",
             "goTo": "Gå till",
@@ -959,6 +962,7 @@
             "printDisabled": "Utskrift förbjuden",
             "screenNext": "Nästa sida",
             "screenPrevious": "Föregående sida",
+            "selectedText": "",
             "settingsTitle": "Läsarinställningar"
         },
         "notes": {
@@ -1117,6 +1121,7 @@
         "keyboard": {
             "advancedMenu": "Avancerade kortkommandon",
             "cancel": "Avbryt",
+            "captureShortcut": "",
             "disableTooltips": "Inaktivera hjälprutor för tangentbordsgenvägar",
             "disclaimer": "Kortkommandona baseras på den fysiska positionen för knappar på QWERTY-tangentbord",
             "editUserJson": "Redigera användarfil ...",
@@ -1351,6 +1356,10 @@
                     "description": "Lägg till ett bokmärke eller ta bort det nuvarande om det är markerat",
                     "name": "Lägg till eller ta bort bokmärke"
                 },
+                "ToggleCaretBrowsing": {
+                    "description": "",
+                    "name": ""
+                },
                 "ToggleReaderFullscreen": {
                     "description": "Starta eller avsluta helskärmsläge i läsfönstret. Detta är inte samma sak som \"zenläge\" som förenklar gränssnittet",
                     "name": "Starta eller avsluta helskärmsläge"
@@ -1368,7 +1377,8 @@
             "noShortcutFound": "Inget kortkommando hittades",
             "resetDefaults": "Återställ (läs in standardvärden)",
             "save": "Spara",
-            "searchPlaceholder": "Sök efter kortkommando"
+            "searchPlaceholder": "Sök efter kortkommando",
+            "selectKey": ""
         },
         "language": {
             "languageChoice": "Språk"
