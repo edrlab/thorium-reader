@@ -225,8 +225,10 @@ export function keyboardFocusRequest(deep: boolean, webview?: IReadiumElectronWe
         webview = win.READIUM2?.getFirstOrSecondWebView();
     }
 
-    if (!webview || !webview.READIUM2.DOMisReady) {
-        debug("KEYBOARD FOCUS REQUEST (222) -- NO WEBVIEW??! FAIL :(", !!webview, webview?.READIUM2.DOMisReady);
+    // A chapter shortcut can return focus to the host before the new guest DOM is ready.
+    // Deep focus needs guest IPC, and a loading spread has no unambiguous target yet.
+    if (!webview?.isConnected || (!webview.READIUM2.DOMisReady && (deep || win.READIUM2.getActiveWebViews().length > 1))) {
+        debug("KEYBOARD FOCUS REQUEST (222) -- NO WEBVIEW??! FAIL :(", !!webview, webview?.READIUM2?.DOMisReady);
         return;
     }
 

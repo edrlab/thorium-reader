@@ -234,6 +234,7 @@ test("F7 stays on across chapter changes without carrying the previous annotatio
     await reader.keyboard.press("Control+PageDown");
     const next = () => chapterState(app, "pr01s02.xhtml");
     await expect.poll(next).toMatchObject({ focused: true, type: "Caret", text: "" });
+    await expect(reader.locator("webview[src*='/pr01s02.xhtml']")).toBeFocused();
     await reader.keyboard.press("Alt+Shift+a");
     await expect(reader.getByRole("button").getByText("Select text before creating an annotation.", { exact: true })).toBeVisible();
     const editor = reader.getByRole("dialog", { name: "Annotation", exact: true });
@@ -244,7 +245,7 @@ test("F7 stays on across chapter changes without carrying the previous annotatio
     await reader.keyboard.press("Alt+Shift+a");
     await expect(editor.getByText("Using", { exact: true })).toBeVisible();
     await editor.getByRole("button", { name: "Cancel", exact: true }).press("Enter");
-    await expect.poll(next).toMatchObject({ focused: true });
+    await expect(reader.locator("webview[src*='/pr01s02.xhtml']")).toBeFocused();
     await reader.keyboard.press("Control+PageUp");
     await expect.poll(() => chapterState(app)).toMatchObject({ focused: true, type: "Caret", text: "" });
     await reader.keyboard.press("Shift+ArrowRight");
@@ -253,6 +254,26 @@ test("F7 stays on across chapter changes without carrying the previous annotatio
     await expect.poll(() => chapterState(app)).toMatchObject({
         type: "Range", text: expect.stringContaining("caution"),
     });
+});
+
+test("rapid chapter navigation after cancelling an annotation keeps Shift+Arrow in the publication", async ({ app, reader }) => {
+    await selectPreface(reader, app);
+    await reader.keyboard.press("Control+PageDown");
+    const next = () => chapterState(app, "pr01s02.xhtml");
+    await expect.poll(next).toMatchObject({ focused: true, type: "Caret", text: "" });
+    await expect(reader.locator("webview[src*='/pr01s02.xhtml']")).toBeFocused();
+    await reader.keyboard.press("Shift+ArrowRight");
+    await expect.poll(next).toMatchObject({ text: "U" });
+    await reader.keyboard.press("Alt+Shift+a");
+    const editor = reader.getByRole("dialog", { name: "Annotation", exact: true });
+    await expect(editor.locator("form p").first()).toHaveText("U");
+    await editor.getByRole("button", { name: "Cancel", exact: true }).press("Enter");
+    // Navigate before the editor's delayed focus restoration can run.
+    await reader.keyboard.press("Control+PageUp");
+    await expect.poll(() => chapterState(app)).toMatchObject({ focused: true, type: "Caret", text: "" });
+    await expect(reader.locator("webview[src*='/pr01.xhtml']")).toBeFocused();
+    await reader.keyboard.press("Shift+ArrowRight");
+    await expect.poll(() => chapterState(app)).toMatchObject({ type: "Range", text: "C" });
 });
 
 test("a delayed scroll preserves the focused keyboard selection and annotation target", async ({ app, reader }) => {
