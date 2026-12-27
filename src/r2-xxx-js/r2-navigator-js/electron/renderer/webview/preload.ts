@@ -387,6 +387,11 @@ function keyDownUpEventHandler(ev: KeyboardEvent, keyDown: boolean) {
     if (win.READIUM2.ignorekeyDownUpEvents) {
         return;
     }
+    // A configurable shortcut can reach the reader before the debounced selection (or its removal).
+    if (keyDown && !ev.repeat && !["Alt", "Control", "Meta", "Shift"].includes(ev.key) &&
+        (win.getSelection()?.isCollapsed === false || win.READIUM2.locationHashOverrideInfo?.selectionInfo)) {
+        notifyReadingLocationDebounced.flush();
+    }
     const elementName = (ev.target && (ev.target as Element).nodeName) ?
         (ev.target as Element).nodeName : "";
     const elementAttributes: { [name: string]: string } = {};
