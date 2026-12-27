@@ -245,26 +245,35 @@ test("a delayed scroll preserves the focused keyboard selection and annotation t
     await selectPreface(reader, app);
     const view = reader.locator("webview[src*='/pr01.xhtml']");
     const pending = await view.evaluateHandle(element => {
-        const state = { text: "" };
+        const state = { text: "", held: undefined as Event | undefined, deliver: () => element.dispatchEvent(state.held) };
         const receive = (event: Event) => {
             const message = event as Electron.IpcMessageEvent;
             if (message.channel === "R2_EVENT_READING_LOCATION" && !message.args[0].userInteract) {
+                event.stopImmediatePropagation();
+                state.held = event;
                 state.text = message.args[0].selectionInfo?.cleanText;
-                element.removeEventListener("ipc-message", receive);
+                element.removeEventListener("ipc-message", receive, true);
             }
         };
-        element.addEventListener("ipc-message", receive);
+        element.addEventListener("ipc-message", receive, true);
         return state;
     });
     await reader.keyboard.press("Shift+PageDown");
     await expect.poll(() => chapterState(app)).toMatchObject({ x: 1, focused: true, visible: true, type: "Range" });
     const text = (await chapterState(app)).text;
     await expect.poll(() => pending.evaluate(state => state.text)).toBe(text);
-    await pending.dispose();
     await expect.poll(() => chapterState(app)).toMatchObject({ text, x: 1, visible: true, focused: true });
     const editor = reader.getByRole("dialog", { name: "Annotation", exact: true });
     await reader.keyboard.press("Alt+Shift+a");
     await expect(editor.locator("form p").first()).toContainText(text.slice(0, 100));
+    // The scroll advances the location ID while the editor still references the original selection.
+    await pending.evaluate(state => state.deliver());
+    await pending.dispose();
+    await editor.getByRole("button", { name: "Save", exact: true }).press("Enter");
+    await expect(editor).toBeHidden();
+    await expect.poll(() => chapterState(app)).toMatchObject({ focused: true, text: "" });
+    await expect.poll(() => view.evaluate(el => (el as Electron.WebviewTag).executeJavaScript(
+        "document.querySelectorAll('.R2_CLASS_HIGHLIGHT_CONTAINER[data-group=annotation]').length"))).toBe(1);
 });
 
 test("keyboard Save respects focus moved to Navigation while the annotation closes", async ({ app, reader }) => {
@@ -350,4 +359,14 @@ test("reopening restores the chapter and optimized keyboard selection updates th
     await expect(live).toHaveText("Selected: Prefac");
     await reopened.keyboard.press("Alt+Shift+a");
     await expect(reopened.getByRole("dialog", { name: "Annotation", exact: true }).locator("form p").first()).toHaveText("Prefac");
+});
+
+test("quick annotation clears the saved range without opening the editor or leaving the EPUB", async ({ app, reader }) => {
+    const { selection } = await selectPreface(reader, app);
+    await reader.keyboard.press("Alt+Shift+q");
+    const view = reader.locator("webview[src*='/pr01.xhtml']");
+    await expect.poll(() => view.evaluate(el => (el as Electron.WebviewTag).executeJavaScript(
+        "document.querySelectorAll('.R2_CLASS_HIGHLIGHT_CONTAINER[data-group=annotation]').length"))).toBe(1);
+    await expect(reader.getByRole("dialog", { name: "Annotation", exact: true })).toBeHidden();
+    await expect.poll(selection).toMatchObject({ focused: true, text: "" });
 });

@@ -119,6 +119,9 @@ export function* noteUpdateLocatorExtendedFromImportSelector(note: INoteState) {
     }
 }
 
+// Only the originating reader should clear its selection. Keep the token off synced actions and saved notes.
+const annotationSelections = new WeakMap<readerActions.note.addUpdate.TAction, string>();
+
 function* noteAddUpdate(action: readerActions.note.addUpdate.TAction) {
 
     const { previousNote: previousNote, newNote: note } = action.payload;
@@ -175,8 +178,7 @@ function* noteAddUpdate(action: readerActions.note.addUpdate.TAction) {
             uuid: note.uuid,
             href: note.locatorExtended.locator.href,
             def: {
-                selectionGeneration: !previousNote && note.group === "annotation"
-                    ? currentReadingSelectionGeneration(note.locatorExtended) : undefined,
+                selectionGeneration: annotationSelections.get(action),
                 textPopup: note.textualValue ? {
                     text: note.textualValue, // multiline
                     dir: "ltr", // TODO
@@ -257,7 +259,10 @@ function* noteRemove(action: readerActions.note.remove.TAction) {
     yield* putTyped(readerLocalActionHighlights.handler.pop.build([{ uuid: note.uuid }]));
 }
 
-function* createAnnotation(locatorExtended: MiniLocatorExtended, color: IColor, comment: string, drawType: TDrawType, tags: string[]) {
+function* createAnnotation(
+    locatorExtended: MiniLocatorExtended, generation: string | undefined,
+    color: IColor, comment: string, drawType: TDrawType, tags: string[],
+) {
 
     // clean __selection global variable state
     __selectionInfoGlobal.locatorExtended = undefined;
@@ -268,7 +273,7 @@ function* createAnnotation(locatorExtended: MiniLocatorExtended, color: IColor, 
 
     const noteTotalCount = yield* selectTyped((state: IReaderRootState) => state.reader.noteTotalCount.state);
     const { publicationIdentifier } = yield* selectTyped((state: IReaderRootState) => state.reader.info);
-    yield* putTyped(readerActions.note.addUpdate.build(publicationIdentifier, {
+    const action = readerActions.note.addUpdate.build(publicationIdentifier, {
         color,
         textualValue: comment,
         index: noteTotalCount + 1,
@@ -278,7 +283,11 @@ function* createAnnotation(locatorExtended: MiniLocatorExtended, color: IColor, 
         creator: clone(creator),
         created: (new Date()).getTime(),
         group: "annotation",
-    }));
+    });
+    if (generation) {
+        annotationSelections.set(action, generation);
+    }
+    yield* putTyped(action);
     yield* spawnTyped(function*() {
         yield* callTyped(logEvent, readerAnalyticsEvents.annotate);
     });
@@ -290,13 +299,15 @@ function* createAnnotation(locatorExtended: MiniLocatorExtended, color: IColor, 
 }
 
 function* newLocatorEditAndSaveTheNote(locatorExtended: MiniLocatorExtended, fromKeyboard: boolean): SagaGenerator<void> {
+    // A scroll can publish the same range with a newer location ID while the editor is open.
+    const generation = currentReadingSelectionGeneration(locatorExtended);
     const defaultColor = yield* selectTyped((state: IReaderRootState) => state.reader.config.annotation_defaultColor);
     const defaultDrawType = yield* selectTyped((state: IReaderRootState) => state.reader.config.annotation_defaultDrawType);
 
     // check the boolean value of annotation_popoverNotOpenOnNoteTaking
     const annotation_popoverNotOpenOnNoteTaking = yield* selectTyped((state: IReaderRootState) => state.reader.config.annotation_popoverNotOpenOnNoteTaking);
     if (annotation_popoverNotOpenOnNoteTaking) {
-        yield* callTyped(createAnnotation, locatorExtended, {...defaultColor}, "", defaultDrawType, []);
+        yield* callTyped(createAnnotation, locatorExtended, generation, {...defaultColor}, "", defaultDrawType, []);
         return;
     }
 
@@ -322,7 +333,7 @@ function* newLocatorEditAndSaveTheNote(locatorExtended: MiniLocatorExtended, fro
 
 
         // get color and comment and save the note
-        yield* callTyped(createAnnotation, locatorExtended, color, textualValue, EDrawType[drawType] as TDrawType, tags);
+        yield* callTyped(createAnnotation, locatorExtended, generation, color, textualValue, EDrawType[drawType] as TDrawType, tags);
 
     } else {
         debug("ERROR: second yield RACE not worked !!?!!");
