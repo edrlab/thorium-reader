@@ -267,6 +267,31 @@ test("a delayed scroll preserves the focused keyboard selection and annotation t
     await expect(editor.locator("form p").first()).toContainText(text.slice(0, 100));
 });
 
+test("keyboard Save respects focus moved to Navigation while the annotation closes", async ({ app, reader }) => {
+    await selectPreface(reader, app);
+    await reader.keyboard.press("Alt+Shift+a");
+    const editor = reader.getByRole("dialog", { name: "Annotation", exact: true });
+    const save = editor.getByRole("button", { name: "Save", exact: true });
+    // Move focus inside the 200 ms restoration window, independent of Playwright round trips.
+    const result = await save.evaluateHandle(button => {
+        const state = { focused: false, settled: false };
+        button.addEventListener("keydown", () => {
+            setTimeout(() => {
+                const navigation = document.querySelector<HTMLElement>("[data-reader-navigation-trigger]");
+                navigation.focus();
+                state.focused = document.activeElement === navigation;
+            }, 100);
+            setTimeout(() => { state.settled = true; }, 400);
+        }, { capture: true, once: true });
+        return state;
+    });
+    await save.press("Enter");
+    await expect(editor).toBeHidden();
+    await expect.poll(() => result.jsonValue()).toEqual({ focused: true, settled: true });
+    await result.dispose();
+    await expect(reader.getByRole("button", { name: "Navigation", exact: true })).toBeFocused();
+});
+
 test("a pointer can replace a keyboard selection and Shift can shorten it again", async ({ app, reader }) => {
     const { selection } = await selectPreface(reader, app);
     const editor = reader.getByRole("dialog", { name: "Annotation", exact: true });

@@ -20,7 +20,7 @@ import { winCommonActions } from "readium-desktop/common/redux/actions";
 import { readerActions, toastActions } from "readium-desktop/common/redux/actions";
 import { ToastType } from "readium-desktop/common/models/toast";
 
-import { currentReadingSelectionGeneration, highlightsDrawMargin, isCurrentReadingSelection, keyboardFocusRequest, MediaOverlaysStateEnum, TTSStateEnum } from "@r2-navigator-js/electron/renderer";
+import { currentReadingSelectionGeneration, highlightsDrawMargin, isCurrentReadingSelection, MediaOverlaysStateEnum, TTSStateEnum } from "@r2-navigator-js/electron/renderer";
 import { MiniLocatorExtended } from "readium-desktop/common/redux/states/locatorInitialState";
 
 import { IColor } from "@r2-navigator-js/electron/common/highlight";
@@ -326,12 +326,6 @@ function* newLocatorEditAndSaveTheNote(locatorExtended: MiniLocatorExtended, fro
 
     } else {
         debug("ERROR: second yield RACE not worked !!?!!");
-    }
-
-    if (fromKeyboard) {
-        setTimeout(() => {
-            keyboardFocusRequest(true);
-        }, 200);
     }
 }
 
