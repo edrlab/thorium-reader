@@ -1878,6 +1878,14 @@ const _saveReadingLocation = (activeWebView: IReadiumElectronWebview, locator: I
         break;
     }
 
+    // A delayed location from the opposite page must not replace the focused page's selection.
+    const current = _lastSavedReadingLocation;
+    if (!locator.selectionInfo && locator.docInfo?.isFixedLayout && current?.selectionInfo &&
+        current.secondWebViewHref === docHref && otherActive?.READIUM2?.DOMisReady &&
+        win.document.activeElement === otherActive && otherActive.READIUM2.link?.Href === current.locator.href) {
+        return;
+    }
+
     const publication = win.READIUM2.publication;
 
     let position: number | undefined;
