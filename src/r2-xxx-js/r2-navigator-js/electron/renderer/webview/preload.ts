@@ -133,7 +133,7 @@ import {
     computeVerticalRTL, getScrollingElement, isRTL, isTwoPageSpread, isVerticalWritingMode,
     readiumCSS,
 } from "./readium-css";
-import { clearCurrentSelection, convertRange, convertRangeInfo, getCurrentSelectionInfo, setSelectionChangeAction } from "./selection";
+import { clearCurrentSelection, convertRange, convertRangeInfo, getCurrentSelectionInfo, selectionTime, setSelectionChangeAction } from "./selection";
 import { ReadiumElectronWebviewWindow } from "./state";
 import { convertTextFragmentToRanges, parseTextFragmentDirective } from "./textFragment";
 
@@ -260,7 +260,9 @@ const CSS_PIXEL_TOLERANCE = 5;
 
 setSelectionChangeAction(win, () => {
     if (DEBUG_TRACE) debug("setSelectionChangeAction: notifyReadingLocationDebounced()...");
-    // CONTEXT: setSelectionChangeAction
+    if (win.READIUM2.isFixedLayout) {
+        selectionTime(win.getSelection()); // Record the range before the debounced location report.
+    }
     notifyReadingLocationDebounced(true, false, true); // userInteract assumed (not programmatic)
 });
 
@@ -5418,6 +5420,7 @@ const notifyReadingLocationRaw = (userInteract?: boolean, ignoreMediaOverlays?: 
     }
     win.READIUM2.locationHashOverrideInfo = {
         locEventID: ++__locEventID, // 1-based
+        selectionTime: selInfo && win.READIUM2.isFixedLayout ? selectionTime(win.getSelection()) : undefined,
         audioPlaybackInfo: undefined,
         docInfo: {
             isFixedLayout: win.READIUM2.isFixedLayout,

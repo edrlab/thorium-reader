@@ -1,14 +1,40 @@
 import { expect, jest, test } from "@jest/globals";
+import { JSDOM } from "jsdom";
 
 import { R2_EVENT_READING_LOCATION, R2_EVENT_READING_LOCATION_CLEAR_SELECTION } from "@r2-navigator-js/electron/common/events";
+import { selectionTime } from "@r2-navigator-js/electron/renderer/webview/selection";
 import type { IReadiumElectronWebview } from "@r2-navigator-js/electron/renderer/webview/state";
 
 jest.mock("electron", () => ({ ipcRenderer: { on: jest.fn() } }));
 
-test("a late empty location can only be ignored while the same spread still owns the focused selection", async () => {
+test("a scroll preserves selection time but selecting the same text again starts a new range", () => {
+    const { window } = new JSDOM("<p>Alpha</p>");
+    const now = jest.spyOn(performance, "now");
+    try {
+        const selection = window.getSelection();
+        const text = window.document.querySelector("p").firstChild;
+        selection.collapse(text, 0);
+        expect(selectionTime(selection)).toBeUndefined();
+        selection.extend(text, 5);
+        now.mockReturnValue(10);
+        const first = selectionTime(selection);
+        expect(first).toBe(performance.timeOrigin + 10);
+        now.mockReturnValue(20);
+        expect(selectionTime(selection)).toBe(first);
+        selection.collapse(text, 0);
+        selection.extend(text, 5);
+        expect(selectionTime(selection)).toBe(performance.timeOrigin + 20);
+    } finally {
+        now.mockRestore();
+        window.close();
+    }
+});
+
+test("a late location can only be ignored while the same spread still owns the selection", async () => {
     const left = { READIUM2: { link: { Href: "left.xhtml" }, DOMisReady: true } };
     const right = { READIUM2: { link: { Href: "right.xhtml" }, DOMisReady: true } };
-    const document = { activeElement: left };
+    const toolbar = { id: "annotationButton" };
+    const document = { activeElement: left as typeof left | typeof toolbar };
     const READIUM2 = { getActiveWebViews: () => [left, right] };
     const originalWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
     Object.defineProperty(globalThis, "window", { configurable: true, value: { document, READIUM2 } });
@@ -17,9 +43,9 @@ test("a late empty location can only be ignored while the same spread still owns
             await import("@r2-navigator-js/electron/renderer/location");
         const save = jest.fn();
         setReadingLocationSaver(save);
-        const publish = (view: typeof left, text?: string, isFixedLayout = true) => {
+        const publish = (view: typeof left, text?: string, isFixedLayout = true, time?: number) => {
             const payload = {
-                docInfo: { isFixedLayout }, locations: {}, userInteract: true,
+                selectionTime: time, docInfo: { isFixedLayout }, locations: {}, userInteract: true,
                 selectionInfo: text ? { cleanText: text } : undefined,
             };
             locationHandleIpcMessage(R2_EVENT_READING_LOCATION, [payload], view as unknown as IReadiumElectronWebview);
@@ -38,6 +64,17 @@ test("a late empty location can only be ignored while the same spread still owns
         expect(publish(left)).toBe(bravo);
         locationHandleIpcMessage(R2_EVENT_READING_LOCATION_CLEAR_SELECTION, [], right as unknown as IReadiumElectronWebview);
         expect(publish(left).locator.href).toBe("left.xhtml");
+
+        // A selection can arrive after focus has moved from the book to the annotation toolbar.
+        const current = publish(right, "Bravo", true, 20);
+        expect(current).not.toHaveProperty("selectionTime");
+        expect(publish(left, "Alpha", true, 10)).toBe(current);
+        document.activeElement = toolbar;
+        expect(publish(left, "Alpha", true, 20)).toBe(current);
+        expect(publish(left, "New", true, 30).selectionInfo.cleanText).toBe("New");
+        document.activeElement = right;
+        expect(publish(right, "Bravo", true, 20).selectionInfo.cleanText).toBe("Bravo");
+        expect(publish(left, "Legacy").selectionInfo.cleanText).toBe("Legacy");
 
         // A guest can be reused for a different spine item while it still has focus.
         publish(right, "Bravo");
