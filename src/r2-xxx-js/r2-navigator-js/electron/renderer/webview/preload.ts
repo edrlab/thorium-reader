@@ -5446,6 +5446,7 @@ const notifyReadingLocationRaw = (userInteract?: boolean, ignoreMediaOverlays?: 
         },
         paginationInfo: pinfo,
         secondWebViewHref,
+        locationTime: win.READIUM2.isFixedLayout && !selInfo ? performance.timeOrigin + performance.now() : undefined,
         selectionInfo: selInfo,
         selectionIsNew,
         text,

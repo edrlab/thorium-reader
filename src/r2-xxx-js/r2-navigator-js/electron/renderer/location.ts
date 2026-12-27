@@ -1886,9 +1886,10 @@ const _saveReadingLocation = (activeWebView: IReadiumElectronWebview, locator: I
         otherActive?.READIUM2?.DOMisReady && otherActive.READIUM2.link?.Href === current.locator.href) {
         // The two guests have independent event IDs. Focus may already be on the annotation toolbar.
         const focused = win.document.activeElement;
-        const staleSelection = focused !== activeWebView && locator.selectionTime !== undefined &&
-            _lastSelectionTime !== undefined && locator.selectionTime <= _lastSelectionTime;
-        if (locator.selectionInfo ? staleSelection : focused === otherActive) {
+        const time = locator.selectionInfo ? locator.selectionTime : locator.locationTime;
+        const stale = focused !== activeWebView && time !== undefined &&
+            _lastSelectionTime !== undefined && time <= _lastSelectionTime;
+        if (stale || (!locator.selectionInfo && focused === otherActive)) {
             return;
         }
     }

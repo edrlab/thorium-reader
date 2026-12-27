@@ -54,13 +54,13 @@ async function headingCenter(view: Locator) {
     return { x: box.x + point.x * box.width, y: box.y + point.y * box.height };
 }
 
-for (const { side, word, delayed } of pages.flatMap(page => [
-    { ...page, delayed: "empty" },
-    { ...page, delayed: "selection" },
-    { ...page, delayed: "selection with toolbar focus" },
+for (const { side, word, delayed, toolbar } of pages.flatMap(page => [
+    { ...page, delayed: "empty", toolbar: false },
+    { ...page, delayed: "empty", toolbar: true },
+    { ...page, delayed: "selection", toolbar: false },
+    { ...page, delayed: "selection", toolbar: true },
 ])) {
-    const zoom = delayed === "empty" && side === "left";
-    const toolbar = delayed === "selection with toolbar focus";
+    const zoom = delayed === "empty" && !toolbar && side === "left";
     const report = delayed === "empty" ? "empty location" : "selection";
     const context = toolbar ? " with toolbar focus" : zoom ? " after zoom" : "";
     test(`a late ${report} from the other page preserves the ${side} selection${context}`, async ({ app, reader }) => {
