@@ -388,6 +388,7 @@ win.document.addEventListener(
 
 let caretBrowsing = false;
 let keyboardRange: string | undefined;
+const shiftAtCaretKeyDown = new Map<string, boolean>();
 function canMoveReadingCaret() {
     const active = win.document.activeElement as HTMLElement;
     return caretBrowsing && !isPopupDialogOpen(win.document) &&
@@ -416,6 +417,7 @@ function revealReadingCaret(reason: "key" | "resize" | "focus") {
 }
 ipcRenderer.on(R2_EVENT_CARET_BROWSING, (_event, enabled: boolean) => {
     caretBrowsing = enabled;
+    shiftAtCaretKeyDown.clear();
     keyboardRange = undefined;
     ensureReadingCaret();
 });
@@ -427,6 +429,7 @@ function keyDownUpEventHandler(ev: KeyboardEvent, keyDown: boolean) {
     // Let Chromium move the caret. Forward modified shortcuts for chapter navigation.
     if (isCaretNavigationKey(caretBrowsing, ev.code)) {
         if (keyDown && canMoveReadingCaret()) {
+            shiftAtCaretKeyDown.set(ev.code, ev.shiftKey);
             ensureReadingCaret();
             if (!ev.ctrlKey && !ev.metaKey && !ev.altKey && !win.READIUM2.isFixedLayout &&
                 (ev.code === "PageUp" || ev.code === "PageDown") &&
@@ -441,8 +444,9 @@ function keyDownUpEventHandler(ev: KeyboardEvent, keyDown: boolean) {
             }
             win.requestAnimationFrame(() => revealReadingCaret("key"));
         } else if (!keyDown && canMoveReadingCaret()) {
-            keyboardRange = ev.shiftKey && win.READIUM2.accessibilitySupportEnabled ?
+            keyboardRange = shiftAtCaretKeyDown.get(ev.code) && win.READIUM2.accessibilitySupportEnabled ?
                 selectionGeneration(win.getSelection())?.id : undefined;
+            shiftAtCaretKeyDown.delete(ev.code);
             // The next shortcut may precede Chromium's coalesced selectionchange event.
             notifyReadingLocationDebounced(true, true, true);
         }

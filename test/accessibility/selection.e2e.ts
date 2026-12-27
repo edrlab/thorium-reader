@@ -357,8 +357,14 @@ test("reopening restores the chapter and optimized keyboard selection updates th
     await reopened.keyboard.press("Shift+ArrowLeft");
     await expect.poll(selection).toMatchObject({ text: "Prefac" });
     await expect(live).toHaveText("Selected: Prefac");
+    await reopened.keyboard.down("Shift");
+    await reopened.keyboard.down("ArrowRight");
+    await reopened.keyboard.up("Shift");
+    await reopened.keyboard.up("ArrowRight");
+    await expect.poll(selection).toMatchObject({ text: "Preface" });
+    await expect(live).toHaveText("Selected: Preface");
     await reopened.keyboard.press("Alt+Shift+a");
-    await expect(reopened.getByRole("dialog", { name: "Annotation", exact: true }).locator("form p").first()).toHaveText("Prefac");
+    await expect(reopened.getByRole("dialog", { name: "Annotation", exact: true }).locator("form p").first()).toHaveText("Preface");
 });
 
 test("quick annotation clears the saved range without opening the editor or leaving the EPUB", async ({ app, reader }) => {
