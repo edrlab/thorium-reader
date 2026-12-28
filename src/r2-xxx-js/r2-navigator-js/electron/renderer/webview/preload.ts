@@ -6077,6 +6077,9 @@ if (!win.READIUM2.isAudio) {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     ipcRenderer.on(R2_EVENT_HIGHLIGHT_CREATE, (_event: any, payloadPing: IEventPayload_R2_EVENT_HIGHLIGHT_CREATE, eventID: number) => {
 
+        // Read the live Range here. A user can reselect the same text before
+        // selectionchange fires, while the last location report still describes
+        // the original selection. Only cleanup depends on the generation match.
         const selInfo = getCurrentSelectionInfo(win, getCssSelector, /* computeCFI, */ computeXPath);
         if (shouldClearHighlightSelection(payloadPing.highlightDefinitions, selInfo, selectionGeneration(win.getSelection())?.id)) {
             clearCurrentSelection(win);

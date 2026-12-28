@@ -136,6 +136,16 @@ export const R2_EVENT_READING_LOCATION_CLEAR_SELECTION = "R2_EVENT_READING_LOCAT
 
 // tslint:disable-next-line:class-name
 export interface IEventPayload_R2_EVENT_READING_LOCATION extends Locator {
+    // Each document numbers its location reports. A generation identifies a live DOM
+    // Range. Here A and B are different ranges covering the same characters.
+    //
+    //   Time -->                 Select Alpha    Scroll    Reselect Alpha    Report B
+    //   Last locEventID               41 --------> 42 ------------------------> 43
+    //   Live selectionGeneration       A -----------------------> B --------------
+    //
+    // Once the reader accepts 42, a new annotation must reject a cached 41.
+    // An editor already opened at 41 keeps A through the scroll. Its delayed
+    // highlight may clear A at 42, but must preserve B even before 43 arrives.
     locEventID?: number, // 1-based
     selectionGeneration?: string;
     keyboardSelection?: boolean;

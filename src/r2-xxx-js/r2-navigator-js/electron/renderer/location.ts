@@ -1890,9 +1890,10 @@ function clearReadingSelection(webView: IReadiumElectronWebview) {
     }
 }
 
-// The annotation command may run after a page turn. A reused webview can now
-// display a different document, and each document starts its own locEventID counter.
-// Check the owner and href before matching the cached report and range coordinates.
+// The annotation shortcut can run while the saga still holds an older locator.
+// Require the exact report the navigator last accepted, even if the offsets match.
+// Check the owner and href too, since a reused webview can load a new document
+// whose locEventID counter starts over.
 export function isCurrentReadingSelection(candidate: LocatorExtended): boolean {
     const current = _lastSavedReadingLocation;
     return !!candidate?.selectionInfo && !!current?.selectionInfo &&

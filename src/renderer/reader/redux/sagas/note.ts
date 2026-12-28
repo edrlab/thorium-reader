@@ -301,8 +301,9 @@ function* createAnnotation(
 }
 
 function* newLocatorEditAndSaveTheNote(locatorExtended: MiniLocatorExtended, fromKeyboard: boolean): SagaGenerator<void> {
-    // Capture the generation before opening the editor. A scroll can give the same
-    // range a new location ID, and a new selection can replace it before Save.
+    // Capture the generation while the locator is current. Checking locEventID
+    // again at Save would reject the same range after a scroll. Taking the live
+    // generation at Save could instead let this note clear a replacement selection.
     const generation = currentReadingSelectionGeneration(locatorExtended);
     const defaultColor = yield* selectTyped((state: IReaderRootState) => state.reader.config.annotation_defaultColor);
     const defaultDrawType = yield* selectTyped((state: IReaderRootState) => state.reader.config.annotation_defaultDrawType);
