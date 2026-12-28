@@ -50,6 +50,7 @@ export interface ITextPopup {
 }
 export interface IHighlightDefinition {
     selectionInfo: ISelectionInfo | undefined;
+    selectionGeneration?: string;
     range?: Range;
 
     color: IColor | undefined;

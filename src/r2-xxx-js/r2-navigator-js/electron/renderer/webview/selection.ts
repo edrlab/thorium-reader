@@ -5,6 +5,7 @@
 // that can be found in the LICENSE file exposed on Github (readium) in the project repository.
 // ==LICENSE-END==
 
+import { randomUUID } from "node:crypto";
 // import { convertRangeToTextFragment } from "./textFragment";
 import { IRangeInfo, ISelectedTextInfo, ISelectionInfo } from "../../common/selection"; // TextFragment
 
@@ -78,19 +79,19 @@ function dumpDebug(
     console.log("$$$$$$$$$$$$$$$$$");
 }
 
-// Each guest has its own time origin. Re-reporting a range after scrolling must not make it newer.
-const selectionTimes = new WeakMap<Range, number>();
-export function selectionTime(selection: Selection | null): number | undefined {
+// A scroll can report the same Range again. Reselecting the same text creates a new Range.
+const generations = new WeakMap<Range, { id: string; time: number }>();
+export function selectionGeneration(selection: Selection | null) {
     if (!selection || selection.isCollapsed || selection.rangeCount !== 1) {
         return undefined;
     }
     const range = selection.getRangeAt(0);
-    let time = selectionTimes.get(range);
-    if (time === undefined) {
-        time = performance.timeOrigin + performance.now();
-        selectionTimes.set(range, time);
+    let generation = generations.get(range);
+    if (!generation) {
+        generation = { id: randomUUID(), time: performance.timeOrigin + performance.now() };
+        generations.set(range, generation);
     }
-    return time;
+    return generation;
 }
 
 let _selectionChangeTimeout: number | undefined = undefined;

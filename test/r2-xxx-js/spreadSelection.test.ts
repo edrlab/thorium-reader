@@ -1,32 +1,73 @@
-import { expect, jest, test } from "@jest/globals";
+import { beforeEach, expect, jest, test } from "@jest/globals";
 import { JSDOM } from "jsdom";
 
 import { R2_EVENT_READING_LOCATION, R2_EVENT_READING_LOCATION_CLEAR_SELECTION } from "@r2-navigator-js/electron/common/events";
-import { selectionTime } from "@r2-navigator-js/electron/renderer/webview/selection";
+import { selectionGeneration } from "@r2-navigator-js/electron/renderer/webview/selection";
 import type { IReadiumElectronWebview } from "@r2-navigator-js/electron/renderer/webview/state";
+import { minimizeLocatorExtended } from "readium-desktop/common/redux/states/locatorInitialState";
 
 jest.mock("electron", () => ({ ipcRenderer: { on: jest.fn() } }));
 
-test("a scroll preserves selection time but selecting the same text again starts a new range", () => {
+// The navigator captures the current window when its module loads.
+beforeEach(() => { jest.resetModules(); });
+
+test("a scroll preserves the generation but reselecting the same text creates a new one even within one clock tick", () => {
     const { window } = new JSDOM("<p>Alpha</p>");
     const now = jest.spyOn(performance, "now");
     try {
         const selection = window.getSelection();
         const text = window.document.querySelector("p").firstChild;
         selection.collapse(text, 0);
-        expect(selectionTime(selection)).toBeUndefined();
+        expect(selectionGeneration(selection)).toBeUndefined();
         selection.extend(text, 5);
         now.mockReturnValue(10);
-        const first = selectionTime(selection);
-        expect(first).toBe(performance.timeOrigin + 10);
+        const first = selectionGeneration(selection);
+        expect(first.time).toBe(performance.timeOrigin + 10);
         now.mockReturnValue(20);
-        expect(selectionTime(selection)).toBe(first);
+        expect(selectionGeneration(selection)).toBe(first);
         selection.collapse(text, 0);
         selection.extend(text, 5);
-        expect(selectionTime(selection)).toBe(performance.timeOrigin + 20);
+        const second = selectionGeneration(selection);
+        expect(second.time).toBe(performance.timeOrigin + 20);
+        selection.collapse(text, 0);
+        selection.extend(text, 5);
+        expect(selectionGeneration(selection).id).not.toBe(second.id);
     } finally {
         now.mockRestore();
         window.close();
+    }
+});
+
+test("shortening a quotation preserves its local generation while a serialized copy loses it", async () => {
+    const view = { READIUM2: { link: { Href: "chapter.xhtml" }, DOMisReady: true } };
+    const originalWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
+    Object.defineProperty(globalThis, "window", {
+        configurable: true, value: { READIUM2: { getActiveWebViews: () => [view] } },
+    });
+    try {
+        const { getCurrentReadingLocation, getReadingSelectionGeneration, locationHandleIpcMessage } =
+            await import("@r2-navigator-js/electron/renderer/location");
+        const publish = (generation: string) => {
+            const payload = {
+                locations: {}, selectionGeneration: generation,
+                selectionInfo: { cleanText: "a".repeat(300), rangeInfo: { startOffset: 0, endOffset: 300 } },
+            };
+            locationHandleIpcMessage(R2_EVENT_READING_LOCATION, [payload], view as unknown as IReadiumElectronWebview);
+            return minimizeLocatorExtended(getCurrentReadingLocation());
+        };
+        const original = publish("first");
+        const replacement = publish("second");
+        expect(original.selectionInfo.cleanText).toHaveLength(200);
+        expect(getReadingSelectionGeneration(original.selectionInfo)).toBe("first");
+        expect(getReadingSelectionGeneration(replacement.selectionInfo)).toBe("second");
+        expect(original).not.toHaveProperty("selectionGeneration");
+        expect(getReadingSelectionGeneration(structuredClone(original.selectionInfo))).toBeUndefined();
+    } finally {
+        if (originalWindow) {
+            Object.defineProperty(globalThis, "window", originalWindow);
+        } else {
+            Reflect.deleteProperty(globalThis, "window");
+        }
     }
 });
 

@@ -33,7 +33,7 @@ import {
 import { IwidthHeight } from "../common/fxl";
 import { IPaginationInfo } from "../common/pagination";
 import { READIUM2_BASEURL_ID, readiumCssTransformHtml } from "../common/readium-css-inject";
-import { ISelectionInfo } from "../common/selection";
+import { IRangeInfo, ISelectionInfo } from "../common/selection";
 import {
     READIUM2_ELECTRON_HTTP_PROTOCOL, convertCustomSchemeToHttpUrl, convertHttpUrlToCustomScheme,
 } from "../common/sessions";
@@ -1860,6 +1860,11 @@ export interface LocatorExtended {
 
 let _lastSavedReadingLocation: LocatorExtended | undefined;
 let _lastSelectionTime: number | undefined;
+// Locator excerpts may be shortened before editing. The range descriptor survives unchanged.
+const selectionGenerations = new WeakMap<IRangeInfo, string>();
+export function getReadingSelectionGeneration(selection: ISelectionInfo): string | undefined {
+    return selectionGenerations.get(selection.rangeInfo);
+}
 export function getCurrentReadingLocation(): LocatorExtended | undefined {
     return _lastSavedReadingLocation;
 }
@@ -1934,6 +1939,9 @@ const _saveReadingLocation = (activeWebView: IReadiumElectronWebview, locator: I
         }
     }
 
+    if (locator.selectionInfo?.rangeInfo && locator.selectionGeneration) {
+        selectionGenerations.set(locator.selectionInfo.rangeInfo, locator.selectionGeneration);
+    }
     _lastSelectionTime = locator.selectionTime;
     _lastSavedReadingLocation = {
         locEventID: locator.locEventID,

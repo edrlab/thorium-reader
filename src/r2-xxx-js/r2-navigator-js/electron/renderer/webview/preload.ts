@@ -71,7 +71,7 @@ import { IPaginationInfo } from "../../common/pagination";
 import {
     appendCSSInline, configureFixedLayout, injectDefaultCSS, injectReadPosCSS, isPaginated,
 } from "../../common/readium-css-inject";
-import { sameSelections } from "../../common/selection";
+import { sameRanges, sameSelections } from "../../common/selection";
 import {
     CLASS_HIGHLIGHT_CONTAINER,
     CLASS_HIGHLIGHT_CONTOUR, CLASS_HIGHLIGHT_CONTOUR_MARGIN,
@@ -133,7 +133,7 @@ import {
     computeVerticalRTL, getScrollingElement, isRTL, isTwoPageSpread, isVerticalWritingMode,
     readiumCSS,
 } from "./readium-css";
-import { clearCurrentSelection, convertRange, convertRangeInfo, getCurrentSelectionInfo, selectionTime, setSelectionChangeAction } from "./selection";
+import { clearCurrentSelection, convertRange, convertRangeInfo, getCurrentSelectionInfo, selectionGeneration, setSelectionChangeAction } from "./selection";
 import { ReadiumElectronWebviewWindow } from "./state";
 import { convertTextFragmentToRanges, parseTextFragmentDirective } from "./textFragment";
 
@@ -261,7 +261,7 @@ const CSS_PIXEL_TOLERANCE = 5;
 setSelectionChangeAction(win, () => {
     if (DEBUG_TRACE) debug("setSelectionChangeAction: notifyReadingLocationDebounced()...");
     if (win.READIUM2.isFixedLayout) {
-        selectionTime(win.getSelection()); // Record the range before the debounced location report.
+        selectionGeneration(win.getSelection()); // Record the range before the debounced location report.
     }
     notifyReadingLocationDebounced(true, false, true); // userInteract assumed (not programmatic)
 });
@@ -5423,9 +5423,11 @@ const notifyReadingLocationRaw = (userInteract?: boolean, ignoreMediaOverlays?: 
     if (__locEventID >= Number.MAX_SAFE_INTEGER) {
         __locEventID = 0;
     }
+    const generation = selInfo ? selectionGeneration(win.getSelection()) : undefined;
     win.READIUM2.locationHashOverrideInfo = {
         locEventID: ++__locEventID, // 1-based
-        selectionTime: selInfo && win.READIUM2.isFixedLayout ? selectionTime(win.getSelection()) : undefined,
+        selectionGeneration: generation?.id,
+        selectionTime: win.READIUM2.isFixedLayout ? generation?.time : undefined,
         audioPlaybackInfo: undefined,
         docInfo: {
             isFixedLayout: win.READIUM2.isFixedLayout,
@@ -5958,9 +5960,11 @@ if (!win.READIUM2.isAudio) {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     ipcRenderer.on(R2_EVENT_HIGHLIGHT_CREATE, (_event: any, payloadPing: IEventPayload_R2_EVENT_HIGHLIGHT_CREATE, eventID: number) => {
 
-        if (payloadPing.highlightDefinitions &&
-            payloadPing.highlightDefinitions.length === 1 &&
-            payloadPing.highlightDefinitions[0].selectionInfo) {
+        const selInfo = getCurrentSelectionInfo(win, getCssSelector, /* computeCFI, */ computeXPath);
+        const saved = payloadPing.highlightDefinitions?.length === 1 ? payloadPing.highlightDefinitions[0] : undefined;
+        const ownsSelection = saved?.selectionGeneration && saved.selectionGeneration === selectionGeneration(win.getSelection())?.id &&
+            sameRanges(saved.selectionInfo?.rangeInfo, selInfo?.rangeInfo);
+        if (saved?.selectionInfo && (saved.group !== "annotation" || ownsSelection)) {
             clearCurrentSelection(win);
         }
         const highlightDefinitions = !payloadPing.highlightDefinitions ?
@@ -5975,7 +5979,6 @@ if (!win.READIUM2.isAudio) {
             ] :
             payloadPing.highlightDefinitions;
 
-        const selInfo = getCurrentSelectionInfo(win, getCssSelector, /* computeCFI, */ computeXPath);
         for (const highlightDefinition of highlightDefinitions) {
             if (!highlightDefinition.selectionInfo) {
                 highlightDefinition.selectionInfo = selInfo;

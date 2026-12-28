@@ -20,7 +20,7 @@ import { winCommonActions } from "readium-desktop/common/redux/actions";
 import { readerActions, toastActions } from "readium-desktop/common/redux/actions";
 import { ToastType } from "readium-desktop/common/models/toast";
 
-import { highlightsDrawMargin, keyboardFocusRequest, MediaOverlaysStateEnum, TTSStateEnum } from "@r2-navigator-js/electron/renderer";
+import { getReadingSelectionGeneration, highlightsDrawMargin, keyboardFocusRequest, MediaOverlaysStateEnum, TTSStateEnum } from "@r2-navigator-js/electron/renderer";
 import { MiniLocatorExtended } from "readium-desktop/common/redux/states/locatorInitialState";
 
 import { IColor } from "@r2-navigator-js/electron/common/highlight";
@@ -119,6 +119,9 @@ export function* noteUpdateLocatorExtendedFromImportSelector(note: INoteState) {
     }
 }
 
+// Keep the originating selection local to this reader, out of synced actions and saved notes.
+const annotationSelections = new WeakMap<readerActions.note.addUpdate.TAction, string>();
+
 function* noteAddUpdate(action: readerActions.note.addUpdate.TAction) {
 
     const { previousNote: previousNote, newNote: note } = action.payload;
@@ -175,6 +178,7 @@ function* noteAddUpdate(action: readerActions.note.addUpdate.TAction) {
             uuid: note.uuid,
             href: note.locatorExtended.locator.href,
             def: {
+                selectionGeneration: annotationSelections.get(action),
                 textPopup: note.textualValue ? {
                     text: note.textualValue, // multiline
                     dir: "ltr", // TODO
@@ -266,7 +270,7 @@ function* createAnnotation(locatorExtended: MiniLocatorExtended, color: IColor, 
 
     const noteTotalCount = yield* selectTyped((state: IReaderRootState) => state.reader.noteTotalCount.state);
     const { publicationIdentifier } = yield* selectTyped((state: IReaderRootState) => state.reader.info);
-    yield* putTyped(readerActions.note.addUpdate.build(publicationIdentifier, {
+    const action = readerActions.note.addUpdate.build(publicationIdentifier, {
         color,
         textualValue: comment,
         index: noteTotalCount + 1,
@@ -276,7 +280,12 @@ function* createAnnotation(locatorExtended: MiniLocatorExtended, color: IColor, 
         creator: clone(creator),
         created: (new Date()).getTime(),
         group: "annotation",
-    }));
+    });
+    const generation = getReadingSelectionGeneration(locatorExtended.selectionInfo);
+    if (generation) {
+        annotationSelections.set(action, generation);
+    }
+    yield* putTyped(action);
     yield* spawnTyped(function*() {
         yield* callTyped(logEvent, readerAnalyticsEvents.annotate);
     });
