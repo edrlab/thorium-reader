@@ -79,10 +79,13 @@ function dumpDebug(
     console.log("$$$$$$$$$$$$$$$$$");
 }
 
-// A scroll can report the same live Range many times. Timestamp it once, adding
-// timeOrigin so the reader can compare times from guests with different start times.
-// Reselecting the same characters creates a new Range before selectionchange fires,
-// so a delayed highlight can already distinguish the two selections.
+// Key by the native Range so repeated scroll reports reuse its UUID and timestamp.
+// Reselecting the same characters creates a new Range before selectionchange fires.
+// Weak keys keep this cache from retaining old ranges and their DOM nodes.
+//
+// The Range stays in this webview. Its UUID travels to the reader as selectionGeneration.
+// When the UUID returns with a highlight, look up the live Range again to detect reselection.
+// Adding timeOrigin lets the reader compare timestamps across fixed-layout guests.
 const generations = new WeakMap<Range, { id: string; time: number }>();
 export function selectionGeneration(selection: Selection | null) {
     if (!selection || selection.isCollapsed || selection.rangeCount !== 1) return undefined;

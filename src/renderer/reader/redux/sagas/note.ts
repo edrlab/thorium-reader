@@ -119,9 +119,25 @@ export function* noteUpdateLocatorExtendedFromImportSelector(note: INoteState) {
     }
 }
 
-// The saved href routes the highlight to the matching document. Only the originating
-// reader may clear the selection there. Keying the generation by the local action
-// keeps it out of persisted notes and copies of the action sent to other windows.
+// Two WeakMaps link a DOM selection to one annotation save. The selectionGeneration
+// UUID (G) crosses IPC while each object key stays in its own runtime.
+//
+//   EPUB webview (selection.ts)                    Reader renderer
+//   generations.get(range).id
+//       |--- R2_EVENT_READING_LOCATION (G) ------> location.ts stores _selectionGeneration
+//       |                                          capture G before editing
+//       |                                          createAnnotation on Save
+//       |                                          annotationSelections.set(action, G)
+//       |                                              | putTyped(action)
+//       |                                          noteAddUpdate reads .get(action)
+//       |<-- R2_EVENT_HIGHLIGHT_CREATE (G) ------- highlight for the saved href
+//   Check G and the live range coordinates before clearing the selection.
+//
+// syncFactory forwards the original action locally via next(action). If middleware
+// cloned it before noteAddUpdate, the lookup would miss and skip selection cleanup.
+// Synchronized copies and later edits intentionally have different action objects.
+// They can draw the highlight without clearing a selection. The weak key lets the
+// entry expire with the action and keeps G out of the saved note.
 const annotationSelections = new WeakMap<readerActions.note.addUpdate.TAction, string>();
 
 function* noteAddUpdate(action: readerActions.note.addUpdate.TAction) {
