@@ -20,7 +20,7 @@ import { winCommonActions } from "readium-desktop/common/redux/actions";
 import { readerActions, toastActions } from "readium-desktop/common/redux/actions";
 import { ToastType } from "readium-desktop/common/models/toast";
 
-import { highlightsDrawMargin, keyboardFocusRequest, MediaOverlaysStateEnum, TTSStateEnum } from "@r2-navigator-js/electron/renderer";
+import { highlightsDrawMargin, isCurrentReadingSelection, keyboardFocusRequest, MediaOverlaysStateEnum, TTSStateEnum } from "@r2-navigator-js/electron/renderer";
 import { MiniLocatorExtended } from "readium-desktop/common/redux/states/locatorInitialState";
 
 import { IColor } from "@r2-navigator-js/electron/common/highlight";
@@ -365,7 +365,7 @@ function* annotationButtonTrigger(action: readerLocalActionAnnotations.trigger.T
     }
 
     const { locatorExtended } = __selectionInfoGlobal;
-    if (!locatorExtended?.selectionInfo) {
+    if (!isCurrentReadingSelection(locatorExtended)) {
         debug("annotationBtnTriggerRequestedAction received");
         // trigger a Toast notification to user
         yield* putTyped(
@@ -388,7 +388,7 @@ function* setLocator(action: readerActions.setLocator.TAction) {
     const locatorExtended = action.payload;
     const { selectionInfo, selectionIsNew } = locatorExtended;
 
-    if (!selectionInfo) {
+    if (!isCurrentReadingSelection(locatorExtended)) {
         __selectionInfoGlobal.locatorExtended = undefined;
         return;
     }

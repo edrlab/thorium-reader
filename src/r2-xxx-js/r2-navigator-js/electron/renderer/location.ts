@@ -33,7 +33,7 @@ import {
 import { IwidthHeight } from "../common/fxl";
 import { IPaginationInfo } from "../common/pagination";
 import { READIUM2_BASEURL_ID, readiumCssTransformHtml } from "../common/readium-css-inject";
-import { ISelectionInfo } from "../common/selection";
+import { ISelectionInfo, sameRanges } from "../common/selection";
 import {
     READIUM2_ELECTRON_HTTP_PROTOCOL, convertCustomSchemeToHttpUrl, convertHttpUrlToCustomScheme,
 } from "../common/sessions";
@@ -335,13 +335,15 @@ export function locationHandleIpcMessage(
             );
         }
     } else if (eventChannel === R2_EVENT_READING_LOCATION_CLEAR_SELECTION) {
-        if (_lastSavedReadingLocation?.selectionInfo) {
-            _lastSavedReadingLocation.selectionInfo = undefined;
-            _lastSelectionTime = undefined;
-            // no push (invoking registered listeneres), the app must pull the latest up to date state
-        }
+        clearReadingSelection(activeWebView);
     } else if (eventChannel === R2_EVENT_READING_LOCATION) {
         const payload = eventArgs[0] as IEventPayload_R2_EVENT_READING_LOCATION;
+        // A reused guest can deliver a queued selection after its next chapter is ready.
+        const sourcePath = eventArgs[1] as string | undefined;
+        if (payload.selectionInfo && (!activeWebView.READIUM2?.DOMisReady ||
+            (sourcePath && activeWebView.src && new URL(activeWebView.src).pathname !== sourcePath))) {
+            return true;
+        }
 
         // if (!payload.userInteract) {
         //     let linkFirst: Link | undefined;
@@ -368,7 +370,7 @@ export function locationHandleIpcMessage(
         //     }
         // }
 
-        if (activeWebView.READIUM2.link) {
+        if (activeWebView.READIUM2?.link) {
             // TODO: position metrics, based on arbitrary number of characters (1034)
             // https://github.com/readium/architecture/tree/master/positions
             // https://github.com/readium/architecture/tree/master/locators#about-the-notion-of-position
@@ -1689,6 +1691,11 @@ ${coverLink ? `<img id="${AUDIO_COVER_ID}" src="${coverLink.Href}" alt="" ${cove
             }
         } else {
             const eq = activeWebView.READIUM2.link === pubLink;
+            clearReadingSelection(activeWebView);
+            if (!eq && activeWebView.READIUM2.link) {
+                // A reused guest can send the previous chapter's selection before did-start-loading.
+                activeWebView.READIUM2.DOMisReady = false;
+            }
             const highlights = eq ? activeWebView.READIUM2.highlights : undefined;
             if (IS_DEV) {
                 debug(`pre-hydrateHighlightsBuild SRC LOAD: ${eq} ... ${activeWebView.READIUM2.link?.HrefDecoded} -----  ${pubLink?.HrefDecoded} ===== ${activeWebView.READIUM2.highlights?.length}`); /// ${JSON.stringify(activeWebView.READIUM2.highlights, null, 4)}
@@ -1859,7 +1866,28 @@ export interface LocatorExtended {
 }
 
 let _lastSavedReadingLocation: LocatorExtended | undefined;
+let _selectionWebView: IReadiumElectronWebview | undefined;
 let _lastSelectionTime: number | undefined;
+
+function clearReadingSelection(webView: IReadiumElectronWebview) {
+    if (_selectionWebView === webView && _lastSavedReadingLocation?.selectionInfo) {
+        _selectionWebView = undefined;
+        _lastSelectionTime = undefined;
+        _lastSavedReadingLocation = {
+            ..._lastSavedReadingLocation, selectionInfo: undefined, selectionIsNew: undefined,
+        };
+    }
+}
+
+export function isCurrentReadingSelection(candidate: LocatorExtended): boolean {
+    const current = _lastSavedReadingLocation;
+    return !!candidate?.selectionInfo && !!current?.selectionInfo &&
+        !!_selectionWebView?.READIUM2?.DOMisReady && win.READIUM2.getActiveWebViews().includes(_selectionWebView) &&
+        _selectionWebView.READIUM2.link?.Href === current.locator.href &&
+        current.locator.href === candidate.locator.href && current.locEventID === candidate.locEventID &&
+        sameRanges(current.selectionInfo.rangeInfo, candidate.selectionInfo.rangeInfo);
+}
+
 export function getCurrentReadingLocation(): LocatorExtended | undefined {
     return _lastSavedReadingLocation;
 }
@@ -1934,7 +1962,8 @@ const _saveReadingLocation = (activeWebView: IReadiumElectronWebview, locator: I
         }
     }
 
-    _lastSelectionTime = locator.selectionTime;
+    _selectionWebView = locator.selectionInfo ? activeWebView : undefined;
+    _lastSelectionTime = locator.selectionInfo ? locator.selectionTime : undefined;
     _lastSavedReadingLocation = {
         locEventID: locator.locEventID,
         audioPlaybackInfo: locator.audioPlaybackInfo,
