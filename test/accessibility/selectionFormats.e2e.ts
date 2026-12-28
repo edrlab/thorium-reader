@@ -291,12 +291,27 @@ for (const format of ["columns", "rtlColumns"] as const) {
             const text = rtl ? "مرحبا عالم كتاب" : "Alpha Bravo Charlie";
             const end = { page: rtl ? -1 : 1, visible: true, text };
             await expect.poll(layout).toMatchObject(end);
-            // Replay the reader's delayed focus request while the original heading still owns focus.
-            await view.evaluate(async element => {
+            // Replay delayed focus while the blank column is missing. A later resize
+            // callback could hide a half-spread jump, so check the first scroll.
+            const firstPage = await view.evaluate(async element => {
                 const guest = element as Electron.WebviewTag;
-                await guest.executeJavaScript("document.documentElement.scrollLeft = 0");
+                await guest.executeJavaScript(`
+                    document.documentElement.scrollLeft = 0;
+                    document.getElementById("r2-extra-column-pad")?.remove();
+                `);
                 await guest.send("R2_EVENT_FOCUS_READING_LOC");
+                return guest.executeJavaScript(`new Promise(resolve => {
+                    const root = document.documentElement;
+                    function onScroll() {
+                        if (!root.scrollLeft) return;
+                        document.removeEventListener("scroll", onScroll);
+                        resolve(root.scrollLeft / root.clientWidth);
+                    }
+                    document.addEventListener("scroll", onScroll);
+                    onScroll();
+                })`);
             });
+            expect(firstPage).toBe(end.page);
             await expect.poll(layout).toMatchObject(end);
             await view.evaluate(element => (element as Electron.WebviewTag).executeJavaScript(`
                 document.body.style.setProperty("font-size", "135%", "important");

@@ -1036,6 +1036,16 @@ function ensureTwoPageSpreadWithOddColumnsIsOffset(scrollOffset: number, maxScro
         } as IEventPayload_R2_EVENT_SHIFT_VIEW_X);
 }
 
+function maxScrollShiftForTarget(target: number, limits: ReturnType<typeof calculateMaxScrollShift>): number {
+    // ResizeObserver briefly removes the blank column that completes an odd spread.
+    if (Math.abs(target) > limits.maxScrollShift && limits.maxScrollShiftAdjusted > limits.maxScrollShift &&
+        !win.document.getElementById(EXTRA_COLUMN_PAD_ID)) {
+        appendExtraColumnPadIfNecessary(false);
+        return calculateMaxScrollShift().maxScrollShift;
+    }
+    return limits.maxScrollShift;
+}
+
 function onEventPageTurn(payload: IEventPayload_R2_EVENT_PAGE_TURN) {
 
     if (DEBUG_TRACE) debug("onEventPageTurn");
@@ -1128,14 +1138,8 @@ function onEventPageTurn(payload: IEventPayload_R2_EVENT_PAGE_TURN) {
                 //     console.log(`}}}}}}}}}}}}}}}}1 offset!! ${scrollOffsetPotentiallyExcessive} != ${scrollOffsetPotentiallyExcessive_}`);
                 // }
 
-                // Restore the blank column removed during resize only after the chapter boundary
-                // check. Otherwise Next on the last spread can redisplay that spread.
-                let maxScrollShift = limits.maxScrollShift;
-                if (Math.abs(scrollOffsetPotentiallyExcessive) > maxScrollShift &&
-                    limits.maxScrollShiftAdjusted > maxScrollShift && !win.document.getElementById(EXTRA_COLUMN_PAD_ID)) {
-                    appendExtraColumnPadIfNecessary(false);
-                    maxScrollShift = calculateMaxScrollShift().maxScrollShift;
-                }
+                // Restoring padding before the chapter boundary check can consume Next on the last spread.
+                const maxScrollShift = maxScrollShiftForTarget(scrollOffsetPotentiallyExcessive, limits);
                 // tslint:disable-next-line:max-line-length
                 ensureTwoPageSpreadWithOddColumnsIsOffset(scrollOffsetPotentiallyExcessive, maxScrollShift);
 
@@ -1685,14 +1689,10 @@ function scrollIntoView(element: HTMLElement, domRect: DOMRect | undefined) {
     if (!win.document || !win.document.documentElement || !win.document.body || !isPaginated(win.document)) {
         return;
     }
-    let { maxScrollShift } = calculateMaxScrollShift();
+    const limits = calculateMaxScrollShift();
     const scrollLeftPotentiallyExcessive = getScrollOffsetIntoView(element, domRect);
-    // Reflow can temporarily remove the blank column that completes an odd spread.
-    if (caretBrowsing && Math.abs(scrollLeftPotentiallyExcessive[0]) > maxScrollShift &&
-        !win.document.getElementById(EXTRA_COLUMN_PAD_ID)) {
-        appendExtraColumnPadIfNecessary(false);
-        maxScrollShift = calculateMaxScrollShift().maxScrollShift;
-    }
+    const maxScrollShift = caretBrowsing ?
+        maxScrollShiftForTarget(scrollLeftPotentiallyExcessive[0], limits) : limits.maxScrollShift;
     // if (Math.abs(scrollLeftPotentiallyExcessive) > maxScrollShift) {
     //     console.log("getScrollOffsetIntoView scrollLeft EXCESS");
     // }
