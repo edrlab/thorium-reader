@@ -133,11 +133,10 @@ export function* noteUpdateLocatorExtendedFromImportSelector(note: INoteState) {
 //       |<-- R2_EVENT_HIGHLIGHT_CREATE (G) ------- highlight for the saved href
 //   Check G and the live range coordinates before clearing the selection.
 //
-// syncFactory forwards the original action locally via next(action). If middleware
-// cloned it before noteAddUpdate, the lookup would miss and skip selection cleanup.
-// Synchronized copies and later edits intentionally have different action objects.
-// They can draw the highlight without clearing a selection. The weak key lets the
-// entry expire with the action and keeps G out of the saved note.
+// The local dispatch preserves the action reference (see ../store/memory.ts).
+// Synchronized copies and later edits have different keys, so they can draw the
+// highlight without clearing a selection. The entry expires with the action and
+// the saved note carries no generation.
 const annotationSelections = new WeakMap<readerActions.note.addUpdate.TAction, string>();
 
 function* noteAddUpdate(action: readerActions.note.addUpdate.TAction) {
@@ -303,6 +302,8 @@ function* createAnnotation(
         group: "annotation",
     });
     if (generation) {
+        // Cloning the locator above is safe. The key is the outer action object
+        // that putTyped dispatches and noteAddUpdate receives.
         annotationSelections.set(action, generation);
     }
     yield* putTyped(action);
