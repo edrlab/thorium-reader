@@ -1024,14 +1024,8 @@ function onEventPageTurn(payload: IEventPayload_R2_EVENT_PAGE_TURN) {
 
     if (!goPREVIOUS) { // goPREVIOUS && isRTL() || !goPREVIOUS && !isRTL()) { // right
 
-        let limits = calculateMaxScrollShift();
-        // ResizeObserver temporarily removes the blank column. Restore it before clamping the page turn.
-        if (limits.maxScrollShiftAdjusted > limits.maxScrollShift && !win.document.getElementById(EXTRA_COLUMN_PAD_ID)) {
-            appendExtraColumnPadIfNecessary(false);
-            limits = calculateMaxScrollShift();
-        }
-        const { maxScrollShift } = limits;
-        const maxScrollShiftTolerated = maxScrollShift - CSS_PIXEL_TOLERANCE;
+        const limits = calculateMaxScrollShift();
+        const maxScrollShiftTolerated = limits.maxScrollShift - CSS_PIXEL_TOLERANCE;
 
         if (isPaged) {
             const unit = isVWM ?
@@ -1065,9 +1059,14 @@ function onEventPageTurn(payload: IEventPayload_R2_EVENT_PAGE_TURN) {
                 //     console.log(`}}}}}}}}}}}}}}}}1 offset!! ${scrollOffsetPotentiallyExcessive} != ${scrollOffsetPotentiallyExcessive_}`);
                 // }
 
-                // if (Math.abs(scrollOffsetPotentiallyExcessive) > maxScrollShift) {
-                //     console.log("onEventPageTurn scrollOffset EXCESS");
-                // }
+                // Restore the blank column removed during resize only after the chapter boundary
+                // check. Otherwise Next on the last spread can redisplay that spread.
+                let maxScrollShift = limits.maxScrollShift;
+                if (Math.abs(scrollOffsetPotentiallyExcessive) > maxScrollShift &&
+                    limits.maxScrollShiftAdjusted > maxScrollShift && !win.document.getElementById(EXTRA_COLUMN_PAD_ID)) {
+                    appendExtraColumnPadIfNecessary(false);
+                    maxScrollShift = calculateMaxScrollShift().maxScrollShift;
+                }
                 // tslint:disable-next-line:max-line-length
                 ensureTwoPageSpreadWithOddColumnsIsOffset(scrollOffsetPotentiallyExcessive, maxScrollShift);
 
