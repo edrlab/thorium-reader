@@ -36,7 +36,7 @@ console.log(`READER nodeEnv: ${nodeEnv}`);
 
 // https://github.com/edrlab/thorium-reader/issues/1097#issuecomment-643406149
 const useLegacyTypeScriptLoader = process.env.USE_LEGACY_TYPESCRIPT_LOADER ? true : false;
-const checkTypeScriptSkip = process.env.SKIP_CHECK_TYPESCRIPT === "1";
+const checkTypeScriptSkip = nodeEnv !== "production" && process.env.SKIP_CHECK_TYPESCRIPT === "1";
 let externals = {
     // bindings: "bindings",
     // "file-uri-to-path": "file-uri-to-path",
@@ -333,9 +333,9 @@ let config = Object.assign(
                             loader: useLegacyTypeScriptLoader ? "awesome-typescript-loader" : "ts-loader",
                             options: {
                                 configFile: "tsconfig_renderer.json",
-                                        compiler: "@typescript/native",
-                                        transpileOnly: checkTypeScriptSkip,
-                                        compilerOptions: { declaration: false },
+                                compiler: "@typescript/native",
+                                transpileOnly: checkTypeScriptSkip,
+                                compilerOptions: { declaration: false },
                             },
                         },
                     ],
