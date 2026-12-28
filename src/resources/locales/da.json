@@ -318,10 +318,8 @@
                 "noImportResult": "Importen resulterede ikke i nogen bog.",
                 "notImported": "Bogen kunne ikke tilføjes til biblioteket.",
                 "profileAssetUrl": "Ugyldig profil i bogen på URL: {{- path}}",
-                "profileEmpty": "ZIP-arkivet med en ikke-kendt profil var tomt.",
                 "profileEntryMissing": "Bog med ikke-kendt profil blev ikke fundet på: {{- path}}",
-                "profileMissing": "Den ikke-kendte profil blev ikke fundet: {{- id}}",
-                "profileNotZip": "Den ikke-kendte profil er ikke et ZIP-arkiv."
+                "profileMissing": "Den ikke-kendte profil blev ikke fundet: {{- id}}"
             },
             "failed": "Kunne ikke importere \"{{- name}}\".",
             "invalidLicense": "Kunne ikke importere \"{{- name}}\". Bogens licens er ugyldig.",

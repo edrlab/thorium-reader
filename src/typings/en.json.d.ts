@@ -313,10 +313,8 @@ declare const data = {
         "noImportResult": "",
         "notImported": "",
         "profileAssetUrl": "{{path}}",
-        "profileEmpty": "",
         "profileEntryMissing": "{{path}}",
-        "profileMissing": "{{id}}",
-        "profileNotZip": ""
+        "profileMissing": "{{id}}"
       },
       "failed": "{{name}}",
       "invalidLicense": "{{name}}",

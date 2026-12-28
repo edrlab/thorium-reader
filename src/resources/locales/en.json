@@ -318,10 +318,8 @@
                 "noImportResult": "The import did not return a publication.",
                 "notImported": "The publication could not be added to the library.",
                 "profileAssetUrl": "Invalid profile publication URL: {{- path}}",
-                "profileEmpty": "The custom profile ZIP archive is empty.",
                 "profileEntryMissing": "Publication not found in the custom profile: {{- path}}",
-                "profileMissing": "Custom profile not found: {{- id}}",
-                "profileNotZip": "The custom profile is not a ZIP archive."
+                "profileMissing": "Custom profile not found: {{- id}}"
             },
             "failed": "Could not import “{{- name}}”.",
             "invalidLicense": "Could not import “{{- name}}”. The publication’s license is invalid.",

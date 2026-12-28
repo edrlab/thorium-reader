@@ -323,10 +323,8 @@
                 "noImportResult": "Uvoz nije vratio izdanje.",
                 "notImported": "Izdanje se nije moglo dodati u knjižnicu.",
                 "profileAssetUrl": "Neispravan URL za objavu profila: {{- path}}",
-                "profileEmpty": "ZIP arhiva prilagođenog profila je prazna.",
                 "profileEntryMissing": "Izdanje nije pronađeno u prilagođenom profilu: {{- path}}",
-                "profileMissing": "Prilagođeni profil nije pronađen: {{- id}}",
-                "profileNotZip": "Prilagođeni profil nije ZIP arhiva."
+                "profileMissing": "Prilagođeni profil nije pronađen: {{- id}}"
             },
             "failed": "Nije moguće uvesti “{{- name}}”.",
             "invalidLicense": "Nije moguće uvesti “{{- name}}”. Izdanja licencija nije valjana.",

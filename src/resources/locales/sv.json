@@ -318,10 +318,8 @@
                 "noImportResult": "Importen resulterade inte i en bok.",
                 "notImported": "Boken kunde inte läggas till i biblioteket.",
                 "profileAssetUrl": "Ogiltig bok-URL för profilen: {{- path}}",
-                "profileEmpty": "Den anpassade profilens ZIP-arkiv är tomt.",
                 "profileEntryMissing": "Boken hittades inte i den anpassade profilen: {{- path}}",
-                "profileMissing": "Hittade inte den anpassade profilen: {{- id}}",
-                "profileNotZip": "Den anpassade profilen är inte ett ZIP-arkiv."
+                "profileMissing": "Hittade inte den anpassade profilen: {{- id}}"
             },
             "failed": "Kunde inte importera \"{{- name}}\".",
             "invalidLicense": "Kunde inte importera \"{{- name}}\". Bokens licens är ogiltig.",

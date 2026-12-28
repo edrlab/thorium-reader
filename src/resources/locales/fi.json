@@ -318,10 +318,8 @@
                 "noImportResult": "Tuloksena ei yhtään julkaisua.",
                 "notImported": "Julkaisun lisääminen kirjastoon ei onnistunut.",
                 "profileAssetUrl": "Julkaisun URL-osoite on virheellinen: {{- path}}",
-                "profileEmpty": "Mukautetun profiilin ZIP-arkisto on tyhjä.",
                 "profileEntryMissing": "Julkaisua ei löydy mukautetusta profiilista: {{- path}}",
-                "profileMissing": "Mukautettua profiilia ei löytynyt: {{- id}}",
-                "profileNotZip": "Mukautettu profiili ei ole ZIP-arkisto."
+                "profileMissing": "Mukautettua profiilia ei löytynyt: {{- id}}"
             },
             "failed": "Julkaisua \"{{- name}}\" ei voitu tuoda.",
             "invalidLicense": "Julkaisua ”{{- name}}” ei voitu tuoda. Julkaisun lisenssi ei ole voimassa.",
