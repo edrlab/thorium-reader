@@ -34,14 +34,7 @@ const _enableHot = true;
 const nodeEnv = process.env.NODE_ENV || "development";
 console.log(`READER nodeEnv: ${nodeEnv}`);
 
-// https://github.com/edrlab/thorium-reader/issues/1097#issuecomment-643406149
-const useLegacyTypeScriptLoader = process.env.USE_LEGACY_TYPESCRIPT_LOADER ? true : false;
-const ForkTsCheckerWebpackPlugin = require("fork-ts-checker-webpack-plugin");
-ForkTsCheckerWebpackPlugin.prototype[require("util").inspect.custom] = (_depth, _options) => {
-    return "ForkTsCheckerWebpackPlugin";
-};
-const checkTypeScriptSkip =
-    nodeEnv !== "production" ? (process.env.SKIP_CHECK_TYPESCRIPT === "1" ? true : false) : false;
+const checkTypeScriptSkip = nodeEnv !== "production" && process.env.SKIP_CHECK_TYPESCRIPT === "1";
 let externals = {
     // bindings: "bindings",
     // "file-uri-to-path": "file-uri-to-path",
@@ -315,11 +308,12 @@ let config = Object.assign(
             rules: [
                 {
                     test: /\.tsx$/,
-                    loader: useLegacyTypeScriptLoader ? "awesome-typescript-loader" : "ts-loader",
+                    loader: "ts-loader",
                     options: {
                         configFile: "tsconfig_renderer.json",
-                        transpileOnly: true, // checkTypeScriptSkip
-                        // compiler: "@typescript/native",
+                        compiler: "@typescript/native",
+                        transpileOnly: checkTypeScriptSkip,
+                        compilerOptions: { declaration: false },
                     },
                 },
                 {
@@ -334,11 +328,12 @@ let config = Object.assign(
                             },
                         },
                         {
-                            loader: useLegacyTypeScriptLoader ? "awesome-typescript-loader" : "ts-loader",
+                            loader: "ts-loader",
                             options: {
                                 configFile: "tsconfig_renderer.json",
-                                transpileOnly: true, // checkTypeScriptSkip
-                                // compiler: "@typescript/native",
+                                compiler: "@typescript/native",
+                                transpileOnly: checkTypeScriptSkip,
+                                compilerOptions: { declaration: false },
                             },
                         },
                     ],
@@ -422,25 +417,6 @@ let config = Object.assign(
     },
 );
 
-if (checkTypeScriptSkip) {
-    // const GoTsCheckerWebpackPlugin = require("./scripts/go-ts-checker-webpack-plugin");
-    // config.plugins.push(
-    //     new GoTsCheckerWebpackPlugin({name: "READER"}),
-    // );
-} else {
-    config.plugins.push(
-        new ForkTsCheckerWebpackPlugin({
-            typescript: {
-                configFile: "tsconfig_renderer.json",
-                // typescriptPath: "@typescript/native",
-                typescriptPath: require.resolve("typescript"),
-                // typescriptPath: require.resolve("@typescript/native"),
-                // typescriptPath: "./node_modules/@typescript/native",
-            },
-            // measureCompilationTime: true,
-        }),
-    );
-}
 
 if (nodeEnv !== "production") {
     const port = parseInt(preprocessorDirectives.portReader, 10);
