@@ -21,7 +21,8 @@ import { IDocInfo } from "../common/document";
 import {
     IEventPayload_R2_EVENT_AUDIO_PLAYBACK_RATE, IEventPayload_R2_EVENT_LINK,
     IEventPayload_R2_EVENT_LOCATOR_VISIBLE, IEventPayload_R2_EVENT_PAGE_TURN,
-    IEventPayload_R2_EVENT_READING_LOCATION, IEventPayload_R2_EVENT_READIUMCSS,
+    IEventPayload_R2_EVENT_READING_LOCATION, IEventPayload_R2_EVENT_READING_LOCATION_CLEAR_SELECTION,
+    IEventPayload_R2_EVENT_READIUMCSS,
     IEventPayload_R2_EVENT_SCROLLTO, IEventPayload_R2_EVENT_SHIFT_VIEW_X,
     R2_EVENT_AUDIO_PLAYBACK_RATE,
     R2_EVENT_FOCUS_READING_LOC,
@@ -335,10 +336,14 @@ export function locationHandleIpcMessage(
             );
         }
     } else if (eventChannel === R2_EVENT_READING_LOCATION_CLEAR_SELECTION) {
-        if (_lastSavedReadingLocation?.selectionInfo) {
+        const payload = eventArgs[0] as IEventPayload_R2_EVENT_READING_LOCATION_CLEAR_SELECTION | undefined;
+        const generation = payload?.selectionGeneration;
+        // A spread can retain two native selections. Only the owner may clear the reader's selection.
+        if (_lastSavedReadingLocation?.selectionInfo && _lastSelection?.webView === activeWebView &&
+            _lastSavedReadingLocation.locator.href === activeWebView.READIUM2.link?.Href &&
+            (generation === undefined || generation === getReadingSelectionGeneration(_lastSavedReadingLocation.selectionInfo))) {
             _lastSavedReadingLocation.selectionInfo = undefined;
-            _lastSelectionTime = undefined;
-            // no push (invoking registered listeneres), the app must pull the latest up to date state
+            _lastSelection = undefined;
         }
     } else if (eventChannel === R2_EVENT_READING_LOCATION) {
         const payload = eventArgs[0] as IEventPayload_R2_EVENT_READING_LOCATION;
@@ -1859,7 +1864,7 @@ export interface LocatorExtended {
 }
 
 let _lastSavedReadingLocation: LocatorExtended | undefined;
-let _lastSelectionTime: number | undefined;
+let _lastSelection: { webView: IReadiumElectronWebview; time?: number } | undefined;
 // Locator excerpts may be shortened before editing. The range descriptor survives unchanged.
 const selectionGenerations = new WeakMap<IRangeInfo, string>();
 export function getReadingSelectionGeneration(selection: ISelectionInfo): string | undefined {
@@ -1893,7 +1898,7 @@ const _saveReadingLocation = (activeWebView: IReadiumElectronWebview, locator: I
         const focused = win.document.activeElement;
         const time = locator.selectionInfo ? locator.selectionTime : locator.locationTime;
         const stale = focused !== activeWebView && time !== undefined &&
-            _lastSelectionTime !== undefined && time <= _lastSelectionTime;
+            _lastSelection?.time !== undefined && time <= _lastSelection.time;
         if (stale || (!locator.selectionInfo && focused === otherActive)) {
             return;
         }
@@ -1942,7 +1947,7 @@ const _saveReadingLocation = (activeWebView: IReadiumElectronWebview, locator: I
     if (locator.selectionInfo?.rangeInfo && locator.selectionGeneration) {
         selectionGenerations.set(locator.selectionInfo.rangeInfo, locator.selectionGeneration);
     }
-    _lastSelectionTime = locator.selectionTime;
+    _lastSelection = locator.selectionInfo ? { webView: activeWebView, time: locator.selectionTime } : undefined;
     _lastSavedReadingLocation = {
         locEventID: locator.locEventID,
         audioPlaybackInfo: locator.audioPlaybackInfo,

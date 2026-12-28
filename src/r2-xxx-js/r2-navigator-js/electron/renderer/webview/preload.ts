@@ -5426,7 +5426,6 @@ const notifyReadingLocationRaw = (userInteract?: boolean, ignoreMediaOverlays?: 
     const generation = selInfo ? selectionGeneration(win.getSelection()) : undefined;
     win.READIUM2.locationHashOverrideInfo = {
         locEventID: ++__locEventID, // 1-based
-        selectionGeneration: generation?.id,
         selectionTime: win.READIUM2.isFixedLayout ? generation?.time : undefined,
         audioPlaybackInfo: undefined,
         docInfo: {
@@ -5461,7 +5460,11 @@ const notifyReadingLocationRaw = (userInteract?: boolean, ignoreMediaOverlays?: 
     // }
     if (DEBUG_TRACE) debug("notifyReadingLocationRaw: locationHashOverrideInfo", win.READIUM2.locationHashOverrideInfo);
 
-    const payload: IEventPayload_R2_EVENT_READING_LOCATION = win.READIUM2.locationHashOverrideInfo;
+    // The clipboard and media overlays also use locationHashOverrideInfo.
+    const payload: IEventPayload_R2_EVENT_READING_LOCATION = {
+        ...win.READIUM2.locationHashOverrideInfo,
+        selectionGeneration: generation?.id,
+    };
     ipcRenderer.sendToHost(R2_EVENT_READING_LOCATION, payload);
 
     if (!ignoreMediaOverlays) {
@@ -5965,7 +5968,7 @@ if (!win.READIUM2.isAudio) {
         const ownsSelection = saved?.selectionGeneration && saved.selectionGeneration === selectionGeneration(win.getSelection())?.id &&
             sameRanges(saved.selectionInfo?.rangeInfo, selInfo?.rangeInfo);
         if (saved?.selectionInfo && (saved.group !== "annotation" || ownsSelection)) {
-            clearCurrentSelection(win);
+            clearCurrentSelection(win, saved.selectionGeneration);
         }
         const highlightDefinitions = !payloadPing.highlightDefinitions ?
             [

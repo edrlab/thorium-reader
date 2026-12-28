@@ -38,7 +38,7 @@ test("a scroll preserves the generation but reselecting the same text creates a 
     }
 });
 
-test("shortening a quotation preserves its local generation while a serialized copy loses it", async () => {
+test("shortening a quotation preserves the generation used to reject stale cleanup of the same text", async () => {
     const view = { READIUM2: { link: { Href: "chapter.xhtml" }, DOMisReady: true } };
     const originalWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
     Object.defineProperty(globalThis, "window", {
@@ -62,6 +62,12 @@ test("shortening a quotation preserves its local generation while a serialized c
         expect(getReadingSelectionGeneration(replacement.selectionInfo)).toBe("second");
         expect(original).not.toHaveProperty("selectionGeneration");
         expect(getReadingSelectionGeneration(structuredClone(original.selectionInfo))).toBeUndefined();
+
+        const guest = view as unknown as IReadiumElectronWebview;
+        locationHandleIpcMessage(R2_EVENT_READING_LOCATION_CLEAR_SELECTION, [{ selectionGeneration: "first" }], guest);
+        expect(getCurrentReadingLocation().selectionInfo?.rangeInfo).toBe(replacement.selectionInfo.rangeInfo);
+        locationHandleIpcMessage(R2_EVENT_READING_LOCATION_CLEAR_SELECTION, [{ selectionGeneration: "second" }], guest);
+        expect(getCurrentReadingLocation().selectionInfo).toBeUndefined();
     } finally {
         if (originalWindow) {
             Object.defineProperty(globalThis, "window", originalWindow);
@@ -110,6 +116,8 @@ test("a late location can only be ignored while the same spread still owns the s
         // A selection can arrive after focus has moved from the book to the annotation toolbar.
         const current = publish(right, "Bravo", true, 20);
         expect(current).not.toHaveProperty("selectionTime");
+        locationHandleIpcMessage(R2_EVENT_READING_LOCATION_CLEAR_SELECTION, [], left as unknown as IReadiumElectronWebview);
+        expect(current.selectionInfo?.cleanText).toBe("Bravo");
         expect(publish(left, "Alpha", true, 10)).toBe(current);
         document.activeElement = toolbar;
         expect(publish(left, "Alpha", true, 20)).toBe(current);

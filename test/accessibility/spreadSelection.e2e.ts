@@ -3,6 +3,7 @@ import { createWriteStream } from "node:fs";
 import { pipeline } from "node:stream/promises";
 import { ZipFile } from "yazl";
 import { test } from "./fixtures";
+import { saveWithDelayedHighlight, selectWord } from "./mouseAnnotation";
 
 const pages = [
     { side: "left", word: "Alpha" },
@@ -100,22 +101,7 @@ for (const { side, word, delayed, toolbar } of pages.flatMap(page => [
         }
         await expect.poll(() => pending.evaluate(state => !!state.held)).toBe(true);
         if (delayed !== "empty") await navigate(side);
-        const published = await selected.evaluateHandle(view => {
-            let text: string | undefined;
-            const receive = (event: Event) => {
-                const { channel, args } = event as Electron.IpcMessageEvent;
-                if (channel === "R2_EVENT_READING_LOCATION" && args[0].selectionInfo) {
-                    text = args[0].selectionInfo.cleanText;
-                    view.removeEventListener("ipc-message", receive);
-                }
-            };
-            view.addEventListener("ipc-message", receive);
-            return () => text;
-        });
-        const target = await headingCenter(selected);
-        await reader.mouse.dblclick(target.x, target.y);
-        await expect.poll(() => published.evaluate(read => read())).toBe(word);
-        await published.dispose();
+        await selectWord(reader, selected, await headingCenter(selected), word);
 
         if (zoom) {
             const size = await selected.getAttribute("data-wv-fxl");
@@ -138,5 +124,32 @@ for (const { side, word, delayed, toolbar } of pages.flatMap(page => [
             "document.querySelectorAll('.R2_CLASS_HIGHLIGHT_CONTAINER[data-group=annotation]').length"));
         await expect.poll(() => highlights(selected)).toBe(1);
         expect(await highlights(other)).toBe(0);
+    });
+}
+
+for (const original of pages) {
+    const next = pages.find(page => page.side !== original.side);
+    test(`a delayed highlight on the ${original.side} preserves the ${next.side} mouse selection`, async ({ app, reader }) => {
+        const win = await app.browserWindow(reader);
+        await win.evaluate(w => w.setContentSize(1000, 650));
+        await expect(reader.locator("webview[data-wv-fxl]")).toHaveCount(2);
+        const source = reader.locator(`webview[data-wv-slot='${original.side}']`);
+        const target = reader.locator(`webview[data-wv-slot='${next.side}']`);
+        await reader.getByRole("button", { name: "Navigation", exact: true }).click();
+        await reader.locator(`a[data-href='${original.side}.xhtml']`).click();
+        await expect(source).toBeFocused();
+
+        await selectWord(reader, source, await headingCenter(source), original.word);
+        const release = await saveWithDelayedHighlight(reader, source, original.word);
+        await selectWord(reader, target, await headingCenter(target), next.word);
+        const selection = (view: Locator) => view.evaluate(el => (el as Electron.WebviewTag).executeJavaScript(
+            "getSelection().toString().trim()"));
+        expect(await selection(source)).toBe(original.word);
+        await release();
+        expect(await selection(source)).toBe("");
+        expect(await selection(target)).toBe(next.word);
+        await reader.locator("#annotationLabel").click();
+        const editor = reader.getByRole("dialog", { name: "Annotation", exact: true });
+        await expect(editor.locator("form p").first()).toHaveText(next.word);
     });
 }

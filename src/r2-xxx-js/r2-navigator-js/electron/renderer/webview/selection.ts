@@ -14,7 +14,9 @@ import { IRangeInfo, ISelectedTextInfo, ISelectionInfo } from "../../common/sele
 import { ReadiumElectronWebviewWindow } from "./state";
 import { ipcRenderer } from "electron";
 
-import { R2_EVENT_READING_LOCATION_CLEAR_SELECTION } from "../../common/events";
+import {
+    IEventPayload_R2_EVENT_READING_LOCATION_CLEAR_SELECTION, R2_EVENT_READING_LOCATION_CLEAR_SELECTION,
+} from "../../common/events";
 
 import { EpubCfiUtils } from "../../common/colibrio-cfi/EpubCfiUtils";
 import { EpubCfiBuilderHelper } from "../../common/colibrio-cfi/builder/EpubCfiBuilderHelper";
@@ -143,7 +145,7 @@ export function temporarilySelectElementToExtractVisibleRange(win: ReadiumElectr
     console.log("selection.focusOffset", selection.focusOffset);
 }
 
-export function clearCurrentSelection(win: ReadiumElectronWebviewWindow) {
+export function clearCurrentSelection(win: ReadiumElectronWebviewWindow, generation?: string) {
     const selection = win.getSelection();
     if (!selection) {
         return;
@@ -165,7 +167,8 @@ export function clearCurrentSelection(win: ReadiumElectronWebviewWindow) {
         win.READIUM2.locationHashOverrideInfo.selectionInfo = undefined;
     }
 
-    ipcRenderer.sendToHost(R2_EVENT_READING_LOCATION_CLEAR_SELECTION);
+    const payload: IEventPayload_R2_EVENT_READING_LOCATION_CLEAR_SELECTION = { selectionGeneration: generation };
+    ipcRenderer.sendToHost(R2_EVENT_READING_LOCATION_CLEAR_SELECTION, payload);
 }
 
 const removeJapaneseRuby = (str: string, range: Range): string => {
