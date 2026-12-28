@@ -5465,7 +5465,7 @@ const notifyReadingLocationRaw = (userInteract?: boolean, ignoreMediaOverlays?: 
     if (DEBUG_TRACE) debug("notifyReadingLocationRaw: locationHashOverrideInfo", win.READIUM2.locationHashOverrideInfo);
 
     const payload: IEventPayload_R2_EVENT_READING_LOCATION = win.READIUM2.locationHashOverrideInfo;
-    ipcRenderer.sendToHost(R2_EVENT_READING_LOCATION, payload);
+    ipcRenderer.sendToHost(R2_EVENT_READING_LOCATION, payload, selInfo ? win.location.pathname : undefined);
 
     if (!ignoreMediaOverlays) {
         mediaOverlaysClickRaw(win.READIUM2.locationHashOverride, userInteract ? true : false);
