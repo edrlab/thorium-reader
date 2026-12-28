@@ -5,7 +5,7 @@
 // that can be found in the LICENSE file exposed on Github (readium) in the project repository.
 // ==LICENSE-END==
 
-import { ISelectionInfo, sameRanges } from "./selection";
+import { ISelectionInfo } from "./selection";
 
 export interface IColor {
     red: number;
@@ -50,7 +50,6 @@ export interface ITextPopup {
 }
 export interface IHighlightDefinition {
     selectionInfo: ISelectionInfo | undefined;
-    selectionGeneration?: string;
     range?: Range;
 
     color: IColor | undefined;
@@ -65,20 +64,6 @@ export interface IHighlightDefinition {
     marginText?: string;
 
     textPopup?: ITextPopup;
-}
-
-// A saved excerpt can be truncated. Compare the range coordinates, and for annotations
-// also check which selection produced the highlight before clearing the live selection.
-//
-//   select "Alpha" (A) -> save -> select "Alpha" again (B) -> draw highlight A
-//   Same coordinates, different generation. Draw A and leave B selected.
-export function shouldClearHighlightSelection(
-    definitions: IHighlightDefinition[] | undefined, current: ISelectionInfo | undefined, generation?: string,
-): boolean {
-    if (definitions?.length !== 1 || !current) return false;
-    const saved = definitions[0];
-    if (saved.group === "annotation" && (!generation || saved.selectionGeneration !== generation)) return false;
-    return !!saved.selectionInfo && sameRanges(saved.selectionInfo.rangeInfo, current.rangeInfo);
 }
 
 export function convertColorHexadecimalToRGBA(cssHex: string, alpha?: number): string | undefined {

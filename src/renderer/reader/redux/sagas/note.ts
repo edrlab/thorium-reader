@@ -11,7 +11,7 @@
 import debug_ from "debug";
 import { takeSpawnEvery } from "readium-desktop/common/redux/sagas/takeSpawnEvery";
 import { SagaGenerator } from "typed-redux-saga";
-import { select as selectTyped, take as takeTyped, race as raceTyped, put as putTyped, all as allTyped, call as callTyped, spawn as spawnTyped, delay as delayTyped} from "typed-redux-saga/macro";
+import { actionChannel as actionChannelTyped, select as selectTyped, take as takeTyped, race as raceTyped, put as putTyped, all as allTyped, call as callTyped, spawn as spawnTyped, delay as delayTyped } from "typed-redux-saga/macro";
 import { readerAnalyticsEvents } from "readium-desktop/common/analytics/reader";
 import { readerLocalActionAnnotations, readerLocalActionHighlights, readerLocalActionLocatorHrefChanged } from "../actions";
 import { spawnLeading } from "readium-desktop/common/redux/sagas/spawnLeading";
@@ -20,10 +20,11 @@ import { winCommonActions } from "readium-desktop/common/redux/actions";
 import { readerActions, toastActions } from "readium-desktop/common/redux/actions";
 import { ToastType } from "readium-desktop/common/models/toast";
 
-import { currentReadingSelectionGeneration, highlightsDrawMargin, isCurrentReadingSelection, MediaOverlaysStateEnum, TTSStateEnum } from "@r2-navigator-js/electron/renderer";
+import { captureReadingSelection, clearReadingSelectionIfCurrent, highlightsDrawMargin, IReadingSelectionSnapshot, isCurrentReadingSelection, MediaOverlaysStateEnum, TTSStateEnum } from "@r2-navigator-js/electron/renderer";
 import { MiniLocatorExtended } from "readium-desktop/common/redux/states/locatorInitialState";
 
 import { IColor } from "@r2-navigator-js/electron/common/highlight";
+import { sameRanges } from "@r2-navigator-js/electron/common/selection";
 import { IHighlightHandlerState } from "readium-desktop/common/redux/states/renderer/highlight";
 import { getTranslator } from "readium-desktop/common/services/translator";
 import { EDrawType, INoteState, TDrawType } from "readium-desktop/common/redux/states/renderer/note";
@@ -119,26 +120,6 @@ export function* noteUpdateLocatorExtendedFromImportSelector(note: INoteState) {
     }
 }
 
-// Two WeakMaps link a DOM selection to one annotation save. The selectionGeneration
-// UUID (G) crosses IPC while each object key stays in its own runtime.
-//
-//   EPUB webview (selection.ts)                    Reader renderer
-//   generations.get(range).id
-//       |--- R2_EVENT_READING_LOCATION (G) ------> location.ts stores _selectionGeneration
-//       |                                          capture G before editing
-//       |                                          createAnnotation on Save
-//       |                                          annotationSelections.set(action, G)
-//       |                                              | putTyped(action)
-//       |                                          noteAddUpdate reads .get(action)
-//       |<-- R2_EVENT_HIGHLIGHT_CREATE (G) ------- highlight for the saved href
-//   Check G and the live range coordinates before clearing the selection.
-//
-// The local dispatch preserves the action reference (see ../store/memory.ts).
-// Synchronized copies and later edits have different keys, so they can draw the
-// highlight without clearing a selection. The entry expires with the action and
-// the saved note carries no generation.
-const annotationSelections = new WeakMap<readerActions.note.addUpdate.TAction, string>();
-
 function* noteAddUpdate(action: readerActions.note.addUpdate.TAction) {
 
     const { previousNote: previousNote, newNote: note } = action.payload;
@@ -195,7 +176,6 @@ function* noteAddUpdate(action: readerActions.note.addUpdate.TAction) {
             uuid: note.uuid,
             href: note.locatorExtended.locator.href,
             def: {
-                selectionGeneration: annotationSelections.get(action),
                 textPopup: note.textualValue ? {
                     text: note.textualValue, // multiline
                     dir: "ltr", // TODO
@@ -276,13 +256,42 @@ function* noteRemove(action: readerActions.note.remove.TAction) {
     yield* putTyped(readerLocalActionHighlights.handler.pop.build([{ uuid: note.uuid }]));
 }
 
+function* createBookmark({ payload }: readerLocalActionAnnotations.createBookmark.TAction) {
+    const pubId = yield* selectTyped((state: IReaderRootState) => state.reader.info.publicationIdentifier);
+    const action = readerActions.note.addUpdate.build(pubId, { ...payload });
+    const target = payload.locatorExtended;
+    // A bookmark only consumes a selection when the user bookmarked that exact
+    // range. Position-only bookmarks and other formats keep the normal insert.
+    const selection = target?.selectionInfo && sameRanges(target.locator.locations.caretInfo?.rangeInfo, target.selectionInfo.rangeInfo) ?
+        captureReadingSelection(target) : undefined;
+    if (selection) {
+        yield* callTyped(insertSelectionNote, action, selection);
+    } else {
+        yield* putTyped(action);
+    }
+}
+
+// The generator owns one transaction. Only its durable target enters the note.
+//
+//   guest Range A -> capture locator + snapshot A -> editing -> cancel (done)
+//                                         |             |
+//                              quick save / bookmark   Save
+//                                         +------v------+
+//                                             saving
+//   reader saga           Redux / sync                  main
+//   keep A locally -----> addUpdate(note N) ----------> SQLite INSERT
+//                          |                               |
+//                          +-> draw in each reader         |
+//   wait for UUID N <----- insertResult(N, inserted) <-----+
+//     success -> clearIfCurrent(A) in the originating guest
+//     failure / timeout -> leave the selection alone
+//
+// N is allocated before dispatch. Even next({ ...action }) preserves N.
+// Imports, updates and remounts can draw without ever owning a transaction.
 function* createAnnotation(
-    locatorExtended: MiniLocatorExtended, generation: string | undefined,
+    locatorExtended: MiniLocatorExtended, selection: IReadingSelectionSnapshot | undefined,
     color: IColor, comment: string, drawType: TDrawType, tags: string[],
 ) {
-
-    // clean __selection global variable state
-    __selectionInfoGlobal.locatorExtended = undefined;
 
     const creator = yield* selectTyped((state: IReaderRootState) => state.creator);
 
@@ -294,71 +303,87 @@ function* createAnnotation(
         color,
         textualValue: comment,
         index: noteTotalCount + 1,
-        locatorExtended: clone(locatorExtended),
+        locatorExtended,
         drawType: EDrawType[drawType] || EDrawType.solid_background,
         tags,
         creator: clone(creator),
         created: (new Date()).getTime(),
         group: "annotation",
     });
-    if (generation) {
-        // Cloning the locator above is safe. The key is the outer action object
-        // that putTyped dispatches and noteAddUpdate receives.
-        annotationSelections.set(action, generation);
-    }
-    yield* putTyped(action);
-    yield* spawnTyped(function*() {
-        yield* callTyped(logEvent, readerAnalyticsEvents.annotate);
-    });
-
-    yield* putTyped(readerActions.bookmarkTotalCount.build(noteTotalCount + 1));
-
-    // sure! close the popover
-    yield* putTyped(readerLocalActionAnnotations.enableMode.build(false, undefined, undefined));
+    yield* callTyped(insertSelectionNote, action, selection);
 }
 
-function* newLocatorEditAndSaveTheNote(locatorExtended: MiniLocatorExtended, fromKeyboard: boolean): SagaGenerator<void> {
-    // Capture the generation while the locator is current. Checking locEventID
-    // again at Save would reject the same range after a scroll. Taking the live
-    // generation at Save could instead let this note clear a replacement selection.
-    const generation = currentReadingSelectionGeneration(locatorExtended);
+function* insertSelectionNote(action: readerActions.note.addUpdate.TAction, selection: IReadingSelectionSnapshot | undefined) {
+    const { uuid, group } = action.payload.newNote;
+    // Subscribe before dispatch so even an immediate reply is buffered. The
+    // editor can close and a second save can start while this one is pending.
+    const results = yield* actionChannelTyped(
+        (reply: { type: string; payload?: { uuid?: string } }): reply is readerActions.note.insertResult.TAction =>
+            reply.type === readerActions.note.insertResult.ID && reply.payload?.uuid === uuid,
+    );
+    try {
+        yield* putTyped(action);
+        if (group === "annotation") {
+            yield* putTyped(readerLocalActionAnnotations.enableMode.build(false, undefined, undefined));
+        }
+
+        const { result } = yield* raceTyped({
+            result: takeTyped(results),
+            timeout: delayTyped(10_000),
+        });
+        if (!result?.payload.inserted) {
+            debug("Note insert failed or timed out", uuid);
+            return;
+        }
+        if (group === "annotation") {
+            yield* spawnTyped(function*() {
+                yield* callTyped(logEvent, readerAnalyticsEvents.annotate);
+            });
+        }
+        if (selection) {
+            yield* callTyped(clearReadingSelectionIfCurrent, selection);
+        }
+    } finally {
+        results.close();
+    }
+}
+
+function* newLocatorEditAndSaveTheNote(candidate: MiniLocatorExtended, fromKeyboard: boolean): SagaGenerator<void> {
+    // One editor consumes the next Save. A prior insert may still be awaiting
+    // its own UUID after its editor has closed.
+    if (yield* selectTyped((state: IReaderRootState) => state.annotation.enable)) return;
+
+    // locEventID validates the report at entry. Freeze the target before waiting
+    // for Save so a scroll cannot invalidate it or a new selection retarget it.
+    const locatorExtended = clone(candidate);
+    const selection = captureReadingSelection(candidate);
     const defaultColor = yield* selectTyped((state: IReaderRootState) => state.reader.config.annotation_defaultColor);
     const defaultDrawType = yield* selectTyped((state: IReaderRootState) => state.reader.config.annotation_defaultDrawType);
 
     // check the boolean value of annotation_popoverNotOpenOnNoteTaking
     const annotation_popoverNotOpenOnNoteTaking = yield* selectTyped((state: IReaderRootState) => state.reader.config.annotation_popoverNotOpenOnNoteTaking);
     if (annotation_popoverNotOpenOnNoteTaking) {
-        yield* callTyped(createAnnotation, locatorExtended, generation, {...defaultColor}, "", defaultDrawType, []);
+        yield* callTyped(createAnnotation, locatorExtended, selection, {...defaultColor}, "", defaultDrawType, []);
         return;
     }
 
-    // open popover to edit and save the note
     yield* putTyped(readerLocalActionAnnotations.enableMode.build(true, locatorExtended, fromKeyboard));
 
-    // wait the action of the annotation popover, the user select the text, click on "take the note" button and then edit his note with the popover.
-    // 2 choices: cancel (annotationModeEnabled = false) or takeNote with color and comment
+    // A spread clone drops Redux-Saga's non-enumerable dispatch marker. Saga
+    // can then queue our own open action until after this race starts.
+    //   put(open) -> clone -> subscribe -> receive open (ignore) -> Save or close
     const { cancelAction, noteTakenAction } = yield* raceTyped({
-        cancelAction: takeTyped(readerLocalActionAnnotations.enableMode.ID),
-        noteTakenAction: takeTyped(readerLocalActionAnnotations.createNote.build), // not .ID because we need Action return type
+        cancelAction: takeTyped((action: { type: string; payload?: { enable?: boolean } }) =>
+            action.type === readerLocalActionAnnotations.enableMode.ID && action.payload?.enable === false),
+        noteTakenAction: takeTyped(readerLocalActionAnnotations.createNote.build),
     });
 
     if (cancelAction) {
         debug("annotation canceled and not saved [not created]");
-
-        // __selectionInfoGlobal.locatorExtended is not yet cleaned, ready to re-trigger the note creation
         return;
-    } else if (noteTakenAction) {
-
-        const { color, textualValue, drawType, tags } = noteTakenAction.payload;
-        debug(`annotation save the note with the color: ${color} , comment: ${textualValue.slice(0, 20)} , drawType: ${drawType} , tags: ${tags}`);
-
-
-        // get color and comment and save the note
-        yield* callTyped(createAnnotation, locatorExtended, generation, color, textualValue, EDrawType[drawType] as TDrawType, tags);
-
-    } else {
-        debug("ERROR: second yield RACE not worked !!?!!");
     }
+    const { color, textualValue, drawType, tags } = noteTakenAction.payload;
+    yield* callTyped(createAnnotation, locatorExtended, selection, color, textualValue, EDrawType[drawType] as TDrawType, tags);
 }
 
 function* annotationButtonTrigger(action: readerLocalActionAnnotations.trigger.TAction) {
@@ -392,7 +417,7 @@ function* annotationButtonTrigger(action: readerLocalActionAnnotations.trigger.T
         yield* putTyped(readerLocalActionLocatorHrefChanged.build(href1, href1, href2, href2));
     }
 
-    const { locatorExtended } = __selectionInfoGlobal;
+    const locatorExtended = yield* selectTyped((state: IReaderRootState) => state.reader.locator);
     if (!isCurrentReadingSelection(locatorExtended)) {
         debug("annotationBtnTriggerRequestedAction received");
         // trigger a Toast notification to user
@@ -410,19 +435,16 @@ function* annotationButtonTrigger(action: readerLocalActionAnnotations.trigger.T
 
 }
 
-const __selectionInfoGlobal: {locatorExtended: MiniLocatorExtended | undefined} = {locatorExtended: undefined};
 function* setLocator(action: readerActions.setLocator.TAction) {
 
     const locatorExtended = action.payload;
     const { selectionInfo, selectionIsNew } = locatorExtended;
 
     if (!isCurrentReadingSelection(locatorExtended)) {
-        __selectionInfoGlobal.locatorExtended = undefined;
         return;
     }
 
     debug(`${selectionIsNew ? "New" : "Old"} Selection Requested ! [${selectionInfo.cleanText.slice(0, 50)}...]`);
-    __selectionInfoGlobal.locatorExtended = locatorExtended;
 
     // check the boolean value of annotation_noteAutomaticallyCreatedOnNoteTakingAKASerialAnnotator
     const annotation_noteAutomaticallyCreatedOnNoteTakingAKASerialAnnotator = (window as any).__annotation_noteAutomaticallyCreatedOnNoteTakingAKASerialAnnotator || false;
@@ -570,6 +592,11 @@ export const saga = () =>
             readerActions.setConfig.ID,
             captureHightlightDrawMargin,
             (e) => console.error("readerLocalActionSetConfig", e),
+        ),
+        takeSpawnEvery(
+            readerLocalActionAnnotations.createBookmark.ID,
+            createBookmark,
+            (e) => console.error("readerLocalActionAnnotations.createBookmark", e),
         ),
         takeSpawnEvery(
             readerActions.note.addUpdate.ID,

@@ -2,13 +2,12 @@ import { expect, jest, test } from "@jest/globals";
 import { JSDOM } from "jsdom";
 
 import {
-    R2_EVENT_READING_LOCATION, R2_EVENT_READING_LOCATION_CLEAR_SELECTION,
+    R2_EVENT_CLEAR_SELECTION_IF_CURRENT, R2_EVENT_READING_LOCATION, R2_EVENT_READING_LOCATION_CLEAR_SELECTION,
 } from "@r2-navigator-js/electron/common/events";
-import { type IHighlightDefinition, shouldClearHighlightSelection } from "@r2-navigator-js/electron/common/highlight";
 import type { ISelectionInfo } from "@r2-navigator-js/electron/common/selection";
-import { selectionGeneration } from "@r2-navigator-js/electron/renderer/webview/selection";
+import { matchesReadingSelection, selectionDocumentId, selectionGeneration } from "@r2-navigator-js/electron/renderer/webview/selection";
 import type { IReadiumElectronWebview } from "@r2-navigator-js/electron/renderer/webview/state";
-import { minimizeLocatorExtended } from "readium-desktop/common/redux/states/locatorInitialState";
+import { locatorInitialState, minimizeLocatorExtended } from "readium-desktop/common/redux/states/locatorInitialState";
 
 jest.mock("electron", () => ({ ipcRenderer: { on: jest.fn() } }));
 
@@ -43,7 +42,7 @@ test("reselecting the same passage before selectionchange, including in another 
     }
 });
 
-test("only a single saved highlight of the live range clears a selection, even with repeated or truncated text", () => {
+test("only conditional cleanup can consume an annotation selection, even with repeated or truncated text", () => {
     const text = "repeated word ".repeat(20);
     const live: ISelectionInfo = {
         rangeInfo: {
@@ -54,32 +53,42 @@ test("only a single saved highlight of the live range clears a selection, even w
         cleanBefore: "", cleanAfter: "", rawBefore: "", rawAfter: "",
         cleanText: text, rawText: text, textFragment: undefined,
     };
-    const saved: IHighlightDefinition = { color: undefined, group: "annotation", selectionGeneration: "original", selectionInfo: {
-        ...live, rangeInfo: { ...live.rangeInfo }, cleanText: text.slice(0, 100), rawText: text.slice(0, 100),
-    } };
-    expect(shouldClearHighlightSelection([saved], live, "original")).toBe(true);
-    expect(shouldClearHighlightSelection([saved], live, "replacement")).toBe(false);
-    expect(shouldClearHighlightSelection([saved], undefined, "original")).toBe(false);
-    expect(shouldClearHighlightSelection([saved, saved], live, "original")).toBe(false);
-    expect(shouldClearHighlightSelection([{ ...saved, selectionInfo: undefined }], live, "original")).toBe(false);
-    const legacy: IHighlightDefinition = { ...saved, selectionGeneration: undefined };
-    expect(shouldClearHighlightSelection([legacy], live, "replacement")).toBe(false);
-    expect(shouldClearHighlightSelection([legacy], live)).toBe(false);
-    expect(shouldClearHighlightSelection([{ ...legacy, group: "bookmark" }], live)).toBe(true);
-    for (const change of [{ startOffset: 4 }, { endOffset: 3 + text.length - 1 }, { startContainerChildTextNodeIndex: 1 },
-        { startContainerElementCssSelector: "#next", endContainerElementCssSelector: "#next" }]) {
-        const next = { ...live, rangeInfo: { ...live.rangeInfo, ...change } };
-        expect(shouldClearHighlightSelection([{ ...saved, selectionInfo: live }], next, "original")).toBe(false);
+    const saved = minimizeLocatorExtended({ ...locatorInitialState, selectionInfo: live });
+    expect(saved.selectionInfo.cleanText).toHaveLength(200);
+    const dom = new JSDOM(`<p id="p">abc${text}</p>`);
+    try {
+        const selection = dom.window.getSelection();
+        const node = dom.window.document.querySelector("p").firstChild;
+        selection.setBaseAndExtent(node, 3, node, 3 + text.length);
+        const expected = {
+            documentInstanceId: selectionDocumentId, selectionGeneration: selectionGeneration(selection).id,
+            rangeInfo: saved.selectionInfo.rangeInfo,
+        };
+        expect(matchesReadingSelection(expected, selection, live)).toBe(true);
+        expect(matchesReadingSelection({ ...expected, documentInstanceId: "previous load" }, selection, live)).toBe(false);
+        expect(matchesReadingSelection({ ...expected, selectionGeneration: undefined }, selection, live)).toBe(false);
+        expect(matchesReadingSelection(expected, selection, undefined)).toBe(false);
+        for (const change of [{ startOffset: 4 }, { endOffset: 3 + text.length - 1 }, { startContainerChildTextNodeIndex: 1 },
+            { startContainerElementCssSelector: "#next", endContainerElementCssSelector: "#next" }]) {
+            const next = { ...live, rangeInfo: { ...live.rangeInfo, ...change } };
+            expect(matchesReadingSelection(expected, selection, next)).toBe(false);
+        }
+        selection.collapse(node, 3);
+        selection.extend(node, 3 + text.length);
+        expect(matchesReadingSelection(expected, selection, live)).toBe(false);
+    } finally {
+        dom.window.close();
     }
 });
 
 test("annotation candidates must match a live selection in the active document, even when guests are reused", async () => {
     const spine = [{ Href: "first.xhtml" }, { Href: "next.xhtml" }];
     const first = {
+        getWebContentsId: () => 11, send: jest.fn(),
         READIUM2: { link: spine[0], DOMisReady: true },
         style: {}, src: "httpsr2://book/first.xhtml", setAttribute: jest.fn<(name: string, value: string) => void>(),
     };
-    const second = { READIUM2: { link: spine[1], DOMisReady: true }, src: "httpsr2://book/next.xhtml" };
+    const second = { READIUM2: { link: spine[1], DOMisReady: true }, src: "httpsr2://book/next.xhtml", getWebContentsId: () => 12, send: jest.fn() };
     let active = [first, second];
     const READIUM2 = {
         publication: { Spine: spine }, publicationURL: "httpsr2://idbook/xhttps/ip127.0.0.1/p8000/manifest.json",
@@ -94,20 +103,20 @@ test("annotation candidates must match a live selection in the active document, 
     const originalWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
     Object.defineProperty(globalThis, "window", { configurable: true, value: { READIUM2, document } });
     try {
-        const { currentReadingSelectionGeneration, getCurrentReadingLocation, isCurrentReadingSelection, locationHandleIpcMessage, navPreviousOrNext, setReadingLocationSaver } =
+        const { captureReadingSelection, clearReadingSelectionIfCurrent, getCurrentReadingLocation, isCurrentReadingSelection, locationHandleIpcMessage, navPreviousOrNext, setReadingLocationSaver } =
             await import("@r2-navigator-js/electron/renderer/location");
         const cleared = jest.fn();
         const save = jest.fn();
         setReadingLocationSaver(save, cleared);
         const publish = (view: typeof second, locEventID: number, startOffset = 0,
-            path = new URL(view.src).pathname, selectionTime = locEventID) => {
+            path = new URL(view.src).pathname, selectionTime = locEventID, documentInstanceId = "load1") => {
             const rangeInfo = {
                 startContainerElementCssSelector: "#p", startContainerChildTextNodeIndex: 0, startOffset,
                 endContainerElementCssSelector: "#p", endContainerChildTextNodeIndex: 0, endOffset: 250,
             };
             const payload = {
                 href: "", locations: {}, docInfo: { isFixedLayout: active.length === 2 }, locEventID, selectionIsNew: true,
-                selectionGeneration: path + ":" + locEventID, selectionTime, keyboardSelection: true,
+                documentInstanceId, selectionGeneration: path + ":" + locEventID, selectionTime, keyboardSelection: true,
                 selectionInfo: { cleanText: "a".repeat(250), rangeInfo },
             };
             locationHandleIpcMessage(R2_EVENT_READING_LOCATION, [payload, path], view as unknown as IReadiumElectronWebview);
@@ -116,7 +125,15 @@ test("annotation candidates must match a live selection in the active document, 
         const initial = publish(first, 1);
         expect(initial.selectionInfo.cleanText).toHaveLength(200);
         expect(isCurrentReadingSelection(initial)).toBe(true);
-        expect(currentReadingSelectionGeneration(initial)).toBe("/first.xhtml:1");
+        const snapshot = captureReadingSelection(initial);
+        expect(snapshot.selectionGeneration).toBe("/first.xhtml:1");
+        expect(snapshot.rangeInfo).not.toBe(initial.selectionInfo.rangeInfo);
+        await clearReadingSelectionIfCurrent(snapshot);
+        expect(first.send).toHaveBeenCalledWith(R2_EVENT_CLEAR_SELECTION_IF_CURRENT, {
+            documentInstanceId: "load1", selectionGeneration: "/first.xhtml:1", rangeInfo: initial.selectionInfo.rangeInfo,
+        });
+        expect(second.send).not.toHaveBeenCalled();
+        expect(getCurrentReadingLocation()).not.toHaveProperty("documentInstanceId");
         expect(getCurrentReadingLocation()).not.toHaveProperty("selectionGeneration");
         expect(getCurrentReadingLocation()).not.toHaveProperty("selectionTime");
         locationHandleIpcMessage(R2_EVENT_READING_LOCATION_CLEAR_SELECTION, [], second as unknown as IReadiumElectronWebview);
@@ -128,7 +145,10 @@ test("annotation candidates must match a live selection in the active document, 
         expect(getCurrentReadingLocation().selectionInfo).toBeUndefined();
         expect(initial.selectionInfo).toBeDefined();
         expect(isCurrentReadingSelection(initial)).toBe(false);
-        expect(currentReadingSelectionGeneration(initial)).toBeUndefined();
+        expect(captureReadingSelection(initial)).toBeUndefined();
+        publish(first, 1, 0, undefined, 1, "reload");
+        await clearReadingSelectionIfCurrent(snapshot);
+        expect(first.send).toHaveBeenCalledTimes(1);
 
         const reportOtherPage = () => locationHandleIpcMessage(R2_EVENT_READING_LOCATION, [
             { href: "", locations: {}, docInfo: { isFixedLayout: true }, locEventID: 1, userInteract: true },
@@ -140,16 +160,18 @@ test("annotation candidates must match a live selection in the active document, 
         document.activeElement = second;
         const right = publish(second, 1, 0, undefined, 3);
         publish(first, 2);
-        expect(currentReadingSelectionGeneration(right)).toBe("/next.xhtml:1");
+        expect(captureReadingSelection(right)?.selectionGeneration).toBe("/next.xhtml:1");
+        await clearReadingSelectionIfCurrent(snapshot);
+        expect(second.send).not.toHaveBeenCalled();
         document.activeElement = toolbar;
         publish(first, 3);
-        expect(currentReadingSelectionGeneration(right)).toBe("/next.xhtml:1");
+        expect(captureReadingSelection(right)?.selectionGeneration).toBe("/next.xhtml:1");
         // Newer selections and real focus changes must still take precedence.
         expect(publish(first, 4).locator.href).toBe("first.xhtml");
         document.activeElement = first;
         const selected = publish(first, 2);
         reportOtherPage();
-        expect(currentReadingSelectionGeneration(selected)).toBe("/first.xhtml:2");
+        expect(captureReadingSelection(selected)?.selectionGeneration).toBe("/first.xhtml:2");
         document.activeElement = second;
         reportOtherPage();
         expect(getCurrentReadingLocation().locator.href).toBe("next.xhtml");
@@ -191,8 +213,8 @@ test("annotation candidates must match a live selection in the active document, 
         expect(publish(first, 6, 0, "/first.xhtml").selectionInfo).toBeUndefined();
         const next = publish(first, 1);
         expect(isCurrentReadingSelection(initial)).toBe(false);
-        expect(currentReadingSelectionGeneration(initial)).toBeUndefined();
-        expect(currentReadingSelectionGeneration(next)).toBe(new URL(first.src).pathname + ":1");
+        expect(captureReadingSelection(initial)).toBeUndefined();
+        expect(captureReadingSelection(next)?.selectionGeneration).toBe(new URL(first.src).pathname + ":1");
         expect(isCurrentReadingSelection(next)).toBe(true);
         active = [second];
         expect(isCurrentReadingSelection(next)).toBe(false);

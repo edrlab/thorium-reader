@@ -55,24 +55,33 @@ test.describe("custom caret shortcut", () => {
 });
 
 for (const sameRange of [false, true]) {
-    test(`a delayed annotation highlight preserves the ${sameRange ? "same" : "different"} range selected again`, async ({ app, reader }) => {
+    test(`delayed annotation cleanup and drawing preserve the ${sameRange ? "same" : "different"} range selected again`, async ({ app, reader }) => {
         const { selection } = await selectPreface(reader, app);
         await reader.keyboard.press("Alt+Shift+a");
         const editor = reader.getByRole("dialog", { name: "Annotation", exact: true });
         await editor.getByRole("textbox", { name: "Annotation note" }).fill("Keep the full heading");
-        // Hold the real saved highlight until another selection is active in the same chapter.
+        // Either command can arrive first. Deliver cleanup after reselection, then
+        // use the matching highlight reply as a barrier for both guest handlers.
         const pending = await reader.locator("webview").first().evaluateHandle((element) => {
             const view = element as Electron.WebviewTag;
             const send = view.send;
             let release: () => void;
             const gate = new Promise<void>(resolve => { release = resolve; });
-            const state = { waiting: false, identified: false, drawn: false, release };
+            let sent: () => void;
+            const cleanupSent = new Promise<void>(resolve => { sent = resolve; });
+            const state = { cleanup: false, render: false, drawn: false, release };
             view.send = async (channel, ...args) => {
-                if (channel === "R2_EVENT_HIGHLIGHT_CREATE" && args[0].highlightDefinitions?.[0]?.group === "annotation") {
-                    view.send = send;
-                    state.waiting = true;
-                    state.identified = !!args[0].highlightDefinitions[0].selectionGeneration;
+                if (channel === "R2_EVENT_CLEAR_SELECTION_IF_CURRENT") {
+                    state.cleanup = !!args[0].selectionGeneration && !!args[0].documentInstanceId && !!args[0].rangeInfo;
                     await gate;
+                    await send.call(view, channel, ...args);
+                    sent();
+                    return;
+                }
+                if (channel === "R2_EVENT_HIGHLIGHT_CREATE" && args[0].highlightDefinitions?.[0]?.group === "annotation") {
+                    state.render = !("selectionGeneration" in args[0].highlightDefinitions[0]);
+                    await cleanupSent;
+                    view.send = send;
                     const receive = (event: Event) => {
                         const message = event as Electron.IpcMessageEvent;
                         if (message.channel === channel && message.args[1] === args[1]) {
@@ -87,8 +96,7 @@ for (const sameRange of [false, true]) {
             return state;
         });
         await editor.getByRole("button", { name: "Save", exact: true }).press("Enter");
-        await expect.poll(() => pending.evaluate(state => state.waiting)).toBe(true);
-        expect(await pending.evaluate(state => state.identified)).toBe(true);
+        await expect.poll(() => pending.evaluate(state => state.cleanup && state.render)).toBe(true);
         await expect(editor).toBeHidden();
         await expect.poll(() => reader.evaluate(() => document.activeElement?.tagName)).toBe("WEBVIEW");
         await expect.poll(selection).toMatchObject({ focused: true });
@@ -423,10 +431,55 @@ test("reopening restores the chapter and optimized keyboard selection updates th
     await expect(live).toHaveText("Selected: A & B: 1 < 2");
 });
 
+for (const selected of ["P", "Prefac"]) {
+    test(`a keyboard bookmark at P ${selected === "P" ? "clears P" : "preserves Prefac"} and keeps the EPUB focused`, async ({ app, reader }) => {
+        const { selection } = await selectPreface(reader, app);
+        const view = reader.locator("webview[src*='/pr01.xhtml']");
+        // Navigation left the bookmark anchor at the heading's first character.
+        // Extending the selection past it must not give the bookmark ownership.
+        const reports = await view.evaluateHandle(el => {
+            const state = { selected: "", bookmark: "" };
+            el.addEventListener("ipc-message", event => {
+                const { channel, args } = event as Electron.IpcMessageEvent;
+                if (channel === "R2_EVENT_READING_LOCATION") state.selected = args[0].selectionInfo?.cleanText;
+                if (channel === "R2_EVENT_HIGHLIGHT_CREATE") state.bookmark = args[0].highlightDefinitions?.[0]?.selectionInfo?.cleanText;
+            });
+            return state;
+        });
+        for (let i = selected.length; i < "Preface".length; i++) await reader.keyboard.press("Shift+ArrowLeft");
+        await expect.poll(() => reports.evaluate(state => state.selected)).toBe(selected);
+        await reader.keyboard.press("Control+b");
+        await expect.poll(() => reports.evaluate(state => state.bookmark)).toBe("P");
+        await reports.dispose();
+        await expect.poll(selection).toMatchObject({ focused: true, text: selected === "P" ? "" : selected });
+    });
+}
+
 test("quick annotation clears the saved range without opening the editor or leaving the EPUB", async ({ app, reader }) => {
     const { selection } = await selectPreface(reader, app);
-    await reader.keyboard.press("Alt+Shift+q");
     const view = reader.locator("webview[src*='/pr01.xhtml']");
+    // A successful insert must clear A even while its highlight cannot render.
+    const pending = await view.evaluateHandle(element => {
+        const guest = element as Electron.WebviewTag;
+        const send = guest.send;
+        let release: () => void;
+        const gate = new Promise<void>(resolve => { release = resolve; });
+        const state = { waiting: false, release };
+        guest.send = async (channel, ...args) => {
+            if (channel === "R2_EVENT_HIGHLIGHT_CREATE" && args[0].highlightDefinitions?.[0]?.group === "annotation") {
+                guest.send = send;
+                state.waiting = true;
+                await gate;
+            }
+            return send.call(guest, channel, ...args);
+        };
+        return state;
+    });
+    await reader.keyboard.press("Alt+Shift+q");
+    await expect.poll(() => pending.evaluate(state => state.waiting)).toBe(true);
+    await expect.poll(selection).toMatchObject({ focused: true, text: "" });
+    await pending.evaluate(state => state.release());
+    await pending.dispose();
     await expect.poll(() => view.evaluate(el => (el as Electron.WebviewTag).executeJavaScript(
         "document.querySelectorAll('.R2_CLASS_HIGHLIGHT_CONTAINER[data-group=annotation]').length"))).toBe(1);
     await expect(reader.getByRole("dialog", { name: "Annotation", exact: true })).toBeHidden();

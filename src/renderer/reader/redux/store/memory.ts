@@ -17,22 +17,6 @@ import { locatorHrefWatcherMiddleware } from "../middleware/locatorHrefWatcher";
 
 export function initStore(preloadedState: Partial<IReaderRootState>): [Store<IReaderRootState>, SagaMiddleware] {
     const sagaMiddleware = createSagaMiddleware();
-    // createAnnotation in ../sagas/note.ts uses the note.addUpdate action A as a
-    // WeakMap key. Middleware before Redux-Saga must forward that same object locally.
-    //
-    //   putTyped(A)
-    //     -> locatorHrefWatcherMiddleware   next(A)
-    //     -> reduxSyncMiddleware            next(A) locally, separate copy over IPC
-    //     -> sagaMiddleware                 next(A) to reducers, then channel.put(A)
-    //     -> takeSpawnEvery                 take -> fork -> call(noteAddUpdate, A)
-    //     -> annotationSelections.get(A)    original selection generation
-    //
-    // Even a shallow clone B = { ...A } changes the WeakMap key. Saga publishes the
-    // action it received, so the position of middleware calling next(B) matters.
-    // A missed lookup still allows the highlight to render.
-    //
-    //   Clone before Saga   channel.put(B) -> get(B) misses -> skip selection cleanup
-    //   Clone after Saga    channel.put(A) -> get(A) succeeds even if reducers saw B
     const store = createStore(
         rootReducer(),
         preloadedState,

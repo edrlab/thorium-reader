@@ -19,11 +19,11 @@ import { Locator, LocatorLocations } from "../common/locator";
 import { DEBUG_AUDIO, IAudioPlaybackInfo } from "../common/audiobook";
 import { IDocInfo } from "../common/document";
 import {
-    IEventPayload_R2_EVENT_AUDIO_PLAYBACK_RATE, IEventPayload_R2_EVENT_LINK,
+    IEventPayload_R2_EVENT_AUDIO_PLAYBACK_RATE, IEventPayload_R2_EVENT_CLEAR_SELECTION_IF_CURRENT, IEventPayload_R2_EVENT_LINK,
     IEventPayload_R2_EVENT_LOCATOR_VISIBLE, IEventPayload_R2_EVENT_PAGE_TURN,
     IEventPayload_R2_EVENT_READING_LOCATION, IEventPayload_R2_EVENT_READIUMCSS,
     IEventPayload_R2_EVENT_SCROLLTO, IEventPayload_R2_EVENT_SHIFT_VIEW_X,
-    R2_EVENT_AUDIO_PLAYBACK_RATE,
+    R2_EVENT_AUDIO_PLAYBACK_RATE, R2_EVENT_CLEAR_SELECTION_IF_CURRENT,
     R2_EVENT_FOCUS_READING_LOC,
     R2_EVENT_LINK, R2_EVENT_LOCATOR_VISIBLE, R2_EVENT_PAGE_TURN,
     R2_EVENT_PAGE_TURN_RES, R2_EVENT_READING_LOCATION,
@@ -1872,14 +1872,14 @@ export interface LocatorExtended {
 
 let _lastSavedReadingLocation: LocatorExtended | undefined;
 let _selectionWebView: IReadiumElectronWebview | undefined;
-let _selectionGeneration: string | undefined;
+let _selectionIdentity: Pick<IEventPayload_R2_EVENT_CLEAR_SELECTION_IF_CURRENT, "selectionGeneration" | "documentInstanceId"> | undefined;
 let _lastSelectionTime: number | undefined;
 
 function clearReadingSelection(webView: IReadiumElectronWebview) {
     if (_selectionWebView === webView && _lastSavedReadingLocation?.selectionInfo) {
         const keyboardSelection = _lastSavedReadingLocation.keyboardSelection;
         _selectionWebView = undefined;
-        _selectionGeneration = undefined;
+        _selectionIdentity = undefined;
         _lastSelectionTime = undefined;
         _lastSavedReadingLocation = {
             ..._lastSavedReadingLocation, selectionInfo: undefined, selectionIsNew: undefined, keyboardSelection: undefined,
@@ -1903,9 +1903,33 @@ export function isCurrentReadingSelection(candidate: LocatorExtended): boolean {
         sameRanges(current.selectionInfo.rangeInfo, candidate.selectionInfo.rangeInfo);
 }
 
-// Keep this transient identifier out of saved locators and exported notes.
-export function currentReadingSelectionGeneration(candidate: LocatorExtended): string | undefined {
-    return isCurrentReadingSelection(candidate) ? _selectionGeneration : undefined;
+export interface IReadingSelectionSnapshot extends IEventPayload_R2_EVENT_CLEAR_SELECTION_IF_CURRENT {
+    readonly webviewId: number;
+    readonly href: string;
+}
+
+// Capture by value. Holding the webview or a live locator here could keep a
+// detached guest alive or follow an edit to another range while Save is pending.
+export function captureReadingSelection(candidate: LocatorExtended): IReadingSelectionSnapshot | undefined {
+    if (!isCurrentReadingSelection(candidate) || !_selectionWebView || !_selectionIdentity) return undefined;
+    return {
+        ..._selectionIdentity,
+        webviewId: _selectionWebView.getWebContentsId(),
+        href: candidate.locator.href,
+        rangeInfo: { ...candidate.selectionInfo.rangeInfo },
+    };
+}
+
+export async function clearReadingSelectionIfCurrent(snapshot: IReadingSelectionSnapshot): Promise<void> {
+    const owner = _selectionWebView;
+    if (!owner?.READIUM2?.DOMisReady || !win.READIUM2.getActiveWebViews().includes(owner) ||
+        owner.READIUM2.link?.Href !== snapshot.href || owner.getWebContentsId() !== snapshot.webviewId ||
+        _selectionIdentity?.documentInstanceId !== snapshot.documentInstanceId) return;
+
+    // The guest can reload or the user can reselect after this send. Only the
+    // guest can decide whether to clear. Its usual notification updates our cache.
+    const { documentInstanceId, selectionGeneration, rangeInfo } = snapshot;
+    await owner.send(R2_EVENT_CLEAR_SELECTION_IF_CURRENT, { documentInstanceId, selectionGeneration, rangeInfo });
 }
 
 export function getCurrentReadingLocation(): LocatorExtended | undefined {
@@ -1997,7 +2021,8 @@ const _saveReadingLocation = (activeWebView: IReadiumElectronWebview, locator: I
     }
 
     _selectionWebView = locator.selectionInfo ? activeWebView : undefined;
-    _selectionGeneration = locator.selectionInfo ? locator.selectionGeneration : undefined;
+    _selectionIdentity = locator.selectionInfo && locator.selectionGeneration && locator.documentInstanceId ?
+        { selectionGeneration: locator.selectionGeneration, documentInstanceId: locator.documentInstanceId } : undefined;
     _lastSelectionTime = locator.selectionInfo ? locator.selectionTime : undefined;
     _lastSavedReadingLocation = {
         locEventID: locator.locEventID,

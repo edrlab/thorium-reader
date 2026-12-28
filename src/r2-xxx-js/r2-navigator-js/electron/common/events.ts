@@ -134,6 +134,15 @@ export const R2_EVENT_CARET_BROWSING = "R2_EVENT_CARET_BROWSING";
 export const R2_EVENT_READING_LOCATION = "R2_EVENT_READING_LOCATION";
 export const R2_EVENT_READING_LOCATION_CLEAR_SELECTION = "R2_EVENT_READING_LOCATION_CLEAR_SELECTION";
 
+// Reader -> originating guest. The reverse CLEAR_SELECTION event above reports
+// a change that has already happened in the DOM.
+export const R2_EVENT_CLEAR_SELECTION_IF_CURRENT = "R2_EVENT_CLEAR_SELECTION_IF_CURRENT";
+export interface IEventPayload_R2_EVENT_CLEAR_SELECTION_IF_CURRENT {
+    readonly documentInstanceId: string;
+    readonly selectionGeneration: string;
+    readonly rangeInfo: Readonly<IRangeInfo>;
+}
+
 // tslint:disable-next-line:class-name
 export interface IEventPayload_R2_EVENT_READING_LOCATION extends Locator {
     // Each document numbers its location reports. A generation identifies a live DOM
@@ -145,8 +154,9 @@ export interface IEventPayload_R2_EVENT_READING_LOCATION extends Locator {
     //
     // Once the reader accepts 42, a new annotation must reject a cached 41.
     // An editor already opened at 41 keeps A through the scroll. Its delayed
-    // highlight may clear A at 42, but must preserve B even before 43 arrives.
+    // save acknowledgement may clear A at 42, but must preserve B before 43 arrives.
     locEventID?: number, // 1-based
+    documentInstanceId?: string;
     selectionGeneration?: string;
     keyboardSelection?: boolean;
     selectionTime?: number;
