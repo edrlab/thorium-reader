@@ -24,8 +24,6 @@ const aliases = {
 const nodeEnv = process.env.NODE_ENV || "development";
 console.log(`preload nodeEnv: ${nodeEnv}`);
 
-// https://github.com/edrlab/thorium-reader/issues/1097#issuecomment-643406149
-const useLegacyTypeScriptLoader = process.env.USE_LEGACY_TYPESCRIPT_LOADER ? true : false;
 const checkTypeScriptSkip = nodeEnv !== "production" && process.env.SKIP_CHECK_TYPESCRIPT === "1";
 let externals = {
     // bindings: "bindings",
@@ -137,7 +135,7 @@ let config = Object.assign(
             rules: [
                 {
                     test: /\.tsx$/,
-                    loader: useLegacyTypeScriptLoader ? "awesome-typescript-loader" : "ts-loader",
+                    loader: "ts-loader",
                     options: {
                         configFile: "tsconfig_renderer.json",
                         compiler: "@typescript/native",
@@ -157,7 +155,7 @@ let config = Object.assign(
                             },
                         },
                         {
-                            loader: useLegacyTypeScriptLoader ? "awesome-typescript-loader" : "ts-loader",
+                            loader: "ts-loader",
                             options: {
                                 configFile: "tsconfig_renderer.json",
                                 compiler: "@typescript/native",
