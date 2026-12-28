@@ -119,7 +119,9 @@ export function* noteUpdateLocatorExtendedFromImportSelector(note: INoteState) {
     }
 }
 
-// Only the originating reader should clear its selection. Keep the token off synced actions and saved notes.
+// The saved href routes the highlight to the matching document. Only the originating
+// reader may clear the selection there. Keying the generation by the local action
+// keeps it out of persisted notes and copies of the action sent to other windows.
 const annotationSelections = new WeakMap<readerActions.note.addUpdate.TAction, string>();
 
 function* noteAddUpdate(action: readerActions.note.addUpdate.TAction) {
@@ -299,7 +301,8 @@ function* createAnnotation(
 }
 
 function* newLocatorEditAndSaveTheNote(locatorExtended: MiniLocatorExtended, fromKeyboard: boolean): SagaGenerator<void> {
-    // A scroll can publish the same range with a newer location ID while the editor is open.
+    // Capture the generation before opening the editor. A scroll can give the same
+    // range a new location ID, and a new selection can replace it before Save.
     const generation = currentReadingSelectionGeneration(locatorExtended);
     const defaultColor = yield* selectTyped((state: IReaderRootState) => state.reader.config.annotation_defaultColor);
     const defaultDrawType = yield* selectTyped((state: IReaderRootState) => state.reader.config.annotation_defaultDrawType);

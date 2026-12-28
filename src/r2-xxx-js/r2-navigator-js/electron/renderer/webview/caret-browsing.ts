@@ -17,6 +17,14 @@ export function isReadingSelectionAnchor(target: HTMLElement) {
     return selection?.isCollapsed === false && target.contains(selection.anchorNode);
 }
 
+// A caret is a collapsed selection. With Shift held, the anchor stays put and the
+// focus moves, even when the user reverses direction across a CSS column break.
+//
+//   Forward     [anchor -----> | -----> focus]
+//   Backward    [focus <------ | <----- anchor]
+//
+// The whole range's bounding box can cover both columns. Measure a separate range
+// at the focus so revealing that endpoint leaves the native selection intact.
 export function readingCaretRect(doc: Document) {
     const selection = doc.getSelection();
     const node = selection?.focusNode;
@@ -25,7 +33,6 @@ export function readingCaretRect(doc: Document) {
     }
     const range = doc.createRange();
     range.setStart(node, selection.focusOffset);
-    // A selection spanning columns can have a page-sized bounding box.
     range.collapse(true);
     const rect = range.getClientRects()[0];
     if (rect && (rect.height || rect.width)) {
@@ -64,8 +71,9 @@ export function moveReadingCaretByPage(doc: Document, { previous, extend, horizo
         return false;
     }
 
-    // Chromium treats Page Down as a single line in a non-editable publication.
-    // Hit-test the same point one viewport away, keeping the anchor inside this spine document.
+    // Native Page Down can move only one line in read-only text. Move the viewport
+    // by one screen (a whole spread in two-column mode), then hit-test the caret's
+    // old screen coordinates. Shift keeps the original anchor via Selection.extend().
     const axis = horizontal ? "scrollLeft" : "scrollTop";
     const before = scroller[axis];
     const { clientWidth, clientHeight } = doc.documentElement;
@@ -75,6 +83,8 @@ export function moveReadingCaretByPage(doc: Document, { previous, extend, horizo
         const x = Math.max(1, Math.min(clientWidth - 1, rtl ? rect.right : rect.left));
         const y = Math.max(1, Math.min(clientHeight - 1, rect.top + rect.height / 2));
         const target = doc.caretRangeFromPoint(x, y);
+        // A hit in a gap can resolve to the wrong side of the old focus. Check DOM
+        // order even in RTL and undo the scroll if Chromium found no usable target.
         if (target && doc.body.contains(target.startContainer) &&
             target.comparePoint(selection.focusNode, selection.focusOffset) === (previous ? 1 : -1)) {
             if (extend) {
@@ -87,6 +97,7 @@ export function moveReadingCaretByPage(doc: Document, { previous, extend, horizo
         scroller[axis] = before;
         return false;
     }
+    // At the scroll limit, move to the start or end of this document. A range cannot span two documents.
     selection.modify(extend ? "extend" : "move", previous ? "backward" : "forward", "documentboundary");
     return true;
 }

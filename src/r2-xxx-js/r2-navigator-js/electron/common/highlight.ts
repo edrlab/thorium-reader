@@ -67,7 +67,11 @@ export interface IHighlightDefinition {
     textPopup?: ITextPopup;
 }
 
-// The saved excerpt can be truncated and the reader may already have selected another passage.
+// A saved excerpt can be truncated. Compare the range coordinates, and for annotations
+// also check which selection produced the highlight before clearing the live selection.
+//
+//   select "Alpha" (A) -> save -> select "Alpha" again (B) -> draw highlight A
+//   Same coordinates, different generation. Draw A and leave B selected.
 export function shouldClearHighlightSelection(
     definitions: IHighlightDefinition[] | undefined, current: ISelectionInfo | undefined, generation?: string,
 ): boolean {

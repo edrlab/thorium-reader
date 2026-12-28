@@ -225,8 +225,10 @@ export function keyboardFocusRequest(deep: boolean, webview?: IReadiumElectronWe
         webview = win.READIUM2?.getFirstOrSecondWebView();
     }
 
-    // A chapter shortcut can return focus to the host before the new guest DOM is ready.
-    // Deep focus needs guest IPC, and a loading spread has no unambiguous target yet.
+    // After Cancel followed by a chapter shortcut, the host can receive the next
+    // Shift+Arrow even though the guest has a caret. A single connected webview
+    // can take keyboard focus while loading. Deep focus needs a ready IPC receiver,
+    // and in a spread we need to know which guest displays the requested href.
     if (!webview?.isConnected || (!webview.READIUM2.DOMisReady && (deep || win.READIUM2.getActiveWebViews().length > 1))) {
         debug("KEYBOARD FOCUS REQUEST (222) -- NO WEBVIEW??! FAIL :(", !!webview, webview?.READIUM2?.DOMisReady);
         return;
@@ -1888,6 +1890,9 @@ function clearReadingSelection(webView: IReadiumElectronWebview) {
     }
 }
 
+// The annotation command may run after a page turn. A reused webview can now
+// display a different document, and each document starts its own locEventID counter.
+// Check the owner and href before matching the cached report and range coordinates.
 export function isCurrentReadingSelection(candidate: LocatorExtended): boolean {
     const current = _lastSavedReadingLocation;
     return !!candidate?.selectionInfo && !!current?.selectionInfo &&
@@ -1923,12 +1928,24 @@ const _saveReadingLocation = (activeWebView: IReadiumElectronWebview, locator: I
         break;
     }
 
-    // A delayed location from the opposite page must not replace the focused page's selection.
+    // A fixed-layout spread has two DOM selections but one quotation for the next annotation.
+    // Each guest reports independently, so IPC delivery order can differ from selection order.
+    //
+    //   Left guest             Reader                         Right guest
+    //   Alpha (t=10)             |                                 |
+    //     | delayed              | <------------------------ Bravo (t=20)
+    //     |                      | focus moves to the annotation toolbar
+    //     +--------------------> | keep Bravo and its right-page href
+    //
+    // Only protect the owner while both guests still display this spread. Here
+    // activeWebView is the sender and otherActive is the possible selection owner.
     const current = _lastSavedReadingLocation;
     if (locator.docInfo?.isFixedLayout && current?.selectionInfo && current.docInfo?.isFixedLayout &&
         current.secondWebViewHref === docHref && otherActive?.READIUM2?.DOMisReady &&
         otherActive === _selectionWebView && otherActive.READIUM2.link?.Href === current.locator.href) {
-        // Guest event IDs are independent. An old range can arrive even after focus moves to the toolbar.
+        // Both guests can report document.hasFocus(). Use the host's keyboard target.
+        // While the owner has focus, ignore even a fresh empty report from the other
+        // page after zoom. With toolbar focus, use timestamps to reject stale reports.
         const focused = win.document.activeElement;
         const time = locator.selectionInfo ? locator.selectionTime : locator.locationTime;
         const stale = focused !== activeWebView && time !== undefined &&

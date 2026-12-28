@@ -400,6 +400,9 @@ function ensureReadingCaret() {
     }
 }
 
+// A delayed resize or focus request can still point at the heading where selection
+// started. Use the same moving endpoint as the key handler to avoid jumping back.
+// Fixed-layout pages have independent documents, so there is no shared column grid to scroll.
 function revealReadingCaret(reason: "key" | "resize" | "focus") {
     if (!canMoveReadingCaret() || !win.document.hasFocus() || win.READIUM2.isFixedLayout ||
         isVerticalWritingMode()) {
@@ -426,7 +429,8 @@ function keyDownUpEventHandler(ev: KeyboardEvent, keyDown: boolean) {
     if (win.READIUM2.ignorekeyDownUpEvents) {
         return;
     }
-    // Let Chromium move the caret. Forward modified shortcuts for chapter navigation.
+    // Keep Shift+Arrow in the guest so Chromium extends the selection. Forward
+    // modified shortcuts such as Ctrl+PageDown to the reader for chapter navigation.
     const caretKey = isCaretNavigationKey(caretBrowsing, ev.code);
     const caretNavigation = caretKey && !ev.ctrlKey && !ev.metaKey && !ev.altKey;
     if (caretKey) {
@@ -444,8 +448,12 @@ function keyDownUpEventHandler(ev: KeyboardEvent, keyDown: boolean) {
                 focusScrollDebounced.clear();
                 handleFocusInDebounced.clear();
             }
+            // During keydown the selection can still describe the previous line.
+            // Measure after Chromium's default movement and before the next paint.
             win.requestAnimationFrame(() => revealReadingCaret("key"));
         } else if (!keyDown && canMoveReadingCaret()) {
+            // Shift may have been released first. Tag the resulting range for the
+            // live region so a later pointer selection does not inherit the announcement.
             keyboardRange = shiftAtCaretKeyDown.get(ev.code) && win.READIUM2.accessibilitySupportEnabled ?
                 selectionGeneration(win.getSelection())?.id : undefined;
             shiftAtCaretKeyDown.delete(ev.code);
@@ -1037,7 +1045,14 @@ function ensureTwoPageSpreadWithOddColumnsIsOffset(scrollOffset: number, maxScro
 }
 
 function maxScrollShiftForTarget(target: number, limits: ReturnType<typeof calculateMaxScrollShift>): number {
-    // ResizeObserver briefly removes the blank column that completes an odd spread.
+    // A two-column viewport advances by whole spreads. Both page turns and caret
+    // movement need the blank column that ResizeObserver can remove during reflow.
+    //
+    //   1000 px viewport       [ col 0 | col 1 ] [ col 2 | pad   ]
+    //   LTR scrollLeft             0 px             1000 px
+    //
+    // Without the pad, the maximum is 1500 - 1000 = 500 px, showing columns 1 and 2.
+    // Restore it before clamping the first scroll. RTL uses the same limit with a negative target.
     if (Math.abs(target) > limits.maxScrollShift && limits.maxScrollShiftAdjusted > limits.maxScrollShift &&
         !win.document.getElementById(EXTRA_COLUMN_PAD_ID)) {
         appendExtraColumnPadIfNecessary(false);
@@ -1663,6 +1678,9 @@ function getScrollOffsetIntoView(element: HTMLElement, domRect: DOMRect | undefi
     const columnIndex = Math.floor(fullOffset / columnDimension); // 0-based index
     // debug("getScrollOffsetIntoView columnIndex", columnIndex);
 
+    // The caret rect is relative to the viewport. After accounting for the current
+    // scroll and reading direction, columns 0 and 1 share a target in two-page mode.
+    // Crossing into column 2 moves a full viewport, even if the anchor is still in 0.
     const spreadIndex = isTwoPage ? Math.floor(columnIndex / 2) : columnIndex; // 0-based index
     // debug("getScrollOffsetIntoView spreadIndex", spreadIndex);
 

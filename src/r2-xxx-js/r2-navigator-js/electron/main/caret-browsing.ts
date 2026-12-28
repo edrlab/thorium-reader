@@ -8,6 +8,15 @@
 import { R2_EVENT_CARET_BROWSING } from "../common/events";
 import { READIUM2_ELECTRON_HTTP_PROTOCOL } from "../common/sessions";
 
+// The reader window owns the mode across chapter changes. Each EPUB document owns its DOM Selection.
+//
+//   Reader shortcut (F7) --invoke--> main process (per-window state)
+//                                      |-- left guest WebContents
+//                                      +-- right guest WebContents (two-page fixed layout)
+//
+// Each guest has its own Electron setting. The flag lets Chromium navigate read-only
+// text. The IPC message tells the preload when to leave arrow keys to Chromium and
+// follow the caret across pages.
 export function installCaretBrowsing(readerBrowserWindowWebContents: Electron.WebContents) {
     let enabled = false;
     const publicationWebContents = new Set<Electron.WebContents>();

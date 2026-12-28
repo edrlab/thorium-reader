@@ -79,14 +79,16 @@ function dumpDebug(
     console.log("$$$$$$$$$$$$$$$$$");
 }
 
-// Chromium replaces the live Range when a user selects again, even before selectionchange fires.
+// A scroll can report the same live Range many times. Timestamp it once, adding
+// timeOrigin so the reader can compare times from guests with different start times.
+// Reselecting the same characters creates a new Range before selectionchange fires,
+// so a delayed highlight can already distinguish the two selections.
 const generations = new WeakMap<Range, { id: string; time: number }>();
 export function selectionGeneration(selection: Selection | null) {
     if (!selection || selection.isCollapsed || selection.rangeCount !== 1) return undefined;
     const range = selection.getRangeAt(0);
     let generation = generations.get(range);
     if (!generation) {
-        // Compare selections across guests without treating a later scroll as a new selection.
         generation = { id: randomUUID(), time: performance.timeOrigin + performance.now() };
         generations.set(range, generation);
     }

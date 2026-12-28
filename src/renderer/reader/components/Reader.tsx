@@ -3275,6 +3275,8 @@ class Reader extends React.Component<IProps, IState> {
             (this.props.isPdf ? locatorExtended : (getCurrentReadingLocation() || locatorExtended));
         const selected = locatorExtended.keyboardSelection && this.state.accessibilitySupportEnabled &&
             document.activeElement?.tagName === "WEBVIEW" ? locatorExtended.selectionInfo?.cleanText : undefined;
+        // Limit only the live announcement. 242 UTF-16 units leave room for 120
+        // complete code points plus one more to tell us whether to add an ellipsis.
         const preview = selected && selected.length > 120 ? Array.from(selected.slice(0, 242)) : undefined;
         this.setState({ currentLocation: l, selectedText: preview?.length > 120 ?
             preview.slice(0, 120).join("") + "…" : selected });
