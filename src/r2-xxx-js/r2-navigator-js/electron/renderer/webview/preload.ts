@@ -1024,7 +1024,13 @@ function onEventPageTurn(payload: IEventPayload_R2_EVENT_PAGE_TURN) {
 
     if (!goPREVIOUS) { // goPREVIOUS && isRTL() || !goPREVIOUS && !isRTL()) { // right
 
-        const maxScrollShift = calculateMaxScrollShift().maxScrollShift;
+        let limits = calculateMaxScrollShift();
+        // ResizeObserver temporarily removes the blank column. Restore it before clamping the page turn.
+        if (limits.maxScrollShiftAdjusted > limits.maxScrollShift && !win.document.getElementById(EXTRA_COLUMN_PAD_ID)) {
+            appendExtraColumnPadIfNecessary(false);
+            limits = calculateMaxScrollShift();
+        }
+        const { maxScrollShift } = limits;
         const maxScrollShiftTolerated = maxScrollShift - CSS_PIXEL_TOLERANCE;
 
         if (isPaged) {
