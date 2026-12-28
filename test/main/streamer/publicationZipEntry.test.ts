@@ -32,6 +32,7 @@ jest.mock("../../../src/main/redux/sagas/note", () => ({ getNotesFromMainWinStat
 
 const NFC = "caf\u00e9.css";
 const NFD = "cafe\u0301.css";
+const MIXED = "r\u00e9sume\u0301.css"; // neither NFC nor NFD
 
 let book: string;
 
@@ -85,6 +86,8 @@ describe("publication resources with composed and decomposed names", () => {
         { label: "NFC entry declared as NFD", entries: [NFC], hrefs: [NFD], requested: NFD, served: NFC },
         { label: "NFD entry declared as NFC", entries: [NFD], hrefs: [NFC], requested: NFD, served: NFD },
         { label: "NFD entry declared and requested as NFC", entries: [NFD], hrefs: [NFC], requested: NFC, served: NFD },
+        { label: "NFC entry declared in mixed spelling", entries: [MIXED.normalize("NFC")], hrefs: [MIXED], requested: MIXED, served: MIXED.normalize("NFC") },
+        { label: "NFD entry declared in mixed spelling", entries: [MIXED.normalize("NFD")], hrefs: [MIXED], requested: MIXED, served: MIXED.normalize("NFD") },
     ])("serves $label", async ({ entries, hrefs, requested, served }) => {
         await writeBook(entries, hrefs);
         expect(await request(requested)).toEqual({ status: 200, body: cssFor(served) });

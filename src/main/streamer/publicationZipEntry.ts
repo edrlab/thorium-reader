@@ -39,6 +39,7 @@ export function findDeclaredLink(publication: R2Publication, zip: IZip, entryNam
 
     const nfcName = entryName.normalize("NFC");
     return find((href) => href === entryName) ||
+        // Both sides are normalized to NFC, so an href in NFD or in mixed spelling matches here too.
         // An href in the other spelling must not have a ZIP entry of its own.
         // zipHasEntry() is async and this callback is not. All it would add here is hasEntryAsync(), which no current zip class has.
         find((href) => href?.normalize("NFC") === nfcName && !zip.hasEntry(href));
