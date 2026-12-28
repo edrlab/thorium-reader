@@ -78,6 +78,21 @@ function dumpDebug(
     console.log("$$$$$$$$$$$$$$$$$");
 }
 
+// Each guest has its own time origin. Re-reporting a range after scrolling must not make it newer.
+const selectionTimes = new WeakMap<Range, number>();
+export function selectionTime(selection: Selection | null): number | undefined {
+    if (!selection || selection.isCollapsed || selection.rangeCount !== 1) {
+        return undefined;
+    }
+    const range = selection.getRangeAt(0);
+    let time = selectionTimes.get(range);
+    if (time === undefined) {
+        time = performance.timeOrigin + performance.now();
+        selectionTimes.set(range, time);
+    }
+    return time;
+}
+
 let _selectionChangeTimeout: number | undefined = undefined;
 let _ignoreSelectionChangeEvent: boolean = false;
 export const setSelectionChangeAction = (win: ReadiumElectronWebviewWindow, func: () => void) => {

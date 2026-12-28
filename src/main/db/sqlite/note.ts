@@ -99,6 +99,10 @@ export const sqliteTableNoteUpdate = (note: INoteState): boolean => {
     return true;
 };
 
+// A deletion warning must include unreadable notes and distinguish lookup failure from an empty result.
+export const sqliteTableHasNotesWherePubId = (pubId: string): boolean =>
+    getSqliteDatabaseSync().prepare("SELECT 1 FROM notes WHERE pub_id = ? LIMIT 1").get(pubId) !== undefined;
+
 export const sqliteTableSelectAllNotesWherePubId = (pubId: string): INoteState[] => {
 
     const database = getSqliteDatabaseSync();

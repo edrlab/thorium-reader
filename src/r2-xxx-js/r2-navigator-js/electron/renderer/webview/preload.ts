@@ -133,7 +133,7 @@ import {
     computeVerticalRTL, getScrollingElement, isRTL, isTwoPageSpread, isVerticalWritingMode,
     readiumCSS,
 } from "./readium-css";
-import { clearCurrentSelection, convertRange, convertRangeInfo, getCurrentSelectionInfo, setSelectionChangeAction } from "./selection";
+import { clearCurrentSelection, convertRange, convertRangeInfo, getCurrentSelectionInfo, selectionTime, setSelectionChangeAction } from "./selection";
 import { ReadiumElectronWebviewWindow } from "./state";
 import { convertTextFragmentToRanges, parseTextFragmentDirective } from "./textFragment";
 
@@ -260,7 +260,9 @@ const CSS_PIXEL_TOLERANCE = 5;
 
 setSelectionChangeAction(win, () => {
     if (DEBUG_TRACE) debug("setSelectionChangeAction: notifyReadingLocationDebounced()...");
-    // CONTEXT: setSelectionChangeAction
+    if (win.READIUM2.isFixedLayout) {
+        selectionTime(win.getSelection()); // Record the range before the debounced location report.
+    }
     notifyReadingLocationDebounced(true, false, true); // userInteract assumed (not programmatic)
 });
 
@@ -386,6 +388,11 @@ win.document.addEventListener(
 function keyDownUpEventHandler(ev: KeyboardEvent, keyDown: boolean) {
     if (win.READIUM2.ignorekeyDownUpEvents) {
         return;
+    }
+    // A configurable shortcut can reach the reader before the debounced selection (or its removal).
+    if (keyDown && !ev.repeat && !["Alt", "Control", "Meta", "Shift"].includes(ev.key) &&
+        (win.getSelection()?.isCollapsed === false || win.READIUM2.locationHashOverrideInfo?.selectionInfo)) {
+        notifyReadingLocationDebounced.flush();
     }
     const elementName = (ev.target && (ev.target as Element).nodeName) ?
         (ev.target as Element).nodeName : "";
@@ -5418,6 +5425,7 @@ const notifyReadingLocationRaw = (userInteract?: boolean, ignoreMediaOverlays?: 
     }
     win.READIUM2.locationHashOverrideInfo = {
         locEventID: ++__locEventID, // 1-based
+        selectionTime: selInfo && win.READIUM2.isFixedLayout ? selectionTime(win.getSelection()) : undefined,
         audioPlaybackInfo: undefined,
         docInfo: {
             isFixedLayout: win.READIUM2.isFixedLayout,
@@ -5438,6 +5446,7 @@ const notifyReadingLocationRaw = (userInteract?: boolean, ignoreMediaOverlays?: 
         },
         paginationInfo: pinfo,
         secondWebViewHref,
+        locationTime: win.READIUM2.isFixedLayout && !selInfo ? performance.timeOrigin + performance.now() : undefined,
         selectionInfo: selInfo,
         selectionIsNew,
         text,

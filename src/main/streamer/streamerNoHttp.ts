@@ -51,9 +51,10 @@ import {
 // import { URL_PROTOCOL_OPDS_MEDIA } from "readium-desktop/main/redux/sagas/getEventChannel";
 import { INoteState } from "readium-desktop/common/redux/states/renderer/note";
 import { SESSION_PARTITION_PDFJS, SESSION_PARTITION_PDFJSEXTRACT } from "readium-desktop/common/sessions";
-import { URL_HOST_COMMON, URL_PATH_PREFIX_CUSTOMPROFILEZIP, URL_PATH_PREFIX_MATHJAX, URL_PATH_PREFIX_PDFJS, URL_PATH_PREFIX_PUB, URL_PATH_PREFIX_PUBNOTES, URL_PATH_PREFIX_READIUMCSS, URL_PROTOCOL_FILEX, URL_PROTOCOL_PDFJSEXTRACT, URL_PROTOCOL_THORIUMHTTPS } from "readium-desktop/common/streamerProtocol";
+import { URL_HOST_COMMON, URL_PARAM_PUBNOTES_PRESENCE, URL_PATH_PREFIX_CUSTOMPROFILEZIP, URL_PATH_PREFIX_MATHJAX, URL_PATH_PREFIX_PDFJS, URL_PATH_PREFIX_PUB, URL_PATH_PREFIX_PUBNOTES, URL_PATH_PREFIX_READIUMCSS, URL_PROTOCOL_FILEX, URL_PROTOCOL_PDFJSEXTRACT, URL_PROTOCOL_THORIUMHTTPS } from "readium-desktop/common/streamerProtocol";
 import { findMimeTypeWithExtension } from "readium-desktop/utils/mimeTypes";
 import { isUUIDv4 } from "readium-desktop/utils/uuid";
+import { sqliteTableHasNotesWherePubId } from "../db/sqlite/note";
 import { diMainGet } from "../di";
 import { getNotesFromMainWinState } from "../redux/sagas/note";
 import { profileAssetResponse } from "./profileAssetResponse";
@@ -591,8 +592,20 @@ const streamProtocolHandler = async (
 
         const publicationUUID = uPathname.substr(notesFromPublicationPrefix.length);
 
-        const sagaMiddleware = diMainGet("saga-middleware");
-        const notes = await sagaMiddleware.run(getNotesFromMainWinState, publicationUUID).toPromise<INoteState[]>();
+        let notes: INoteState[] | boolean;
+        if (u.searchParams.has(URL_PARAM_PUBNOTES_PRESENCE)) {
+            headers["Cache-Control"] = "no-store";
+            try {
+                notes = sqliteTableHasNotesWherePubId(publicationUUID);
+            } catch (error) {
+                debug("Cannot check publication notes", error);
+                callback({ statusCode: 500, headers, data: bufferToStream(Buffer.from("Cannot check publication notes")) });
+                return;
+            }
+        } else {
+            const sagaMiddleware = diMainGet("saga-middleware");
+            notes = await sagaMiddleware.run(getNotesFromMainWinState, publicationUUID).toPromise<INoteState[]>();
+        }
         const notesSerialized = JSON.stringify(notes);
         const notesSerializedBuf = Buffer.from(notesSerialized, "utf8");
         const contentLength = `${notesSerializedBuf.length || 0}`;

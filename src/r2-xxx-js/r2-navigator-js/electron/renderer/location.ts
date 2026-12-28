@@ -337,6 +337,7 @@ export function locationHandleIpcMessage(
     } else if (eventChannel === R2_EVENT_READING_LOCATION_CLEAR_SELECTION) {
         if (_lastSavedReadingLocation?.selectionInfo) {
             _lastSavedReadingLocation.selectionInfo = undefined;
+            _lastSelectionTime = undefined;
             // no push (invoking registered listeneres), the app must pull the latest up to date state
         }
     } else if (eventChannel === R2_EVENT_READING_LOCATION) {
@@ -1858,6 +1859,7 @@ export interface LocatorExtended {
 }
 
 let _lastSavedReadingLocation: LocatorExtended | undefined;
+let _lastSelectionTime: number | undefined;
 export function getCurrentReadingLocation(): LocatorExtended | undefined {
     return _lastSavedReadingLocation;
 }
@@ -1876,6 +1878,20 @@ const _saveReadingLocation = (activeWebView: IReadiumElectronWebview, locator: I
         }
         otherActive = active;
         break;
+    }
+
+    // A delayed location from the opposite page must not replace the focused page's selection.
+    const current = _lastSavedReadingLocation;
+    if (locator.docInfo?.isFixedLayout && current?.selectionInfo && current.secondWebViewHref === docHref &&
+        otherActive?.READIUM2?.DOMisReady && otherActive.READIUM2.link?.Href === current.locator.href) {
+        // The two guests have independent event IDs. Focus may already be on the annotation toolbar.
+        const focused = win.document.activeElement;
+        const time = locator.selectionInfo ? locator.selectionTime : locator.locationTime;
+        const stale = focused !== activeWebView && time !== undefined &&
+            _lastSelectionTime !== undefined && time <= _lastSelectionTime;
+        if (stale || (!locator.selectionInfo && focused === otherActive)) {
+            return;
+        }
     }
 
     const publication = win.READIUM2.publication;
@@ -1918,6 +1934,7 @@ const _saveReadingLocation = (activeWebView: IReadiumElectronWebview, locator: I
         }
     }
 
+    _lastSelectionTime = locator.selectionTime;
     _lastSavedReadingLocation = {
         locEventID: locator.locEventID,
         audioPlaybackInfo: locator.audioPlaybackInfo,
