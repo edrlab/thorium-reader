@@ -939,7 +939,7 @@
             "annotationTitle": "Annotation",
             "backHomeTitle": "Close this reading window (back to bookshelf)",
             "bookmarkTitle": "Bookmark",
-            "caretBrowsingOff": "Caret browsing off. Arrow keys turn pages again.",
+            "caretBrowsingOff": "Caret browsing off.",
             "caretBrowsingOn": "Caret browsing on. Use the arrow keys to move and Shift with the arrow keys to select text.",
             "caretBrowsingUnavailable": "Caret browsing is unavailable for this publication.",
             "currentPage": "Current page: {{- current}}",
