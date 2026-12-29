@@ -127,9 +127,7 @@ for (const { side, word, delayed, toolbar } of pages.flatMap(page => [
         await pending.evaluate(state => state.release());
         await pending.dispose();
         await expect(trigger).toBeFocused();
-        const selection = (view: Locator) => view.evaluate(el => (el as Electron.WebviewTag).executeJavaScript("getSelection().toString().trim()"));
-        expect(await selection(selected)).toBe(word);
-        const otherSelection = await selection(other);
+        expect(await selected.evaluate(el => (el as Electron.WebviewTag).executeJavaScript("getSelection().toString().trim()"))).toBe(word);
         await reader.keyboard.press(toolbar ? "Enter" : "Alt+Shift+a");
         const editor = reader.getByRole("dialog", { name: "Annotation", exact: true });
         await expect(editor.locator("form p").first()).toHaveText(word);
@@ -140,7 +138,5 @@ for (const { side, word, delayed, toolbar } of pages.flatMap(page => [
             "document.querySelectorAll('.R2_CLASS_HIGHLIGHT_CONTAINER[data-group=annotation]').length"));
         await expect.poll(() => highlights(selected)).toBe(1);
         expect(await highlights(other)).toBe(0);
-        await expect.poll(() => selection(selected)).toBe("");
-        expect(await selection(other)).toBe(otherSelection);
     });
 }

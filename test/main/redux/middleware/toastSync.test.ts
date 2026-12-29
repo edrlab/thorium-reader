@@ -3,7 +3,7 @@ jest.mock("readium-desktop/main/di", () => ({ getLibraryWindowFromDi: jest.fn(),
 jest.mock("readium-desktop/common/services/serializer", () => ({ ActionSerializer: { serialize: (action: unknown) => action } }));
 import { getLibraryWindowFromDi, getReaderWindowFromDi } from "readium-desktop/main/di";
 import { build } from "readium-desktop/common/redux/actions/toast/openRequest";
-import { customizationActions, readerActions } from "readium-desktop/common/redux/actions";
+import { customizationActions } from "readium-desktop/common/redux/actions";
 import { SenderType } from "readium-desktop/common/models/sync";
 import { ToastType } from "readium-desktop/common/models/toast";
 import { reduxSyncMiddleware } from "readium-desktop/main/redux/middleware/sync";
@@ -37,17 +37,6 @@ describe("library and reader IPC synchronization", () => {
         jest.clearAllMocks();
         jest.mocked(getLibraryWindowFromDi).mockReturnValue(windows.library as never);
         jest.mocked(getReaderWindowFromDi).mockImplementation((id) => windows[id as keyof typeof windows] as never);
-    });
-    it("delivers a note insert result only to the saving window even with two readers of the same book", () => {
-        const send = reduxSyncMiddleware(store)(jest.fn());
-        const result = readerActions.note.insertResult.build("reader-2", "note", true);
-        send(result);
-        // A late reply for a closed window must never fall back to another reader.
-        send(readerActions.note.insertResult.build("closed-reader", "other", true));
-        expect(windows.library.webContents.send).not.toHaveBeenCalled();
-        expect(windows["reader-1"].webContents.send).not.toHaveBeenCalled();
-        expect(windows["reader-2"].webContents.send).toHaveBeenCalledTimes(1);
-        expect(windows["reader-2"].webContents.send.mock.calls[0][1]).toMatchObject({ payload: { action: result } });
     });
     it("only sends main-owned profile check results to the library", () => {
         const next = jest.fn();

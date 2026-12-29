@@ -6,11 +6,9 @@
 // ==LICENSE-END==
 
 import * as addUpdate from "./addUpdate";
-import * as insertResult from "./insertResult";
 import * as remove from "./remove";
 
 export {
     addUpdate,
-    insertResult,
     remove,
 };

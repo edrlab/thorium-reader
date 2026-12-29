@@ -81,8 +81,6 @@ const SYNCHRONIZABLE_ACTIONS: string[] = [
 
     // needed to broadcast events to all reader windows,
     readerActions.note.addUpdate.ID,
-    // The insert acknowledgement has a window destination, unlike the note broadcast.
-    readerActions.note.insertResult.ID,
     readerActions.note.remove.ID,
 
     sessionActions.save.ID,

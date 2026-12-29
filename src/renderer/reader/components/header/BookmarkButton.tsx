@@ -36,7 +36,7 @@ import { useDispatch } from "readium-desktop/renderer/common/hooks/useDispatch";
 import { useSelector } from "readium-desktop/renderer/common/hooks/useSelector";
 import { useTranslator } from "readium-desktop/renderer/common/hooks/useTranslator";
 import { registerKeyboardListener, unregisterKeyboardListener } from "readium-desktop/renderer/common/keyboard";
-import { readerLocalActionAnnotations, readerLocalActionHighlights } from "../../redux/actions";
+import { readerLocalActionHighlights } from "../../redux/actions";
 import { BookmarkEdit } from "../BookmarkEdit";
 
 export interface IProps {
@@ -186,6 +186,7 @@ export const BookmarkButton: React.FC<IProps> = ({shortcutEnable, isOnSearch}) =
 
     const toasty = React.useCallback((msg: string) => dispatch(toastActions.openRequest.build(ToastType.Success, msg)), [dispatch]);
 
+    const pubId = useSelector((state: IReaderRootState) => state.reader.info.publicationIdentifier);
     const addBookmark = React.useCallback((bookmark: Omit<INoteState, "uuid">): boolean => {
 
         if (ttsState !== TTSStateEnum.STOPPED ||
@@ -195,9 +196,10 @@ export const BookmarkButton: React.FC<IProps> = ({shortcutEnable, isOnSearch}) =
             return false;
         }
 
-        dispatch(readerLocalActionAnnotations.createBookmark.build(bookmark));
+        dispatch(readerActions.note.addUpdate.build(pubId, bookmark));
+        dispatch(readerActions.bookmarkTotalCount.build(noteTotalCount + 1));
         return true;
-    }, [dispatch, ttsState, mediaOverlaysState, __]);
+    }, [dispatch, ttsState, mediaOverlaysState, __, noteTotalCount, pubId]);
 
     const creatorMyself = useSelector((state: IReaderRootState) => state.creator);
     const colorDefault = useSelector((state: IReaderRootState) => state.reader.config.annotation_defaultColor);

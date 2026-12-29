@@ -9,7 +9,6 @@ import debug_ from "debug";
 import { dialog } from "electron";
 import { buildPublicationUserAnalyticsParams, publicationAnalyticsEvents } from "readium-desktop/common/analytics/publication";
 import { ToastType } from "readium-desktop/common/models/toast";
-import { SenderType, WithSender } from "readium-desktop/common/models/sync";
 import { annotationActions, readerActions, toastActions } from "readium-desktop/common/redux/actions";
 import { getLibraryWindowFromDi, getReaderWindowFromDi } from "readium-desktop/main/di";
 import { error } from "readium-desktop/main/tools/error";
@@ -412,7 +411,7 @@ export function saga() {
         ),
         takeSpawnLeading(
             readerActions.note.addUpdate.ID,
-            function* (action: readerActions.note.addUpdate.TAction & Partial<WithSender>): SagaGenerator<void> {
+            function* (action: readerActions.note.addUpdate.TAction): SagaGenerator<void> {
                 debug("RECEIVE ADD/UPDATE ACTION");
                 debug(action);
 
@@ -422,16 +421,7 @@ export function saga() {
 
                 if (!previousNote) {
                     debug("NO PreviousNote ==> INSERT new note");
-                    const origin = action.sender?.type === SenderType.Renderer && newNote.locatorExtended?.selectionInfo ?
-                        action.sender.identifier : undefined;
-                    let inserted = false;
-                    try {
-                        inserted = yield* callTyped(() => sqliteTableNoteInsert(pubId, [newNote], { requireNew: !!origin }));
-                    } finally {
-                        if (origin) {
-                            yield* putTyped(readerActions.note.insertResult.build(origin, newNote.uuid, inserted));
-                        }
-                    }
+                    yield* callTyped(() => sqliteTableNoteInsert(pubId, [ newNote ]));
                 } else {
                     debug("PreviousNote ==> UPDATE new note");
                     yield* callTyped(() => sqliteTableNoteUpdate(newNote));

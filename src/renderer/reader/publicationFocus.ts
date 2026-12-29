@@ -18,13 +18,3 @@ export function focusAfterNavigation(viewport: HTMLElement, focus: () => void) {
         }
     }, 800);
 }
-
-export function restoreFocusAfterAnnotation(doc: Document, requestFocus: (deep: boolean) => void) {
-    // A second focus request blurs the guest and can interrupt the next Shift+Arrow selection.
-    setTimeout(() => {
-        const active = doc.activeElement;
-        if (doc.hasFocus() && (active === doc.body || active?.matches("#annotationButton:not(:checked)"))) {
-            requestFocus(true);
-        }
-    }, 200);
-}
