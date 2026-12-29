@@ -74,6 +74,27 @@ it("lets a failed parse be retried", async () => {
     assert.equal(cache.get("a"), book);
 });
 
+it("rejects all waiting loads if a later cache hit removes and replaces their publication", async () => {
+    const pending = pendingLoad();
+    const cache = new PublicationCache(() => pending.promise);
+    const first = cache.load("a");
+    const joined = cache.load("a");
+    const book = publication();
+    pending.finish(book);
+    await pending.promise;
+
+    assert.equal(await cache.load("a"), book);
+    const hit = cache.load("a");
+    cache.remove("a");
+    const replacement = publication();
+    cache.cache("a", replacement);
+
+    await Promise.all([first, joined, hit].map(load => assert.rejects(load, /Publication load invalidated/)));
+    assert.equal(book.destroyed, 1);
+    assert.equal(cache.get("a"), replacement);
+    assert.equal(replacement.destroyed, 0);
+});
+
 it("discards an invalidated load without clearing its pending replacement", async () => {
     const old = pendingLoad();
     const fresh = pendingLoad();
