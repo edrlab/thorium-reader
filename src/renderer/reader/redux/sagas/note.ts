@@ -349,8 +349,9 @@ function* insertSelectionNote(action: readerActions.note.addUpdate.TAction, sele
 }
 
 function* newLocatorEditAndSaveTheNote(candidate: MiniLocatorExtended, fromKeyboard: boolean): SagaGenerator<void> {
-    // One editor consumes the next Save. A prior insert may still be awaiting
-    // its own UUID after its editor has closed.
+    // takeSpawnEvery can start a worker per shortcut. Saga broadcasts createNote
+    // to all matching listeners, so two open drafts could both consume one Save.
+    // Once the editor closes, its insert can still await its own UUID.
     if (yield* selectTyped((state: IReaderRootState) => state.annotation.enable)) return;
 
     // locEventID validates the report at entry. Freeze the target before waiting
@@ -369,9 +370,29 @@ function* newLocatorEditAndSaveTheNote(candidate: MiniLocatorExtended, fromKeybo
 
     yield* putTyped(readerLocalActionAnnotations.enableMode.build(true, locatorExtended, fromKeyboard));
 
-    // A spread clone drops Redux-Saga's non-enumerable dispatch marker. Saga
-    // can then queue our own open action until after this race starts.
-    //   put(open) -> clone -> subscribe -> receive open (ignore) -> Save or close
+    // Open and close share enableMode.ID. Redux-Saga marks actions dispatched by
+    // put() with a non-enumerable SAGA_ACTION property. Middleware before Saga
+    // can change when stdChannel delivers our own open action to subscribers.
+    //
+    //                 put(enableMode(true)) dispatches A
+    //                    /                          \
+    //           next(A)                         next({ ...A })
+    //           SAGA_ACTION retained            SAGA_ACTION dropped
+    //           reducer opens editor            reducer opens editor
+    //           stdChannel delivers A           asap queues the copy
+    //           race subscribes                 race subscribes
+    //           waits for user                  queue delivers open to race
+    //                                                     |
+    //                   +---------------------------------+-----------------+
+    //                   |                                                   |
+    //   Old take(enableMode.ID)                             Require enable === false
+    //   open wins the cancellation branch                   ignore open, keep waiting
+    //   race cancels the Save listener                      createNote -> save
+    //   editor stays visible but Save is lost               enableMode(false) -> cancel
+    //
+    // The scheduler is busy running put(), so the generator can resume before
+    // the queue drains in the same JS turn. Match an explicit close regardless
+    // of delivery order. See test/renderer/reader/annotationTransaction.test.ts.
     const { cancelAction, noteTakenAction } = yield* raceTyped({
         cancelAction: takeTyped((action: { type: string; payload?: { enable?: boolean } }) =>
             action.type === readerLocalActionAnnotations.enableMode.ID && action.payload?.enable === false),
