@@ -76,6 +76,7 @@ import { ReaderSettings } from "readium-desktop/renderer/reader/components/Reade
 import { ReadingAudio } from "readium-desktop/renderer/reader/components/ReadingAudio";
 import { createOrGetPdfEventBus } from "readium-desktop/renderer/reader/pdf/driver";
 import { triggerPdfAnnotation } from "readium-desktop/renderer/reader/pdf/pdfAnnotationHost";
+import { restoreFocusAfterAnnotation } from "readium-desktop/renderer/reader/annotationFocus";
 import { TDispatch } from "readium-desktop/typings/redux";
 import { IPdfPlayerScale, TPdfAnnotationDraftTransport } from "../pdf/common/pdfReader.type";
 import { readerLocalActionAnnotations, readerLocalActionToggleMenu, readerLocalActionToggleSettings } from "../redux/actions";
@@ -1723,18 +1724,14 @@ const mapDispatchToProps = (dispatch: TDispatch, _props: IBaseProps) => {
             dispatch(readerLocalActionAnnotations.enableMode.build(false, undefined,  undefined));
 
             if (fromKeyboard) {
-                setTimeout(() => {
-                    keyboardFocusRequest(true);
-                }, 200);
+                restoreFocusAfterAnnotation(document, keyboardFocusRequest);
             }
         },
         saveAnnotation: (fromKeyboard: boolean, color: IColor, comment: string, drawType: TDrawType, tags: string[]) => {
             dispatch(readerLocalActionAnnotations.createNote.build(color, comment, drawType, tags));
 
             if (fromKeyboard) {
-                setTimeout(() => {
-                    keyboardFocusRequest(true);
-                }, 200);
+                restoreFocusAfterAnnotation(document, keyboardFocusRequest);
             }
         },
         toggleMenu: (data: readerLocalActionToggleMenu.Payload) => {

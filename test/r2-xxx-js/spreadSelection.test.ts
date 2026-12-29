@@ -2,7 +2,7 @@ import { expect, jest, test } from "@jest/globals";
 import { JSDOM } from "jsdom";
 
 import { R2_EVENT_READING_LOCATION, R2_EVENT_READING_LOCATION_CLEAR_SELECTION } from "@r2-navigator-js/electron/common/events";
-import { selectionTime } from "@r2-navigator-js/electron/renderer/webview/selection";
+import { selectionGeneration } from "@r2-navigator-js/electron/renderer/webview/selection";
 import type { IReadiumElectronWebview } from "@r2-navigator-js/electron/renderer/webview/state";
 
 jest.mock("electron", () => ({ ipcRenderer: { on: jest.fn() } }));
@@ -14,16 +14,16 @@ test("a scroll preserves selection time but selecting the same text again starts
         const selection = window.getSelection();
         const text = window.document.querySelector("p").firstChild;
         selection.collapse(text, 0);
-        expect(selectionTime(selection)).toBeUndefined();
+        expect(selectionGeneration(selection)?.time).toBeUndefined();
         selection.extend(text, 5);
         now.mockReturnValue(10);
-        const first = selectionTime(selection);
+        const first = selectionGeneration(selection)?.time;
         expect(first).toBe(performance.timeOrigin + 10);
         now.mockReturnValue(20);
-        expect(selectionTime(selection)).toBe(first);
+        expect(selectionGeneration(selection)?.time).toBe(first);
         selection.collapse(text, 0);
         selection.extend(text, 5);
-        expect(selectionTime(selection)).toBe(performance.timeOrigin + 20);
+        expect(selectionGeneration(selection)?.time).toBe(performance.timeOrigin + 20);
     } finally {
         now.mockRestore();
         window.close();

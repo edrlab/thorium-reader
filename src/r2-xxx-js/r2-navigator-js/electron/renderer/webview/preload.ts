@@ -24,7 +24,7 @@ import { READIUM2_ELECTRON_HTTP_PROTOCOL, convertCustomSchemeToHttpUrl } from ".
 import {
     ENABLE_NAVIGATOR_R2_EVENT_IMAGE_CLICK,
     IEventPayload_R2_EVENT_AUDIO_SOUNDTRACK, IEventPayload_R2_EVENT_CAPTIONS,
-    IEventPayload_R2_EVENT_CLIPBOARD_COPY, IEventPayload_R2_EVENT_DEBUG_VISUALS,
+    IEventPayload_R2_EVENT_CLEAR_SELECTION_IF_CURRENT, IEventPayload_R2_EVENT_CLIPBOARD_COPY, IEventPayload_R2_EVENT_DEBUG_VISUALS,
     IEventPayload_R2_EVENT_ENABLE_PAGE_BREAK_MARGIN_INDICATORS,
     IEventPayload_R2_EVENT_FXL_CONFIGURE, IEventPayload_R2_EVENT_HIGHLIGHT_CREATE,
     IEventPayload_R2_EVENT_HIGHLIGHT_DRAW_MARGIN,
@@ -45,7 +45,7 @@ import {
     IEventPayload_R2_EVENT_TTS_SKIP_ENABLE,
     IEventPayload_R2_EVENT_TTS_VOICE,
     IEventPayload_R2_EVENT_WEBVIEW_KEYDOWN, MediaOverlaysStateEnum, R2_EVENT_AUDIO_SOUNDTRACK, R2_EVENT_CAPTIONS,
-    R2_EVENT_CLIPBOARD_COPY, R2_EVENT_DEBUG_VISUALS,
+    R2_EVENT_CLEAR_SELECTION_IF_CURRENT, R2_EVENT_CLIPBOARD_COPY, R2_EVENT_DEBUG_VISUALS,
     R2_EVENT_ENABLE_PAGE_BREAK_MARGIN_INDICATORS,
     R2_EVENT_FOCUS_READING_LOC,
     R2_EVENT_FXL_CONFIGURE,
@@ -133,7 +133,7 @@ import {
     computeVerticalRTL, getScrollingElement, isRTL, isTwoPageSpread, isVerticalWritingMode,
     readiumCSS,
 } from "./readium-css";
-import { clearCurrentSelection, convertRange, convertRangeInfo, getCurrentSelectionInfo, selectionTime, setSelectionChangeAction } from "./selection";
+import { clearCurrentSelection, convertRange, convertRangeInfo, getCurrentSelectionInfo, matchesReadingSelection, selectionDocumentId, selectionGeneration, setSelectionChangeAction } from "./selection";
 import { ReadiumElectronWebviewWindow } from "./state";
 import { convertTextFragmentToRanges, parseTextFragmentDirective } from "./textFragment";
 
@@ -261,7 +261,7 @@ const CSS_PIXEL_TOLERANCE = 5;
 setSelectionChangeAction(win, () => {
     if (DEBUG_TRACE) debug("setSelectionChangeAction: notifyReadingLocationDebounced()...");
     if (win.READIUM2.isFixedLayout) {
-        selectionTime(win.getSelection()); // Record the range before the debounced location report.
+        selectionGeneration(win.getSelection()); // Record the range before the debounced location report.
     }
     notifyReadingLocationDebounced(true, false, true); // userInteract assumed (not programmatic)
 });
@@ -5428,9 +5428,12 @@ const notifyReadingLocationRaw = (userInteract?: boolean, ignoreMediaOverlays?: 
     if (__locEventID >= Number.MAX_SAFE_INTEGER) {
         __locEventID = 0;
     }
+    const generation = selInfo ? selectionGeneration(win.getSelection()) : undefined;
     win.READIUM2.locationHashOverrideInfo = {
         locEventID: ++__locEventID, // 1-based
-        selectionTime: selInfo && win.READIUM2.isFixedLayout ? selectionTime(win.getSelection()) : undefined,
+        documentInstanceId: generation ? selectionDocumentId : undefined,
+        selectionGeneration: generation?.id,
+        selectionTime: win.READIUM2.isFixedLayout ? generation?.time : undefined,
         audioPlaybackInfo: undefined,
         docInfo: {
             isFixedLayout: win.READIUM2.isFixedLayout,
@@ -5960,14 +5963,22 @@ if (!win.READIUM2.isAudio) {
             }
         });
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    ipcRenderer.on(R2_EVENT_HIGHLIGHT_CREATE, (_event: any, payloadPing: IEventPayload_R2_EVENT_HIGHLIGHT_CREATE, eventID: number) => {
-
-        if (payloadPing.highlightDefinitions &&
-            payloadPing.highlightDefinitions.length === 1 &&
-            payloadPing.highlightDefinitions[0].selectionInfo) {
+    // Check and clear in one guest turn. A round trip to ask the host would
+    // let the user replace A between the comparison and removeAllRanges().
+    //
+    //   save A ---> IPC in flight ---> select B ---> compare A to B ---> keep B
+    //   save A ---> scroll (same A) --------------> compare A to A ---> clear A
+    ipcRenderer.on(R2_EVENT_CLEAR_SELECTION_IF_CURRENT, (_event, expected: IEventPayload_R2_EVENT_CLEAR_SELECTION_IF_CURRENT) => {
+        const live = getCurrentSelectionInfo(win, getCssSelector, /* computeCFI, */ computeXPath);
+        if (matchesReadingSelection(expected, win.getSelection(), live)) {
             clearCurrentSelection(win);
         }
+    });
+
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    ipcRenderer.on(R2_EVENT_HIGHLIGHT_CREATE, (_event: any, payloadPing: IEventPayload_R2_EVENT_HIGHLIGHT_CREATE, eventID: number) => {
+        // Rendering can be replayed after navigation or sync. It never consumes
+        // the live selection, even for one highlight at identical coordinates.
         const highlightDefinitions = !payloadPing.highlightDefinitions ?
             [
                 {
@@ -5980,10 +5991,10 @@ if (!win.READIUM2.isAudio) {
             ] :
             payloadPing.highlightDefinitions;
 
-        const selInfo = getCurrentSelectionInfo(win, getCssSelector, /* computeCFI, */ computeXPath);
-        for (const highlightDefinition of highlightDefinitions) {
-            if (!highlightDefinition.selectionInfo) {
-                highlightDefinition.selectionInfo = selInfo;
+        if (highlightDefinitions.some(definition => !definition.selectionInfo)) {
+            const selInfo = getCurrentSelectionInfo(win, getCssSelector, /* computeCFI, */ computeXPath);
+            for (const highlightDefinition of highlightDefinitions) {
+                highlightDefinition.selectionInfo ??= selInfo;
             }
         }
         const highlights = createHighlights(
