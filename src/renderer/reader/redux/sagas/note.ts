@@ -269,7 +269,7 @@ interface SelectionClaims {
     latest?: SelectionClaim;
 }
 
-type InsertOutcome = "inserted" | "failed" | "unconfirmed";
+type InsertOutcome = readerActions.note.insertResult.Outcome;
 
 function sameSelection(a: IReadingSelectionSnapshot, b: IReadingSelectionSnapshot) {
     return a.webviewId === b.webviewId && a.href === b.href && a.documentInstanceId === b.documentInstanceId &&
@@ -292,26 +292,68 @@ function* createBookmark({ payload }: annotations.createBookmark.TAction, claims
     }
 }
 
-function* insertSelectionNote(action: readerActions.note.addUpdate.TAction): SagaGenerator<InsertOutcome> {
-    const { uuid } = action.payload.newNote;
+function* insertSelectionNote(
+    action: readerActions.note.addUpdate.TAction | readerActions.note.saveAnnotation.TAction,
+    previousUnconfirmed = false,
+): SagaGenerator<InsertOutcome> {
+    const { uuid, attemptId } = action.type === readerActions.note.saveAnnotation.ID ?
+        { uuid: action.payload.note.uuid, attemptId: action.payload.attemptId } :
+        { uuid: action.payload.newNote.uuid, attemptId: undefined };
     const identifier = yield* selectTyped((state: IReaderRootState) => state.win.identifier);
-    // Subscribe before dispatch so even an immediate reply is buffered. Match
-    // by value because sync middleware can clone both requests and replies.
+    // Subscribe before dispatch. A late reply for the same note from a previous
+    // attempt cannot resolve this listener, even if middleware clones the action.
     const results = yield* actionChannelTyped(
-        (reply: { type: string; payload?: { uuid?: string }; destination?: { identifier?: string } }): reply is readerActions.note.insertResult.TAction =>
+        (reply: { type: string; payload?: { uuid?: string; attemptId?: string }; destination?: { identifier?: string } }):
+            reply is readerActions.note.insertResult.TAction =>
             reply.type === readerActions.note.insertResult.ID && reply.payload?.uuid === uuid &&
-            reply.destination?.identifier === identifier,
+            reply.payload.attemptId === attemptId && reply.destination?.identifier === identifier,
     );
     try {
-        yield* putTyped(action);
+        try {
+            yield* putTyped(action);
+        } catch (e) {
+            debug("Cannot dispatch note insert", uuid, e);
+            // A retry that never reached main cannot resolve an earlier timeout.
+            return previousUnconfirmed ? "unconfirmed" : "failed";
+        }
         const { result } = yield* raceTyped({
             result: takeTyped(results),
             timeout: delayTyped(10_000),
         });
-        if (!result) return "unconfirmed";
-        return result.payload.inserted ? "inserted" : "failed";
+        return result?.payload.outcome ?? "unconfirmed";
     } finally {
         results.close();
+    }
+}
+
+function* saveAnnotation(
+    publicationIdentifier: string, note: INoteState, transactionId: string, firstAttempt: string,
+): SagaGenerator<boolean> {
+    let attemptId = firstAttempt;
+    let retry = false;
+    let uncertain = false;
+    while (true) {
+        const request = readerActions.note.saveAnnotation.build(publicationIdentifier, note, attemptId, retry);
+        const outcome: InsertOutcome = yield* callTyped(insertSelectionNote, request, uncertain);
+        if (outcome === "inserted" || outcome === "matched") {
+            yield* putTyped(annotations.saveSucceeded(transactionId, note.uuid, attemptId));
+            return true;
+        }
+
+        uncertain = outcome === "unconfirmed";
+        yield* putTyped(annotations.saveFailed(transactionId, note.uuid, attemptId, outcome));
+
+        const failed = yield* selectTyped((state: IReaderRootState) => state.annotation.failedSaves[transactionId]);
+        if (failed?.attemptId === attemptId) {
+            yield* takeTyped((action: { type: string; payload?: { transactionId?: string; attemptId?: string } }) =>
+                (action.type === annotations.RETRY_REQUESTED || action.type === annotations.DISCARDED) &&
+                action.payload?.transactionId === transactionId && action.payload.attemptId === attemptId);
+        }
+
+        const pending = yield* selectTyped((state: IReaderRootState) => state.annotation.pendingSaves[transactionId]);
+        if (!pending || pending.noteUuid !== note.uuid || pending.attemptId === attemptId) return false;
+        attemptId = pending.attemptId;
+        retry = true;
     }
 }
 
@@ -332,9 +374,10 @@ function* startAnnotation(
             if (quick) return;
             claim.ownsCleanup = false;
         }
-    } else if (quick && Object.values(annotation.pendingSaves).some(({ draft }) => equals(draft.locatorExtended, candidate))) {
-        // A report without a generation cannot authorize cleanup. Still avoid
-        // submitting that exact same report twice while its write is in flight.
+    } else if (quick && [...Object.values(annotation.pendingSaves), ...Object.values(annotation.failedSaves)]
+        .some(({ draft }) => equals(draft.locatorExtended, candidate))) {
+        // Without a selection generation, keep the same report tied to its
+        // original UUID until confirmation or explicit discard.
         return;
     }
 
@@ -349,7 +392,7 @@ function* startAnnotation(
     const claim = selection ? { selection, ownsCleanup: true } : undefined;
     if (claim) claims.pending.add(claim);
     claims.latest = claim;
-    let outcome: InsertOutcome = "unconfirmed";
+    let saved = false;
     try {
         yield* putTyped(annotations.started(draft, quick));
         if (!quick) {
@@ -365,26 +408,18 @@ function* startAnnotation(
         // a rejected open, or another editor's callbacks cannot reach the insert.
         const pending = yield* selectTyped((state: IReaderRootState) => state.annotation.pendingSaves[transactionId]);
         if (!pending) return;
-        const { noteUuid, draft: { fields, locatorExtended } } = pending;
+        const { noteUuid, attemptId, draft: { fields, locatorExtended } } = pending;
         const { creator, reader: { noteTotalCount, info } } = yield* selectTyped((state: IReaderRootState) => state);
-        const action = readerActions.note.addUpdate.build(info.publicationIdentifier, {
+        // Freeze the complete note once. Creator, creation time, index and
+        // location must all survive a retry while another draft is active.
+        const note: INoteState = {
             uuid: noteUuid, locatorExtended, index: noteTotalCount.state + 1,
             color: fields.color, textualValue: fields.textualValue, tags: fields.tags,
             drawType: EDrawType[fields.drawType] ?? EDrawType.solid_background,
             creator: clone(creator), created: Date.now(), group: "annotation",
-        });
-
-        try {
-            outcome = yield* callTyped(insertSelectionNote, action);
-        } finally {
-            yield* putTyped(outcome === "inserted" ?
-                annotations.saveSucceeded(transactionId, noteUuid) :
-                annotations.saveFailed(transactionId, noteUuid, outcome));
-        }
-        if (outcome !== "inserted") {
-            debug("Note insert", outcome, noteUuid);
-            return;
-        }
+        };
+        saved = yield* callTyped(saveAnnotation, info.publicationIdentifier, note, transactionId, attemptId);
+        if (!saved) return;
         yield* spawnTyped(function*() {
             yield* callTyped(logEvent, readerAnalyticsEvents.annotate);
         });
@@ -393,7 +428,7 @@ function* startAnnotation(
         }
     } finally {
         if (claim) claims.pending.delete(claim);
-        if (outcome !== "inserted" && claims.latest === claim) claims.latest = undefined;
+        if (!saved && claims.latest === claim) claims.latest = undefined;
     }
 }
 

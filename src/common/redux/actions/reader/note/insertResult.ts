@@ -6,12 +6,15 @@
 // ==LICENSE-END==
 
 import { ActionWithDestination } from "readium-desktop/common/models/sync";
+import type { AnnotationSaveFailure } from "readium-desktop/common/redux/states/renderer/annotation";
 
 export const ID = "READER_NOTE_INSERT_RESULT";
 
-export function build(identifier: string, uuid: string, inserted: boolean):
-    ActionWithDestination<typeof ID, { uuid: string; inserted: boolean }> {
-    return { type: ID, destination: { identifier }, payload: { uuid, inserted } };
+export type Outcome = "inserted" | "matched" | AnnotationSaveFailure;
+
+export function build(identifier: string, uuid: string, outcome: Outcome, attemptId?: string):
+    ActionWithDestination<typeof ID, { uuid: string; outcome: Outcome; attemptId?: string }> {
+    return { type: ID, destination: { identifier }, payload: { uuid, outcome, attemptId } };
 }
 build.toString = () => ID;
 export type TAction = ReturnType<typeof build>;

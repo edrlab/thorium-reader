@@ -863,6 +863,13 @@
             "noSelectionToast": "Seçim yok",
             "note": "{{- color}} Not",
             "quickAnnotations": "Hızlı oluştur (düzenleyiciyi atla)",
+            "recovery": {
+                "conflict": "",
+                "discard": "",
+                "failed": "",
+                "retry": "",
+                "unconfirmed": ""
+            },
             "saveNote": "Kaydet",
             "sorting": {
                 "lastcreated": "Son oluşturulan",

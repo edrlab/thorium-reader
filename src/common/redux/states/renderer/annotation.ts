@@ -53,9 +53,18 @@ export interface IAnnotationDraft {
     fields: IAnnotationFields;
 }
 
+export type AnnotationSaveFailure = "failed" | "unconfirmed" | "conflict";
+
+export interface IAnnotationSave {
+    draft: IAnnotationDraft;
+    noteUuid: string;
+    attemptId: string;
+}
+
 export interface IAnnotationEditorState {
     draft?: IAnnotationDraft;
-    pendingSaves: Record<string, { draft: IAnnotationDraft; noteUuid: string }>;
+    pendingSaves: Record<string, IAnnotationSave>;
+    failedSaves: Record<string, IAnnotationSave & { reason: AnnotationSaveFailure }>;
 }
 
 // export type TDrawView = "annotation" | "margin" | "hide";

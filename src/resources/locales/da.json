@@ -863,6 +863,13 @@
             "noSelectionToast": "Markér tekst, før du opretter en annotering.",
             "note": "{{- color}} Note",
             "quickAnnotations": "Hurtig-oprettelse (spring redigering over)",
+            "recovery": {
+                "conflict": "",
+                "discard": "",
+                "failed": "",
+                "retry": "",
+                "unconfirmed": ""
+            },
             "saveNote": "Gem",
             "sorting": {
                 "lastcreated": "Sidst oprettet",

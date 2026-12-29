@@ -7,6 +7,8 @@ import { JsonStringifySortedKeys } from "readium-desktop/common/utils/json";
 
 const debug = debug_("readium-desktop:main:db:sqlite:note");
 
+const INSERT_NOTE_SQL = "INSERT OR IGNORE INTO notes (pub_id, note_id, note_json) VALUES (?, ?, ?)";
+
 const serializeNote = (note: INoteState): string => JsonStringifySortedKeys(note.locatorExtended ? {
     ...note,
     locatorExtended: minimizeLocatorExtended(note.locatorExtended),
@@ -45,7 +47,7 @@ export const sqliteTableNoteInsert = (pubId: string, notes: INoteState[], option
     const database = getSqliteDatabaseSync();
 
     try {
-        const stm = database.prepare("INSERT OR IGNORE INTO notes (pub_id, note_id, note_json) VALUES (?, ?, ?)");
+        const stm = database.prepare(INSERT_NOTE_SQL);
         debug("SQLITE INSERT STATEMENT:", stm.sourceSQL);
         for (const note of notes) {
             const result = stm.run(pubId, note.uuid, serializeNote(note));
@@ -61,6 +63,46 @@ export const sqliteTableNoteInsert = (pubId: string, notes: INoteState[], option
         return false;
     }
     return true;
+};
+
+export const sqliteSaveAnnotation = (
+    pubId: string, note: INoteState, retry: boolean,
+): "inserted" | "matched" | "failed" | "unconfirmed" | "conflict" => {
+    try {
+        const serialized = serializeNote(note);
+        const lookup = (): "matched" | "conflict" | "unconfirmed" | undefined => {
+            try {
+                // note_id is globally unique, including across publications.
+                const row = getSqliteDatabaseSync().prepare("SELECT pub_id, note_json FROM notes WHERE note_id = ?").get(note.uuid);
+                if (!row) return undefined;
+                if (!retry || row.pub_id !== pubId) return "conflict";
+                if (typeof row.note_json !== "string") return "unconfirmed";
+                if (row.note_json === serialized) return "matched";
+
+                // The reader can generate export selectors after the insert but
+                // before a retry. Preserve any import data and submitted selectors.
+                const stored: INoteState = JSON.parse(row.note_json);
+                if (!note.readiumAnnotation?.export && Array.isArray(stored?.readiumAnnotation?.export?.selector)) {
+                    delete stored.readiumAnnotation.export;
+                    if (!note.readiumAnnotation && !Object.keys(stored.readiumAnnotation).length) delete stored.readiumAnnotation;
+                }
+                return JsonStringifySortedKeys(stored) === serialized ? "matched" : "conflict";
+            } catch (e) {
+                debug("SQLITE annotation lookup failed", e);
+                return "unconfirmed";
+            }
+        };
+        if (retry) {
+            const existing = lookup();
+            if (existing) return existing;
+        }
+        const result = getSqliteDatabaseSync().prepare(INSERT_NOTE_SQL).run(pubId, note.uuid, serialized);
+        // A competing insert may have claimed this UUID since the lookup.
+        return result.changes ? "inserted" : lookup() ?? "failed";
+    } catch (e) {
+        debug("SQLITE annotation insert failed", e);
+        return "failed";
+    }
 };
 
 export const sqliteTableNoteInsertOrReplace = (pubId: string, notes: INoteState[]): boolean => {

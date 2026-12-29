@@ -875,6 +875,13 @@
             "noSelectionToast": "Prieš kurdami pastabą, pažymėkite tekstą.",
             "note": "{{- color}} Pastaba",
             "quickAnnotations": "Greitasis kūrimas (praleidžiant rengyklę)",
+            "recovery": {
+                "conflict": "",
+                "discard": "",
+                "failed": "",
+                "retry": "",
+                "unconfirmed": ""
+            },
             "saveNote": "Išsaugoti",
             "sorting": {
                 "lastcreated": "Sukūrimo data",

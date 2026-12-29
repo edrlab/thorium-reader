@@ -1,11 +1,13 @@
 import { expect, type ElectronApplication, type Page } from "@playwright/test";
-import { openPreface, test } from "./fixtures";
+import { noteStore, openPreface, test } from "./fixtures";
 
 async function selectHeading(reader: Page, app: ElectronApplication) {
     await openPreface(reader, app);
     const view = reader.locator("webview[src*='/pr01.xhtml']");
     const selection = () => view.evaluate(el => (el as Electron.WebviewTag).executeJavaScript(
         "({focused: document.hasFocus(), type: getSelection().type, text: getSelection().toString().trim()})"));
+    const highlights = () => view.evaluate(el => (el as Electron.WebviewTag).executeJavaScript(
+        "document.querySelectorAll('.R2_CLASS_HIGHLIGHT_CONTAINER[data-group=annotation]').length"));
     const select = async (start: number, end: number) => {
         const reported = await view.evaluateHandle(el => {
             let text: string | undefined;
@@ -28,7 +30,7 @@ async function selectHeading(reader: Page, app: ElectronApplication) {
         await reported.dispose();
     };
     await select(0, 7);
-    return { select, selection, view };
+    return { select, selection, view, highlights };
 }
 
 for (const sameRange of [false, true]) {
@@ -90,7 +92,7 @@ for (const sameRange of [false, true]) {
 }
 
 test("a new location report for the same range does not invalidate the open annotation", async ({ app, reader }) => {
-    const { view, selection } = await selectHeading(reader, app);
+    const { view, selection, highlights } = await selectHeading(reader, app);
     const pending = await view.evaluateHandle(element => {
         const state = { text: "", held: undefined as Event | undefined, deliver: () => element.dispatchEvent(state.held) };
         const receive = (event: Event) => {
@@ -117,8 +119,7 @@ test("a new location report for the same range does not invalidate the open anno
     await editor.getByRole("button", { name: "Save", exact: true }).press("Enter");
     await expect(editor).toBeHidden();
     await expect.poll(selection).toMatchObject({ focused: true, text: "" });
-    await expect.poll(() => view.evaluate(el => (el as Electron.WebviewTag).executeJavaScript(
-        "document.querySelectorAll('.R2_CLASS_HIGHLIGHT_CONTAINER[data-group=annotation]').length"))).toBe(1);
+    await expect.poll(highlights).toBe(1);
 });
 
 test("a deferred Escape from the previous annotation cannot dismiss a new draft", async ({ app, reader }) => {
@@ -211,36 +212,42 @@ for (const selected of ["P", "Prefac"]) {
     });
 }
 
-test("repeating Quick Annotation during a save creates one note until the same text is selected again", async ({ app, reader }) => {
-    const { select, selection } = await selectHeading(reader, app);
+async function holdInsertResults(app: ElectronApplication, reader: Page) {
     const win = await app.browserWindow(reader);
-    // Let SQLite insert the notes, but keep the first selection live until both shortcuts have run.
-    const pending = await win.evaluateHandle(({ webContents }: Electron.BrowserWindow) => {
+    return win.evaluateHandle(({ webContents }: Electron.BrowserWindow) => {
         const send = webContents.send;
         const replies: Array<() => void> = [];
+        const outcomes: string[] = [];
         webContents.send = (channel, ...args) => {
             if (channel === "SYNC" && args[0]?.payload?.action?.type === "READER_NOTE_INSERT_RESULT") {
+                outcomes.push(args[0].payload.action.payload.outcome);
                 replies.push(() => send.call(webContents, channel, ...args));
                 return;
             }
             send.call(webContents, channel, ...args);
         };
         return {
-            count: () => replies.length,
-            release: () => {
+            outcomes,
+            release: (skip = 0) => {
                 webContents.send = send;
-                for (const reply of replies.reverse()) reply();
+                for (const reply of replies.slice(skip).reverse()) reply();
             },
         };
     });
+}
+
+test("repeating Quick Annotation during a save creates one note until the same text is selected again", async ({ app, reader }) => {
+    const { select, selection } = await selectHeading(reader, app);
+    // Let SQLite insert the notes, but keep the first selection live until both shortcuts have run.
+    const pending = await holdInsertResults(app, reader);
     await reader.keyboard.press("Alt+Shift+q");
-    await expect.poll(() => pending.evaluate(state => state.count())).toBe(1);
+    await expect.poll(() => pending.evaluate(state => state.outcomes)).toEqual(["inserted"]);
     await reader.keyboard.press("Alt+Shift+q");
     expect(await selection()).toMatchObject({ focused: true, text: "Preface" });
 
     await select(0, 7);
     await reader.keyboard.press("Alt+Shift+q");
-    await expect.poll(() => pending.evaluate(state => state.count())).toBe(2);
+    await expect.poll(() => pending.evaluate(state => state.outcomes)).toEqual(["inserted", "inserted"]);
     await pending.evaluate(state => state.release());
     await pending.dispose();
     await expect.poll(selection).toMatchObject({ focused: true, text: "" });
@@ -251,8 +258,78 @@ test("repeating Quick Annotation during a save creates one note until the same t
     await expect(notes).toContainText(["Preface", "Preface"]);
 });
 
+for (const action of ["Retry", "Discard"]) {
+    test(`keyboard ${action} for a failed annotation preserves the next editor and its selection`, async ({ app, reader }) => {
+        const { select, selection, highlights } = await selectHeading(reader, app);
+        const store = noteStore(app);
+        const editor = reader.getByRole("dialog", { name: "Annotation", exact: true });
+        const comment = editor.getByRole("textbox", { name: "Annotation note" });
+        const save = editor.getByRole("button", { name: "Save", exact: true });
+        await store.blockInserts();
+        const pending = await holdInsertResults(app, reader);
+        await reader.keyboard.press("Alt+Shift+a");
+        await comment.fill("First draft");
+        await save.press("Enter");
+        await expect.poll(() => pending.evaluate(state => state.outcomes)).toEqual(["failed"]);
+        await expect(editor).toBeHidden();
+        await expect.poll(selection).toMatchObject({ focused: true, text: "Preface" });
+        await store.allowInserts();
+
+        await select(2, 3);
+        await reader.keyboard.press("Alt+Shift+a");
+        await comment.fill("Second draft");
+        await pending.evaluate(state => state.release());
+        await pending.dispose();
+        const alert = editor.getByRole("alert").filter({ hasText: "The annotation could not be saved." });
+        await expect(alert).toContainText("Preface");
+        await expect(alert).toContainText("First draft");
+        await expect(comment).toBeFocused();
+        expect(await highlights()).toBe(0);
+        expect(await store.annotations()).toEqual([]);
+
+        await alert.getByRole("button", { name: action, exact: true }).press("Enter");
+        await expect(alert).toBeHidden();
+        await expect.poll(highlights).toBe(action === "Retry" ? 1 : 0);
+        await expect(comment).toBeFocused();
+        await expect(comment).toHaveValue("Second draft");
+        await expect(editor.locator("form p").first()).toHaveText("e");
+        expect(await selection()).toMatchObject({ text: "e" });
+        await save.press("Enter");
+        await expect.poll(selection).toMatchObject({ focused: true, text: "" });
+        expect((await store.annotations()).map(row => row.comment)).toEqual(
+            action === "Retry" ? ["First draft", "Second draft"] : ["Second draft"]);
+    });
+}
+
+test("retry after a lost Quick Annotation reply keeps one saved note and a fresh selection at the same offsets", async ({ app, reader }) => {
+    const { select, selection, highlights } = await selectHeading(reader, app);
+    const store = noteStore(app);
+    const pending = await holdInsertResults(app, reader);
+    await reader.keyboard.press("Alt+Shift+q");
+    await expect.poll(() => pending.evaluate(state => state.outcomes)).toEqual(["inserted"]);
+    const original = await store.annotations();
+    expect(original).toHaveLength(1);
+    const alert = reader.getByRole("alert").filter({ hasText: "Thorium could not confirm whether the annotation was saved." });
+    await expect(alert).toContainText("Preface", { timeout: 20_000 });
+    expect(await selection()).toMatchObject({ focused: true, text: "Preface" });
+
+    await select(0, 7);
+    await alert.getByRole("button", { name: "Retry", exact: true }).press("Enter");
+    await expect.poll(() => pending.evaluate(state => state.outcomes)).toEqual(["inserted", "matched"]);
+    // Drop the original reply and deliver only the retry's acknowledgement.
+    await pending.evaluate(state => state.release(1));
+    await pending.dispose();
+    await expect(alert).toBeHidden();
+    await expect.poll(highlights).toBe(1);
+    expect(await store.annotations()).toEqual(original);
+    expect(await selection()).toMatchObject({ type: "Range", text: "Preface" });
+    await reader.locator("#annotationLabel").click();
+    const editor = reader.getByRole("dialog", { name: "Annotation", exact: true });
+    await expect(editor.locator("form p").first()).toHaveText("Preface");
+});
+
 test("quick annotation clears the saved range without opening the editor or leaving the EPUB", async ({ app, reader }) => {
-    const { selection, view } = await selectHeading(reader, app);
+    const { selection, view, highlights } = await selectHeading(reader, app);
     // A successful insert must clear A even while its highlight cannot render.
     const pending = await view.evaluateHandle(element => {
         const guest = element as Electron.WebviewTag;
@@ -275,8 +352,7 @@ test("quick annotation clears the saved range without opening the editor or leav
     await expect.poll(selection).toMatchObject({ focused: true, text: "" });
     await pending.evaluate(state => state.release());
     await pending.dispose();
-    await expect.poll(() => view.evaluate(el => (el as Electron.WebviewTag).executeJavaScript(
-        "document.querySelectorAll('.R2_CLASS_HIGHLIGHT_CONTAINER[data-group=annotation]').length"))).toBe(1);
+    await expect.poll(highlights).toBe(1);
     await expect(reader.getByRole("dialog", { name: "Annotation", exact: true })).toBeHidden();
     await expect.poll(selection).toMatchObject({ focused: true, text: "" });
 });

@@ -83,6 +83,7 @@ import { TDispatch } from "readium-desktop/typings/redux";
 import { IPdfPlayerScale, TPdfAnnotationDraftTransport } from "../pdf/common/pdfReader.type";
 import { readerLocalActionAnnotations, readerLocalActionToggleMenu, readerLocalActionToggleSettings } from "../redux/actions";
 import { AnnotationEdit } from "./AnnotationEdit";
+import { AnnotationRecovery } from "./AnnotationRecovery";
 import { PublicationInfoReaderWithRAC, PublicationInfoReaderWithRACContent, PublicationInfoReaderWithRACTrigger } from "./dialog/publicationInfos/PublicationInfo";
 import { BookmarkButton } from "./header/BookmarkButton";
 import HeaderSearch from "./header/HeaderSearch";
@@ -1884,6 +1885,7 @@ function AnnotationButton({
                             comment={draft?.fields.textualValue ?? ""}
                             selectionText={props.isPdf ? props.pdfAnnotationDraft?.quote : draft?.quote}
                         />}
+                        {draft && !props.isPdf && <AnnotationRecovery inEditor />}
                         <PopoverArrow style={{ fill: "var(--color-gray-50" }} width={15} height={10} />
                     </FocusScope>
                 </PopoverDialog>

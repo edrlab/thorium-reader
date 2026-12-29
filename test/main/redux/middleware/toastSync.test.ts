@@ -40,10 +40,10 @@ describe("library and reader IPC synchronization", () => {
     });
     it("delivers a note insert result only to the saving window even with two readers of the same book", () => {
         const send = reduxSyncMiddleware(store)(jest.fn());
-        const result = readerActions.note.insertResult.build("reader-2", "note", true);
+        const result = readerActions.note.insertResult.build("reader-2", "note", "matched", "attempt-2");
         send(result);
         // A late reply for a closed window must never fall back to another reader.
-        send(readerActions.note.insertResult.build("closed-reader", "other", true));
+        send(readerActions.note.insertResult.build("closed-reader", "other", "failed", "attempt-1"));
         expect(windows.library.webContents.send).not.toHaveBeenCalled();
         expect(windows["reader-1"].webContents.send).not.toHaveBeenCalled();
         expect(windows["reader-2"].webContents.send).toHaveBeenCalledTimes(1);

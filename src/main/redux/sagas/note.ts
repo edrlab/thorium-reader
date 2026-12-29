@@ -28,7 +28,8 @@ import { takeSpawnLatest } from "readium-desktop/common/redux/sagas/takeSpawnLat
 import { getTranslator } from "readium-desktop/common/services/translator";
 import { INoteState, NOTE_DEFAULT_COLOR, noteColorCodeToColorSet, noteColorSetToColorCode } from "readium-desktop/common/redux/states/renderer/note";
 import { takeSpawnLeading } from "readium-desktop/common/redux/sagas/takeSpawnLeading";
-import { sqliteTableNoteDelete, sqliteTableNoteDeleteWherePubId, sqliteTableNoteInsert, sqliteTableNoteUpdate, sqliteTableSelectAllNotesWherePubId } from "readium-desktop/main/db/sqlite/note";
+import { takeSpawnEvery } from "readium-desktop/common/redux/sagas/takeSpawnEvery";
+import { sqliteSaveAnnotation, sqliteTableNoteDelete, sqliteTableNoteDeleteWherePubId, sqliteTableNoteInsert, sqliteTableNoteUpdate, sqliteTableSelectAllNotesWherePubId } from "readium-desktop/main/db/sqlite/note";
 import { publicationActions as publicationActionsFromMainAction } from "../actions";
 import { EXT_ANNOTATIONS, EXT_ANNOTATIONS_LEGACY } from "readium-desktop/common/extension";
 import { resolveReadiumAnnotationSourceHref } from "readium-desktop/common/readium/annotation/sourceHref";
@@ -387,6 +388,23 @@ function* importAnnotationSet(action: annotationActions.importAnnotationSet.TAct
     return;
 }
 
+function* saveAnnotation(action: readerActions.note.saveAnnotation.TAction & WithSender) {
+    const { note, attemptId, retry } = action.payload;
+    const { publicationIdentifier } = action.destination;
+    const { sender } = action;
+    if (sender?.type !== SenderType.Renderer || !sender.identifier || sender.reader_pubId !== publicationIdentifier) return;
+
+    let outcome: readerActions.note.insertResult.Outcome = "unconfirmed";
+    try {
+        outcome = yield* callTyped(sqliteSaveAnnotation, publicationIdentifier, note, retry);
+        if (outcome === "inserted" || outcome === "matched") {
+            yield* putTyped(readerActions.note.addUpdate.committed(publicationIdentifier, note));
+        }
+    } finally {
+        yield* putTyped(readerActions.note.insertResult.build(sender.identifier, note.uuid, outcome, attemptId));
+    }
+}
+
 export function saga() {
     return allTyped([
         takeSpawnLatest(
@@ -410,6 +428,11 @@ export function saga() {
             },
             (e) => error(filename_, e),
         ),
+        takeSpawnEvery(
+            readerActions.note.saveAnnotation.ID,
+            saveAnnotation,
+            (e) => error(filename_, e),
+        ),
         takeSpawnLeading(
             readerActions.note.addUpdate.ID,
             function* (action: readerActions.note.addUpdate.TAction & Partial<WithSender>): SagaGenerator<void> {
@@ -417,6 +440,7 @@ export function saga() {
                 debug(action);
 
                 const payload = action.payload;
+                if (payload.committed) return;
                 const pubId = action.destination.publicationIdentifier;
                 const { previousNote, newNote } = payload;
 
@@ -429,7 +453,7 @@ export function saga() {
                         inserted = yield* callTyped(() => sqliteTableNoteInsert(pubId, [newNote], { requireNew: !!origin }));
                     } finally {
                         if (origin) {
-                            yield* putTyped(readerActions.note.insertResult.build(origin, newNote.uuid, inserted));
+                            yield* putTyped(readerActions.note.insertResult.build(origin, newNote.uuid, inserted ? "inserted" : "failed"));
                         }
                     }
                 } else {
