@@ -7,14 +7,11 @@
 
 import * as focus from "./focus";
 import * as trigger from "./trigger";
-import * as enableMode from "./enableMode";
-import * as createNote from "./createNote";
 import * as createBookmark from "./createBookmark";
 
+export * from "./transaction";
 export {
     focus,
     trigger,
-    enableMode,
-    createNote,
     createBookmark,
 };

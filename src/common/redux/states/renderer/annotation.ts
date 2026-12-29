@@ -38,15 +38,25 @@ export interface IAnnotationState {
 export type TAnnotationState = IQueueAnnotationState[];
 export type IQueueAnnotationState = IPQueueState<number, IAnnotationState>;
 
-export type IAnnotationModeState = {
-    enable: true;
+export interface IAnnotationFields {
+    color: IColor;
+    textualValue: string;
+    drawType: TDrawType;
+    tags: string[];
+}
+
+export interface IAnnotationDraft {
+    transactionId: string;
     locatorExtended: MiniLocatorExtended;
+    quote: string;
     fromKeyboard: boolean;
-} | {
-    enable: false;
-    locatorExtended: undefined;
-    fromKeyboard: undefined;
-};
+    fields: IAnnotationFields;
+}
+
+export interface IAnnotationEditorState {
+    draft?: IAnnotationDraft;
+    pendingSaves: Record<string, { draft: IAnnotationDraft; noteUuid: string }>;
+}
 
 // export type TDrawView = "annotation" | "margin" | "hide";
 

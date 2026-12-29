@@ -121,6 +121,47 @@ test("a new location report for the same range does not invalidate the open anno
         "document.querySelectorAll('.R2_CLASS_HIGHLIGHT_CONTAINER[data-group=annotation]').length"))).toBe(1);
 });
 
+test("a deferred Escape from the previous annotation cannot dismiss a new draft", async ({ app, reader }) => {
+    const { selection } = await selectHeading(reader, app);
+    const editor = reader.getByRole("dialog", { name: "Annotation", exact: true });
+    const note = editor.getByRole("textbox", { name: "Annotation note" });
+    await reader.keyboard.press("Alt+Shift+a");
+    await note.fill("First draft");
+
+    // Hold the popover's deferred close while Cancel takes the immediate path.
+    const pending = await reader.evaluateHandle(() => {
+        const schedule = window.setTimeout;
+        const callbacks: Array<() => void> = [];
+        window.setTimeout = ((callback: TimerHandler, delay?: number, ...args: unknown[]) => {
+            if (delay === 1 && typeof callback === "function") {
+                callbacks.push(() => callback(...args));
+                return 0;
+            }
+            return schedule(callback, delay, ...args);
+        }) as typeof window.setTimeout;
+        return {
+            resume: () => { window.setTimeout = schedule; return callbacks.length; },
+            release: () => callbacks.forEach(callback => callback()),
+        };
+    });
+    await reader.keyboard.press("Escape");
+    expect(await pending.evaluate(state => state.resume())).toBeGreaterThan(0);
+    await editor.getByRole("button", { name: "Cancel", exact: true }).press("Enter");
+    await expect(editor).toBeHidden();
+    await expect.poll(selection).toMatchObject({ focused: true, text: "Preface" });
+    await reader.keyboard.press("Alt+Shift+a");
+    await expect(note).toHaveValue("");
+    await note.fill("Second draft");
+    await pending.evaluate(state => state.release());
+    await pending.dispose();
+    await expect(note).toBeFocused();
+    await expect(note).toHaveValue("Second draft");
+    await expect(editor.locator("form p").first()).toHaveText("Preface");
+    await reader.keyboard.press("Escape");
+    await expect(editor).toBeHidden();
+    await expect.poll(selection).toMatchObject({ focused: true, text: "Preface" });
+});
+
 test("keyboard Save respects focus moved to Navigation while the annotation closes", async ({ app, reader }) => {
     await selectHeading(reader, app);
     const navigation = await reader.getByRole("button", { name: "Navigation", exact: true }).elementHandle();
@@ -169,6 +210,46 @@ for (const selected of ["P", "Prefac"]) {
         await expect.poll(selection).toMatchObject({ focused: true, text: selected === "P" ? "" : selected });
     });
 }
+
+test("repeating Quick Annotation during a save creates one note until the same text is selected again", async ({ app, reader }) => {
+    const { select, selection } = await selectHeading(reader, app);
+    const win = await app.browserWindow(reader);
+    // Let SQLite insert the notes, but keep the first selection live until both shortcuts have run.
+    const pending = await win.evaluateHandle(({ webContents }: Electron.BrowserWindow) => {
+        const send = webContents.send;
+        const replies: Array<() => void> = [];
+        webContents.send = (channel, ...args) => {
+            if (channel === "SYNC" && args[0]?.payload?.action?.type === "READER_NOTE_INSERT_RESULT") {
+                replies.push(() => send.call(webContents, channel, ...args));
+                return;
+            }
+            send.call(webContents, channel, ...args);
+        };
+        return {
+            count: () => replies.length,
+            release: () => {
+                webContents.send = send;
+                for (const reply of replies.reverse()) reply();
+            },
+        };
+    });
+    await reader.keyboard.press("Alt+Shift+q");
+    await expect.poll(() => pending.evaluate(state => state.count())).toBe(1);
+    await reader.keyboard.press("Alt+Shift+q");
+    expect(await selection()).toMatchObject({ focused: true, text: "Preface" });
+
+    await select(0, 7);
+    await reader.keyboard.press("Alt+Shift+q");
+    await expect.poll(() => pending.evaluate(state => state.count())).toBe(2);
+    await pending.evaluate(state => state.release());
+    await pending.dispose();
+    await expect.poll(selection).toMatchObject({ focused: true, text: "" });
+    await reader.getByRole("button", { name: "Navigation", exact: true }).click();
+    await reader.getByRole("tab", { name: "Annotations", exact: true }).click();
+    const notes = reader.getByRole("tabpanel", { name: "Annotations" }).locator("ol > li");
+    await expect(notes).toHaveCount(2);
+    await expect(notes).toContainText(["Preface", "Preface"]);
+});
 
 test("quick annotation clears the saved range without opening the editor or leaving the EPUB", async ({ app, reader }) => {
     const { selection, view } = await selectHeading(reader, app);

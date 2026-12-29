@@ -9,18 +9,19 @@ import { Action } from "readium-desktop/common/models/redux";
 
 export const ID = "READER_ANNOTATIONS_BTN_TRIGGER_REQUESTED";
 
-// eslint-disable-next-line @typescript-eslint/no-empty-interface
 interface IPayload {
     fromKeyboard: boolean;
+    quick: boolean;
 }
 
-export function build(fromKeyboard: boolean):
+export function build(fromKeyboard: boolean, quick = false):
     Action<typeof ID, IPayload> {
 
     return {
         type: ID,
         payload: {
             fromKeyboard,
+            quick,
         },
     };
 }
