@@ -143,9 +143,26 @@ test("annotation candidates must match a live selection in the active document, 
         expect(initial.selectionInfo).toBeDefined();
         expect(isCurrentReadingSelection(initial)).toBe(false);
         expect(captureReadingSelection(initial)).toBeUndefined();
-        publish(first, 1, 0, undefined, 1, "reload");
+        const reloaded = publish(first, 1, 0, undefined, 1, "reload");
         await clearReadingSelectionIfCurrent(snapshot);
         expect(first.send).toHaveBeenCalledTimes(1);
+
+        // A guest can clear the DOM before the next selection, yet notify the host
+        // after that selection has already replaced it at the very same offsets.
+        const reportClear = (documentInstanceId: string, selectionGeneration: string) =>
+            locationHandleIpcMessage(R2_EVENT_READING_LOCATION_CLEAR_SELECTION, [{ documentInstanceId, selectionGeneration }],
+                first as unknown as IReadiumElectronWebview);
+        reportClear(snapshot.documentInstanceId, snapshot.selectionGeneration);
+        expect(isCurrentReadingSelection(reloaded)).toBe(true);
+        const replacement = publish(first, 2, 0, undefined, 2, "reload");
+        reportClear("reload", "/first.xhtml:1");
+        expect(isCurrentReadingSelection(replacement)).toBe(true);
+        first.READIUM2.link = spine[1];
+        reportClear("reload", "/first.xhtml:2");
+        first.READIUM2.link = spine[0];
+        expect(isCurrentReadingSelection(replacement)).toBe(true);
+        reportClear("reload", "/first.xhtml:2");
+        expect(getCurrentReadingLocation().selectionInfo).toBeUndefined();
 
         const reportOtherPage = () => locationHandleIpcMessage(R2_EVENT_READING_LOCATION, [
             { href: "", locations: {}, docInfo: { isFixedLayout: true }, locEventID: 1, userInteract: true },
