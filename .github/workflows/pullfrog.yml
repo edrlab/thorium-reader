@@ -21,11 +21,40 @@ jobs:
       id-token: write
       contents: read
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v6
+###########################
+      - name: Checkout
+# https://github.com/actions/checkout/commits/v7.0.1
+# https://github.com/actions/checkout/commits/3d3c42e5aac5ba805825da76410c181273ba90b1
+# https://github.com/actions/checkout/compare/v7.0.1...3d3c42e5aac5ba805825da76410c181273ba90b1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          fetch-depth: 1
           persist-credentials: false
+          fetch-depth: 1
+###########################
+# https://github.com/actions/setup-node/commits/v7.2.0
+# https://github.com/actions/setup-node/commits/8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+# https://github.com/actions/setup-node/compare/v7.2.0...8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+# https://github.com/actions/setup-node#caching-global-packages-data
+# https://github.com/actions/setup-node/blob/main/docs/advanced-usage.md#caching-packages-data
+# https://github.com/actions/cache/blob/main/examples.md#node---npm
+# https://github.com/actions/setup-node/issues/1553#issuecomment-4750595425
+        with:
+          node-version: '24'
+          package-manager-cache: false
+          cache: ''
+#        cache: 'npm'
+#        node-version-file: package.json
+#        package-manager-cache: true
+#        cache-dependency-path: 'package-lock.json'
+        #check-latest: true
+###########################
+      - run: node --version && npm --version
+###########################
+      - run: npm --global install npm
+###########################
+      - run: npm --version && npm config get cache
+###########################
       - name: Run agent
         uses: pullfrog/pullfrog@v0
         with:
