@@ -1,6 +1,8 @@
 
 import debug_ from "debug";
+import { isDeepStrictEqual } from "node:util";
 import { getSqliteDatabaseSync } from ".";
+import type { AnnotationSaveResult } from "readium-desktop/common/redux/states/renderer/annotation";
 import { INoteState } from "readium-desktop/common/redux/states/renderer/note";
 import { minimizeLocatorExtended } from "readium-desktop/common/redux/states/locatorInitialState";
 import { JsonStringifySortedKeys } from "readium-desktop/common/utils/json";
@@ -65,31 +67,30 @@ export const sqliteTableNoteInsert = (pubId: string, notes: INoteState[], option
     return true;
 };
 
-export const sqliteSaveAnnotation = (
-    pubId: string, note: INoteState, retry: boolean,
-): "inserted" | "matched" | "failed" | "unconfirmed" | "conflict" => {
+export const sqliteSaveAnnotation = (pubId: string, note: INoteState, retry: boolean): AnnotationSaveResult => {
     try {
         const serialized = serializeNote(note);
-        const lookup = (): "matched" | "conflict" | "unconfirmed" | undefined => {
+        const lookup = (): AnnotationSaveResult | undefined => {
             try {
                 // note_id is globally unique, including across publications.
                 const row = getSqliteDatabaseSync().prepare("SELECT pub_id, note_json FROM notes WHERE note_id = ?").get(note.uuid);
                 if (!row) return undefined;
-                if (!retry || row.pub_id !== pubId) return "conflict";
-                if (typeof row.note_json !== "string") return "unconfirmed";
-                if (row.note_json === serialized) return "matched";
+                if (!retry || row.pub_id !== pubId) return { outcome: "conflict" };
+                if (typeof row.note_json !== "string") return { outcome: "unconfirmed" };
+                if (row.note_json === serialized) return { outcome: "matched", note };
 
-                // The reader can generate export selectors after the insert but
-                // before a retry. Preserve any import data and submitted selectors.
+                // Another reader may have generated export selectors since the insert.
+                // Compare persisted representations but return the full submitted locator.
                 const stored: INoteState = JSON.parse(row.note_json);
-                if (!note.readiumAnnotation?.export && Array.isArray(stored?.readiumAnnotation?.export?.selector)) {
-                    delete stored.readiumAnnotation.export;
-                    if (!note.readiumAnnotation && !Object.keys(stored.readiumAnnotation).length) delete stored.readiumAnnotation;
-                }
-                return JsonStringifySortedKeys(stored) === serialized ? "matched" : "conflict";
+                const selector = stored?.readiumAnnotation?.export?.selector;
+                const candidate = note.readiumAnnotation?.export === undefined && Array.isArray(selector) ?
+                    { ...note, readiumAnnotation: { ...note.readiumAnnotation, export: { selector } } } : note;
+                const expected = candidate === note ? serialized : serializeNote(candidate);
+                return isDeepStrictEqual(stored, JSON.parse(expected)) ?
+                    { outcome: "matched", note: candidate } : { outcome: "conflict" };
             } catch (e) {
                 debug("SQLITE annotation lookup failed", e);
-                return "unconfirmed";
+                return { outcome: "unconfirmed" };
             }
         };
         if (retry) {
@@ -98,10 +99,10 @@ export const sqliteSaveAnnotation = (
         }
         const result = getSqliteDatabaseSync().prepare(INSERT_NOTE_SQL).run(pubId, note.uuid, serialized);
         // A competing insert may have claimed this UUID since the lookup.
-        return result.changes ? "inserted" : lookup() ?? "failed";
+        return result.changes ? { outcome: "inserted", note } : lookup() ?? { outcome: "failed" };
     } catch (e) {
         debug("SQLITE annotation insert failed", e);
-        return "failed";
+        return { outcome: "failed" };
     }
 };
 

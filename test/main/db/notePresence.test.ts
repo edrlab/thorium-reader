@@ -25,21 +25,36 @@ describe("annotation save reconciliation", () => {
     afterEach(() => database.close());
 
     test("only a retry can match a minimized locator, including after export selectors are generated", () => {
-        expect(sqliteSaveAnnotation("book", note, false)).toBe("inserted");
-        expect(sqliteSaveAnnotation("book", note, false)).toBe("conflict");
-        expect(sqliteSaveAnnotation("book", note, true)).toBe("matched");
+        expect(sqliteSaveAnnotation("book", note, false)).toEqual({ outcome: "inserted", note });
+        expect(sqliteSaveAnnotation("book", note, false)).toEqual({ outcome: "conflict" });
+        expect(sqliteSaveAnnotation("book", note, true)).toEqual({ outcome: "matched", note });
         const [stored] = sqliteTableSelectAllNotesWherePubId("book");
         expect(stored.locatorExtended.locator.text.highlight).toHaveLength(200);
-        const enriched = { ...stored, readiumAnnotation: { export: { selector: [{ type: "TextQuoteSelector" }] } } };
+        const readiumAnnotation = { export: { selector: [{ type: "TextPositionSelector", start: 0, end: 300 }] } };
+        const enriched = { ...stored, readiumAnnotation };
         expect(sqliteTableNoteUpdate(enriched)).toBe(true);
         database.exec("CREATE TRIGGER reject_insert BEFORE INSERT ON notes BEGIN SELECT RAISE(ABORT, 'unexpected write'); END");
-        expect(sqliteSaveAnnotation("book", note, true)).toBe("matched");
-        expect(sqliteSaveAnnotation("other", note, true)).toBe("conflict");
-        expect(sqliteSaveAnnotation("book", { ...note, textualValue: "Edited" }, true)).toBe("conflict");
-        expect(sqliteSaveAnnotation("book", { ...note, locatorExtended: undefined }, true)).toBe("conflict");
+        expect(sqliteSaveAnnotation("book", note, true)).toEqual({ outcome: "matched", note: { ...note, readiumAnnotation } });
+        expect(note.readiumAnnotation).toBeUndefined();
+        expect(note.locatorExtended.locator.text.highlight).toHaveLength(300);
+        expect(sqliteSaveAnnotation("other", note, true)).toEqual({ outcome: "conflict" });
+        expect(sqliteSaveAnnotation("book", { ...note, textualValue: "Edited" }, true)).toEqual({ outcome: "conflict" });
+        expect(sqliteSaveAnnotation("book", { ...note, locatorExtended: undefined }, true)).toEqual({ outcome: "conflict" });
         const differentSelectors: INoteState = { ...note, readiumAnnotation: { export: { selector: [] } } };
-        expect(sqliteSaveAnnotation("book", differentSelectors, true)).toBe("conflict");
+        expect(sqliteSaveAnnotation("book", differentSelectors, true)).toEqual({ outcome: "conflict" });
         expect(sqliteTableSelectAllNotesWherePubId("book")).toEqual([enriched]);
+    });
+
+    test("a retry preserves imported targets and tolerates only generated selectors in the stored export", () => {
+        const target = { source: "chapter.xhtml", selector: [{ type: "CssSelector", value: "#heading" }] };
+        const submitted = { ...note, readiumAnnotation: Object.freeze({ import: { target } }) };
+        const readiumAnnotation: INoteState["readiumAnnotation"] = { ...submitted.readiumAnnotation, export: { selector: [] } };
+        expect(sqliteTableNoteInsert("book", [{ ...note, readiumAnnotation }])).toBe(true);
+        expect(sqliteSaveAnnotation("book", submitted, true)).toEqual({ outcome: "matched", note: { ...note, readiumAnnotation } });
+        expect(sqliteSaveAnnotation("book", note, true)).toEqual({ outcome: "conflict" });
+        database.exec("UPDATE notes SET note_json = json_set(note_json, '$.readiumAnnotation.export.extra', 1)");
+        expect(sqliteSaveAnnotation("book", submitted, true)).toEqual({ outcome: "conflict" });
+        expect(sqliteTableSelectAllNotesWherePubId("book")[0].readiumAnnotation.export).toEqual({ selector: [], extra: 1 });
     });
 
     test("an ignored insert rechecks the winner's UUID and publication before acknowledging the retry", () => {
@@ -49,22 +64,22 @@ describe("annotation save reconciliation", () => {
                 VALUES (CASE WHEN NEW.note_id = 'collision' THEN 'other' ELSE NEW.pub_id END, NEW.note_id, NEW.note_json, 0);
             END
         `);
-        expect(sqliteSaveAnnotation("book", note, true)).toBe("matched");
-        expect(sqliteSaveAnnotation("book", { ...note, uuid: "collision" }, true)).toBe("conflict");
+        expect(sqliteSaveAnnotation("book", note, true)).toEqual({ outcome: "matched", note });
+        expect(sqliteSaveAnnotation("book", { ...note, uuid: "collision" }, true)).toEqual({ outcome: "conflict" });
         expect(sqliteTableSelectAllNotesWherePubId("book")).toHaveLength(1);
         expect(sqliteTableSelectAllNotesWherePubId("other")).toHaveLength(1);
     });
 
     test("only a confirmed absence permits another insert after a write failure", () => {
         database.exec("PRAGMA query_only = ON");
-        expect(sqliteSaveAnnotation("book", note, false)).toBe("failed");
+        expect(sqliteSaveAnnotation("book", note, false)).toEqual({ outcome: "failed" });
         database.exec("PRAGMA query_only = OFF");
-        expect(sqliteSaveAnnotation("book", note, true)).toBe("inserted");
+        expect(sqliteSaveAnnotation("book", note, true)).toEqual({ outcome: "inserted", note });
         database.prepare("UPDATE notes SET note_json = ? WHERE note_id = ?").run("{", note.uuid);
-        expect(sqliteSaveAnnotation("book", note, true)).toBe("unconfirmed");
+        expect(sqliteSaveAnnotation("book", note, true)).toEqual({ outcome: "unconfirmed" });
         expect(database.prepare("SELECT note_json FROM notes").get().note_json).toBe("{");
         database.exec("DROP TABLE notes");
-        expect(sqliteSaveAnnotation("book", note, true)).toBe("unconfirmed");
+        expect(sqliteSaveAnnotation("book", note, true)).toEqual({ outcome: "unconfirmed" });
     });
 });
 

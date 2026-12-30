@@ -6,7 +6,8 @@ import { captureReadingSelection, clearReadingSelectionIfCurrent } from "@r2-nav
 import { readerActions } from "readium-desktop/common/redux/actions";
 import { SenderType } from "readium-desktop/common/models/sync";
 import type { MiniLocatorExtended } from "readium-desktop/common/redux/states/locatorInitialState";
-import { EDrawType } from "readium-desktop/common/redux/states/renderer/note";
+import { EDrawType, type INoteState } from "readium-desktop/common/redux/states/renderer/note";
+import { convertAnnotationStateToReadiumAnnotation } from "readium-desktop/common/readium/annotation/converter";
 import { readerLocalActionAnnotations as annotations, readerLocalActionHighlights as highlights } from "readium-desktop/renderer/reader/redux/actions";
 import { reduxSyncMiddleware } from "readium-desktop/renderer/reader/redux/middleware/sync";
 import { annotationReducer } from "readium-desktop/renderer/reader/redux/reducers/annotation";
@@ -42,7 +43,9 @@ afterEach(() => {
 });
 
 function reply(request: readerActions.note.saveAnnotation.TAction, result: readerActions.note.insertResult.Outcome, reader = "reader") {
-    return readerActions.note.insertResult.build(reader, request.payload.note.uuid, result, request.payload.attemptId);
+    const { note, attemptId } = request.payload;
+    return readerActions.note.insertResult.build(reader, result === "inserted" || result === "matched" ?
+        { uuid: note.uuid, attemptId, outcome: result, note } : { uuid: note.uuid, attemptId, outcome: result });
 }
 
 async function openReader(quick = false) {
@@ -50,6 +53,7 @@ async function openReader(quick = false) {
     const saga = createSagaMiddleware();
     const inserts: readerActions.note.saveAnnotation.TAction[] = [];
     const updates: readerActions.note.addUpdate.TAction[] = [];
+    const notes = new Map<string, INoteState>();
     const counts: number[] = [];
     const draws: highlights.handler.push.TAction[] = [];
     // Sync sees the original. Saga and the reducer see a fresh object, including
@@ -57,7 +61,12 @@ async function openReader(quick = false) {
     const cloneActions: Middleware = () => next => action => {
         const copy = { ...(action as { type: string }) };
         if (copy.type === readerActions.note.saveAnnotation.ID) inserts.push(copy as readerActions.note.saveAnnotation.TAction);
-        if (copy.type === readerActions.note.addUpdate.ID) updates.push(copy as readerActions.note.addUpdate.TAction);
+        if (copy.type === readerActions.note.addUpdate.ID) {
+            const update = copy as readerActions.note.addUpdate.TAction;
+            updates.push(update);
+            notes.set(update.payload.newNote.uuid, update.payload.newNote);
+        }
+        if (copy.type === readerActions.note.remove.ID) notes.delete((copy as readerActions.note.remove.TAction).payload.note.uuid);
         if (copy.type === readerActions.bookmarkTotalCount.ID) counts.push((copy as readerActions.bookmarkTotalCount.TAction).payload.state);
         if (copy.type === highlights.handler.push.ID) draws.push(copy as highlights.handler.push.TAction);
         return next(copy);
@@ -71,14 +80,14 @@ async function openReader(quick = false) {
         },
     };
     const store = createStore(combineReducers({
-        win: () => state.win, reader: () => ({ ...state.reader, note: updates.map(item => item.payload.newNote) }),
+        win: () => state.win, reader: () => ({ ...state.reader, note: Array.from(notes.values()) }),
         annotation: annotationReducer,
     }), applyMiddleware(reduxSyncMiddleware as Middleware, cloneActions, saga));
     tasks.push(...await saga.run(function* () {
         const watchers: Task[] = yield noteSaga();
         return watchers;
     }).toPromise<Task[]>());
-    return { dispatch: store.dispatch, annotation: () => store.getState().annotation, inserts, updates, draws, counts };
+    return { dispatch: store.dispatch, annotation: () => store.getState().annotation, inserts, updates, notes, draws, counts };
 }
 
 test("cloned actions keep cleanup local to the original draft and correlate overlapping saves by UUID", async () => {
@@ -108,7 +117,9 @@ test("cloned actions keep cleanup local to the original draft and correlate over
     expect(sent).not.toBe(inserts[0]);
     expect(draws).toHaveLength(0);
     expect(JSON.stringify([sent, draws])).not.toMatch(/selectionGeneration|documentInstanceId|transactionId/);
-    dispatch(readerActions.note.insertResult.build("reader", "unrelated", "inserted", inserts[1].payload.attemptId));
+    dispatch(readerActions.note.insertResult.build("reader", {
+        uuid: "unrelated", outcome: "inserted", attemptId: inserts[1].payload.attemptId, note: inserts[1].payload.note,
+    }));
     dispatch(reply(inserts[1], "inserted", "other-reader"));
     expect(annotation().pendingSaves[next.transactionId].noteUuid).toBe(b);
     expect(clearReadingSelectionIfCurrent).not.toHaveBeenCalled();
@@ -160,6 +171,33 @@ test("a new draft on the same live selection owns it when the previous save fini
     dispatch(annotations.saveRequested(newer.transactionId, fields));
     dispatch(reply(inserts[1], "inserted"));
     expect(jest.mocked(clearReadingSelectionIfCurrent).mock.calls).toEqual([[first]]);
+});
+
+test.each([true, false])("canceling a replacement editor preserves Quick deduplication (retry finishes first: %s)", async (retryFirst) => {
+    const { dispatch, inserts, annotation } = await openReader();
+    dispatch(annotations.trigger.build(true, true));
+    dispatch(reply(inserts[0], "failed"));
+    const [failed] = Object.values(annotation().failedSaves);
+    dispatch(annotations.trigger.build(false));
+    const newer = annotation().draft;
+    if (!retryFirst) dispatch(annotations.cancelled(newer.transactionId));
+    expect(clearReadingSelectionIfCurrent).not.toHaveBeenCalled();
+
+    dispatch(annotations.retryRequested(failed.draft.transactionId, failed.attemptId));
+    dispatch(reply(inserts[1], "inserted"));
+    if (retryFirst) {
+        expect(annotation().draft).toEqual(newer);
+        expect(clearReadingSelectionIfCurrent).not.toHaveBeenCalled();
+        dispatch(annotations.cancelled(newer.transactionId));
+    }
+    expect(jest.mocked(clearReadingSelectionIfCurrent).mock.calls).toEqual(retryFirst ? [] : [[first]]);
+    dispatch(annotations.trigger.build(true, true));
+    expect(inserts).toHaveLength(2);
+    jest.mocked(captureReadingSelection).mockReturnValue(second);
+    dispatch(annotations.trigger.build(true, true));
+    expect(inserts).toHaveLength(3);
+    dispatch(reply(inserts[2], "inserted"));
+    expect(clearReadingSelectionIfCurrent).toHaveBeenLastCalledWith(second);
 });
 
 test("quick save deduplicates cloned snapshots while allowing a new generation at identical offsets", async () => {
@@ -258,6 +296,57 @@ test.each([true, false])("timeout with earlier commit = %s reconciles once despi
     expect(jest.mocked(clearReadingSelectionIfCurrent).mock.calls).toEqual([[first]]);
 });
 
+test.each([true, false])("a matched retry recovers export selectors once (initial broadcast received: %s)", async (received) => {
+    jest.useFakeTimers();
+    const { dispatch, inserts, annotation, notes, counts, draws } = await openReader(true);
+    dispatch(annotations.trigger.build(true));
+    const { note, attemptId } = inserts[0].payload;
+    const current = { ...note, textualValue: "A more recent local edit" };
+    if (received) dispatch(readerActions.note.addUpdate.committed("book", current));
+    await jest.advanceTimersByTimeAsync(10_001);
+    const [transactionId] = Object.keys(annotation().failedSaves);
+    dispatch(annotations.retryRequested(transactionId, attemptId));
+    const selector = [{ type: "TextPositionSelector", start: 0, end: 5 }];
+    const reconciled = { ...note, readiumAnnotation: { export: { selector } } };
+    const ack = readerActions.note.insertResult.build("reader", {
+        uuid: note.uuid, outcome: "matched", attemptId: inserts[1].payload.attemptId, note: reconciled,
+    });
+    dispatch(ack);
+    const exported = convertAnnotationStateToReadiumAnnotation(notes.get(note.uuid));
+    expect(exported.target.selector).toEqual(selector);
+    expect(exported.body.value).toBe(received ? current.textualValue : note.textualValue);
+    dispatch(readerActions.note.addUpdate.committed("book", reconciled));
+    dispatch(ack);
+    expect(notes.size).toBe(1);
+    expect(counts).toEqual([1]);
+    expect(draws).toHaveLength(1);
+    expect(clearReadingSelectionIfCurrent).toHaveBeenCalledTimes(1);
+    expect(jest.mocked(ipcRenderer.send).mock.calls.some(call => call[1].payload.action.type === readerActions.note.addUpdate.ID)).toBe(false);
+});
+
+test.each([true, false])("deleting a committed note prevents a late reply or Retry from restoring it (timed out: %s)", async (timedOut) => {
+    jest.useFakeTimers();
+    const { dispatch, inserts, annotation, notes, counts, draws } = await openReader(true);
+    dispatch(annotations.trigger.build(true));
+    const [transactionId] = Object.keys(annotation().pendingSaves);
+    const { note, attemptId } = inserts[0].payload;
+    dispatch(readerActions.note.addUpdate.committed("book", note));
+    if (timedOut) {
+        await jest.advanceTimersByTimeAsync(10_001);
+        expect(annotation().failedSaves[transactionId].reason).toBe("unconfirmed");
+    }
+    dispatch(readerActions.note.remove.build(note));
+    dispatch(annotations.retryRequested(transactionId, attemptId));
+    dispatch(reply(inserts[0], "inserted"));
+    expect(inserts).toHaveLength(1);
+    expect(annotation().failedSaves).toEqual({});
+    expect(notes.size).toBe(0);
+    expect(counts).toEqual([1]);
+    expect(draws).toHaveLength(1);
+    expect(annotation().pendingSaves).toEqual({});
+    expect(clearReadingSelectionIfCurrent).not.toHaveBeenCalled();
+});
+
 test("a retry that cannot reach main preserves uncertainty and Discard leaves a committed note intact", async () => {
     jest.useFakeTimers();
     const { dispatch, inserts, annotation, updates, counts, draws } = await openReader(true);
@@ -313,11 +402,11 @@ test("only a user bookmark at the selected range can request cleanup, even when 
     expect(inserts).toHaveLength(2);
     expect(captureReadingSelection).toHaveBeenCalledTimes(1);
     const [position, selected] = inserts.map(action => action.payload.newNote.uuid);
-    dispatch(readerActions.note.insertResult.build("reader", position, "inserted"));
+    dispatch(readerActions.note.insertResult.build("reader", { uuid: position, outcome: "inserted" }));
     expect(clearReadingSelectionIfCurrent).not.toHaveBeenCalled();
-    dispatch(readerActions.note.insertResult.build("reader", selected, "inserted"));
+    dispatch(readerActions.note.insertResult.build("reader", { uuid: selected, outcome: "inserted" }));
     dispatch({ ...inserts[1] });
-    dispatch(readerActions.note.insertResult.build("reader", selected, "inserted"));
+    dispatch(readerActions.note.insertResult.build("reader", { uuid: selected, outcome: "inserted" }));
     expect(draws).toHaveLength(3);
     expect(jest.mocked(clearReadingSelectionIfCurrent).mock.calls).toEqual([[first]]);
 });

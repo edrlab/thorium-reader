@@ -12,6 +12,7 @@ import { INoteCreator } from "../creator";
 // import { IReadiumAnnotation } from "readium-desktop/common/readium/annotation/annotationModel.type";
 import { IColor } from "@r2-navigator-js/electron/common/highlight";
 import type { TDrawType } from "readium-desktop/common/type/note.type";
+import type { INoteState } from "./note";
 
 
 // export const annotationDrawType: TDrawType[] = [
@@ -54,6 +55,9 @@ export interface IAnnotationDraft {
 }
 
 export type AnnotationSaveFailure = "failed" | "unconfirmed" | "conflict";
+export type AnnotationSaveResult =
+    | { outcome: "inserted" | "matched"; note: INoteState }
+    | { outcome: AnnotationSaveFailure };
 
 export interface IAnnotationSave {
     draft: IAnnotationDraft;

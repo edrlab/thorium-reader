@@ -218,16 +218,22 @@ async function holdInsertResults(app: ElectronApplication, reader: Page) {
         const send = webContents.send;
         const replies: Array<() => void> = [];
         const outcomes: string[] = [];
+        const selectors = { broadcast: [] as unknown[], acknowledgement: [] as unknown[] };
         webContents.send = (channel, ...args) => {
-            if (channel === "SYNC" && args[0]?.payload?.action?.type === "READER_NOTE_INSERT_RESULT") {
-                outcomes.push(args[0].payload.action.payload.outcome);
+            const action = channel === "SYNC" && args[0]?.payload?.action;
+            if (action?.type === "READER_NOTE_ADD_UPDATE" && action.payload.committed) {
+                selectors.broadcast = action.payload.newNote.readiumAnnotation?.export?.selector ?? [];
+            }
+            if (action?.type === "READER_NOTE_INSERT_RESULT") {
+                outcomes.push(action.payload.outcome);
+                selectors.acknowledgement = action.payload.note?.readiumAnnotation?.export?.selector ?? [];
                 replies.push(() => send.call(webContents, channel, ...args));
                 return;
             }
             send.call(webContents, channel, ...args);
         };
         return {
-            outcomes,
+            outcomes, selectors,
             release: (skip = 0) => {
                 webContents.send = send;
                 for (const reply of replies.slice(skip).reverse()) reply();
@@ -301,6 +307,84 @@ for (const action of ["Retry", "Discard"]) {
     });
 }
 
+test("retrying Quick Annotation clears the original selection after a newer editor on that range was cancelled", async ({ app, reader }) => {
+    const { selection, highlights, view } = await selectHeading(reader, app);
+    const store = noteStore(app);
+    await store.blockInserts();
+    await reader.keyboard.press("Alt+Shift+q");
+    const alert = reader.getByRole("alert").filter({ hasText: "The annotation could not be saved." });
+    await expect(alert).toContainText("Preface");
+    expect(await store.annotations()).toEqual([]);
+
+    await reader.keyboard.press("Alt+Shift+a");
+    const editor = reader.getByRole("dialog", { name: "Annotation", exact: true });
+    await expect(editor.locator("form p").first()).toHaveText("Preface");
+    await editor.getByRole("textbox", { name: "Annotation note" }).fill("Cancelled draft");
+    await reader.keyboard.press("Escape");
+    await expect(editor).toBeHidden();
+    await expect.poll(selection).toMatchObject({ focused: true, type: "Range", text: "Preface" });
+
+    await store.allowInserts();
+    // Wait for the reader to receive the clear notification before repeating the shortcut.
+    const cleared = await view.evaluateHandle(element => {
+        let received = false;
+        const receive = (event: Event) => {
+            if ((event as Electron.IpcMessageEvent).channel !== "R2_EVENT_READING_LOCATION_CLEAR_SELECTION") return;
+            received = true;
+            element.removeEventListener("ipc-message", receive);
+        };
+        element.addEventListener("ipc-message", receive);
+        return () => received;
+    });
+    await alert.getByRole("button", { name: "Retry", exact: true }).press("Enter");
+    await expect(alert).toBeHidden();
+    await expect.poll(() => cleared.evaluate(received => received())).toBe(true);
+    await cleared.dispose();
+    expect(await selection()).toMatchObject({ text: "" });
+    await expect.poll(highlights).toBe(1);
+    await reader.keyboard.press("Alt+Shift+q");
+    await expect(reader.getByRole("alert").filter({ hasText: "Select text before creating an annotation." })).toBeVisible();
+    expect((await store.annotations()).map(row => row.comment)).toEqual([""]);
+    expect(await highlights()).toBe(1);
+});
+
+test("an insert acknowledgement restores one Quick Annotation when the committed broadcast is lost", async ({ app, reader }) => {
+    const { selection, highlights } = await selectHeading(reader, app);
+    const store = noteStore(app);
+    const win = await app.browserWindow(reader);
+    const delivery = await win.evaluateHandle(({ webContents }: Electron.BrowserWindow) => {
+        const send = webContents.send;
+        const state = { dropped: "", delivered: "", restore: () => { webContents.send = send; } };
+        webContents.send = (channel, ...args) => {
+            const action = channel === "SYNC" && args[0]?.payload?.action;
+            if (action?.type === "READER_NOTE_ADD_UPDATE" && action.payload.committed) {
+                state.dropped = action.payload.newNote.uuid;
+                return;
+            }
+            send.call(webContents, channel, ...args);
+            if (action?.type === "READER_NOTE_INSERT_RESULT" && action.payload.outcome === "inserted") {
+                state.delivered = action.payload.uuid;
+            }
+        };
+        return state;
+    });
+    try {
+        await reader.keyboard.press("Alt+Shift+q");
+        await expect.poll(() => delivery.evaluate(state => !!state.dropped && state.dropped === state.delivered)).toBe(true);
+        await expect.poll(selection).toMatchObject({ focused: true, text: "" });
+        await expect.poll(highlights).toBe(1);
+        await reader.getByRole("button", { name: "Navigation", exact: true }).click();
+        await reader.getByRole("tab", { name: "Annotations", exact: true }).click();
+        const notes = reader.getByRole("tabpanel", { name: "Annotations" }).locator("ol > li");
+        await expect(notes).toHaveCount(1);
+        await expect(notes).toContainText("Preface");
+        expect((await store.annotations()).map(row => row.uuid)).toEqual([await delivery.evaluate(state => state.delivered)]);
+    } finally {
+        await delivery.evaluate(state => state.restore());
+        await delivery.dispose();
+    }
+});
+
 test("retry after a lost Quick Annotation reply keeps one saved note and a fresh selection at the same offsets", async ({ app, reader }) => {
     const { select, selection, highlights } = await selectHeading(reader, app);
     const store = noteStore(app);
@@ -316,6 +400,11 @@ test("retry after a lost Quick Annotation reply keeps one saved note and a fresh
     await select(0, 7);
     await alert.getByRole("button", { name: "Retry", exact: true }).press("Enter");
     await expect.poll(() => pending.evaluate(state => state.outcomes)).toEqual(["inserted", "matched"]);
+    // The reader generated export selectors after the first insert. Both routes
+    // must return those persisted selectors when the original request is retried.
+    const selectors = await pending.evaluate(state => state.selectors);
+    expect(selectors.broadcast).toContainEqual(expect.objectContaining({ type: "TextPositionSelector" }));
+    expect(selectors.acknowledgement).toEqual(selectors.broadcast);
     // Drop the original reply and deliver only the retry's acknowledgement.
     await pending.evaluate(state => state.release(1));
     await pending.dispose();

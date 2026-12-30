@@ -26,6 +26,7 @@ import { tryCatchSync } from "readium-desktop/utils/tryCatch";
 import { uuidv4 } from "readium-desktop/utils/uuid";
 import { takeSpawnLatest } from "readium-desktop/common/redux/sagas/takeSpawnLatest";
 import { getTranslator } from "readium-desktop/common/services/translator";
+import type { AnnotationSaveResult } from "readium-desktop/common/redux/states/renderer/annotation";
 import { INoteState, NOTE_DEFAULT_COLOR, noteColorCodeToColorSet, noteColorSetToColorCode } from "readium-desktop/common/redux/states/renderer/note";
 import { takeSpawnLeading } from "readium-desktop/common/redux/sagas/takeSpawnLeading";
 import { takeSpawnEvery } from "readium-desktop/common/redux/sagas/takeSpawnEvery";
@@ -394,14 +395,14 @@ function* saveAnnotation(action: readerActions.note.saveAnnotation.TAction & Wit
     const { sender } = action;
     if (sender?.type !== SenderType.Renderer || !sender.identifier || sender.reader_pubId !== publicationIdentifier) return;
 
-    let outcome: readerActions.note.insertResult.Outcome = "unconfirmed";
+    let result: AnnotationSaveResult = { outcome: "unconfirmed" };
     try {
-        outcome = yield* callTyped(sqliteSaveAnnotation, publicationIdentifier, note, retry);
-        if (outcome === "inserted" || outcome === "matched") {
-            yield* putTyped(readerActions.note.addUpdate.committed(publicationIdentifier, note));
+        result = yield* callTyped(sqliteSaveAnnotation, publicationIdentifier, note, retry);
+        if ("note" in result) {
+            yield* putTyped(readerActions.note.addUpdate.committed(publicationIdentifier, result.note));
         }
     } finally {
-        yield* putTyped(readerActions.note.insertResult.build(sender.identifier, note.uuid, outcome, attemptId));
+        yield* putTyped(readerActions.note.insertResult.build(sender.identifier, { uuid: note.uuid, attemptId, ...result }));
     }
 }
 
@@ -453,7 +454,9 @@ export function saga() {
                         inserted = yield* callTyped(() => sqliteTableNoteInsert(pubId, [newNote], { requireNew: !!origin }));
                     } finally {
                         if (origin) {
-                            yield* putTyped(readerActions.note.insertResult.build(origin, newNote.uuid, inserted ? "inserted" : "failed"));
+                            yield* putTyped(readerActions.note.insertResult.build(origin, {
+                                uuid: newNote.uuid, outcome: inserted ? "inserted" : "failed",
+                            }));
                         }
                     }
                 } else {
