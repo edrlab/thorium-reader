@@ -967,6 +967,23 @@ function ensureTwoPageSpreadWithOddColumnsIsOffset(scrollOffset: number, maxScro
         } as IEventPayload_R2_EVENT_SHIFT_VIEW_X);
 }
 
+function maxScrollShiftForTarget(target: number, limits: ReturnType<typeof calculateMaxScrollShift>): number {
+    // A two-column viewport advances by whole spreads. Both page turns and caret
+    // movement need the blank column that ResizeObserver can remove during reflow.
+    //
+    //   1000 px viewport       [ col 0 | col 1 ] [ col 2 | pad   ]
+    //   LTR scrollLeft             0 px             1000 px
+    //
+    // Without the pad, the maximum is 1500 - 1000 = 500 px, showing columns 1 and 2.
+    // Restore it before clamping the first scroll. RTL uses the same limit with a negative target.
+    if (Math.abs(target) > limits.maxScrollShift && limits.maxScrollShiftAdjusted > limits.maxScrollShift &&
+        !win.document.getElementById(EXTRA_COLUMN_PAD_ID)) {
+        appendExtraColumnPadIfNecessary(false);
+        return calculateMaxScrollShift().maxScrollShift;
+    }
+    return limits.maxScrollShift;
+}
+
 function onEventPageTurn(payload: IEventPayload_R2_EVENT_PAGE_TURN) {
 
     if (DEBUG_TRACE) debug("onEventPageTurn");
@@ -1059,14 +1076,8 @@ function onEventPageTurn(payload: IEventPayload_R2_EVENT_PAGE_TURN) {
                 //     console.log(`}}}}}}}}}}}}}}}}1 offset!! ${scrollOffsetPotentiallyExcessive} != ${scrollOffsetPotentiallyExcessive_}`);
                 // }
 
-                // Restore the blank column removed during resize only after the chapter boundary
-                // check. Otherwise Next on the last spread can redisplay that spread.
-                let maxScrollShift = limits.maxScrollShift;
-                if (Math.abs(scrollOffsetPotentiallyExcessive) > maxScrollShift &&
-                    limits.maxScrollShiftAdjusted > maxScrollShift && !win.document.getElementById(EXTRA_COLUMN_PAD_ID)) {
-                    appendExtraColumnPadIfNecessary(false);
-                    maxScrollShift = calculateMaxScrollShift().maxScrollShift;
-                }
+                // Restoring padding before the chapter boundary check can consume Next on the last spread.
+                const maxScrollShift = maxScrollShiftForTarget(scrollOffsetPotentiallyExcessive, limits);
                 // tslint:disable-next-line:max-line-length
                 ensureTwoPageSpreadWithOddColumnsIsOffset(scrollOffsetPotentiallyExcessive, maxScrollShift);
 
