@@ -328,10 +328,8 @@
                 "noImportResult": "Import nie zwrócił żadnej publikacji.",
                 "notImported": "Nie udało się dodać publikacji do biblioteki.",
                 "profileAssetUrl": "Nieprawidłowy adres URL publikacji profilu: {{- path}}",
-                "profileEmpty": "Archiwum ZIP profilu niestandardowego jest puste.",
                 "profileEntryMissing": "Nie znaleziono publikacji w profilu niestandardowym: {{- path}}",
-                "profileMissing": "Nie znaleziono profilu niestandardowego: {{- id}}",
-                "profileNotZip": "Profil niestandardowy nie jest archiwum ZIP."
+                "profileMissing": "Nie znaleziono profilu niestandardowego: {{- id}}"
             },
             "failed": "Nie udało się zaimportować „{{- name}}”.",
             "invalidLicense": "Nie udało się zaimportować „{{- name}}”. Licencja publikacji jest nieprawidłowa.",

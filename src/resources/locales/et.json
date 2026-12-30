@@ -318,10 +318,8 @@
                 "noImportResult": "",
                 "notImported": "",
                 "profileAssetUrl": "",
-                "profileEmpty": "",
                 "profileEntryMissing": "",
-                "profileMissing": "",
-                "profileNotZip": "Kohendatud profiil pole ZIP-arhiiv."
+                "profileMissing": ""
             },
             "failed": "„{{- name}}“ väljaande importimine ei õnnestu.",
             "invalidLicense": "„{{- name}}“ väljaande importimine ei õnnestu. Väljaande litsents on vigane.",

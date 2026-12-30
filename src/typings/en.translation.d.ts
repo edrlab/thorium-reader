@@ -706,10 +706,8 @@ declare namespace typed_i18n {
       readonly "noImportResult": string,
       readonly "notImported": string,
       readonly "profileAssetUrl": string,
-      readonly "profileEmpty": string,
       readonly "profileEntryMissing": string,
-      readonly "profileMissing": string,
-      readonly "profileNotZip": string
+      readonly "profileMissing": string
     },
     readonly "failed": string,
     readonly "invalidLicense": string,
@@ -858,10 +856,8 @@ declare namespace typed_i18n {
     readonly "noImportResult": string,
     readonly "notImported": string,
     readonly "profileAssetUrl": string,
-    readonly "profileEmpty": string,
     readonly "profileEntryMissing": string,
-    readonly "profileMissing": string,
-    readonly "profileNotZip": string
+    readonly "profileMissing": string
   },
   readonly "failed": string,
   readonly "invalidLicense": string,
@@ -885,10 +881,8 @@ declare namespace typed_i18n {
   readonly "noImportResult": string,
   readonly "notImported": string,
   readonly "profileAssetUrl": string,
-  readonly "profileEmpty": string,
   readonly "profileEntryMissing": string,
-  readonly "profileMissing": string,
-  readonly "profileNotZip": string
+  readonly "profileMissing": string
 };
   (_: "message.import.errors.acquisitionUrlMissing", __?: {}): string;
   (_: "message.import.errors.cbzNoImages", __?: {}): string;
@@ -903,10 +897,8 @@ declare namespace typed_i18n {
   (_: "message.import.errors.noImportResult", __?: {}): string;
   (_: "message.import.errors.notImported", __?: {}): string;
   (_: "message.import.errors.profileAssetUrl", __?: {}): string;
-  (_: "message.import.errors.profileEmpty", __?: {}): string;
   (_: "message.import.errors.profileEntryMissing", __?: {}): string;
   (_: "message.import.errors.profileMissing", __?: {}): string;
-  (_: "message.import.errors.profileNotZip", __?: {}): string;
   (_: "message.import.failed", __?: {}): string;
   (_: "message.import.invalidLicense", __?: {}): string;
   (_: "message.import.invalidPublication", __?: {}): string;

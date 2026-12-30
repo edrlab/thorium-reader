@@ -7,6 +7,7 @@
 
 
 import * as React from "react";
+import * as stylesDropDown from "readium-desktop/renderer/assets/styles/components/dropdown.scss";
 import { PublicationView, canOpenPublication } from "readium-desktop/common/views/publication";
 import PublicationExportButton from "./PublicationExportButton";
 import DeletePublicationConfirm from "../../dialog/DeletePublicationConfirm";
@@ -69,6 +70,26 @@ const CatalogMenu: React.FC<{ publicationView: PublicationView }> = (props) => {
     const locale = useSelector((state: ILibraryRootState) => state.i18n.locale);
     const menuButtonRef = React.useRef<HTMLButtonElement>(null);
     const isShiftKeyPressed = useShiftKey(menuButtonRef);
+
+    React.useEffect(() => {
+        const main = document.querySelector("main");
+        if (!main) return undefined;
+        const selector = "button." + stylesDropDown.dropdown_trigger;
+        const menus = Array.from(main.querySelectorAll<HTMLButtonElement>(selector));
+        const index = menus.findIndex((menu) => menu.getAttribute("aria-expanded") === "true");
+        if (index < 0) return undefined;
+        return () => {
+            // After deletion the popover has no trigger to restore focus to.
+            if (menus[index].isConnected) return;
+            requestAnimationFrame(() => {
+                if (!main.isConnected || document.activeElement !== document.body) return;
+                const remaining = main.querySelectorAll<HTMLButtonElement>(selector);
+                const target = remaining[Math.min(index, remaining.length - 1)] ??
+                    main.querySelector<HTMLButtonElement>("[data-import-publication]");
+                target?.focus();
+            });
+        };
+    }, []);
 
     const canOpen = canOpenPublication(props.publicationView);
 

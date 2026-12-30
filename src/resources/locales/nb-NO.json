@@ -318,10 +318,8 @@
                 "noImportResult": "Importen ga ingen publikasjon.",
                 "notImported": "Kunne ikke legge publikasjonen til i biblioteket.",
                 "profileAssetUrl": "Ugyldig nettadresse til publikasjon i profilen: {{- path}}",
-                "profileEmpty": "ZIP-arkivet for den tilpassede profilen er tomt.",
                 "profileEntryMissing": "Fant ikke publikasjonen i den tilpassede profilen: {{- path}}",
-                "profileMissing": "Fant ikke den tilpassede profilen: {{- id}}",
-                "profileNotZip": "Den tilpassede profilen er ikke et ZIP-arkiv."
+                "profileMissing": "Fant ikke den tilpassede profilen: {{- id}}"
             },
             "failed": "Kunne ikke importere «{{- name}}».",
             "invalidLicense": "Kunne ikke importere «{{- name}}». Publikasjonen har ugyldig lisens.",

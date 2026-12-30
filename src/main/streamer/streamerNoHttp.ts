@@ -50,12 +50,14 @@ import {
 // import { URL_PROTOCOL_OPDS_MEDIA } from "readium-desktop/main/redux/sagas/getEventChannel";
 import { INoteState } from "readium-desktop/common/redux/states/renderer/note";
 import { SESSION_PARTITION_PDFJS, SESSION_PARTITION_PDFJSEXTRACT } from "readium-desktop/common/sessions";
-import { URL_HOST_COMMON, URL_PATH_PREFIX_CUSTOMPROFILEZIP, URL_PATH_PREFIX_MATHJAX, URL_PATH_PREFIX_PDFJS, URL_PATH_PREFIX_PUB, URL_PATH_PREFIX_PUBNOTES, URL_PATH_PREFIX_READIUMCSS, URL_PROTOCOL_FILEX, URL_PROTOCOL_PDFJSEXTRACT, URL_PROTOCOL_THORIUMHTTPS } from "readium-desktop/common/streamerProtocol";
+import { URL_HOST_COMMON, URL_PARAM_PUBNOTES_PRESENCE, URL_PATH_PREFIX_CUSTOMPROFILEZIP, URL_PATH_PREFIX_MATHJAX, URL_PATH_PREFIX_PDFJS, URL_PATH_PREFIX_PUB, URL_PATH_PREFIX_PUBNOTES, URL_PATH_PREFIX_READIUMCSS, URL_PROTOCOL_FILEX, URL_PROTOCOL_PDFJSEXTRACT, URL_PROTOCOL_THORIUMHTTPS } from "readium-desktop/common/streamerProtocol";
 import { findMimeTypeWithExtension } from "readium-desktop/utils/mimeTypes";
 import { isUUIDv4 } from "readium-desktop/utils/uuid";
+import { sqliteTableHasNotesWherePubId } from "../db/sqlite/note";
 import { diMainGet } from "../di";
 import { getNotesFromMainWinState } from "../redux/sagas/note";
 import { profileAssetResponse } from "./profileAssetResponse";
+import { PublicationCache } from "./publicationCache";
 import { transformPublicationStream } from "./transformPublicationStream";
 
 // import { clearSessions } from "@r2-navigator-js/electron/main/sessions";
@@ -591,8 +593,20 @@ const streamProtocolHandler = async (
 
         const publicationUUID = uPathname.substr(notesFromPublicationPrefix.length);
 
-        const sagaMiddleware = diMainGet("saga-middleware");
-        const notes = await sagaMiddleware.run(getNotesFromMainWinState, publicationUUID).toPromise<INoteState[]>();
+        let notes: INoteState[] | boolean;
+        if (u.searchParams.has(URL_PARAM_PUBNOTES_PRESENCE)) {
+            headers["Cache-Control"] = "no-store";
+            try {
+                notes = sqliteTableHasNotesWherePubId(publicationUUID);
+            } catch (error) {
+                debug("Cannot check publication notes", error);
+                callback({ statusCode: 500, headers, data: bufferToStream(Buffer.from("Cannot check publication notes")) });
+                return;
+            }
+        } else {
+            const sagaMiddleware = diMainGet("saga-middleware");
+            notes = await sagaMiddleware.run(getNotesFromMainWinState, publicationUUID).toPromise<INoteState[]>();
+        }
         const notesSerialized = JSON.stringify(notes);
         const notesSerializedBuf = Buffer.from(notesSerialized, "utf8");
         const contentLength = `${notesSerializedBuf.length || 0}`;
@@ -950,10 +964,18 @@ const streamProtocolHandler = async (
                     if (n > MAX_PREFETCH_LINKS) {
                         break;
                     }
-                    const href = absoluteURL(l.Href);
-                    prefetch += "<" + href + ">;" + "rel=prefetch,";
+                    try {
+                        // HrefDecoded is a file path, so "%", "?" and "#" are literal characters (encodeURI() skips the last two)
+                        const href = absoluteURL(encodeURI(l.HrefDecoded).replace(/[?#]/g, encodeURIComponent));
+                        prefetch += "<" + href + ">;" + "rel=prefetch,";
+                    } catch (err) {
+                        // URIError (lone surrogate): the manifest must be served without this optional hint
+                        debug(err);
+                    }
                 }
-                headers.Link = prefetch;
+                if (prefetch) {
+                    headers.Link = prefetch;
+                }
             }
 
             if (isHead) {
@@ -1792,9 +1814,8 @@ export function initSessions() {
     });
 }
 
-interface IPathPublicationMap { [key: string]: R2Publication; }
 const _publications: string[] = [];
-const _pathPublicationMap: IPathPublicationMap = {};
+const publicationCache = new PublicationCache<R2Publication>(PublicationParsePromise);
 
 export function streamerAddPublications(pubs: string[]): string[] {
     pubs.forEach((pub) => {
@@ -1826,23 +1847,12 @@ export function streamerRemovePublications(pubs: string[]): string[] {
 
 export async function streamerLoadOrGetCachedPublication(filePath: string): Promise<R2Publication> {
 
-    let publication = streamerCachedPublication(filePath);
-    if (!publication) {
-
-        // const fileName = path.basename(pathBase64Str);
-        // const ext = path.extname(fileName).toLowerCase();
-
-        try {
-            publication = await PublicationParsePromise(filePath);
-        } catch (err) {
-            debug(err);
-            return Promise.reject(err);
-        }
-
-        streamerCachePublication(filePath, publication);
+    try {
+        return await publicationCache.load(filePath);
+    } catch (err) {
+        debug(err);
+        throw err;
     }
-    // return Promise.resolve(publication);
-    return publication;
 }
 
 export function streamerIsPublicationCached(filePath: string): boolean {
@@ -1850,33 +1860,18 @@ export function streamerIsPublicationCached(filePath: string): boolean {
 }
 
 export function streamerCachedPublication(filePath: string): R2Publication | undefined {
-    return _pathPublicationMap[filePath];
+    return publicationCache.get(filePath);
 }
 
 export function streamerCachePublication(filePath: string, pub: R2Publication) {
     // TODO: implement LRU caching algorithm? Anything smarter than this will do!
-    if (!streamerIsPublicationCached(filePath)) {
-        _pathPublicationMap[filePath] = pub;
-    }
+    publicationCache.cache(filePath, pub);
 }
 
 export function streamerUncachePublication(filePath: string) {
-    if (streamerIsPublicationCached(filePath)) {
-        const pub = streamerCachedPublication(filePath);
-        if (pub) {
-            pub.freeDestroy();
-        }
-        _pathPublicationMap[filePath] = undefined;
-        delete _pathPublicationMap[filePath];
-    }
+    publicationCache.remove(filePath);
 }
 
 // export function streamerGetPublications(): string[] {
 //     return _publications;
-// }
-
-// export function streamerUncachePublications() {
-//     Object.keys(_pathPublicationMap).forEach((filePath) => {
-//         streamerUncachePublication(filePath);
-//     });
 // }

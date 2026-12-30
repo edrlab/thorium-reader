@@ -31,6 +31,8 @@ const Menu = (props: React.PropsWithChildren<IBaseProps>) => {
                 </button>
             </Pressable>
             <Popover
+                // Cancel can receive focus before a nested confirmation's focus scope mounts.
+                shouldCloseOnInteractOutside={(element) => !element.closest("[role=\"alertdialog\"]")}
                 placement="bottom end"
                 offset={10}
                 crossOffset={0}

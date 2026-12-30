@@ -63,8 +63,11 @@ function DialogButton({ onPress, ...props }: ButtonProps & { onPress?: () => voi
         return <Pressable onPress={onPress}>{child}</Pressable>;
     }
     const childRef = (child as React.ReactElement & { ref?: React.Ref<HTMLButtonElement> }).ref;
-    return <Button ref={childRef} type={child.props.type} isDisabled={child.props.disabled} onPress={onPress}
-        render={(buttonProps) => React.cloneElement(child, mergeProps(child.props, buttonProps))}>
+    // React Aria handles Enter and Space itself, including dispatching the click callback.
+    const { onClick, autoFocus, ...nativeProps } = child.props;
+    return <Button ref={childRef} type={child.props.type} isDisabled={child.props.disabled}
+        autoFocus={autoFocus} onPress={onPress} onClick={onClick}
+        render={(buttonProps) => React.cloneElement(child, mergeProps(nativeProps, buttonProps))}>
         {child.props.children}
     </Button>;
 }
@@ -176,11 +179,7 @@ export function Description({ asChild, children, ...props }: TextProps) {
 /** Put initial focus on the safe action in confirmation dialogs. */
 export function Cancel(props: ButtonProps) {
     const state = React.useContext(OverlayTriggerStateContext);
-    const child = buttonChild(props);
-    return <Button autoFocus onPress={() => state?.close()}
-        render={(buttonProps) => React.cloneElement(child, mergeProps(child.props, buttonProps))}>
-        {child.props.children}
-    </Button>;
+    return <DialogButton {...props} autoFocus onPress={() => state?.close()} />;
 }
 
 export const Action = Close;

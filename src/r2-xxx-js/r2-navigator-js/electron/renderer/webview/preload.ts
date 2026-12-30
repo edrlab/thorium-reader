@@ -133,7 +133,7 @@ import {
     computeVerticalRTL, getScrollingElement, isRTL, isTwoPageSpread, isVerticalWritingMode,
     readiumCSS,
 } from "./readium-css";
-import { clearCurrentSelection, convertRange, convertRangeInfo, getCurrentSelectionInfo, setSelectionChangeAction } from "./selection";
+import { clearCurrentSelection, convertRange, convertRangeInfo, getCurrentSelectionInfo, selectionTime, setSelectionChangeAction } from "./selection";
 import { ReadiumElectronWebviewWindow } from "./state";
 import { convertTextFragmentToRanges, parseTextFragmentDirective } from "./textFragment";
 
@@ -260,7 +260,9 @@ const CSS_PIXEL_TOLERANCE = 5;
 
 setSelectionChangeAction(win, () => {
     if (DEBUG_TRACE) debug("setSelectionChangeAction: notifyReadingLocationDebounced()...");
-    // CONTEXT: setSelectionChangeAction
+    if (win.READIUM2.isFixedLayout) {
+        selectionTime(win.getSelection()); // Record the range before the debounced location report.
+    }
     notifyReadingLocationDebounced(true, false, true); // userInteract assumed (not programmatic)
 });
 
@@ -386,6 +388,11 @@ win.document.addEventListener(
 function keyDownUpEventHandler(ev: KeyboardEvent, keyDown: boolean) {
     if (win.READIUM2.ignorekeyDownUpEvents) {
         return;
+    }
+    // A configurable shortcut can reach the reader before the debounced selection (or its removal).
+    if (keyDown && !ev.repeat && !["Alt", "Control", "Meta", "Shift"].includes(ev.key) &&
+        (win.getSelection()?.isCollapsed === false || win.READIUM2.locationHashOverrideInfo?.selectionInfo)) {
+        notifyReadingLocationDebounced.flush();
     }
     const elementName = (ev.target && (ev.target as Element).nodeName) ?
         (ev.target as Element).nodeName : "";
@@ -960,6 +967,23 @@ function ensureTwoPageSpreadWithOddColumnsIsOffset(scrollOffset: number, maxScro
         } as IEventPayload_R2_EVENT_SHIFT_VIEW_X);
 }
 
+function maxScrollShiftForTarget(target: number, limits: ReturnType<typeof calculateMaxScrollShift>): number {
+    // A two-column viewport advances by whole spreads. Both page turns and caret
+    // movement need the blank column that ResizeObserver can remove during reflow.
+    //
+    //   1000 px viewport       [ col 0 | col 1 ] [ col 2 | pad   ]
+    //   LTR scrollLeft             0 px             1000 px
+    //
+    // Without the pad, the maximum is 1500 - 1000 = 500 px, showing columns 1 and 2.
+    // Restore it before clamping the first scroll. RTL uses the same limit with a negative target.
+    if (Math.abs(target) > limits.maxScrollShift && limits.maxScrollShiftAdjusted > limits.maxScrollShift &&
+        !win.document.getElementById(EXTRA_COLUMN_PAD_ID)) {
+        appendExtraColumnPadIfNecessary(false);
+        return calculateMaxScrollShift().maxScrollShift;
+    }
+    return limits.maxScrollShift;
+}
+
 function onEventPageTurn(payload: IEventPayload_R2_EVENT_PAGE_TURN) {
 
     if (DEBUG_TRACE) debug("onEventPageTurn");
@@ -1017,8 +1041,8 @@ function onEventPageTurn(payload: IEventPayload_R2_EVENT_PAGE_TURN) {
 
     if (!goPREVIOUS) { // goPREVIOUS && isRTL() || !goPREVIOUS && !isRTL()) { // right
 
-        const maxScrollShift = calculateMaxScrollShift().maxScrollShift;
-        const maxScrollShiftTolerated = maxScrollShift - CSS_PIXEL_TOLERANCE;
+        const limits = calculateMaxScrollShift();
+        const maxScrollShiftTolerated = limits.maxScrollShift - CSS_PIXEL_TOLERANCE;
 
         if (isPaged) {
             const unit = isVWM ?
@@ -1052,9 +1076,8 @@ function onEventPageTurn(payload: IEventPayload_R2_EVENT_PAGE_TURN) {
                 //     console.log(`}}}}}}}}}}}}}}}}1 offset!! ${scrollOffsetPotentiallyExcessive} != ${scrollOffsetPotentiallyExcessive_}`);
                 // }
 
-                // if (Math.abs(scrollOffsetPotentiallyExcessive) > maxScrollShift) {
-                //     console.log("onEventPageTurn scrollOffset EXCESS");
-                // }
+                // Restoring padding before the chapter boundary check can consume Next on the last spread.
+                const maxScrollShift = maxScrollShiftForTarget(scrollOffsetPotentiallyExcessive, limits);
                 // tslint:disable-next-line:max-line-length
                 ensureTwoPageSpreadWithOddColumnsIsOffset(scrollOffsetPotentiallyExcessive, maxScrollShift);
 
@@ -5418,6 +5441,7 @@ const notifyReadingLocationRaw = (userInteract?: boolean, ignoreMediaOverlays?: 
     }
     win.READIUM2.locationHashOverrideInfo = {
         locEventID: ++__locEventID, // 1-based
+        selectionTime: selInfo && win.READIUM2.isFixedLayout ? selectionTime(win.getSelection()) : undefined,
         audioPlaybackInfo: undefined,
         docInfo: {
             isFixedLayout: win.READIUM2.isFixedLayout,
@@ -5438,6 +5462,7 @@ const notifyReadingLocationRaw = (userInteract?: boolean, ignoreMediaOverlays?: 
         },
         paginationInfo: pinfo,
         secondWebViewHref,
+        locationTime: win.READIUM2.isFixedLayout && !selInfo ? performance.timeOrigin + performance.now() : undefined,
         selectionInfo: selInfo,
         selectionIsNew,
         text,
@@ -5451,7 +5476,7 @@ const notifyReadingLocationRaw = (userInteract?: boolean, ignoreMediaOverlays?: 
     if (DEBUG_TRACE) debug("notifyReadingLocationRaw: locationHashOverrideInfo", win.READIUM2.locationHashOverrideInfo);
 
     const payload: IEventPayload_R2_EVENT_READING_LOCATION = win.READIUM2.locationHashOverrideInfo;
-    ipcRenderer.sendToHost(R2_EVENT_READING_LOCATION, payload);
+    ipcRenderer.sendToHost(R2_EVENT_READING_LOCATION, payload, selInfo ? win.location.pathname : undefined);
 
     if (!ignoreMediaOverlays) {
         mediaOverlaysClickRaw(win.READIUM2.locationHashOverride, userInteract ? true : false);

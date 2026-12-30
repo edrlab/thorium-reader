@@ -223,11 +223,6 @@ export const ReaderSettings: React.FC<IBaseProps> = (props) => {
 
     // }, [dockingMode, doFocus]);
 
-    const AllowCustomContainer = () =>
-        <div className={stylesSettings.allowCustom} key={"allowCustom"}>
-            <AllowCustom />
-        </div>;
-
     const tabItems = React.useMemo<ITabItem[]>(() => [
         {
             id: 0,
@@ -314,7 +309,7 @@ export const ReaderSettings: React.FC<IBaseProps> = (props) => {
     return (
         <div style={{ minHeight: "inherit" }}>
             {dockedMode && (
-                <DockedHeader dockedMode={dockedMode} dockingMode={dockingMode} isEpub={isEpub} setSection={setSection} dockedModeRef={dockedModeRef} options={options} optionSelected={optionSelected} optionDisabled={optionDisabled} section={section} allowCustomContainer={AllowCustomContainer} panel={"settings"} />
+                <DockedHeader dockedMode={dockedMode} dockingMode={dockingMode} isEpub={isEpub} setSection={setSection} dockedModeRef={dockedModeRef} options={options} optionSelected={optionSelected} optionDisabled={optionDisabled} section={section} panel={"settings"} />
             )}
             <Tabs selectedKey={section} onSelectionChange={(key) => dockedMode ? undefined : setSection(key.toString())} data-orientation="vertical" orientation="vertical" className={stylesSettings.settings_container}>
                 {!dockedMode && (
@@ -364,7 +359,9 @@ export const ReaderSettings: React.FC<IBaseProps> = (props) => {
                             <section className={stylesSettings.settings_display_section} style={{ padding: dockedMode ? "10px 20px 10px 0px" : "10px 20px" }} aria-labelledby="reader-settings-deactivate-text-formatting">
                                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding:"0 10px" }}>
                                 <h3  style={{margin: "0"}} id="reader-settings-deactivate-text-formatting">{__("reader.settings.deactivateTextFormatting")}</h3>
-                                <AllowCustomContainer />
+                                <div className={stylesSettings.allowCustom}>
+                                    <AllowCustom />
+                                </div>
                                 </div>
                             </section>
                         </TabPanelOrRegion>

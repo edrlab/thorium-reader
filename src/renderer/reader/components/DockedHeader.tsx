@@ -32,7 +32,6 @@ interface DockedHeaderProps {
     optionSelected: number;
     optionDisabled?: number[];
     section: string;
-    allowCustomContainer?: () => JSX.Element;
     panel: "menu" | "settings"
 }
 

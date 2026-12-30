@@ -323,10 +323,8 @@
                 "noImportResult": "L’importation n’a renvoyé aucune publication.",
                 "notImported": "La publication n’a pas pu être ajoutée à la bibliothèque.",
                 "profileAssetUrl": "URL de publication du profil invalide : {{- path}}",
-                "profileEmpty": "L’archive ZIP du profil personnalisé est vide.",
                 "profileEntryMissing": "Publication introuvable dans le profil personnalisé : {{- path}}",
-                "profileMissing": "Profil personnalisé introuvable : {{- id}}",
-                "profileNotZip": "Le profil personnalisé n’est pas une archive ZIP."
+                "profileMissing": "Profil personnalisé introuvable : {{- id}}"
             },
             "failed": "Impossible d’importer « {{- name}} ».",
             "invalidLicense": "Impossible d’importer « {{- name}} ». La licence de la publication est invalide.",
