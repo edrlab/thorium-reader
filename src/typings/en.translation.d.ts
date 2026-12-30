@@ -3274,6 +3274,11 @@ declare namespace typed_i18n {
     },
     readonly "version": string
   },
+  readonly "proxy": {
+    readonly "disableHttpProxy": string,
+    readonly "disableHttpProxyDescription": string,
+    readonly "title": string
+  },
   readonly "screenReaderActivate": {
     readonly "help": string,
     readonly "invite": string,
@@ -4160,6 +4165,14 @@ declare namespace typed_i18n {
   (_: "settings.profiles.update.unchanged", __?: {}): string;
   (_: "settings.profiles.update.updated", __?: {}): string;
   (_: "settings.profiles.version", __?: {}): string;
+  (_: "settings.proxy", __?: {}): {
+  readonly "disableHttpProxy": string,
+  readonly "disableHttpProxyDescription": string,
+  readonly "title": string
+};
+  (_: "settings.proxy.disableHttpProxy", __?: {}): string;
+  (_: "settings.proxy.disableHttpProxyDescription", __?: {}): string;
+  (_: "settings.proxy.title", __?: {}): string;
   (_: "settings.screenReaderActivate", __?: {}): {
   readonly "help": string,
   readonly "invite": string,

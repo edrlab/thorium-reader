@@ -1431,6 +1431,11 @@
             },
             "version": "إصدار: {{- version}}"
         },
+        "proxy": {
+            "disableHttpProxy": "",
+            "disableHttpProxyDescription": "",
+            "title": ""
+        },
         "screenReaderActivate": {
             "help": "عند اكتشاف التطبيق للتقنيات المساعدة، تعمل واجهة المستخدم بشكل أفضل مع قارئات الشاشة",
             "invite": "التحسينات الإضافية لقارئ الشاشة",

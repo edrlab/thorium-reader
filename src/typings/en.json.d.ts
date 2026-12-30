@@ -1396,6 +1396,11 @@ declare const data = {
       },
       "version": "{{version}}"
     },
+    "proxy": {
+      "disableHttpProxy": "",
+      "disableHttpProxyDescription": "",
+      "title": ""
+    },
     "screenReaderActivate": {
       "help": "",
       "invite": "",

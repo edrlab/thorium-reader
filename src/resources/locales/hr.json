@@ -1410,6 +1410,11 @@
             },
             "version": "Verzija: {{- version}}"
         },
+        "proxy": {
+            "disableHttpProxy": "",
+            "disableHttpProxyDescription": "",
+            "title": ""
+        },
         "screenReaderActivate": {
             "help": "Kada aplikacija prepozna prisutnost pomoćne tehnologije, korisničko sučelje bolje funkcionira s čitačima zaslona",
             "invite": "Optimiziraj za čitač zaslona",

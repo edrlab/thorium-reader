@@ -1403,6 +1403,11 @@
             },
             "version": "Versioon: {{- version}}"
         },
+        "proxy": {
+            "disableHttpProxy": "",
+            "disableHttpProxyDescription": "",
+            "title": ""
+        },
         "screenReaderActivate": {
             "help": "Kui rakendus tuvastab abitehnoloogia olemasolu, toimib kasutajaliides ekraanilugejatega paremini",
             "invite": "",

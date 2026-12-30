@@ -1403,6 +1403,11 @@
             },
             "version": "Útgáfa: {{- version}}"
         },
+        "proxy": {
+            "disableHttpProxy": "",
+            "disableHttpProxyDescription": "",
+            "title": ""
+        },
         "screenReaderActivate": {
             "help": "Þegar forritið greinir hjálpartækni virkar viðmótið betur með skjálesurum",
             "invite": "Fínstilla fyrir skjálesara",

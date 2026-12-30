@@ -1417,6 +1417,11 @@
             },
             "version": "Versija: {{- version}}"
         },
+        "proxy": {
+            "disableHttpProxy": "",
+            "disableHttpProxyDescription": "",
+            "title": ""
+        },
         "screenReaderActivate": {
             "help": "Kai programa aptinka naudojamas pagalbines technologijas, naudotojo sąsaja geriau veikia su ekrano skaitytuvais",
             "invite": "Optimizuoti ekrano skaitytuvams",
