@@ -863,6 +863,13 @@
             "noSelectionToast": "Markér tekst, før du opretter en annotering.",
             "note": "{{- color}} Note",
             "quickAnnotations": "Hurtig-oprettelse (spring redigering over)",
+            "recovery": {
+                "conflict": "",
+                "discard": "",
+                "failed": "",
+                "retry": "",
+                "unconfirmed": ""
+            },
             "saveNote": "Gem",
             "sorting": {
                 "lastcreated": "Sidst oprettet",
@@ -939,6 +946,9 @@
             "annotationTitle": "Note",
             "backHomeTitle": "tilbage til boghylden",
             "bookmarkTitle": "Bogmærke",
+            "caretBrowsingOff": "",
+            "caretBrowsingOn": "",
+            "caretBrowsingUnavailable": "",
             "currentPage": "Nuværende side: {{- current}}",
             "currentPageTotal": "Nuværende side: {{- current}}/{{- total}}",
             "goTo": "Gå til",
@@ -957,6 +967,7 @@
             "printDisabled": "Print ikke tilladt",
             "screenNext": "Gå frem",
             "screenPrevious": "Gå tilbage",
+            "selectedText": "",
             "settingsTitle": "Læserindstillinger"
         },
         "notes": {
@@ -1348,6 +1359,10 @@
                 "ToggleBookmark": {
                     "description": "Tilføj et nyt bogmærke eller fjern et eksisterende der er markeret",
                     "name": "Slå bogmærke til/fra"
+                },
+                "ToggleCaretBrowsing": {
+                    "description": "",
+                    "name": ""
                 },
                 "ToggleReaderFullscreen": {
                     "description": "I læseren - Aktivér systemets fuldskærmstilstand eller gå tilbage til normalt vindue. Bemærk at dette er anderledes end 'zen mode', hvilket simplificerer brugergrænsefladen",

@@ -869,6 +869,13 @@
             "noSelectionToast": "Sélectionnez du texte avant de créer une annotation.",
             "note": "Note {{- color}}",
             "quickAnnotations": "Création rapide (sans édition)",
+            "recovery": {
+                "conflict": "Une autre annotation utilise déjà cet identifiant.",
+                "discard": "Abandonner",
+                "failed": "Impossible d’enregistrer l’annotation.",
+                "retry": "Réessayer",
+                "unconfirmed": "Thorium n’a pas pu confirmer l’enregistrement de l’annotation."
+            },
             "saveNote": "Sauvegarder",
             "sorting": {
                 "lastcreated": "Dernier créé",
@@ -945,6 +952,9 @@
             "annotationTitle": "Annotation",
             "backHomeTitle": "Retour à la bibliothèque",
             "bookmarkTitle": "Marque-page",
+            "caretBrowsingOff": "",
+            "caretBrowsingOn": "",
+            "caretBrowsingUnavailable": "",
             "currentPage": "Page courante : {{- current}}",
             "currentPageTotal": "Page courante : {{- current}}/{{- total}}",
             "goTo": "Aller à",
@@ -963,6 +973,7 @@
             "printDisabled": "Impression non autorisée",
             "screenNext": "Avancer",
             "screenPrevious": "Reculer",
+            "selectedText": "",
             "settingsTitle": "Préférences du lecteur"
         },
         "notes": {
@@ -1355,6 +1366,10 @@
                 "ToggleBookmark": {
                     "description": "Dans la fenêtre du lecteur, bascule le signet (une notification est produite pour que les lecteurs d'écran annoncent le changement).",
                     "name": "Basculer le signet"
+                },
+                "ToggleCaretBrowsing": {
+                    "description": "",
+                    "name": ""
                 },
                 "ToggleReaderFullscreen": {
                     "description": "Dans la fenêtre du lecteur, bascule en plein écran. Notez que cela est différent du mode Zen. Le raccourci clavier est le seul moyen de passer en plein écran.",

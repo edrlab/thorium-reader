@@ -18,7 +18,7 @@ import { MiniLocatorExtended } from "readium-desktop/common/redux/states/locator
 
 // import { TBookmarkState } from "../bookmark";
 import { IRTLFlipState } from "./rtlFlip";
-import { IAnnotationModeState /*TAnnotationState,*/ } from "./annotation";
+import { IAnnotationEditorState } from "./annotation";
 import { ITTSState } from "readium-desktop/common/redux/states/renderer/tts";
 import { IMediaOverlayState } from "readium-desktop/common/redux/states/renderer/mediaOverlay";
 import { IAllowCustomConfigState } from "readium-desktop/common/redux/states/renderer/allowCustom";
@@ -37,7 +37,7 @@ export interface IReaderPdfConfig{
 export interface IReaderRootState extends IRendererCommonRootState {
     reader: IReaderStateReader;
     search: ISearchState;
-    annotation: IAnnotationModeState;
+    annotation: IAnnotationEditorState;
     noteTagsIndex: Array<{ tag: string, index: number }>;
     img: IImageClickState; // TODO: replace by dock/dialog state
     dock: DockState;

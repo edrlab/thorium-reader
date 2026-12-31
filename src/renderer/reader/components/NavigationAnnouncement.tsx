@@ -12,8 +12,8 @@ export interface NavigationAnnouncementHandle {
     announce: (message: string) => void;
 }
 
-export const NavigationAnnouncement = React.forwardRef<NavigationAnnouncementHandle, { enabled: boolean }>(
-    function NavigationAnnouncement({ enabled }, ref) {
+export const NavigationAnnouncement = React.forwardRef<NavigationAnnouncementHandle, { enabled: boolean; selection?: string }>(
+    function NavigationAnnouncement({ enabled, selection }, ref) {
         const [message, setMessage] = React.useState("");
         const timer = React.useRef<number | undefined>(undefined);
 
@@ -41,6 +41,7 @@ export const NavigationAnnouncement = React.forwardRef<NavigationAnnouncementHan
         // role="alert" aria-live="assertive"
         return (
             <VisuallyHidden>
+                <span aria-live="polite" aria-atomic="true">{enabled && selection}</span>
                 <div
                     role="alert"
                     aria-live="assertive"

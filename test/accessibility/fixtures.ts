@@ -1,11 +1,19 @@
 import { _electron, expect, test as base, type ElectronApplication, type Page } from "@playwright/test";
+import { existsSync } from "node:fs";
+import { mkdir, writeFile } from "node:fs/promises";
 import * as path from "node:path";
 
 const root = path.resolve(__dirname, "../..");
 
-export const test = base.extend<{ app: ElectronApplication; library: Page; reader: Page; publicationPath: string }>({
+export const test = base.extend<{ app: ElectronApplication; library: Page; reader: Page; publicationPath: string; caretShortcut: string }>({
+    caretShortcut: ["", { option: true }],
     publicationPath: [path.join(root, "projects/opds-progression/fixtures/accessible_epub_3.epub"), { option: true }],
-    app: async ({ publicationPath }, use, info) => {
+    app: async ({ publicationPath, caretShortcut }, use, info) => {
+        if (caretShortcut) {
+            const folder = info.outputPath("profile", "keyboardShortcuts");
+            await mkdir(folder, { recursive: true });
+            await writeFile(path.join(folder, "user_.json"), JSON.stringify({ ToggleCaretBrowsing: { key: caretShortcut } }));
+        }
         const app = await _electron.launch({
             cwd: root,
             args: [
@@ -35,6 +43,28 @@ async function thoriumWindow(app: ElectronApplication, kind: "library" | "reader
     return find()!;
 }
 
+// Exercise the real save and recovery paths using only this test's isolated profile.
+export function noteStore(app: ElectronApplication) {
+    const file = ["sqlite-database-dev", "sqlite-database"]
+        .map(folder => test.info().outputPath("profile", folder, "db.sqlite")).find(existsSync);
+    if (!file) throw new Error("Missing test profile database");
+    const execute = (sql: string) => app.evaluate((_, args) => {
+        const { DatabaseSync } = process.getBuiltinModule("node:sqlite");
+        const db = new DatabaseSync(args.file);
+        try {
+            return db.prepare(args.sql).all();
+        } finally {
+            db.close();
+        }
+    }, { file, sql });
+    return {
+        blockInserts: () => execute("CREATE TRIGGER block_notes BEFORE INSERT ON notes BEGIN SELECT RAISE(FAIL, 'test'); END"),
+        allowInserts: () => execute("DROP TRIGGER block_notes"),
+        annotations: () => execute(`SELECT note_id AS uuid, json_extract(note_json, '$.textualValue') AS comment
+            FROM notes WHERE json_extract(note_json, '$.group') = 'annotation' ORDER BY id`),
+    };
+}
+
 export async function openPreface(reader: Page, app: ElectronApplication) {
     await expect(reader.locator("webview").first()).toBeVisible();
     await reader.getByRole("button", { name: "Navigation", exact: true }).click();
@@ -48,4 +78,20 @@ export async function openPreface(reader: Page, app: ElectronApplication) {
     await expect.poll(() => app.evaluate(({ webContents }, guestId) => webContents.fromId(guestId)?.executeJavaScript(
         "document.hasFocus() && document.activeElement.id === 'preface_h'"), id)).toBe(true);
     return id;
+}
+
+export async function selectPreface(reader: Page, app: ElectronApplication) {
+    const id = await openPreface(reader, app);
+    const selection = () => app.evaluate(({ webContents }, guestId) => webContents.fromId(guestId)?.executeJavaScript(
+        "({focused: document.hasFocus(), type: getSelection().type, text: getSelection().toString().trim()})"), id);
+    await reader.keyboard.press("F7");
+    const enabled = () => app.evaluate(({ webContents }, guestId) => webContents.fromId(guestId)?.caretBrowsingEnabled, id);
+    await expect.poll(enabled).toBe(true);
+    await expect.poll(() => reader.evaluate(() => document.activeElement?.tagName)).toBe("WEBVIEW");
+    await expect.poll(selection).toMatchObject({ focused: true, type: "Caret" });
+    for (let i = 0; i < 7; i++) {
+        await reader.keyboard.press("Shift+ArrowRight");
+    }
+    await expect.poll(selection).toMatchObject({ text: "Preface" });
+    return { enabled, selection };
 }

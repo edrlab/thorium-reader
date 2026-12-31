@@ -15,6 +15,7 @@ export const ID = "READER_NOTE_ADD_UPDATE";
 export interface IPayload {
     previousNote?: INoteState | undefined;
     newNote: INoteState;
+    committed?: boolean;
 }
 
 export function build(publicationIdentifier: string, newNote: Omit<INoteState, "uuid"> & Partial<Pick<INoteState, "uuid">>, previousNote: INoteState = undefined):
@@ -39,4 +40,8 @@ export function build(publicationIdentifier: string, newNote: Omit<INoteState, "
 }
 build.toString = () => ID; // Redux StringableActionCreator
 export type TAction = ReturnType<typeof build>;
+
+export function committed(publicationIdentifier: string, newNote: INoteState): TAction {
+    return { type: ID, destination: { publicationIdentifier }, payload: { newNote, committed: true } };
+}
 

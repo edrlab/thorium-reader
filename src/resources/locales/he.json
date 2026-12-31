@@ -869,6 +869,13 @@
             "noSelectionToast": "",
             "note": "",
             "quickAnnotations": "",
+            "recovery": {
+                "conflict": "",
+                "discard": "",
+                "failed": "",
+                "retry": "",
+                "unconfirmed": ""
+            },
             "saveNote": "",
             "sorting": {
                 "lastcreated": "",
@@ -945,6 +952,9 @@
             "annotationTitle": "",
             "backHomeTitle": "",
             "bookmarkTitle": "",
+            "caretBrowsingOff": "",
+            "caretBrowsingOn": "",
+            "caretBrowsingUnavailable": "",
             "currentPage": "",
             "currentPageTotal": "",
             "goTo": "",
@@ -963,6 +973,7 @@
             "printDisabled": "",
             "screenNext": "",
             "screenPrevious": "",
+            "selectedText": "",
             "settingsTitle": ""
         },
         "notes": {
@@ -1353,6 +1364,10 @@
                     "name": ""
                 },
                 "ToggleBookmark": {
+                    "description": "",
+                    "name": ""
+                },
+                "ToggleCaretBrowsing": {
                     "description": "",
                     "name": ""
                 },

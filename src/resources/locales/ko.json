@@ -857,6 +857,13 @@
             "noSelectionToast": "",
             "note": "",
             "quickAnnotations": "",
+            "recovery": {
+                "conflict": "",
+                "discard": "",
+                "failed": "",
+                "retry": "",
+                "unconfirmed": ""
+            },
             "saveNote": "",
             "sorting": {
                 "lastcreated": "",
@@ -933,6 +940,9 @@
             "annotationTitle": "",
             "backHomeTitle": "내서재로 돌아가기",
             "bookmarkTitle": "북마크",
+            "caretBrowsingOff": "",
+            "caretBrowsingOn": "",
+            "caretBrowsingUnavailable": "",
             "currentPage": "현재 페이지: {{- current}}",
             "currentPageTotal": "현재 페이지: {{- current}}/{{- total}}",
             "goTo": "이동",
@@ -951,6 +961,7 @@
             "printDisabled": "",
             "screenNext": "",
             "screenPrevious": "",
+            "selectedText": "",
             "settingsTitle": "설정"
         },
         "notes": {
@@ -1339,6 +1350,10 @@
                     "name": ""
                 },
                 "ToggleBookmark": {
+                    "description": "",
+                    "name": ""
+                },
+                "ToggleCaretBrowsing": {
                     "description": "",
                     "name": ""
                 },

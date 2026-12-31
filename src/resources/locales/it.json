@@ -869,6 +869,13 @@
             "noSelectionToast": "Seleziona il testo prima di creare un'annotazione.",
             "note": "Nota {{- color}}",
             "quickAnnotations": "Creazione rapida (salta editor)",
+            "recovery": {
+                "conflict": "",
+                "discard": "",
+                "failed": "",
+                "retry": "",
+                "unconfirmed": ""
+            },
             "saveNote": "Salva",
             "sorting": {
                 "lastcreated": "Ultima creata",
@@ -945,6 +952,9 @@
             "annotationTitle": "Annotazione",
             "backHomeTitle": "Ritorna alla libreria",
             "bookmarkTitle": "Segnalibro",
+            "caretBrowsingOff": "",
+            "caretBrowsingOn": "",
+            "caretBrowsingUnavailable": "",
             "currentPage": "Pagina attuale: {{- current}}",
             "currentPageTotal": "Pagina attuale: {{- current}}/{{- total}}",
             "goTo": "Vai a",
@@ -963,6 +973,7 @@
             "printDisabled": "La stampa non è autorizzata",
             "screenNext": "Vai avanti",
             "screenPrevious": "Vai indietro",
+            "selectedText": "",
             "settingsTitle": "Impostazioni di lettura"
         },
         "notes": {
@@ -1355,6 +1366,10 @@
                 "ToggleBookmark": {
                     "description": "Aggiungi un nuovo segnalibro o rimuovi uno esistente, se è attualmente selezionato",
                     "name": "Aggiungi/rimuovi segnalibro"
+                },
+                "ToggleCaretBrowsing": {
+                    "description": "",
+                    "name": ""
                 },
                 "ToggleReaderFullscreen": {
                     "description": "Nella finestra di lettura, attiva la modalità a schermo intero o ripristina la modalità finestra normale. Questa funzione è diversa dalla \"modalità zen\", che semplifica l'interfaccia utente",

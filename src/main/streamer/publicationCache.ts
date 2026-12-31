@@ -25,11 +25,15 @@ export class PublicationCache<T extends { freeDestroy(): void }> {
     }
 
     public async load(path: string): Promise<T> {
-        const known = this.cached.get(path) ?? this.pending.get(path);
-        if (known) {
-            return known;
+        const publication = await (this.cached.get(path) ?? this.pending.get(path) ?? this.startLoad(path));
+        // A later cache hit can finish and remove the publication before this caller resumes.
+        if (this.cached.get(path) !== publication) {
+            throw new Error("Publication load invalidated");
         }
+        return publication;
+    }
 
+    private startLoad(path: string): Promise<T> {
         // Removal can be followed by another load before this parse settles.
         // Only the current promise owns the cache entry and its cleanup.
         const loading: Promise<T> = this.parse(path).then((publication) => {

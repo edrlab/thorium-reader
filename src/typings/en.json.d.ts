@@ -857,6 +857,13 @@ declare const data = {
       "noSelectionToast": "",
       "note": "{{color}}",
       "quickAnnotations": "",
+      "recovery": {
+        "conflict": "",
+        "discard": "",
+        "failed": "",
+        "retry": "",
+        "unconfirmed": ""
+      },
       "saveNote": "",
       "sorting": {
         "lastcreated": "",
@@ -933,6 +940,9 @@ declare const data = {
       "annotationTitle": "",
       "backHomeTitle": "",
       "bookmarkTitle": "",
+      "caretBrowsingOff": "",
+      "caretBrowsingOn": "",
+      "caretBrowsingUnavailable": "",
       "currentPage": "{{current}}",
       "currentPageTotal": "{{current}}{{total}}",
       "goTo": "",
@@ -951,6 +961,7 @@ declare const data = {
       "printDisabled": "",
       "screenNext": "",
       "screenPrevious": "",
+      "selectedText": "{{text}}",
       "settingsTitle": ""
     },
     "notes": {
@@ -1339,6 +1350,10 @@ declare const data = {
           "name": ""
         },
         "ToggleBookmark": {
+          "description": "",
+          "name": ""
+        },
+        "ToggleCaretBrowsing": {
           "description": "",
           "name": ""
         },

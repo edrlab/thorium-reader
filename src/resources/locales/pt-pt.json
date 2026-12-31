@@ -869,6 +869,13 @@
             "noSelectionToast": "Selecione texto antes de criar uma anotação.",
             "note": "Anotação {{- color}}",
             "quickAnnotations": "Criação rápida (saltar editor)",
+            "recovery": {
+                "conflict": "",
+                "discard": "",
+                "failed": "",
+                "retry": "",
+                "unconfirmed": ""
+            },
             "saveNote": "Guardar",
             "sorting": {
                 "lastcreated": "Última vez criado",
@@ -945,6 +952,9 @@
             "annotationTitle": "Anotação",
             "backHomeTitle": "Fechar janela de leitura (voltar à estante)",
             "bookmarkTitle": "Marcador",
+            "caretBrowsingOff": "",
+            "caretBrowsingOn": "",
+            "caretBrowsingUnavailable": "",
             "currentPage": "Página atual: {{- current}}",
             "currentPageTotal": "Página atual: {{- current}}/{{- total}}",
             "goTo": "Ir para",
@@ -963,6 +973,7 @@
             "printDisabled": "Imprimir proibido",
             "screenNext": "Avançar",
             "screenPrevious": "Recuar",
+            "selectedText": "",
             "settingsTitle": "Configurações do leitor"
         },
         "notes": {
@@ -1353,6 +1364,10 @@
                     "name": ""
                 },
                 "ToggleBookmark": {
+                    "description": "",
+                    "name": ""
+                },
+                "ToggleCaretBrowsing": {
                     "description": "",
                     "name": ""
                 },

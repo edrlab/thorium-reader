@@ -9,11 +9,12 @@ import debug_ from "debug";
 import { dialog } from "electron";
 import { buildPublicationUserAnalyticsParams, publicationAnalyticsEvents } from "readium-desktop/common/analytics/publication";
 import { ToastType } from "readium-desktop/common/models/toast";
+import { SenderType, WithSender } from "readium-desktop/common/models/sync";
 import { annotationActions, readerActions, toastActions } from "readium-desktop/common/redux/actions";
 import { getLibraryWindowFromDi, getReaderWindowFromDi } from "readium-desktop/main/di";
 import { error } from "readium-desktop/main/tools/error";
 import { SagaGenerator } from "typed-redux-saga";
-import { call as callTyped, put as putTyped, take as takeTyped, delay as delayTyped, all as allTyped } from "typed-redux-saga/macro";
+import { call as callTyped, put as putTyped, select as selectTyped, take as takeTyped, delay as delayTyped, all as allTyped } from "typed-redux-saga/macro";
 import { hexToRgb } from "readium-desktop/common/rgb";
 import { readiumAnnotationDrawType } from "readium-desktop/common/readium/annotation/converter";
 import { __READIUM_ANNOTATION_AJV_ERRORS, isCFIFragmentSelector, isCssSelector, isEPUBCFISelector, isFragmentSelector, isIReadiumAnnotationSet, isLegacyCfiSelector, isTextPositionSelector, isTextQuoteSelector, normalizeReadiumAnnotationTags } from "readium-desktop/common/readium/annotation/annotationModel.type";
@@ -25,10 +26,13 @@ import { tryCatchSync } from "readium-desktop/utils/tryCatch";
 import { uuidv4 } from "readium-desktop/utils/uuid";
 import { takeSpawnLatest } from "readium-desktop/common/redux/sagas/takeSpawnLatest";
 import { getTranslator } from "readium-desktop/common/services/translator";
+import type { AnnotationSaveResult } from "readium-desktop/common/redux/states/renderer/annotation";
 import { INoteState, NOTE_DEFAULT_COLOR, noteColorCodeToColorSet, noteColorSetToColorCode } from "readium-desktop/common/redux/states/renderer/note";
 import { takeSpawnLeading } from "readium-desktop/common/redux/sagas/takeSpawnLeading";
-import { sqliteTableNoteDelete, sqliteTableNoteDeleteWherePubId, sqliteTableNoteInsert, sqliteTableNoteUpdate, sqliteTableSelectAllNotesWherePubId } from "readium-desktop/main/db/sqlite/note";
-import { publicationActions as publicationActionsFromMainAction } from "../actions";
+import { takeSpawnEvery } from "readium-desktop/common/redux/sagas/takeSpawnEvery";
+import { sqliteSaveAnnotation, sqliteTableNoteDelete, sqliteTableNoteDeleteWherePubId, sqliteTableNoteInsert, sqliteTableNoteUpdate, sqliteTableSelectAllNotesWherePubId } from "readium-desktop/main/db/sqlite/note";
+import { publicationActions as publicationActionsFromMainAction, winActions } from "../actions";
+import type { RootState } from "../states";
 import { EXT_ANNOTATIONS, EXT_ANNOTATIONS_LEGACY } from "readium-desktop/common/extension";
 import { resolveReadiumAnnotationSourceHref } from "readium-desktop/common/readium/annotation/sourceHref";
 import { spawnPublicationAnalyticsEvent } from "./analyticsPublication";
@@ -386,6 +390,30 @@ function* importAnnotationSet(action: annotationActions.importAnnotationSet.TAct
     return;
 }
 
+// A retry can reach main before its reader receives another window's deletion.
+const removedByReader = new Map<string, Map<string, number>>();
+
+function* saveAnnotation(action: readerActions.note.saveAnnotation.TAction & WithSender) {
+    const { note, attemptId, retry } = action.payload;
+    const { publicationIdentifier } = action.destination;
+    const { sender } = action;
+    if (sender?.type !== SenderType.Renderer || !sender.identifier || sender.reader_pubId !== publicationIdentifier) return;
+
+    let result: AnnotationSaveResult = { outcome: "unconfirmed" };
+    try {
+        if (retry && removedByReader.get(sender.identifier)?.get(note.uuid) === note.created) {
+            result = { outcome: "conflict" };
+            return;
+        }
+        result = yield* callTyped(sqliteSaveAnnotation, publicationIdentifier, note, retry);
+        if ("note" in result) {
+            yield* putTyped(readerActions.note.addUpdate.committed(publicationIdentifier, result.note));
+        }
+    } finally {
+        yield* putTyped(readerActions.note.insertResult.build(sender.identifier, { uuid: note.uuid, attemptId, ...result }));
+    }
+}
+
 export function saga() {
     return allTyped([
         takeSpawnLatest(
@@ -409,19 +437,36 @@ export function saga() {
             },
             (e) => error(filename_, e),
         ),
+        takeSpawnEvery(
+            readerActions.note.saveAnnotation.ID,
+            saveAnnotation,
+            (e) => error(filename_, e),
+        ),
         takeSpawnLeading(
             readerActions.note.addUpdate.ID,
-            function* (action: readerActions.note.addUpdate.TAction): SagaGenerator<void> {
+            function* (action: readerActions.note.addUpdate.TAction & Partial<WithSender>): SagaGenerator<void> {
                 debug("RECEIVE ADD/UPDATE ACTION");
                 debug(action);
 
                 const payload = action.payload;
+                if (payload.committed) return;
                 const pubId = action.destination.publicationIdentifier;
                 const { previousNote, newNote } = payload;
 
                 if (!previousNote) {
                     debug("NO PreviousNote ==> INSERT new note");
-                    yield* callTyped(() => sqliteTableNoteInsert(pubId, [ newNote ]));
+                    const origin = action.sender?.type === SenderType.Renderer && newNote.locatorExtended?.selectionInfo ?
+                        action.sender.identifier : undefined;
+                    let inserted = false;
+                    try {
+                        inserted = yield* callTyped(() => sqliteTableNoteInsert(pubId, [newNote], { requireNew: !!origin }));
+                    } finally {
+                        if (origin) {
+                            yield* putTyped(readerActions.note.insertResult.build(origin, {
+                                uuid: newNote.uuid, outcome: inserted ? "inserted" : "failed",
+                            }));
+                        }
+                    }
                 } else {
                     debug("PreviousNote ==> UPDATE new note");
                     yield* callTyped(() => sqliteTableNoteUpdate(newNote));
@@ -429,16 +474,30 @@ export function saga() {
             },
             (e) => error(filename_, e),
         ),
+        takeSpawnEvery(
+            winActions.session.unregisterReader.ID,
+            (action: winActions.session.unregisterReader.TAction) => removedByReader.delete(action.payload.windowIdentifier),
+            (e) => error(filename_, e),
+        ),
         takeSpawnLeading(
             readerActions.note.remove.ID,
-            function* (action: readerActions.note.remove.TAction): SagaGenerator<void> {
+            function* (action: readerActions.note.remove.TAction & Partial<WithSender>): SagaGenerator<void> {
                 debug("RECEIVE REMOVE ACTION");
                 debug(action);
 
                 const payload = action.payload;
                 const { note } = payload;
 
-                yield* callTyped(() => sqliteTableNoteDelete(note.uuid));
+                const deleted = yield* callTyped(() => sqliteTableNoteDelete(note.uuid));
+                const pubId = action.sender?.reader_pubId;
+                if (!deleted || note.group !== "annotation" || !pubId) return;
+                const readers = yield* selectTyped((state: RootState) => state.win.session.reader);
+                for (const reader of Object.values(readers)) {
+                    if (reader?.publicationIdentifier !== pubId) continue;
+                    const removed = removedByReader.get(reader.identifier) ?? new Map<string, number>();
+                    removed.set(note.uuid, note.created);
+                    removedByReader.set(reader.identifier, removed);
+                }
             },
             (e) => error(filename_, e),
         ),

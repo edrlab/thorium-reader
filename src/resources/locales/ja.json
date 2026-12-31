@@ -857,6 +857,13 @@
             "noSelectionToast": "選択されていません",
             "note": "{{- color}}のメモ",
             "quickAnnotations": "クイック作成（メモ編集画面をスキップ）",
+            "recovery": {
+                "conflict": "",
+                "discard": "",
+                "failed": "",
+                "retry": "",
+                "unconfirmed": ""
+            },
             "saveNote": "保存",
             "sorting": {
                 "lastcreated": "最終作成日",
@@ -933,6 +940,9 @@
             "annotationTitle": "メモ",
             "backHomeTitle": "本棚にもどる",
             "bookmarkTitle": "しおりを挟む",
+            "caretBrowsingOff": "",
+            "caretBrowsingOn": "",
+            "caretBrowsingUnavailable": "",
             "currentPage": "現在のページ：{{- current}}",
             "currentPageTotal": "現在のページ：（{{- current}}/{{- total}}）",
             "goTo": "移動",
@@ -951,6 +961,7 @@
             "printDisabled": "",
             "screenNext": "",
             "screenPrevious": "",
+            "selectedText": "",
             "settingsTitle": "読書画面の設定"
         },
         "notes": {
@@ -1339,6 +1350,10 @@
                     "name": ""
                 },
                 "ToggleBookmark": {
+                    "description": "",
+                    "name": ""
+                },
+                "ToggleCaretBrowsing": {
                     "description": "",
                     "name": ""
                 },

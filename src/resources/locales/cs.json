@@ -875,6 +875,13 @@
             "noSelectionToast": "Žádný výběr",
             "note": "{{- color}} poznámka",
             "quickAnnotations": "",
+            "recovery": {
+                "conflict": "",
+                "discard": "",
+                "failed": "",
+                "retry": "",
+                "unconfirmed": ""
+            },
             "saveNote": "Uložit",
             "sorting": {
                 "lastcreated": "Naposled vytvořeno",
@@ -951,6 +958,9 @@
             "annotationTitle": "anotace",
             "backHomeTitle": "Zavtřít toto čtecí okno (zpátky do knihovničky)",
             "bookmarkTitle": "záložka",
+            "caretBrowsingOff": "",
+            "caretBrowsingOn": "",
+            "caretBrowsingUnavailable": "",
             "currentPage": "Aktuální stránka: {{- current}}",
             "currentPageTotal": "Aktuální stránka: {{- current}}/{{- total}}",
             "goTo": "Jít na",
@@ -969,6 +979,7 @@
             "printDisabled": "",
             "screenNext": "",
             "screenPrevious": "",
+            "selectedText": "",
             "settingsTitle": "nastavení"
         },
         "notes": {
@@ -1360,6 +1371,10 @@
                     "name": ""
                 },
                 "ToggleBookmark": {
+                    "description": "",
+                    "name": ""
+                },
+                "ToggleCaretBrowsing": {
                     "description": "",
                     "name": ""
                 },

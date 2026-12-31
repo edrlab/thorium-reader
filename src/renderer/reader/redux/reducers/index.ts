@@ -35,7 +35,7 @@ import { readerDefaultConfigReducer } from "readium-desktop/common/redux/reducer
 import { readerDefaultConfigByFormatReducer } from "readium-desktop/common/redux/reducers/reader/defaultConfigByFormat";
 import { themeReducer } from "readium-desktop/common/redux/reducers/theme";
 import { versionUpdateReducer } from "readium-desktop/common/redux/reducers/version-update";
-import { annotationModeEnableReducer } from "./annotationModeEnable";
+import { annotationReducer } from "./annotation";
 import { customizationActions, readerActions } from "readium-desktop/common/redux/actions";
 import { readerMediaOverlayReducer } from "./mediaOverlay";
 import { readerTTSReducer } from "./tts";
@@ -162,7 +162,7 @@ export const rootReducer = () => {
             opdsProgression: opdsProgressionReducer,
         }),
         search: searchReducer,
-        annotation: annotationModeEnableReducer,
+        annotation: annotationReducer,
         noteTagsIndex: arrayReducer<readerActions.note.addUpdate.TAction | readerActions.note.remove.TAction, undefined, { tag: string, index: number }, { tag: string }>(
             {
                 add: [

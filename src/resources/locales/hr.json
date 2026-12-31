@@ -869,6 +869,13 @@
             "noSelectionToast": "Odaberi tekst prije stvaranja anotacije.",
             "note": "{{- color}} Bilješka",
             "quickAnnotations": "Brzo stvaranje (preskoči uređivač)",
+            "recovery": {
+                "conflict": "",
+                "discard": "",
+                "failed": "",
+                "retry": "",
+                "unconfirmed": ""
+            },
             "saveNote": "Spremi",
             "sorting": {
                 "lastcreated": "Posljednje stvoreno",
@@ -945,6 +952,9 @@
             "annotationTitle": "Anotacija",
             "backHomeTitle": "Zatvori ovaj prozor za čitanje (natrag na policu s knjigama)",
             "bookmarkTitle": "Knjižna oznaka",
+            "caretBrowsingOff": "",
+            "caretBrowsingOn": "",
+            "caretBrowsingUnavailable": "",
             "currentPage": "Trenutna stranica: {{- current}}",
             "currentPageTotal": "Trenutna stranica: {{- current}}/{{- total}}",
             "goTo": "Idi na",
@@ -963,6 +973,7 @@
             "printDisabled": "Ispis zabranjen",
             "screenNext": "Idi naprijed",
             "screenPrevious": "Idi nazad",
+            "selectedText": "",
             "settingsTitle": "Postavke čitača"
         },
         "notes": {
@@ -1355,6 +1366,10 @@
                 "ToggleBookmark": {
                     "description": "Dodaj novu oznaku ili ukloni postojeću ako je trenutačno odabrana",
                     "name": "Uključi/isključi oznaku"
+                },
+                "ToggleCaretBrowsing": {
+                    "description": "",
+                    "name": ""
                 },
                 "ToggleReaderFullscreen": {
                     "description": "U prozoru za čitanje aktiviraj sistemski prikaz preko cijelog zaslona ili vrati uobičajeni način prikaza u prozoru. Imaj na umu da se to razlikuje od „zen načina rada” (zen mode), koji pojednostavljuje korisničko sučelje",

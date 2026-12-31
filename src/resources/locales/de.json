@@ -863,6 +863,13 @@
             "noSelectionToast": "Keine Auswahl",
             "note": "{{- color}} Notiz",
             "quickAnnotations": "Schnell erstellen (Editor überspringen)",
+            "recovery": {
+                "conflict": "",
+                "discard": "",
+                "failed": "",
+                "retry": "",
+                "unconfirmed": ""
+            },
             "saveNote": "Speichern",
             "sorting": {
                 "lastcreated": "Zuletzt erstellt",
@@ -939,6 +946,9 @@
             "annotationTitle": "Notizen",
             "backHomeTitle": "Zurück zum Bücherregal",
             "bookmarkTitle": "Lesezeichen",
+            "caretBrowsingOff": "",
+            "caretBrowsingOn": "",
+            "caretBrowsingUnavailable": "",
             "currentPage": "Aktuelle Seite: {{- current}}",
             "currentPageTotal": "Aktuelle Seite: {{- current}}/{{- total}}",
             "goTo": "Gehe zu",
@@ -957,6 +967,7 @@
             "printDisabled": "Drucken verboten",
             "screenNext": "Weiter",
             "screenPrevious": "Zurück",
+            "selectedText": "",
             "settingsTitle": "Leseeinstellungen"
         },
         "notes": {
@@ -1346,6 +1357,10 @@
                     "name": ""
                 },
                 "ToggleBookmark": {
+                    "description": "",
+                    "name": ""
+                },
+                "ToggleCaretBrowsing": {
                     "description": "",
                     "name": ""
                 },

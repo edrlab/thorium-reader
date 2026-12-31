@@ -863,6 +863,13 @@
             "noSelectionToast": "Select text before creating an annotation.",
             "note": "{{- color}} Note",
             "quickAnnotations": "Quick create (skip editor)",
+            "recovery": {
+                "conflict": "Another annotation already uses this identifier.",
+                "discard": "Discard",
+                "failed": "The annotation could not be saved.",
+                "retry": "Retry",
+                "unconfirmed": "Thorium could not confirm whether the annotation was saved."
+            },
             "saveNote": "Save",
             "sorting": {
                 "lastcreated": "Last created",
@@ -939,6 +946,9 @@
             "annotationTitle": "Annotation",
             "backHomeTitle": "Close this reading window (back to bookshelf)",
             "bookmarkTitle": "Bookmark",
+            "caretBrowsingOff": "Caret browsing off.",
+            "caretBrowsingOn": "Caret browsing on. Use the arrow keys to move and Shift with the arrow keys to select text.",
+            "caretBrowsingUnavailable": "Caret browsing is unavailable for this publication.",
             "currentPage": "Current page: {{- current}}",
             "currentPageTotal": "Current page: {{- current}}/{{- total}}",
             "goTo": "Go to",
@@ -957,6 +967,7 @@
             "printDisabled": "Print forbidden",
             "screenNext": "Go forward",
             "screenPrevious": "Go backward",
+            "selectedText": "Selected: {{- text}}",
             "settingsTitle": "Reader settings"
         },
         "notes": {
@@ -1348,6 +1359,10 @@
                 "ToggleBookmark": {
                     "description": "Add a new bookmark or remove an existing one if it is currently selected",
                     "name": "Toggle Bookmark"
+                },
+                "ToggleCaretBrowsing": {
+                    "description": "Move through EPUB text with the arrow keys and hold Shift to select text for an annotation.",
+                    "name": "Toggle caret browsing"
                 },
                 "ToggleReaderFullscreen": {
                     "description": "In the reader window, activate system fullscreen or restore normal window mode. Note that this is different from 'zen mode' which simplifies the user interface",
