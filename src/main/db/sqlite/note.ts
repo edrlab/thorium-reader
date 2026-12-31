@@ -40,7 +40,7 @@ export const sqliteInitTableNote = () => {
 };
 
 
-export const sqliteTableNoteInsert = (pubId: string, notes: INoteState[]): boolean => {
+export const sqliteTableNoteInsert = (pubId: string, notes: INoteState[], options?: { requireNew: boolean }): boolean => {
 
     const database = getSqliteDatabaseSync();
 
@@ -50,6 +50,9 @@ export const sqliteTableNoteInsert = (pubId: string, notes: INoteState[]): boole
         for (const note of notes) {
             const result = stm.run(pubId, note.uuid, serializeNote(note));
             debug(`TRYING TO INSERT ${note.uuid} from ${pubId} in sqlite notes table, result=`, result);
+            // Migrations tolerate duplicates. An ignored INSERT must never
+            // acknowledge a new annotation and consume the user's selection.
+            if (options?.requireNew && !result.changes) return false;
         }
 
     } catch (e) {

@@ -131,9 +131,35 @@ export const R2_EVENT_KEYBOARD_FOCUS_REQUEST = "R2_EVENT_KEYBOARD_FOCUS_REQUEST"
 export const R2_EVENT_READING_LOCATION = "R2_EVENT_READING_LOCATION";
 export const R2_EVENT_READING_LOCATION_CLEAR_SELECTION = "R2_EVENT_READING_LOCATION_CLEAR_SELECTION";
 
+// Conditional cleanup echoes the identity it cleared. Navigation and media
+// overlays can still clear the owning webview's selection without a payload.
+export interface IEventPayload_R2_EVENT_READING_LOCATION_CLEAR_SELECTION {
+    readonly documentInstanceId: string;
+    readonly selectionGeneration: string;
+}
+
+// Reader -> originating guest. The reverse CLEAR_SELECTION event above reports
+// a change that has already happened in the DOM.
+export const R2_EVENT_CLEAR_SELECTION_IF_CURRENT = "R2_EVENT_CLEAR_SELECTION_IF_CURRENT";
+export interface IEventPayload_R2_EVENT_CLEAR_SELECTION_IF_CURRENT extends IEventPayload_R2_EVENT_READING_LOCATION_CLEAR_SELECTION {
+    readonly rangeInfo: Readonly<IRangeInfo>;
+}
+
 // tslint:disable-next-line:class-name
 export interface IEventPayload_R2_EVENT_READING_LOCATION extends Locator {
+    // Each document numbers its location reports. A generation identifies a live DOM
+    // Range. Here A and B are different ranges covering the same characters.
+    //
+    //   Time -->                 Select Alpha    Scroll    Reselect Alpha    Report B
+    //   Last locEventID               41 --------> 42 ------------------------> 43
+    //   Live selectionGeneration       A -----------------------> B --------------
+    //
+    // Once the reader accepts 42, a new annotation must reject a cached 41.
+    // An editor already opened at 41 keeps A through the scroll. Its delayed
+    // save acknowledgement may clear A at 42, but must preserve B before 43 arrives.
     locEventID?: number, // 1-based
+    documentInstanceId?: string;
+    selectionGeneration?: string;
     selectionTime?: number;
     locationTime?: number;
     audioPlaybackInfo: IAudioPlaybackInfo | undefined;

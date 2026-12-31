@@ -10,6 +10,9 @@ import * as stylesButtons from "readium-desktop/renderer/assets/styles/component
 
 import * as React from "react";
 import { Button } from "react-aria-components";
+import { useStore } from "react-redux";
+import type { IAnnotationFields } from "readium-desktop/common/redux/states/renderer/annotation";
+import { readerLocalActionAnnotations as annotations } from "../redux/actions";
 import { IReaderRootState } from "readium-desktop/common/redux/states/renderer/readerRootState";
 import { useSelector } from "readium-desktop/renderer/common/hooks/useSelector";
 import { useTranslator } from "readium-desktop/renderer/common/hooks/useTranslator";
@@ -47,7 +50,8 @@ import { readerActions } from "readium-desktop/common/redux/actions";
 // import { readiumCSSDefaults } from "@r2-navigator-js/electron/common/readium-css-settings";
 
 interface IProps {
-    save: (color: IColor, comment: string, drawType: TDrawType, tags: string[]) => void;
+    transactionId?: string;
+    save?: (color: IColor, comment: string, drawType: TDrawType, tags: string[]) => void;
     cancel: () => void;
     dockedMode: boolean;
     uuid?: string;
@@ -61,26 +65,36 @@ interface IProps {
 
 export const AnnotationEdit: React.FC<IProps> = (props) => {
 
-    const { save, cancel, uuid, dockedMode, color, drawType, comment, tags, locatorExtended, selectionText} = props;
+    const { transactionId, save, cancel, uuid, dockedMode, color, drawType, comment, tags, locatorExtended, selectionText } = props;
 
     const displayFromReaderMenu = !!uuid;
     const [__] = useTranslator();
     const dispatch = useDispatch();
 
-    const [colorSelected, setColor] = React.useState(() => rgbToHex(color));
-    const previousColorSelected = React.useRef<string>(colorSelected);
-
+    const store = useStore<IReaderRootState>();
     const textAreaRef = React.useRef<HTMLTextAreaElement>();
-
-    const [drawTypeSelected, setDrawType] = React.useState(drawType);
-    const previousDrawTypeSelected = React.useRef<TDrawType>(drawTypeSelected);
-
-    const [tag, setTag] = React.useState<string>((tags || [])[0] || "");
+    // PDF and the existing-note editor keep local fields. A new EPUB draft
+    // receives its fields from the reader reducer, keyed by transaction ID.
+    const [localFields, setLocalFields] = React.useState({ color, drawType, tags, textualValue: comment });
+    const fields = transactionId ? { color, drawType, tags, textualValue: comment } : localFields;
+    const change = (patch: Partial<IAnnotationFields>) => {
+        if (transactionId) {
+            dispatch(annotations.draftChanged(transactionId, patch));
+        } else {
+            setLocalFields(previous => ({ ...previous, ...patch }));
+        }
+    };
+    const colorSelected = rgbToHex(fields.color);
+    const drawTypeSelected = fields.drawType;
+    const previousColorSelected = React.useRef(colorSelected);
+    const previousDrawTypeSelected = React.useRef(drawTypeSelected);
+    const tag = fields.tags?.[0] || "";
+    const setTag = (value: string) => change({ tags: value ? [value] : [] });
     const tagsIndexList = useSelector((state: IReaderRootState) => state.noteTagsIndex);
     const selectTagOption = tagsIndexList.map((v, i) => ({ id: i, name: v.tag }));
 
     const annotationMaxLength = 1500;
-    const [annotationLength, setAnnotationLength] = React.useState(comment.length);
+    const annotationLength = fields.textualValue.length;
 
     const drawIcon = [
         HighLightIcon,
@@ -99,25 +113,23 @@ export const AnnotationEdit: React.FC<IProps> = (props) => {
         };
     }, [uuid]);
 
-    const saveConfig = React.useCallback(() => {
-
-        let flag = false;
-        if (previousColorSelected.current !== colorSelected) {
-            flag = true;
+    const submit = () => {
+        const textualValue = textAreaRef.current?.value.trim() || "";
+        const submittedTags = tag ? [tag] : [];
+        if (transactionId) {
+            if (store.getState().annotation.draft?.transactionId !== transactionId) return;
+            dispatch(annotations.saveRequested(transactionId, { ...fields, textualValue, tags: submittedTags }));
+        } else {
+            save?.(fields.color, textualValue, drawTypeSelected, submittedTags);
         }
-        if (previousDrawTypeSelected.current !== drawTypeSelected) {
-            flag = true;
+        if (previousColorSelected.current !== colorSelected || previousDrawTypeSelected.current !== drawTypeSelected) {
+            dispatch(readerActions.setConfig.build({
+                annotation_defaultColor: fields.color, annotation_defaultDrawType: drawTypeSelected,
+            }));
+            previousColorSelected.current = colorSelected;
+            previousDrawTypeSelected.current = drawTypeSelected;
         }
-
-        if (flag) {
-            const annotation_defaultColor = hexToRgb(colorSelected);
-            const annotation_defaultDrawType = drawTypeSelected;
-            dispatch(readerActions.setConfig.build({ annotation_defaultColor, annotation_defaultDrawType }));
-        }
-
-        previousColorSelected.current = colorSelected;
-        previousDrawTypeSelected.current = drawTypeSelected;
-    }, [colorSelected, dispatch, drawTypeSelected]);
+    };
 
     React.useEffect(() => {
         if (textAreaRef.current) {
@@ -151,7 +163,7 @@ export const AnnotationEdit: React.FC<IProps> = (props) => {
                 defaultValue={comment}
                 ref={textAreaRef}
                 maxLength={annotationMaxLength}
-                onChange={(a) => setAnnotationLength(a.currentTarget.value.length)}
+                onChange={(event) => change({ textualValue: event.currentTarget.value })}
             />
             <span style={{fontSize: "10px", color: "var(--color-gray-400)", width: "420px", textAlign: "end"}}>{annotationLength}/{annotationMaxLength}</span>
 
@@ -165,7 +177,7 @@ export const AnnotationEdit: React.FC<IProps> = (props) => {
                     {Object.entries(noteColorCodeToColorTranslatorKeySet).map(([colorHex, translatorKey]) => (
                         <div key={`${uuid}_color-${colorHex}`}>
                             <input type="radio"  id={`${uuid}_color-${colorHex}`} name="colorpicker" value={colorHex}
-                                onChange={() => setColor(colorHex)}
+                                onChange={() => change({ color: hexToRgb(colorHex) })}
                                 checked={colorSelected === colorHex}
                                 aria-label={
                                     // @ts-expect-error TS 2345 (TRANSLATE DYNAMIC KEY)
@@ -191,7 +203,7 @@ export const AnnotationEdit: React.FC<IProps> = (props) => {
                     {noteDrawType.map((type, i) => (
                         <div key={type}>
                             <input type="radio" id={`${uuid}_drawtype-${type}`} name="drawtype" value={type}
-                                onChange={() => setDrawType(type)}
+                                onChange={() => change({ drawType: type })}
                                 checked={drawTypeSelected === type}
                                 aria-label={`${__("reader.annotations.highlight")} ${type === "solid_background" ?
                                     __("reader.annotations.type.solid") : type === "outline" ?
@@ -249,7 +261,7 @@ export const AnnotationEdit: React.FC<IProps> = (props) => {
             {displayFromReaderMenu
                 ? <button className={stylesButtons.button_secondary_blue} aria-label={__("dialog.cancel")} onClick={cancel} type="button">{__("dialog.cancel")}</button>
                 : <Button
-                    slot="close"
+                    slot={transactionId ? undefined : "close"}
                     className={stylesButtons.button_secondary_blue}
                     aria-label={__("dialog.cancel")}
                     onPress={cancel}
@@ -261,13 +273,9 @@ export const AnnotationEdit: React.FC<IProps> = (props) => {
                 ? <button type="submit"
                     className={stylesButtons.button_primary_blue}
                     aria-label={__("reader.annotations.saveNote")}
-                    onClick={(e) => {
-                        e.preventDefault();
-
-                        const textareaValue = textAreaRef?.current?.value || "";
-                        const textareaNormalize = textareaValue.trim(); // also see trimNormaliseWhitespaceAndCollapse()
-                        save(hexToRgb(colorSelected), textareaNormalize, drawTypeSelected, tag ? [tag] : []);
-                        saveConfig();
+                    onClick={(event) => {
+                        event.preventDefault();
+                        submit();
                     }}
                 >
                     <SVG ariaHidden svg={SaveIcon} />
@@ -275,16 +283,11 @@ export const AnnotationEdit: React.FC<IProps> = (props) => {
                 </button>
                 :
                 <Button
-                    slot="close"
+                    slot={transactionId ? undefined : "close"}
                     type="button"
                     className={stylesButtons.button_primary_blue}
                     aria-label={__("reader.annotations.saveNote")}
-                    onPress={() => {
-                        const textareaValue = textAreaRef?.current?.value || "";
-                        const textareaNormalize = textareaValue.trim(); // also see trimNormaliseWhitespaceAndCollapse()
-                        save(hexToRgb(colorSelected), textareaNormalize, drawTypeSelected, tag ? [tag] : []);
-                        saveConfig();
-                    }}
+                    onPress={submit}
                 >
                     <SVG ariaHidden svg={SaveIcon} />
                     {__("reader.annotations.saveNote")}

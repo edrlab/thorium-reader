@@ -1,8 +1,9 @@
-import { expect, type Locator } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 import { createWriteStream } from "node:fs";
 import { pipeline } from "node:stream/promises";
 import { ZipFile } from "yazl";
 import { test } from "./fixtures";
+import { holdReport, saveWithDelayedHighlight, selectWord } from "./mouseAnnotation";
 
 const pages = [
     { side: "left", word: "Alpha" },
@@ -54,6 +55,41 @@ async function headingCenter(view: Locator) {
     return { x: box.x + point.x * box.width, y: box.y + point.y * box.height };
 }
 
+async function selectHeading(reader: Page, view: Locator, word: string) {
+    await selectWord(reader, view, await headingCenter(view), word);
+}
+
+test("late Quick Annotation cleanup from the left page preserves a new mouse selection on the right", async ({ app, reader }) => {
+    const win = await app.browserWindow(reader);
+    await win.evaluate(w => w.setContentSize(1000, 650));
+    await expect(reader.locator("webview[data-wv-fxl]")).toHaveCount(2);
+    const left = reader.locator("webview[data-wv-slot='left']");
+    const right = reader.locator("webview[data-wv-slot='right']");
+    await reader.getByRole("button", { name: "Navigation", exact: true }).press("Enter");
+    await reader.locator("a[data-href='left.xhtml']").press("Enter");
+    await expect(left).toBeFocused();
+    await selectHeading(reader, left, "Alpha");
+
+    // The guest clears its own range now. Delay only the notification to the reader.
+    const pending = await holdReport(left, "clear");
+    await reader.keyboard.press("Alt+Shift+q");
+    await expect.poll(() => pending.evaluate(state => !!state.held)).toBe(true);
+    await expect.poll(() => left.evaluate(el => (el as Electron.WebviewTag).executeJavaScript(
+        "document.querySelectorAll('.R2_CLASS_HIGHLIGHT_CONTAINER[data-group=annotation]').length"))).toBe(1);
+    await selectHeading(reader, right, "Bravo");
+    // Electron can leave the host's activeElement on the first webview.
+    // Check focus and the selected text in the guest that received the mouse event.
+    const rightSelection = () => right.evaluate(el => (el as Electron.WebviewTag).executeJavaScript(
+        "({ focused: document.hasFocus(), text: getSelection().toString().trim() })"));
+    expect(await rightSelection()).toEqual({ focused: true, text: "Bravo" });
+    await pending.evaluate(state => state.release());
+    await pending.dispose();
+    expect(await rightSelection()).toEqual({ focused: true, text: "Bravo" });
+    await reader.locator("#annotationLabel").click();
+    const editor = reader.getByRole("dialog", { name: "Annotation", exact: true });
+    await expect(editor.locator("form p").first()).toHaveText("Bravo");
+});
+
 for (const { side, word, delayed, toolbar } of pages.flatMap(page => [
     { ...page, delayed: "empty", toolbar: false },
     { ...page, delayed: "empty", toolbar: true },
@@ -79,19 +115,7 @@ for (const { side, word, delayed, toolbar } of pages.flatMap(page => [
         await navigate(delayed === "empty" ? side : opposite.side);
 
         // Hold the real click location until the opposite guest has published its selection.
-        const pending = await other.evaluateHandle((view, expectedText) => {
-            const state = { held: undefined as Event | undefined, release: () => view.dispatchEvent(state.held) };
-            const receive = (event: Event) => {
-                const { channel, args } = event as Electron.IpcMessageEvent;
-                if (channel === "R2_EVENT_READING_LOCATION" && args[0].selectionInfo?.cleanText === expectedText) {
-                    event.stopImmediatePropagation();
-                    view.removeEventListener("ipc-message", receive, true);
-                    state.held = event;
-                }
-            };
-            view.addEventListener("ipc-message", receive, true);
-            return state;
-        }, delayed === "empty" ? undefined : opposite.word);
+        const pending = await holdReport(other, "location", delayed === "empty" ? undefined : opposite.word);
         const start = await headingCenter(other);
         if (delayed === "empty") {
             await reader.mouse.click(start.x, start.y);
@@ -100,22 +124,7 @@ for (const { side, word, delayed, toolbar } of pages.flatMap(page => [
         }
         await expect.poll(() => pending.evaluate(state => !!state.held)).toBe(true);
         if (delayed !== "empty") await navigate(side);
-        const published = await selected.evaluateHandle(view => {
-            let text: string | undefined;
-            const receive = (event: Event) => {
-                const { channel, args } = event as Electron.IpcMessageEvent;
-                if (channel === "R2_EVENT_READING_LOCATION" && args[0].selectionInfo) {
-                    text = args[0].selectionInfo.cleanText;
-                    view.removeEventListener("ipc-message", receive);
-                }
-            };
-            view.addEventListener("ipc-message", receive);
-            return () => text;
-        });
-        const target = await headingCenter(selected);
-        await reader.mouse.dblclick(target.x, target.y);
-        await expect.poll(() => published.evaluate(read => read())).toBe(word);
-        await published.dispose();
+        await selectHeading(reader, selected, word);
 
         if (zoom) {
             const size = await selected.getAttribute("data-wv-fxl");
@@ -127,7 +136,9 @@ for (const { side, word, delayed, toolbar } of pages.flatMap(page => [
         await pending.evaluate(state => state.release());
         await pending.dispose();
         await expect(trigger).toBeFocused();
-        expect(await selected.evaluate(el => (el as Electron.WebviewTag).executeJavaScript("getSelection().toString().trim()"))).toBe(word);
+        const selection = (view: Locator) => view.evaluate(el => (el as Electron.WebviewTag).executeJavaScript("getSelection().toString().trim()"));
+        expect(await selection(selected)).toBe(word);
+        const otherSelection = await selection(other);
         await reader.keyboard.press(toolbar ? "Enter" : "Alt+Shift+a");
         const editor = reader.getByRole("dialog", { name: "Annotation", exact: true });
         await expect(editor.locator("form p").first()).toHaveText(word);
@@ -138,5 +149,36 @@ for (const { side, word, delayed, toolbar } of pages.flatMap(page => [
             "document.querySelectorAll('.R2_CLASS_HIGHLIGHT_CONTAINER[data-group=annotation]').length"));
         await expect.poll(() => highlights(selected)).toBe(1);
         expect(await highlights(other)).toBe(0);
+        await expect.poll(() => selection(selected)).toBe("");
+        expect(await selection(other)).toBe(otherSelection);
+    });
+}
+
+for (const original of pages) {
+    const next = pages.find(page => page.side !== original.side);
+    test(`delayed toolbar annotation cleanup on the ${original.side} preserves the ${next.side} mouse selection`, async ({ app, reader }) => {
+        const win = await app.browserWindow(reader);
+        await win.evaluate(w => w.setContentSize(1000, 650));
+        await expect(reader.locator("webview[data-wv-fxl]")).toHaveCount(2);
+        const source = reader.locator(`webview[data-wv-slot='${original.side}']`);
+        const target = reader.locator(`webview[data-wv-slot='${next.side}']`);
+        await reader.getByRole("button", { name: "Navigation", exact: true }).click();
+        await reader.locator(`a[data-href='${original.side}.xhtml']`).click();
+        await expect(source).toBeFocused();
+
+        await selectHeading(reader, source, original.word);
+        const pending = await saveWithDelayedHighlight(reader, source, original.word);
+        await selectHeading(reader, target, next.word);
+        const selection = (view: Locator) => view.evaluate(el => (el as Electron.WebviewTag).executeJavaScript(
+            "getSelection().toString().trim()"));
+        expect(await selection(source)).toBe(original.word);
+        await pending.clear();
+        await expect.poll(() => selection(source)).toBe("");
+        expect(await selection(target)).toBe(next.word);
+        await pending.draw();
+        expect(await selection(target)).toBe(next.word);
+        await reader.locator("#annotationLabel").click();
+        const editor = reader.getByRole("dialog", { name: "Annotation", exact: true });
+        await expect(editor.locator("form p").first()).toHaveText(next.word);
     });
 }
