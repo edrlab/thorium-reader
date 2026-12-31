@@ -17,6 +17,7 @@ import { error } from "readium-desktop/main/tools/error";
 const mockWindows = new Map<string, ReaderWindow>();
 const mockGetEpubPath = jest.fn<(pubId: string) => Promise<string>>();
 const mockWriteJsonObj = jest.fn<() => Promise<void>>();
+const mockCloseData = jest.fn<(pubId: string) => Promise<void>>();
 
 // Jest does not run the Webpack macro transform; use the runtime typed effects.
 jest.mock("typed-redux-saga/macro", () => jest.requireActual("typed-redux-saga"));
@@ -36,6 +37,7 @@ jest.mock("readium-desktop/main/di", () => ({
     diMainGet: () => ({
         getPublicationEpubPath: mockGetEpubPath,
         writeJsonObj: mockWriteJsonObj,
+        close: mockCloseData,
     }),
     getLibraryWindowFromDi: (): undefined => undefined,
     getReaderWindowFromDi: (id: string) => mockWindows.get(id),
@@ -96,7 +98,10 @@ describe("closing reader windows", () => {
         }));
         store.dispatch(streamerActions.startSuccess.build("thoriumhttps://0.0.0.0"));
     });
-    afterEach(() => tasks.forEach((task) => task.cancel()));
+    afterEach(() => {
+        tasks.forEach((task) => task.cancel());
+        expect(error).not.toHaveBeenCalled();
+    });
 
     it.each([
         ["the close action", () => requestClose(window1, bookA)],
@@ -113,11 +118,13 @@ describe("closing reader windows", () => {
         await settle();
         expect(first.closed).toBe(true);
         expect(removePublications).not.toHaveBeenCalled();
+        expect(mockCloseData).not.toHaveBeenCalled();
         expect(openPublications()).toEqual({ [bookA]: 1 });
 
         requestClose(window2, bookA);
         await settle();
         expect(removePublications.mock.calls).toEqual([[[`${bookA}.epub`]]]);
+        expect(mockCloseData.mock.calls).toEqual([[bookA]]);
         expect(store.getState().streamer.status).toBe(StreamerStatus.Stopped);
     });
 
@@ -130,6 +137,7 @@ describe("closing reader windows", () => {
         await settle();
         expect([...mockWindows.keys()]).toEqual([window3]);
         expect(removePublications.mock.calls).toEqual([[[`${bookA}.epub`]]]);
+        expect(mockCloseData.mock.calls).toEqual([[bookA]]);
         expect(openPublications()).toEqual({ [bookB]: 1 });
     });
 
@@ -151,6 +159,7 @@ describe("closing reader windows", () => {
         resolvePathA(`${bookA}.epub`);
         await settle();
         expect(removePublications.mock.calls).toEqual([[[`${bookB}.epub`]], [[`${bookA}.epub`]]]);
+        expect(mockCloseData.mock.calls).toEqual([[bookA], [bookB]]);
         expect(openPublications()).toEqual({});
         expect(store.getState().streamer.status).toBe(StreamerStatus.Stopped);
     });
@@ -165,12 +174,14 @@ describe("closing reader windows", () => {
         await settle();
         expect(readerA.closed).toBe(true);
         expect(readerB.closed).toBe(false);
-        expect(error).toHaveBeenCalledWith(expect.stringContaining("publicationCloseRequest"), failure);
+        expect(jest.mocked(error).mock.calls).toEqual([[expect.stringContaining("publicationCloseRequest"), failure]]);
+        jest.mocked(error).mockClear();
         expect(openPublications()).toEqual({ [bookB]: 1 });
 
         requestClose(window2, bookB);
         await settle();
         expect(removePublications.mock.calls).toEqual([[[`${bookB}.epub`]]]);
+        expect(mockCloseData.mock.calls).toEqual([[bookA], [bookB]]);
         expect(store.getState().streamer.status).toBe(StreamerStatus.Stopped);
     });
 
@@ -188,10 +199,55 @@ describe("closing reader windows", () => {
     });
 
     it("releases a publication when saving the window position hangs", async () => {
-        mockWriteJsonObj.mockReturnValue(new Promise(() => undefined));
+        let endSave: () => void;
+        mockWriteJsonObj.mockReturnValue(new Promise((resolve) => { endSave = resolve; }));
         openReader(window1, bookA).close();
+        await settle();
+        expect(removePublications).not.toHaveBeenCalled();
+
         await wait(200);
         expect(removePublications.mock.calls).toEqual([[[`${bookA}.epub`]]]);
         expect(openPublications()).toEqual({});
+        expect(mockCloseData).not.toHaveBeenCalled();
+        // Quitting waits for the readers in the session, so the save can end.
+        expect(Object.keys(store.getState().win.session.reader)).toEqual([window1]);
+
+        endSave();
+        await settle();
+        expect(mockCloseData.mock.calls).toEqual([[bookA]]);
+        expect(store.getState().win.session.reader).toEqual({});
+    });
+
+    it("keeps the data file of a released book that is opened again during the save", async () => {
+        let endSave: () => void;
+        mockWriteJsonObj.mockReturnValueOnce(new Promise((resolve) => { endSave = resolve; }));
+        openReader(window1, bookA).close();
+        await wait(200);
+        expect(removePublications).toHaveBeenCalledTimes(1);
+
+        openReader(window2, bookA);
+        endSave();
+        await settle();
+        expect(mockCloseData).not.toHaveBeenCalled();
+
+        requestClose(window2, bookA);
+        await settle();
+        expect(mockCloseData.mock.calls).toEqual([[bookA]]);
+    });
+
+    it("closes the data file once, after the last of several saves", async () => {
+        let endSave: () => void;
+        mockWriteJsonObj.mockReturnValueOnce(new Promise((resolve) => { endSave = resolve; }));
+        openReader(window1, bookA).close();
+        const second = openReader(window2, bookA);
+        await wait(200);
+        second.close();
+        await settle();
+        expect(removePublications).toHaveBeenCalledTimes(1);
+        expect(mockCloseData).not.toHaveBeenCalled();
+
+        endSave();
+        await settle();
+        expect(mockCloseData.mock.calls).toEqual([[bookA]]);
     });
 });

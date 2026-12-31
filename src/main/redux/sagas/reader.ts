@@ -249,7 +249,7 @@ function* readerCLoseRequestFromIdentifier(action: readerActions.closeRequest.TA
 
 function* readerCloseRequest(windowIdentifier: string) {
 
-    // The window "close" event releases the publication, see winClose()
+    // The window "close" event releases the publication, see readerClosureManagement()
     const readerWindow = getReaderWindowFromDi(windowIdentifier);
     if (readerWindow && !readerWindow.isDestroyed() && !readerWindow.webContents.isDestroyed()) {
         readerWindow.close();
