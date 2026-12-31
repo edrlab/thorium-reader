@@ -432,6 +432,67 @@ test("retry after a lost Quick Annotation reply keeps one saved note and a fresh
     await expect(editor.locator("form p").first()).toHaveText("Preface");
 });
 
+test("a retry in one window must not reinsert a note already deleted in the other window", async ({ app, reader, library }) => {
+    await selectHeading(reader, app);
+    const store = noteStore(app);
+    const win = await app.browserWindow(reader);
+    const delivery = await win.evaluateHandle(({ webContents }: Electron.BrowserWindow) => {
+        const send = webContents.send;
+        // Lose only the first confirmation. Delay delivery starting at the delete
+        // until main has processed Retry, then flush the messages in FIFO order.
+        const queued: Array<() => void> = [];
+        const state = {
+            outcomes: [] as string[], deleted: false,
+            restore: () => { webContents.send = send; },
+        };
+        webContents.send = (channel, ...args) => {
+            const action = channel === "SYNC" && args[0]?.payload?.action;
+            if (action?.type === "READER_NOTE_INSERT_RESULT") {
+                state.outcomes.push(action.payload.outcome);
+                if (state.outcomes.length === 1) return;
+            }
+            if (action?.type === "READER_NOTE_REMOVE") state.deleted = true;
+            if (state.deleted && state.outcomes.length < 2) {
+                queued.push(() => send.call(webContents, channel, ...args));
+                return;
+            }
+            queued.splice(0).forEach(sendMessage => sendMessage());
+            send.call(webContents, channel, ...args);
+        };
+        return state;
+    });
+    try {
+        await reader.keyboard.press("Alt+Shift+q");
+        await expect.poll(() => delivery.evaluate(state => state.outcomes)).toEqual(["inserted"]);
+        expect(await store.annotations()).toHaveLength(1);
+        const alert = reader.getByRole("alert").filter({ hasText: "Thorium could not confirm whether the annotation was saved." });
+        await expect(alert).toContainText("Preface", { timeout: 20000 });
+        await library.bringToFront();
+        await library.getByRole("button", { name: "All publications", exact: true }).press("Enter");
+        await library.getByRole("main").getByRole("button", { name: "Grid", exact: true }).press("Enter");
+        await library.locator("a[aria-label^='Accessible EPUB 3']").first().press("Enter");
+        const other = () => app.windows().find(w => w !== reader && w.url().includes("index_reader.html"));
+        await expect.poll(() => !!other(), { timeout: 20000 }).toBe(true);
+        const second = other()!;
+        await second.getByRole("button", { name: "Navigation", exact: true }).click();
+        await second.getByRole("tab", { name: "Annotations", exact: true }).click();
+        const notes = second.getByRole("tabpanel", { name: "Annotations" });
+        await notes.locator('button[title="Delete"]').first().click();
+        await second.getByRole("button", { name: "Delete", exact: true }).last().press("Enter");
+        await expect.poll(() => delivery.evaluate(state => state.deleted)).toBe(true);
+        await expect.poll(() => store.annotations()).toEqual([]);
+        await reader.bringToFront();
+        await alert.getByRole("button", { name: "Retry", exact: true }).press("Enter");
+        await expect.poll(() => delivery.evaluate(state => state.outcomes.length)).toBe(2);
+        await expect(alert).toBeHidden();
+        expect(await delivery.evaluate(state => state.outcomes)).toEqual(["inserted", "conflict"]);
+        expect(await store.annotations()).toEqual([]);
+    } finally {
+        await delivery.evaluate(state => state.restore());
+        await delivery.dispose();
+    }
+});
+
 test("quick annotation clears the saved range without opening the editor or leaving the EPUB", async ({ app, reader }) => {
     const { selection, view, highlights } = await selectHeading(reader, app);
     // A successful insert must clear A even while its highlight cannot render.
