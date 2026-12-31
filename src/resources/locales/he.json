@@ -869,6 +869,13 @@
             "noSelectionToast": "",
             "note": "",
             "quickAnnotations": "",
+            "recovery": {
+                "conflict": "",
+                "discard": "",
+                "failed": "",
+                "retry": "",
+                "unconfirmed": ""
+            },
             "saveNote": "",
             "sorting": {
                 "lastcreated": "",

@@ -857,6 +857,13 @@ declare const data = {
       "noSelectionToast": "",
       "note": "{{color}}",
       "quickAnnotations": "",
+      "recovery": {
+        "conflict": "",
+        "discard": "",
+        "failed": "",
+        "retry": "",
+        "unconfirmed": ""
+      },
       "saveNote": "",
       "sorting": {
         "lastcreated": "",

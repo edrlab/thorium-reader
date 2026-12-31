@@ -57,6 +57,7 @@ import {
     ensureKeyboardListenerIsInstalled, keyDownEventHandler, keyUpEventHandler,
     registerKeyboardListener, unregisterKeyboardListener,
 } from "readium-desktop/renderer/common/keyboard";
+import { AnnotationRecovery } from "readium-desktop/renderer/reader/components/AnnotationRecovery";
 import { NavigationAnnouncement, NavigationAnnouncementHandle } from "readium-desktop/renderer/reader/components/NavigationAnnouncement";
 import ReaderFooter from "readium-desktop/renderer/reader/components/ReaderFooter";
 import ReaderHeader from "readium-desktop/renderer/reader/components/ReaderHeader";
@@ -1185,6 +1186,7 @@ class Reader extends React.Component<IProps, IState> {
                     tooltipkeyboardShortcutsDescriptions={[this.props.__("settings.keyboard.list.FocusMain.description"), this.props.__("settings.keyboard.list.FocusMainDeep.description"), this.props.__("settings.keyboard.list.FocusToolbar.description")]}
                 />
                 <div className={stylesReader.root}>
+                    {!arrowDisabledNotEpub && <AnnotationRecovery zenMode={this.state.zenMode} />}
                     {!this.state.zenMode ?
                 <ReaderHeader
                         shortcutEnable={this.state.shortcutEnable}

@@ -863,6 +863,13 @@
             "noSelectionToast": "Välj text innan du skapar en markering.",
             "note": "{{- color}} anteckning",
             "quickAnnotations": "Snabbskapa (hoppa över redigeraren)",
+            "recovery": {
+                "conflict": "",
+                "discard": "",
+                "failed": "",
+                "retry": "",
+                "unconfirmed": ""
+            },
             "saveNote": "Spara",
             "sorting": {
                 "lastcreated": "Skapelsedatum",

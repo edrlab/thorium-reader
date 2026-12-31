@@ -857,6 +857,13 @@
             "noSelectionToast": "沒有選擇",
             "note": "{{- color}} 註解",
             "quickAnnotations": "快速建立（跳過編輯）",
+            "recovery": {
+                "conflict": "",
+                "discard": "",
+                "failed": "",
+                "retry": "",
+                "unconfirmed": ""
+            },
             "saveNote": "保存",
             "sorting": {
                 "lastcreated": "最後建立",

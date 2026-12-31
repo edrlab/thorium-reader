@@ -875,6 +875,13 @@
             "noSelectionToast": "Zaznacz tekst, aby utworzyć adnotację.",
             "note": "Notatka {{- color}}",
             "quickAnnotations": "Szybkie tworzenie (pomiń edytor)",
+            "recovery": {
+                "conflict": "",
+                "discard": "",
+                "failed": "",
+                "retry": "",
+                "unconfirmed": ""
+            },
             "saveNote": "Zapisz",
             "sorting": {
                 "lastcreated": "Ostatnio utworzone",

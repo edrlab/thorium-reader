@@ -875,6 +875,13 @@
             "noSelectionToast": "Preden ustvarite pripis, izberite besedilo.",
             "note": "{{- color}} Opomba",
             "quickAnnotations": "Hitro ustvarjanje (preskoči urejevalnik)",
+            "recovery": {
+                "conflict": "",
+                "discard": "",
+                "failed": "",
+                "retry": "",
+                "unconfirmed": ""
+            },
             "saveNote": "Shrani",
             "sorting": {
                 "lastcreated": "Nazadnje ustvarjeno",

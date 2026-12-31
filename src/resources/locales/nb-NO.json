@@ -863,6 +863,13 @@
             "noSelectionToast": "Ingen tekst er markert",
             "note": "{{- color}} notat",
             "quickAnnotations": "Hurtigoppretting (hopp over redigering)",
+            "recovery": {
+                "conflict": "",
+                "discard": "",
+                "failed": "",
+                "retry": "",
+                "unconfirmed": ""
+            },
             "saveNote": "Lagre",
             "sorting": {
                 "lastcreated": "Sist opprettet",

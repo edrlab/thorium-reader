@@ -869,6 +869,13 @@
             "noSelectionToast": "Sin selección",
             "note": "Nota {{- color}}",
             "quickAnnotations": "Creación rápida (omitir editor)",
+            "recovery": {
+                "conflict": "",
+                "discard": "",
+                "failed": "",
+                "retry": "",
+                "unconfirmed": ""
+            },
             "saveNote": "Guardar",
             "sorting": {
                 "lastcreated": "Creadas más recientemente",

@@ -863,6 +863,13 @@
             "noSelectionToast": "Enne märkme lisamist vali tekst.",
             "note": "{{- color}} märge",
             "quickAnnotations": "Kiirlisamine (muutmisvaateta)",
+            "recovery": {
+                "conflict": "",
+                "discard": "",
+                "failed": "",
+                "retry": "",
+                "unconfirmed": ""
+            },
             "saveNote": "Salvesta",
             "sorting": {
                 "lastcreated": "Viimati loodud",

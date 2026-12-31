@@ -869,6 +869,13 @@
             "noSelectionToast": "Odaberi tekst prije stvaranja anotacije.",
             "note": "{{- color}} Bilješka",
             "quickAnnotations": "Brzo stvaranje (preskoči uređivač)",
+            "recovery": {
+                "conflict": "",
+                "discard": "",
+                "failed": "",
+                "retry": "",
+                "unconfirmed": ""
+            },
             "saveNote": "Spremi",
             "sorting": {
                 "lastcreated": "Posljednje stvoreno",

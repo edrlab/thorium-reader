@@ -863,6 +863,13 @@
             "noSelectionToast": "एनोटेशन बनाने से पहले पाठ चुनें।",
             "note": "{{- color}} नोट",
             "quickAnnotations": "त्वरित निर्माण (संपादक को छोड़ें)",
+            "recovery": {
+                "conflict": "",
+                "discard": "",
+                "failed": "",
+                "retry": "",
+                "unconfirmed": ""
+            },
             "saveNote": "सहेजें",
             "sorting": {
                 "lastcreated": "अंतिम बनाया गया",
