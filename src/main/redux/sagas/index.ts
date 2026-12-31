@@ -65,7 +65,6 @@ export function* rootSaga() {
     yield i18n.saga();
     // yield spawnLeading(i18n.watchers, (e) => error("main:rootSaga:i18n", e));
 
-    yield call(proxy.init);
     yield proxy.saga();
 
     try {

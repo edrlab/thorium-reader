@@ -7,20 +7,18 @@
 
 import { settingsActions } from "readium-desktop/common/redux/actions";
 import { takeSpawnLeading } from "readium-desktop/common/redux/sagas/takeSpawnLeading";
-import { settingsHttpProxyIsEnabled } from "readium-desktop/common/redux/states/settings";
+import { ISettingsState, settingsHttpProxyIsEnabled } from "readium-desktop/common/redux/states/settings";
 import { setHttpProxyEnabled } from "readium-desktop/main/network/proxy-agent";
-import { RootState } from "readium-desktop/main/redux/states";
 import { error } from "readium-desktop/main/tools/error";
 // eslint-disable-next-line local-rules/typed-redux-saga-use-typed-effects
 import { all } from "redux-saga/effects";
-import { call as callTyped, select as selectTyped } from "typed-redux-saga/macro";
+import { call as callTyped } from "typed-redux-saga/macro";
 
 const filename_ = "readium-desktop:main:redux:sagas:proxy";
 
-export function* init() {
-    const enabled = yield* selectTyped((state: RootState) => settingsHttpProxyIsEnabled(state.settings));
-    yield* callTyped(setHttpProxyEnabled, enabled);
-}
+export const applyPersistedHttpProxySetting = (settings?: Partial<ISettingsState>) => {
+    setHttpProxyEnabled(settingsHttpProxyIsEnabled(settings));
+};
 
 function* applyHttpProxySetting(action: settingsActions.disableHttpProxy.TAction) {
     yield* callTyped(setHttpProxyEnabled, !action.payload.disableHttpProxy);

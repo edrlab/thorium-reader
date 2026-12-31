@@ -26,15 +26,23 @@ describe("main proxy saga", () => {
         setHttpProxyEnabledMock.mockReset();
     });
 
-    it("applies the persisted proxy setting on startup", () => {
+    it("applies the persisted proxy setting when the store is created", () => {
+        proxySaga.applyPersistedHttpProxySetting(undefined);
+        expect(setHttpProxyEnabledMock).toHaveBeenLastCalledWith(true);
+
+        proxySaga.applyPersistedHttpProxySetting({});
+        expect(setHttpProxyEnabledMock).toHaveBeenLastCalledWith(true);
+
+        proxySaga.applyPersistedHttpProxySetting({ disableHttpProxy: true });
+        expect(setHttpProxyEnabledMock).toHaveBeenLastCalledWith(false);
+    });
+
+    it("reacts to proxy setting changes", () => {
         const sagaMiddleware = createSagaMiddleware();
         const store = createStore(
             combineReducers({ settings: settingsReducer }),
             applyMiddleware(sagaMiddleware),
         );
-
-        sagaMiddleware.run(proxySaga.init);
-        expect(setHttpProxyEnabledMock).toHaveBeenLastCalledWith(true);
 
         sagaMiddleware.run(function* () {
             yield proxySaga.saga();
