@@ -205,8 +205,13 @@ test("long selections announce a character count that changes as the selection g
     expect(formatSelectionAnnouncement("a".repeat(1990), translate)).toBe("1990 characters selected");
     // Shrinking back across the threshold returns to the quote.
     expect(formatSelectionAnnouncement("a".repeat(120), translate)).toBe("Selected: " + "a".repeat(120));
-    // Emoji and combining accents count as single characters, not UTF-16 units.
+    // Emoji and combining accents count as single characters (grapheme
+    // clusters), not UTF-16 units or code points.
     expect(formatSelectionAnnouncement("\u{1F600}".repeat(121), translate)).toBe("121 characters selected");
-    expect(formatSelectionAnnouncement("e\u0301".repeat(60), translate)).toBe("Selected: " + "e\u0301".repeat(60));
-    expect(formatSelectionAnnouncement("e\u0301".repeat(61), translate)).toBe("122 characters selected");
+    expect(formatSelectionAnnouncement("e\u0301".repeat(120), translate)).toBe("Selected: " + "e\u0301".repeat(120));
+    expect(formatSelectionAnnouncement("e\u0301".repeat(121), translate)).toBe("121 characters selected");
+    // Flags and ZWJ sequences are one grapheme each too.
+    expect(formatSelectionAnnouncement("\u{1F1EE}\u{1F1F3}".repeat(121), translate)).toBe("121 characters selected");
+    expect(formatSelectionAnnouncement("\u{1F468}\u200D\u{1F469}\u200D\u{1F467}".repeat(121), translate))
+        .toBe("121 characters selected");
 });
