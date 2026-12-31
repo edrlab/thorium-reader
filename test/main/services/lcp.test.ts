@@ -10,6 +10,11 @@ jest.mock("electron", () => ({
     shell: {
         openExternal: jest.fn(),
     },
+    safeStorage: {
+        isEncryptionAvailable: () => true,
+        encryptString: (plainText: string) => Buffer.from(plainText, "utf8"),
+        decryptString: (encrypted: Buffer) => encrypted.toString("utf8"),
+    },
 }));
 
 jest.mock("inversify", () => ({
