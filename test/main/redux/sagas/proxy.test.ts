@@ -14,6 +14,7 @@ import createSagaMiddleware from "redux-saga";
 jest.mock("readium-desktop/main/network/proxy-agent", () => ({
     setHttpProxyEnabled: jest.fn(),
 }));
+jest.mock("readium-desktop/main/tools/error", () => ({ error: jest.fn() }));
 jest.mock("typed-redux-saga/macro", () => jest.requireActual("typed-redux-saga"));
 
 import { setHttpProxyEnabled } from "readium-desktop/main/network/proxy-agent";
