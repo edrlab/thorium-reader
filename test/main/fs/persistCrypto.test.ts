@@ -4,6 +4,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 
 let mockEncryptionAvailable = true;
+let mockStorageBackend: "gnome_libsecret" | "basic_text" = "gnome_libsecret";
 let mockEncryptReject = false;
 let mockDecryptError: Error | undefined;
 let mockShouldReEncrypt = false;
@@ -12,6 +13,7 @@ let mockEncryptCount = 0;
 jest.mock("electron", () => ({
     safeStorage: {
         isAsyncEncryptionAvailable: async () => mockEncryptionAvailable,
+        getSelectedStorageBackend: () => mockStorageBackend,
         encryptStringAsync: async (plainText: string) => {
             mockEncryptCount++;
             if (mockEncryptReject) {
@@ -52,6 +54,7 @@ describe("Safe Storage persistence", () => {
 
     beforeEach(() => {
         mockEncryptionAvailable = true;
+        mockStorageBackend = "gnome_libsecret";
         mockEncryptReject = false;
         mockDecryptError = undefined;
         mockShouldReEncrypt = false;
@@ -325,6 +328,21 @@ describe("Safe Storage persistence", () => {
         const safeStorageFilePath = getSafeStorageFilePath(legacyFilePath);
         expect(fs.existsSync(safeStorageFilePath)).toBe(false);
         expect(fs.readFileSync(legacyFilePath)).not.toEqual(Buffer.from(legacyData));
+        await expect(readPersistFile(legacyFilePath, prefix)).resolves.toEqual({ status: "ok", data: legacyData });
+    });
+
+    it("falls back to legacy encryption when the Linux basic_text backend is selected", async () => {
+        const platformDescriptor = Object.getOwnPropertyDescriptor(process, "platform");
+        Object.defineProperty(process, "platform", { value: "linux" });
+        mockStorageBackend = "basic_text";
+        const legacyData = jsonValue("plain-text");
+        try {
+            await writePersistFile(legacyFilePath, prefix, legacyData);
+        } finally {
+            Object.defineProperty(process, "platform", platformDescriptor);
+        }
+
+        expect(fs.existsSync(getSafeStorageFilePath(legacyFilePath))).toBe(false);
         await expect(readPersistFile(legacyFilePath, prefix)).resolves.toEqual({ status: "ok", data: legacyData });
     });
 

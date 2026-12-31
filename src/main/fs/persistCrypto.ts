@@ -166,7 +166,15 @@ const isTemporaryError = (e: unknown): boolean => {
 
 const isSafeStorageAvailable = async (): Promise<boolean> => {
     try {
-        return await safeStorage.isAsyncEncryptionAvailable();
+        if (!await safeStorage.isAsyncEncryptionAvailable()) {
+            return false;
+        }
+        // The Linux basic_text backend encrypts with a hardcoded password.
+        if (process.platform === "linux" && safeStorage.getSelectedStorageBackend?.() === "basic_text") {
+            debug("isSafeStorageAvailable: basic_text backend is not secure");
+            return false;
+        }
+        return true;
     } catch (e) {
         debug("isSafeStorageAvailable", e);
     }
