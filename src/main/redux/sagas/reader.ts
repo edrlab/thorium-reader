@@ -7,7 +7,6 @@
 
 import debug_ from "debug";
 import { readerClipboardCopy } from "./publication/clipboardCopy";
-import { Action } from "readium-desktop/common/models/redux";
 import { ActionWithDestination, ActionWithSender, SenderType } from "readium-desktop/common/models/sync";
 import { ToastType } from "readium-desktop/common/models/toast";
 import { normalizeWinBoundRectangle } from "readium-desktop/common/rectangle/window";
@@ -20,10 +19,9 @@ import {
 } from "readium-desktop/common/redux/states/settings";
 import { diMainGet, getAllReaderWindowFromDi, getLibraryWindowFromDi, getReaderWindowFromDi } from "readium-desktop/main/di";
 import { error } from "readium-desktop/main/tools/error";
-import { streamerActions } from "readium-desktop/main/redux/actions";
 import { RootState } from "readium-desktop/main/redux/states";
 // eslint-disable-next-line local-rules/typed-redux-saga-use-typed-effects
-import { all, call, put, take } from "redux-saga/effects";
+import { all, call, put } from "redux-saga/effects";
 import { call as callTyped, select as selectTyped, put as putTyped } from "typed-redux-saga/macro";
 import { SagaGenerator } from "typed-redux-saga";
 
@@ -228,7 +226,7 @@ function* readerCLoseRequestFromIdentifier(action: readerActions.closeRequest.TA
     assertUUIDv4(winId);
     assertUUIDv4(pubId);
 
-    yield call(readerCloseRequest, winId, pubId);
+    yield call(readerCloseRequest, winId);
 
     const libWin = yield* callTyped(() => getLibraryWindowFromDi());
     if (libWin && !libWin.isDestroyed() && !libWin.webContents.isDestroyed()) {
@@ -249,39 +247,9 @@ function* readerCLoseRequestFromIdentifier(action: readerActions.closeRequest.TA
     }
 }
 
-function* readerCloseRequest(windowIdentifier: string, publicationIdentifier: string) {
+function* readerCloseRequest(windowIdentifier: string) {
 
-    // const readers = yield* selectTyped((state: RootState) => state.win.session.reader);
-
-    // for (const key in readers) {
-    //     if (windowIdentifier && readers[key]?.identifier === windowIdentifier) {
-    //         // Notify the streamer that a publication has been closed
-    //         yield put(
-    //             streamerActions.publicationCloseRequest.build(
-    //                 readers[key].publicationIdentifier,
-    //             ));
-    //     }
-    // }
-    // Notify the streamer that a publication has been closed
-    yield put(
-        streamerActions.publicationCloseRequest.build(
-            publicationIdentifier,
-        ));
-
-    const streamerAction: Action<any> = yield take([
-        streamerActions.publicationCloseSuccess.ID,
-        streamerActions.publicationCloseError.ID,
-    ]);
-    const typedAction = streamerAction.error ?
-        streamerAction as streamerActions.publicationCloseError.TAction :
-        streamerAction as streamerActions.publicationCloseSuccess.TAction;
-
-    if (typedAction.error) {
-        // Failed to close publication
-        yield put(readerActions.closeError.build(windowIdentifier));
-        return;
-    }
-
+    // The window "close" event releases the publication, see winClose()
     const readerWindow = getReaderWindowFromDi(windowIdentifier);
     if (readerWindow && !readerWindow.isDestroyed() && !readerWindow.webContents.isDestroyed()) {
         readerWindow.close();

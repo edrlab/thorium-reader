@@ -11,7 +11,7 @@ import { error } from "readium-desktop/main/tools/error";
 import { winActions } from "readium-desktop/main/redux/actions";
 import { eventChannel, Task, buffers } from "redux-saga";
 // eslint-disable-next-line local-rules/typed-redux-saga-use-typed-effects
-import { cancel, debounce, fork, put, take, call  } from "redux-saga/effects";
+import { cancel, debounce, delay, fork, put, race, take, call  } from "redux-saga/effects";
 import { diMainGet } from "readium-desktop/main/di";
 import { winClose } from "../reader";
 import { closeProcessLock } from "readium-desktop/main/di";
@@ -49,7 +49,11 @@ function* readerClosureManagement(action: winActions.session.registerReader.TAct
     // cancel moveAndResizeObserver
     yield cancel(moveOrResizeTask);
 
-    yield* persistReaderWindowState(readerWindow, windowIdentifier, publicationIdentifier);
+    // A slow disk must not hold back winClose(), which releases the publication.
+    yield race([
+        call(persistReaderWindowState, readerWindow, windowIdentifier, publicationIdentifier),
+        delay(100),
+    ]);
 
     debug("event close requested -> emit unregisterReader and closed");
     // yield put(winActions.reader.closed.build(windowIdentifier, publicationIdentifier));
