@@ -36,3 +36,9 @@ Use a graphical desktop or Xvfb on Linux. For local Electron tests, run `npm run
 Use `npm run test:e2e -- --list` to inspect the scenarios, `npm run test:e2e -- --project=accessibility` to run a single project, or `npm run test:e2e -- --grep-invert "@slow"` to skip the [ten-minute retry test](./test/customization/e2e/README.md) locally.
 
 `npm run test:ci` includes the slow test, forbids focused Playwright tests and runs without retries. It uses the project’s Electron binary and requires no separate Chromium download.
+
+## Commit messages
+
+Run `git config --local core.hooksPath .githooks` once per clone to enable the [commit message hook](./.githooks/commit-msg). This replaces the hooks directory Git uses for this repository.
+
+Use a [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/) subject such as `fix: handle empty books` or `feat(reader)!: change defaults`. The scope and breaking change marker (`!`) are optional. The hook checks only the first nonblank, non-comment line.
