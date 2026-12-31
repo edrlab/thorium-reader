@@ -369,9 +369,20 @@ function* opdsAuthWipeData() {
 
     debug("Wipping authentication data");
 
-    yield* callTyped(cleanCookieJar);
-
-    yield* callTyped(wipeAuthenticationTokenStorage);
+    const failures: unknown[] = [];
+    try {
+        yield* callTyped(cleanCookieJar);
+    } catch (error) {
+        failures.push(error);
+    }
+    try {
+        yield* callTyped(wipeAuthenticationTokenStorage);
+    } catch (error) {
+        failures.push(error);
+    }
+    if (failures.length) {
+        throw failures[0];
+    }
 
     const translator = getTranslator();
     yield put(toastActions.openRequest.build(ToastType.Success, translator.__("message.wipeData")));
