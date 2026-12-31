@@ -1405,8 +1405,8 @@
         },
         "proxy": {
             "disableHttpProxy": "Disable HTTP proxy",
-            "disableHttpProxyDescription": "When enabled, Thorium ignores system and environment proxy settings and connects directly to the network.",
-            "title": "Proxy"
+            "disableHttpProxyDescription": "When this option is selected, the application ignores the detected system proxy configuration and connects directly to the network.",
+            "title": "Network proxy"
         },
         "screenReaderActivate": {
             "help": "When the application detects the presence of assistive technology, the user interface works better with screen readers",
