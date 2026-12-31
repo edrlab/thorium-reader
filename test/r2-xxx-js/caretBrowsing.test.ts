@@ -4,7 +4,7 @@ import { JSDOM } from "jsdom";
 
 import { R2_EVENT_CARET_BROWSING, R2_EVENT_CARET_BROWSING_SHORTCUT } from "@r2-navigator-js/electron/common/events";
 import { installCaretBrowsing } from "@r2-navigator-js/electron/main/caret-browsing";
-import { isCaretNavigationKey, isCaretToggleShortcut, isReadingSelectionAnchor, moveReadingCaretByPage, placeReadingCaret, readingCaretRect, revealScrollableSelection } from "@r2-navigator-js/electron/renderer/webview/caret-browsing";
+import { CaretKeyModifierTracker, isCaretNavigationKey, isCaretToggleShortcut, isReadingSelectionAnchor, moveReadingCaretByPage, placeReadingCaret, readingCaretRect, revealScrollableSelection } from "@r2-navigator-js/electron/renderer/webview/caret-browsing";
 
 function createReader() {
     const handle = jest.fn<(channel: string, callback: (event: { senderFrame: object }, shortcut?: object) => boolean | undefined) => void>();
@@ -276,4 +276,32 @@ test("a remapped toggle matches exactly, so Shift+Home still extends a selection
     expect(isCaretToggleShortcut(home, { ...ev, ctrlKey: true })).toBe(false);
     expect(isCaretToggleShortcut({ key: "F7" }, { ...ev, code: "F7" })).toBe(true);
     expect(isCaretToggleShortcut(undefined, ev)).toBe(false);
+});
+
+test("modifier release order does not change a navigation keyup", () => {
+    const plain = { altKey: false, ctrlKey: false, metaKey: false, shiftKey: false };
+    const home = { key: "Home", alt: false, control: false, shift: false, meta: false };
+
+    // Caret browsing off: Shift+Home with Shift released first is not a toggle.
+    const off = new CaretKeyModifierTracker();
+    off.recordKeyDown("Home", { ...plain, shiftKey: true });
+    const { caretNavigation, ...shiftHome } = off.resolveKeyUp(false, "Home", plain);
+    expect(caretNavigation).toBe(false);
+    expect(shiftHome.shiftKey).toBe(true);
+    expect(isCaretToggleShortcut(home, { code: "Home", ...shiftHome })).toBe(false);
+
+    // Caret browsing on: Ctrl+PageDown with Ctrl released first stays a
+    // chapter shortcut instead of caret navigation.
+    const on = new CaretKeyModifierTracker();
+    on.recordKeyDown("PageDown", { ...plain, ctrlKey: true });
+    expect(on.resolveKeyUp(true, "PageDown", plain))
+        .toMatchObject({ ctrlKey: true, caretNavigation: false });
+
+    // Plain PageDown is still caret navigation, and a keyup with no recorded
+    // keydown uses the event modifiers as-is.
+    on.recordKeyDown("PageDown", plain);
+    expect(on.resolveKeyUp(true, "PageDown", plain))
+        .toMatchObject({ ctrlKey: false, caretNavigation: true });
+    expect(on.resolveKeyUp(true, "PageDown", { ...plain, ctrlKey: true }))
+        .toMatchObject({ ctrlKey: true, caretNavigation: false });
 });

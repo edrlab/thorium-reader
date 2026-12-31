@@ -111,7 +111,7 @@ import {
     URL_PARAM_SECOND_WEBVIEW, URL_PARAM_WEBVIEW_SLOT,
 } from "../common/url-params";
 import { setupAudioBook } from "./audiobook";
-import { ICaretToggleShortcut, isCaretNavigationKey, isCaretToggleShortcut, isReadingSelectionAnchor, moveReadingCaretByPage, placeReadingCaret, readingCaretRect, revealScrollableSelection } from "./caret-browsing";
+import { CaretKeyModifierTracker, ICaretToggleShortcut, isCaretNavigation, isCaretNavigationKey, isCaretToggleShortcut, isReadingSelectionAnchor, moveReadingCaretByPage, placeReadingCaret, readingCaretRect, revealScrollableSelection } from "./caret-browsing";
 import { INameVersion, setWindowNavigatorEpubReadingSystem } from "./epubReadingSystem";
 import {
     HIGHLIGHT_GROUP_PAGEBREAK, HIGHLIGHT_GROUP_TTS,
@@ -390,9 +390,7 @@ let caretBrowsing = false;
 let caretToggleShortcut: ICaretToggleShortcut | undefined;
 let keyboardRange: WeakRef<Range> | undefined;
 const shiftAtCaretKeyDown = new Map<string, boolean>();
-// Modifiers as they were at keydown, so releasing Shift before Home does
-// not turn a Shift+Home selection extension into a plain Home toggle.
-const modifiersAtCaretKeyDown = new Map<string, { altKey: boolean; ctrlKey: boolean; metaKey: boolean; shiftKey: boolean }>();
+const caretKeyModifiers = new CaretKeyModifierTracker();
 function caretKeyContext() {
     const active = win.document.activeElement as HTMLElement;
     return !isPopupDialogOpen(win.document) &&
@@ -431,7 +429,7 @@ ipcRenderer.on(R2_EVENT_CARET_BROWSING, (_event, enabled: boolean, shortcut?: IC
         caretToggleShortcut = shortcut;
     }
     shiftAtCaretKeyDown.clear();
-    modifiersAtCaretKeyDown.clear();
+    caretKeyModifiers.clear();
     keyboardRange = undefined;
     ensureReadingCaret();
 });
@@ -443,22 +441,21 @@ function keyDownUpEventHandler(ev: KeyboardEvent, keyDown: boolean) {
     // Keep Shift+Arrow in the guest so Chromium extends the selection. Forward
     // modified shortcuts such as Ctrl+PageDown to the reader for chapter navigation.
     const caretKey = isCaretNavigationKey(caretBrowsing, ev.code);
-    const caretNavigation = caretKey && !ev.ctrlKey && !ev.metaKey && !ev.altKey;
+    // On keyup the effective modifiers are the ones recorded at keydown, so
+    // caretNavigation cannot disagree with the payload modifiers below.
+    const keyUp = keyDown ? undefined : caretKeyModifiers.resolveKeyUp(caretBrowsing, ev.code, ev);
+    const caretNavigation = keyUp ? keyUp.caretNavigation : isCaretNavigation(caretBrowsing, ev.code, ev);
     // A remapped toggle (Home, PageDown) is also a navigation key. Match it
     // at keydown and suppress the default, or the selection collapses /
     // the viewport pages before the reader toggles on keyup.
     if (isCaretToggleShortcut(caretToggleShortcut, ev) && caretKeyContext()) {
         if (keyDown) {
             ev.preventDefault();
-            modifiersAtCaretKeyDown.set(ev.code, {
-                altKey: ev.altKey, ctrlKey: ev.ctrlKey, metaKey: ev.metaKey, shiftKey: ev.shiftKey,
-            });
+            caretKeyModifiers.recordKeyDown(ev.code, ev, true);
             return;
         }
-    } else if (keyDown && caretKey) {
-        modifiersAtCaretKeyDown.set(ev.code, {
-            altKey: ev.altKey, ctrlKey: ev.ctrlKey, metaKey: ev.metaKey, shiftKey: ev.shiftKey,
-        });
+    } else if (keyDown) {
+        caretKeyModifiers.recordKeyDown(ev.code, ev);
     }
     if (caretKey) {
         if (keyDown && canMoveReadingCaret()) {
@@ -508,20 +505,16 @@ function keyDownUpEventHandler(ev: KeyboardEvent, keyDown: boolean) {
             elementAttributes[attr.name] = attr.value;
         }
     }
-    const modifiers = !keyDown ? modifiersAtCaretKeyDown.get(ev.code) : undefined;
-    if (!keyDown) {
-        modifiersAtCaretKeyDown.delete(ev.code);
-    }
     const payload: IEventPayload_R2_EVENT_WEBVIEW_KEYDOWN = { // same as IEventPayload_R2_EVENT_WEBVIEW_KEYUP
-        altKey: modifiers?.altKey ?? ev.altKey,
+        altKey: keyUp?.altKey ?? ev.altKey,
         caretNavigation,
         code: ev.code,
-        ctrlKey: modifiers?.ctrlKey ?? ev.ctrlKey,
+        ctrlKey: keyUp?.ctrlKey ?? ev.ctrlKey,
         elementAttributes,
         elementName,
         key: ev.key,
-        metaKey: modifiers?.metaKey ?? ev.metaKey,
-        shiftKey: modifiers?.shiftKey ?? ev.shiftKey,
+        metaKey: keyUp?.metaKey ?? ev.metaKey,
+        shiftKey: keyUp?.shiftKey ?? ev.shiftKey,
     };
     ipcRenderer.sendToHost(keyDown ? R2_EVENT_WEBVIEW_KEYDOWN : R2_EVENT_WEBVIEW_KEYUP, payload);
 }

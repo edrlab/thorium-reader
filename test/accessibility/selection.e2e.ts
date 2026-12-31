@@ -71,6 +71,12 @@ test.describe("custom caret shortcut", () => {
         await expect.poll(enabled).toBe(true);
         await reader.keyboard.press("Home");
         await expect.poll(enabled).toBe(false);
+        // Same release order with caret browsing off must not switch it on.
+        await reader.keyboard.down("Shift");
+        await reader.keyboard.down("Home");
+        await reader.keyboard.up("Shift");
+        await reader.keyboard.up("Home");
+        await expect.poll(enabled).toBe(false);
     });
 });
 
@@ -219,7 +225,11 @@ test("F7 keeps the moving end of a selection on a whole page while crossing a co
 
 test("F7 stays on across chapter changes without carrying the previous annotation target", async ({ app, reader }) => {
     await selectPreface(reader, app);
-    await reader.keyboard.press("Control+PageDown");
+    // Releasing Control before PageDown must not drop the chapter shortcut.
+    await reader.keyboard.down("Control");
+    await reader.keyboard.down("PageDown");
+    await reader.keyboard.up("Control");
+    await reader.keyboard.up("PageDown");
     const next = () => chapterState(app, "pr01s02.xhtml");
     await expect.poll(next).toMatchObject({ focused: true, type: "Caret", text: "" });
     await expect(reader.locator("webview[src*='/pr01s02.xhtml']")).toBeFocused();

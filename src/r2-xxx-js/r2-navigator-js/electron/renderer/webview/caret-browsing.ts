@@ -30,6 +30,46 @@ export function isCaretToggleShortcut(shortcut: ICaretToggleShortcut | undefined
         !!shortcut.meta === ev.metaKey && !!shortcut.shift === ev.shiftKey;
 }
 
+export interface ICaretKeyModifiers {
+    altKey: boolean;
+    ctrlKey: boolean;
+    metaKey: boolean;
+    shiftKey: boolean;
+}
+
+export function isCaretNavigation(enabled: boolean, code: string, modifiers: ICaretKeyModifiers) {
+    return isCaretNavigationKey(enabled, code) &&
+        !modifiers.ctrlKey && !modifiers.metaKey && !modifiers.altKey;
+}
+
+// Navigation keys are tracked whether or not caret browsing is on, and the
+// keyup payload reports the keydown modifiers: releasing Shift before Home
+// must not read as a plain Home toggle while caret browsing is off, and
+// releasing Ctrl before PageDown must not turn a chapter shortcut into
+// caret navigation while it is on.
+export class CaretKeyModifierTracker {
+    private readonly atKeyDown = new Map<string, ICaretKeyModifiers>();
+
+    public recordKeyDown(code: string, modifiers: ICaretKeyModifiers, always = false) {
+        if (always || isCaretNavigationKey(true, code)) {
+            this.atKeyDown.set(code, {
+                altKey: modifiers.altKey, ctrlKey: modifiers.ctrlKey,
+                metaKey: modifiers.metaKey, shiftKey: modifiers.shiftKey,
+            });
+        }
+    }
+
+    public resolveKeyUp(enabled: boolean, code: string, modifiers: ICaretKeyModifiers) {
+        const effective = this.atKeyDown.get(code) ?? modifiers;
+        this.atKeyDown.delete(code);
+        return { ...effective, caretNavigation: isCaretNavigation(enabled, code, effective) };
+    }
+
+    public clear() {
+        this.atKeyDown.clear();
+    }
+}
+
 export function isReadingSelectionAnchor(target: HTMLElement) {
     const selection = target.ownerDocument.getSelection();
     return selection?.isCollapsed === false && target.contains(selection.anchorNode);
