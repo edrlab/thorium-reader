@@ -4,6 +4,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 
 let mockEncryptionAvailable = true;
+let mockEncryptReject = false;
 let mockShouldReEncrypt = false;
 let mockEncryptCount = 0;
 
@@ -12,6 +13,9 @@ jest.mock("electron", () => ({
         isAsyncEncryptionAvailable: async () => mockEncryptionAvailable,
         encryptStringAsync: async (plainText: string) => {
             mockEncryptCount++;
+            if (mockEncryptReject) {
+                throw new Error("encryption failed");
+            }
             return Buffer.from(`safe:${plainText}`, "utf8");
         },
         decryptStringAsync: async (encrypted: Buffer) => {
@@ -42,6 +46,7 @@ describe("Safe Storage persistence", () => {
 
     beforeEach(() => {
         mockEncryptionAvailable = true;
+        mockEncryptReject = false;
         mockShouldReEncrypt = false;
         mockEncryptCount = 0;
         tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "thorium-persist-crypto-"));
@@ -171,6 +176,22 @@ describe("Safe Storage persistence", () => {
         await expect(readPersistFile(legacyFilePath, prefix)).resolves.toEqual({ status: "ok", data: "legacy-plain-text" });
         expect(fs.readFileSync(legacyFilePath)).toEqual(legacyEncrypted);
         expect(fs.existsSync(getSafeStorageFilePath(legacyFilePath))).toBe(false);
+    });
+
+    it("does not fall back to legacy encryption while a safe storage file exists", async () => {
+        const legacyEncrypted = encryptPersistLegacy("legacy-value", prefix, legacyFilePath);
+        fs.writeFileSync(legacyFilePath, legacyEncrypted);
+        await writePersistFile(legacyFilePath, prefix, "current-value");
+        const safeStorageFilePath = getSafeStorageFilePath(legacyFilePath);
+        mockEncryptReject = true;
+
+        await expect(
+            writePersistFile(legacyFilePath, prefix, "updated-value", { removeLegacy: true }),
+        ).rejects.toThrow("encryptPersistSafe failed for existing");
+
+        expect(fs.readFileSync(legacyFilePath)).toEqual(legacyEncrypted);
+        expect(fs.readFileSync(safeStorageFilePath, "utf8")).toBe("safe:current-value");
+        await expect(readPersistFile(legacyFilePath, prefix)).resolves.toEqual({ status: "ok", data: "current-value" });
     });
 
     it("removes the legacy file when writePersistFile is called with removeLegacy", async () => {

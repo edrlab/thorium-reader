@@ -252,16 +252,29 @@ export const writePersistFile = async (
     options?: { removeLegacy?: boolean },
 ): Promise<void> => {
 
+    const safeStorageFilePath = getSafeStorageFilePath(legacyFilePath);
     const encrypted = await encryptPersistSafe(plainText);
     if (encrypted) {
-        await writeFileAtomic(getSafeStorageFilePath(legacyFilePath), encrypted);
+        await writeFileAtomic(safeStorageFilePath, encrypted);
         if (options?.removeLegacy) {
             await fs.promises.rm(legacyFilePath, { force: true });
         }
         return;
     }
-    // Fall back to legacy encryption when Safe Storage is unavailable,
-    // so that persistence keeps working (e.g. Linux without a keyring).
+    // The safe storage file is authoritative: only fall back to legacy
+    // encryption when no safe file exists, otherwise the write would be ignored.
+    let safeStorageFileExists = true;
+    try {
+        await fs.promises.access(safeStorageFilePath);
+    } catch (e) {
+        if ((e as NodeJS.ErrnoException).code !== "ENOENT") {
+            throw e;
+        }
+        safeStorageFileExists = false;
+    }
+    if (safeStorageFileExists) {
+        throw new Error(`encryptPersistSafe failed for existing ${safeStorageFilePath}`);
+    }
     const legacyEncrypted = encryptPersistLegacy(plainText, prefix, legacyFilePath);
     if (!legacyEncrypted) {
         throw new Error(`encryptPersistLegacy???! ${prefix}`);
