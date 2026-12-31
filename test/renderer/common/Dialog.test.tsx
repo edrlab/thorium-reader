@@ -162,6 +162,10 @@ test("opens, labels, dismisses, and restores focus using the default portal", as
     await click(dialog.querySelector("button")!);
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(document.querySelector("[role=\"dialog\"]")).toBeNull();
+    // React Aria's FocusScope restores focus on the next animation frame.
+    await React.act(async () => {
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+    });
     expect(document.activeElement).toBe(trigger);
     await click(trigger);
     await escape();

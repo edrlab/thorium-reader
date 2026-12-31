@@ -29,7 +29,27 @@ const moduleNameMapper = {
 };
 // console.log(moduleNameMapper);
 
+// Files outside these integration groups are unit tests by default.
+const integration = [
+    "**/test/**/*.integration",
+    "**/test/main/{analytics,customization,db,network,storage}/**/*",
+    "**/test/**/redux/{middleware,sagas}/**/*",
+    "**/test/r2-xxx-js/{chapterSelection,spreadSelection}",
+    "**/test/renderer/common/Toast",
+    "**/test/renderer/library/{customization/*,opdsBrowseResponse}",
+].map((pattern) => pattern + ".test.[jt]s?(x)");
+const all = ["**/test/**/*.test.[jt]s?(x)"];
+const suites = {
+    unit: [...all, ...integration.map((pattern) => "!" + pattern)],
+    integration,
+};
+
 module.exports = {
+    roots: ["<rootDir>/src", "<rootDir>/test"],
+    testMatch: suites[process.env.THORIUM_TEST_SUITE] || all,
+    collectCoverageFrom: ["src/**/*.{ts,tsx}", "!src/**/*.d.ts", "!src/third_party/**"],
+    coverageProvider: "babel",
+    coverageReporters: ["text-summary", "html", "lcovonly", "json"],
     verbose: true,
     testEnvironment: "node",
     preset: "ts-jest",
@@ -69,7 +89,6 @@ module.exports = {
         "<rootDir>/img/",
         "<rootDir>/release/",
         "<rootDir>/scripts/",
-        "<rootDir>/src/",
     ],
     testPathIgnorePatterns: [
         "<rootDir>/node_modules/",

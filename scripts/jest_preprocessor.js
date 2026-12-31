@@ -1,5 +1,6 @@
-// const crypto = require("crypto");
-const path = require("path");
+const { createHash } = require("node:crypto");
+const { readFileSync } = require("node:fs");
+const path = require("node:path");
 const tsJest = require("ts-jest");
 const tsJestTransformer = tsJest.default.createTransformer({
     babelConfig: false,
@@ -7,20 +8,16 @@ const tsJestTransformer = tsJest.default.createTransformer({
 });
 
 const webpackConfig = require("../webpack.config-preprocessor-directives");
-// console.log(webpackConfig.definePlugin.definitions);
 const preProcessorKeys = Object.keys(webpackConfig.definePlugin.definitions);
+const preprocessorCacheKey = createHash("sha256")
+    .update(readFileSync(__filename))
+    .update(JSON.stringify(webpackConfig.definePlugin.definitions))
+    .digest("hex");
 
 module.exports = {
-    // getCacheKey: function(fileData, filename, ...rest) {
-    //     console.log(`================ JEST TRANSFORM CACHE KEY: ${filename}`);
-
-    //     const tsJestCacheKey = tsJest.getCacheKey(fileData, filename, ...rest);
-
-    //     return crypto.createHash('md5')
-    //         .update(tsJestCacheKey)
-    //         .update(filename)
-    //         .digest('hex');
-    // },
+    getCacheKey(src, filename, options) {
+        return tsJestTransformer.getCacheKey(src, filename, options) + preprocessorCacheKey;
+    },
     process: function (src, filename, ...rest) {
         src = tsJestTransformer.process(src, filename, ...rest).code;
 
