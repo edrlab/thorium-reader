@@ -3,9 +3,11 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 
+let mockEncryptionAvailable = true;
+
 jest.mock("electron", () => ({
     safeStorage: {
-        isEncryptionAvailable: () => true,
+        isEncryptionAvailable: () => mockEncryptionAvailable,
         encryptString: (plainText: string) => Buffer.from(`safe:${plainText}`, "utf8"),
         decryptString: (encrypted: Buffer) => {
             const value = encrypted.toString("utf8");
@@ -30,6 +32,7 @@ describe("Safe Storage persistence", () => {
     let legacyFilePath: string;
 
     beforeEach(() => {
+        mockEncryptionAvailable = true;
         tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "thorium-persist-crypto-"));
         legacyFilePath = path.join(tempDir, "secrets.json");
     });
@@ -79,5 +82,26 @@ describe("Safe Storage persistence", () => {
 
         await expect(readPersistFile(legacyFilePath, prefix)).resolves.toBeUndefined();
         expect(fs.readFileSync(safeStorageFilePath, "utf8")).toBe("corrupted");
+    });
+
+    it("falls back to legacy encryption when Safe Storage is unavailable", async () => {
+        mockEncryptionAvailable = false;
+
+        await writePersistFile(legacyFilePath, prefix, "plain-text");
+
+        const safeStorageFilePath = getSafeStorageFilePath(legacyFilePath);
+        expect(fs.existsSync(safeStorageFilePath)).toBe(false);
+        expect(fs.readFileSync(legacyFilePath)).not.toEqual(Buffer.from("plain-text"));
+        await expect(readPersistFile(legacyFilePath, prefix)).resolves.toBe("plain-text");
+    });
+
+    it("reads and does not migrate legacy data when Safe Storage is unavailable", async () => {
+        mockEncryptionAvailable = false;
+        const legacyEncrypted = encryptPersistLegacy("legacy-plain-text", prefix, legacyFilePath);
+        fs.writeFileSync(legacyFilePath, legacyEncrypted);
+
+        await expect(readPersistFile(legacyFilePath, prefix)).resolves.toBe("legacy-plain-text");
+        expect(fs.readFileSync(legacyFilePath)).toEqual(legacyEncrypted);
+        expect(fs.existsSync(getSafeStorageFilePath(legacyFilePath))).toBe(false);
     });
 });

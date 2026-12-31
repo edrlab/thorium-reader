@@ -105,10 +105,19 @@ export const decryptPersistLegacy = (encrypted_: Buffer, prefix: string, k: stri
 
 // Electron Safe Storage encryption.
 
+const isSafeStorageAvailable = (): boolean => {
+    try {
+        return safeStorage.isEncryptionAvailable();
+    } catch (e) {
+        debug("isSafeStorageAvailable", e);
+    }
+    return false;
+};
+
 const encryptPersistSafe = (plainText: string): Buffer | undefined => {
 
     try {
-        if (!safeStorage.isEncryptionAvailable()) {
+        if (!isSafeStorageAvailable()) {
             debug("encryptPersistSafe: encryption unavailable");
             return undefined;
         }
@@ -122,7 +131,7 @@ const encryptPersistSafe = (plainText: string): Buffer | undefined => {
 const decryptPersistSafe = (encrypted: Buffer): string | undefined => {
 
     try {
-        if (!safeStorage.isEncryptionAvailable()) {
+        if (!isSafeStorageAvailable()) {
             debug("decryptPersistSafe: encryption unavailable");
             return undefined;
         }
@@ -157,7 +166,7 @@ export const readPersistFile = async (legacyFilePath: string, prefix: string): P
     const safeStorageFilePath = getSafeStorageFilePath(legacyFilePath);
 
     const safeEncrypted = await readFileIfExists(safeStorageFilePath);
-    if (safeEncrypted) {
+    if (safeEncrypted && isSafeStorageAvailable()) {
         const decrypted = decryptPersistSafe(safeEncrypted);
         if (decrypted === undefined) {
             debug("readPersistFile: failed to decrypt", safeStorageFilePath);
@@ -190,8 +199,15 @@ export const readPersistFile = async (legacyFilePath: string, prefix: string): P
 export const writePersistFile = async (legacyFilePath: string, prefix: string, plainText: string): Promise<void> => {
 
     const encrypted = encryptPersistSafe(plainText);
-    if (!encrypted) {
-        throw new Error(`encryptPersistSafe???! ${prefix}`);
+    if (encrypted) {
+        await fs.promises.writeFile(getSafeStorageFilePath(legacyFilePath), encrypted);
+        return;
     }
-    await fs.promises.writeFile(getSafeStorageFilePath(legacyFilePath), encrypted);
+    // Fall back to legacy encryption when Safe Storage is unavailable,
+    // so that persistence keeps working (e.g. Linux without a keyring).
+    const legacyEncrypted = encryptPersistLegacy(plainText, prefix, legacyFilePath);
+    if (!legacyEncrypted) {
+        throw new Error(`encryptPersistLegacy???! ${prefix}`);
+    }
+    await fs.promises.writeFile(legacyFilePath, legacyEncrypted);
 };
