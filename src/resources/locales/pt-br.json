@@ -176,14 +176,14 @@
         "annotations": {
             "descAuthor": "por '{{- author}} '",
             "descCreator": "criado por",
-            "descList_one": "{{- count}} A nota de {{- creator}} será importada em '{{- title}}' {{- author}}",
             "descList_many": "{{- count}} As notas de {{- creator}} serão importadas em '{{- title}}' {{- author}}",
+            "descList_one": "{{- count}} A nota de {{- creator}} será importada em '{{- title}}' {{- author}}",
             "descList_other": "{{- count}} As notas de {{- creator}} serão importadas em '{{- title}}' {{- author}}",
-            "descNewer_one": "Conflito: {{- count}} nota mais recente",
             "descNewer_many": "Conflito(s): {{- count}} notas mais recentes",
+            "descNewer_one": "Conflito: {{- count}} nota mais recente",
             "descNewer_other": "Conflito(s): {{- count}} notas mais recentes",
-            "descOlder_one": "Conflito: {{- count}} nota mais antiga",
             "descOlder_many": "Conflito(s): {{- count}} notas mais antigas",
+            "descOlder_one": "Conflito: {{- count}} nota mais antiga",
             "descOlder_other": "Conflito(s): {{- count}} notas mais antigas",
             "descTitle": "Título de anotações: ",
             "importAll": "Importar todas as notas",
@@ -201,12 +201,12 @@
             }
         },
         "deleteAnnotations": "Excluir anotações?",
-        "deleteAnnotationsText_one": "Tem certeza de que deseja excluir {{- count}} nota?",
         "deleteAnnotationsText_many": "Tem certeza de que deseja excluir {{- count}} notas?",
+        "deleteAnnotationsText_one": "Tem certeza de que deseja excluir {{- count}} nota?",
         "deleteAnnotationsText_other": "Tem certeza de que deseja excluir {{- count}} notas?",
         "deleteBookmarks": "Excluir marcadores?",
-        "deleteBookmarksText_one": "Tem certeza de que deseja excluir {{- count}} marcador?",
         "deleteBookmarksText_many": "Tem certeza de que deseja excluir {{- count}} marcadores?",
+        "deleteBookmarksText_one": "Tem certeza de que deseja excluir {{- count}} marcador?",
         "deleteBookmarksText_other": "Tem certeza de que deseja excluir {{- count}} marcadores?",
         "deleteFeed": "Deseja excluir este catálogo?",
         "deletePublication": "Deseja excluir esta publicação?",
@@ -369,8 +369,8 @@
         "storage": {
             "recovery": {
                 "failure": "A recuperação da publicação falhou.",
-                "success_one": "{{- count}} publicação recuperada.",
                 "success_many": "{{- count}} publicações recuperadas.",
+                "success_one": "{{- count}} publicação recuperada.",
                 "success_other": "{{- count}} publicações recuperadas."
             },
             "removed": "Diretório de publicação removido.",
@@ -870,11 +870,11 @@
             "note": "Nota {{- color}}",
             "quickAnnotations": "Criação rápida (pular editor)",
             "recovery": {
-                "conflict": "",
-                "discard": "",
-                "failed": "",
-                "retry": "",
-                "unconfirmed": ""
+                "conflict": "Outra anotação já utiliza este identificador.",
+                "discard": "Descartar",
+                "failed": "Não foi possível salvar a anotação.",
+                "retry": "Tentar novamente",
+                "unconfirmed": "O Thorium não conseguiu confirmar se a anotação foi salva."
             },
             "saveNote": "Salvar",
             "sorting": {
@@ -952,9 +952,9 @@
             "annotationTitle": "Anotação",
             "backHomeTitle": "voltar à estante",
             "bookmarkTitle": "Marcador",
-            "caretBrowsingOff": "",
-            "caretBrowsingOn": "",
-            "caretBrowsingUnavailable": "",
+            "caretBrowsingOff": "Navegação por cursor desativada.",
+            "caretBrowsingOn": "Navegação por cursor ativada. Use as teclas de seta para se mover e, para selecionar texto, utilize as teclas de seta em combinação com a tecla Shift.",
+            "caretBrowsingUnavailable": "A navegação por cursor não está disponível para esta publicação.",
             "currentPage": "Página atual: {{- current}}",
             "currentPageTotal": "Página atual: {{- current}}/{{- total}}",
             "goTo": "Ir para",
@@ -973,7 +973,7 @@
             "printDisabled": "Impressão proibida",
             "screenNext": "Avançar",
             "screenPrevious": "Retornar",
-            "selectedText": "",
+            "selectedText": "Selecionado: {{- text}}",
             "settingsTitle": "Configurações do leitor"
         },
         "notes": {
@@ -990,8 +990,8 @@
         },
         "picker": {
             "search": {
-                "founds_one": "{{- count}} correspondência",
                 "founds_many": "{{- count}} correspondências",
+                "founds_one": "{{- count}} correspondência",
                 "founds_other": "{{- count}} correspondências",
                 "input": "texto para correspondência",
                 "next": "Próximo",
@@ -1368,8 +1368,8 @@
                     "name": "Ativar/desativar marcador"
                 },
                 "ToggleCaretBrowsing": {
-                    "description": "",
-                    "name": ""
+                    "description": "Navegue pelo texto de um arquivo EPUB usando as teclas de seta e mantenha a tecla Shift pressionada para selecionar um trecho para anotação.",
+                    "name": "Alternar navegação por cursor"
                 },
                 "ToggleReaderFullscreen": {
                     "description": "Na janela do leitor, ativar a tela cheia do sistema ou restaurar o modo normal. Note que isso é diferente do 'modo Zen' que simplifica a interface do usuário",
@@ -1492,14 +1492,14 @@
                 "description": "Verifica o armazenamento de publicações para encontrar publicações que possam ser recuperadas com segurança.",
                 "dialog": {
                     "confirm": "Recuperar",
-                    "description_one": "O Thorium encontrou {{- count}} publicação no disco que não constam no banco de dados. Você deseja importá-la novamente para o Thorium?",
                     "description_many": "O Thorium encontrou {{- count}} publicações no disco que não constam no banco de dados. Você deseja importá-las novamente para o Thorium?",
+                    "description_one": "O Thorium encontrou {{- count}} publicação no disco que não constam no banco de dados. Você deseja importá-la novamente para o Thorium?",
                     "description_other": "O Thorium encontrou {{- count}} publicações no disco que não constam no banco de dados. Você deseja importá-las novamente para o Thorium?",
                     "title": "Recuperar publicações"
                 },
                 "none": "Não foram encontradas publicações recuperáveis.",
-                "recoverableCount_one": "{{- count}} publicação pode ser recuperada com o identificador de armazenamento original.",
                 "recoverableCount_many": "{{- count}} publicações podem ser recuperadas com o identificador de armazenamento original.",
+                "recoverableCount_one": "{{- count}} publicação pode ser recuperada com o identificador de armazenamento original.",
                 "recoverableCount_other": "{{- count}} publicações podem ser recuperadas com o identificador de armazenamento original.",
                 "title": "Recuperação"
             }
