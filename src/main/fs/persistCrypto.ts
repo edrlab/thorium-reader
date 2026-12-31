@@ -121,6 +121,34 @@ export const decryptPersistLegacy = (encrypted_: Buffer, prefix: string, k: stri
 
 // Electron Safe Storage encryption.
 
+const TEMPORARY_ERROR_CODES = new Set([
+    "EACCES",
+    "EAGAIN",
+    "EBUSY",
+    "EINTR",
+    "EIO",
+    "EMFILE",
+    "ENFILE",
+    "ENOMEM",
+    "EPERM",
+    "ETIMEDOUT",
+    "EWOULDBLOCK",
+]);
+
+const isTemporaryError = (e: unknown): boolean => {
+    const code = (e as NodeJS.ErrnoException)?.code;
+    if (code && TEMPORARY_ERROR_CODES.has(code)) {
+        return true;
+    }
+    const message = e instanceof Error ? e.message.toLowerCase() : "";
+    if (/locked|busy|temporar|unavailable|not available|interrupted|not allowed|interaction/.test(message)) {
+        return true;
+    }
+    // Unknown decryption failures are treated as temporary to avoid quarantining
+    // valid credentials when the OS keychain is unavailable.
+    return !/invalid|corrupt|decrypt|cipher|malformed|padding/.test(message);
+};
+
 const isSafeStorageAvailable = async (): Promise<boolean> => {
     try {
         return await safeStorage.isAsyncEncryptionAvailable();
@@ -144,19 +172,27 @@ const encryptPersistSafe = async (plainText: string): Promise<Buffer | undefined
     return undefined;
 };
 
-const decryptPersistSafe = async (encrypted: Buffer): Promise<{ data: string; shouldReEncrypt: boolean } | undefined> => {
+type TSafeDecryptResult =
+    | { status: "ok"; data: string; shouldReEncrypt: boolean }
+    | { status: "unavailable" }
+    | { status: "corrupt" };
+
+const decryptPersistSafe = async (encrypted: Buffer): Promise<TSafeDecryptResult> => {
 
     try {
         if (!await isSafeStorageAvailable()) {
             debug("decryptPersistSafe: encryption unavailable");
-            return undefined;
+            return { status: "unavailable" };
         }
         const decrypted = await safeStorage.decryptStringAsync(encrypted);
-        return { data: decrypted.result, shouldReEncrypt: decrypted.shouldReEncrypt };
+        if (!decrypted.result) {
+            return { status: "corrupt" };
+        }
+        return { status: "ok", data: decrypted.result, shouldReEncrypt: decrypted.shouldReEncrypt };
     } catch (e) {
         debug("decryptPersistSafe", e);
+        return { status: isTemporaryError(e) ? "unavailable" : "corrupt" };
     }
-    return undefined;
 };
 
 // New files use the same prefix as legacy files, with a different suffix,
@@ -172,9 +208,34 @@ export type TPersistReadResult =
     | { status: "ok"; data: string }
     | { status: "unreadable" };
 
+export const quarantinePersistFile = async (legacyFilePath: string): Promise<void> => {
+    const quarantineFile = async (filePath: string): Promise<void> => {
+        const quarantineFilePath = `${filePath}.${Date.now()}.${crypto.randomBytes(4).toString("hex")}.corrupt`;
+        try {
+            await fs.promises.rename(filePath, quarantineFilePath);
+            debug("quarantinePersistFile: moved corrupt file", filePath, "to", quarantineFilePath);
+        } catch (e) {
+            if ((e as NodeJS.ErrnoException).code === "ENOENT") {
+                return;
+            }
+            throw e;
+        }
+    };
+    const results = await Promise.allSettled([
+        quarantineFile(getSafeStorageFilePath(legacyFilePath)),
+        quarantineFile(legacyFilePath),
+    ]);
+    const rejected = results.find((result): result is PromiseRejectedResult => result.status === "rejected");
+    if (rejected) {
+        throw rejected.reason;
+    }
+};
+
 const readFileIfExists = async (filePath: string): Promise<Buffer | undefined> => {
     try {
-        return await fs.promises.readFile(filePath);
+        const data = await fs.promises.readFile(filePath);
+        // Empty files are left behind by non-atomic writes or interrupted writes.
+        return data.length > 0 ? data : undefined;
     } catch (e) {
         if ((e as NodeJS.ErrnoException).code === "ENOENT") {
             return undefined;
@@ -186,6 +247,15 @@ const readFileIfExists = async (filePath: string): Promise<Buffer | undefined> =
 export const readPersistFile = async (legacyFilePath: string, prefix: string): Promise<TPersistReadResult> => {
 
     const safeStorageFilePath = getSafeStorageFilePath(legacyFilePath);
+    const discardCorruptFile = async (filePath: string): Promise<TPersistReadResult> => {
+        try {
+            await quarantinePersistFile(legacyFilePath);
+        } catch (e) {
+            debug("readPersistFile: failed to quarantine corrupt file", filePath, e);
+            return { status: "unreadable" };
+        }
+        return { status: "missing" };
+    };
 
     let safeEncrypted: Buffer | undefined;
     try {
@@ -198,9 +268,13 @@ export const readPersistFile = async (legacyFilePath: string, prefix: string): P
         // Once present, the safe storage file is authoritative:
         // never fall back to stale legacy data if it cannot be read.
         const decrypted = await decryptPersistSafe(safeEncrypted);
-        if (!decrypted || !decrypted.data) {
-            debug("readPersistFile: failed to decrypt", safeStorageFilePath);
+        if (decrypted.status === "unavailable") {
+            debug("readPersistFile: safe storage unavailable", safeStorageFilePath);
             return { status: "unreadable" };
+        }
+        if (decrypted.status === "corrupt") {
+            debug("readPersistFile: failed to decrypt", safeStorageFilePath);
+            return await discardCorruptFile(safeStorageFilePath);
         }
         if (decrypted.shouldReEncrypt) {
             const reEncrypted = await encryptPersistSafe(decrypted.data);
@@ -230,7 +304,7 @@ export const readPersistFile = async (legacyFilePath: string, prefix: string): P
     const legacyDecrypted = decryptPersistLegacy(legacyEncrypted, prefix, legacyFilePath);
     if (!legacyDecrypted) {
         debug("readPersistFile: failed to decrypt", legacyFilePath);
-        return { status: "unreadable" };
+        return await discardCorruptFile(legacyFilePath);
     }
 
     const migrated = await encryptPersistSafe(legacyDecrypted);
@@ -265,7 +339,8 @@ export const writePersistFile = async (
     // encryption when no safe file exists, otherwise the write would be ignored.
     let safeStorageFileExists = true;
     try {
-        await fs.promises.access(safeStorageFilePath);
+        const safeStorageStat = await fs.promises.stat(safeStorageFilePath);
+        safeStorageFileExists = safeStorageStat.size > 0;
     } catch (e) {
         if ((e as NodeJS.ErrnoException).code !== "ENOENT") {
             throw e;

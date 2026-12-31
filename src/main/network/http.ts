@@ -35,7 +35,7 @@ import nodeFetch, { AbortError, Headers, RequestInit, Response } from "node-fetc
 import {
     IHttpGetResult, THttpGetCallback, THttpOptions, THttpResponse,
 } from "readium-desktop/common/utils/http";
-import { readPersistFile, removePersistFile, writePersistFile } from "readium-desktop/main/fs/persistCrypto";
+import { quarantinePersistFile, readPersistFile, removePersistFile, writePersistFile } from "readium-desktop/main/fs/persistCrypto";
 import { createOpdsPkceRefreshTokenRequest } from "readium-desktop/main/network/opdsPkce";
 import { tryCatch, tryCatchSync } from "readium-desktop/utils/tryCatch";
 import { contentTypeisApiProblem, parseContentType } from "readium-desktop/utils/contentType";
@@ -109,6 +109,7 @@ const authenticationTokenInit = async (): Promise<boolean> => {
         return true;
     }
 
+    const pendingTokens = authenticationTokenUnreadable ? authenticationToken : undefined;
     const result = await readPersistFile(opdsAuthFilePath, CONFIGREPOSITORY_OPDS_AUTHENTICATION_TOKEN);
     if (result.status === "unreadable") {
         authenticationTokenUnreadable = true;
@@ -129,19 +130,25 @@ const authenticationTokenInit = async (): Promise<boolean> => {
                         k.startsWith(CONFIGREPOSITORY_OPDS_AUTHENTICATION_TOKEN)
                         && typeof v === "object" && v !== null)
             ) {
-                debug("authenticationTokenInit: invalid OPDS authentication token storage");
-                authenticationTokenUnreadable = true;
-                return false;
+                throw new Error("invalid OPDS authentication token storage");
             }
             docs = parsed;
         } catch (err) {
-            debug("authenticationTokenInit: failed to parse OPDS authentication token storage", err);
-            authenticationTokenUnreadable = true;
-            return false;
+            debug("authenticationTokenInit: invalid OPDS authentication token storage", err);
+            try {
+                await quarantinePersistFile(opdsAuthFilePath);
+            } catch (quarantineError) {
+                debug("authenticationTokenInit: failed to quarantine corrupt OPDS authentication token storage", quarantineError);
+                authenticationTokenUnreadable = true;
+                return false;
+            }
         }
     }
 
-    authenticationToken = docs;
+    authenticationToken = {
+        ...(pendingTokens || {}),
+        ...docs,
+    };
     authenticationTokenInitialized = true;
     authenticationTokenUnreadable = false;
     return true;

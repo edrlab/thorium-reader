@@ -91,7 +91,10 @@ describe("startup persistence absorb", () => {
         fs.rmSync(tempDir, { recursive: true, force: true });
     });
 
-    it("does not overwrite an unreadable OPDS authentication token safe file", async () => {
+    const quarantinedFiles = () =>
+        fs.readdirSync(tempDir).filter((name) => name.endsWith(".corrupt"));
+
+    it("quarantines a corrupt OPDS authentication token safe file and writes fresh storage", async () => {
         const legacyFilePath = path.join(tempDir, "opds_auth.json");
         const safeStorageFilePath = path.join(tempDir, "opds_auth.safe.json");
         fs.writeFileSync(safeStorageFilePath, "corrupted");
@@ -107,11 +110,36 @@ describe("startup persistence absorb", () => {
 
         await absorbDBToJson();
 
-        expect(fs.readFileSync(safeStorageFilePath, "utf8")).toBe("corrupted");
+        expect(fs.readFileSync(safeStorageFilePath, "utf8")).toBe("safe:{}");
         expect(fs.existsSync(legacyFilePath)).toBe(false);
+        const quarantined = quarantinedFiles();
+        expect(quarantined).toHaveLength(1);
+        expect(fs.readFileSync(path.join(tempDir, quarantined[0]), "utf8")).toBe("corrupted");
     });
 
-    it("deletes an in-memory OPDS authentication token when the safe file is unreadable", async () => {
+    it("quarantines corrupt OPDS authentication token storage with valid encryption but invalid JSON", async () => {
+        const legacyFilePath = path.join(tempDir, "opds_auth.json");
+        const safeStorageFilePath = path.join(tempDir, "opds_auth.safe.json");
+        fs.writeFileSync(safeStorageFilePath, "safe:not-json");
+
+        jest.resetModules();
+        const diMock = mockPath(legacyFilePath);
+        jest.doMock("../../../src/main/di", () => diMock);
+        jest.doMock("readium-desktop/main/di", () => diMock);
+        jest.doMock("readium-desktop/main/network/fetch", () => ({
+            fetchWithCookie: jest.fn(),
+        }));
+        const { absorbDBToJson } = await import("readium-desktop/main/network/http");
+
+        await absorbDBToJson();
+
+        expect(fs.readFileSync(safeStorageFilePath, "utf8")).toBe("safe:{}");
+        const quarantined = quarantinedFiles();
+        expect(quarantined).toHaveLength(1);
+        expect(fs.readFileSync(path.join(tempDir, quarantined[0]), "utf8")).toBe("safe:not-json");
+    });
+
+    it("quarantines a corrupt OPDS authentication token safe file when updating tokens", async () => {
         const legacyFilePath = path.join(tempDir, "opds_auth.json");
         const safeStorageFilePath = path.join(tempDir, "opds_auth.safe.json");
         fs.writeFileSync(safeStorageFilePath, "corrupted");
@@ -140,11 +168,14 @@ describe("startup persistence absorb", () => {
         await deleteAuthenticationToken("example.org");
 
         await expect(getAuthenticationToken(new URL("https://example.org/"))).resolves.toBeUndefined();
-        expect(fs.readFileSync(safeStorageFilePath, "utf8")).toBe("corrupted");
+        expect(fs.readFileSync(safeStorageFilePath, "utf8")).toBe("safe:{}");
         expect(fs.existsSync(legacyFilePath)).toBe(false);
+        const quarantined = quarantinedFiles();
+        expect(quarantined).toHaveLength(1);
+        expect(fs.readFileSync(path.join(tempDir, quarantined[0]), "utf8")).toBe("corrupted");
     });
 
-    it("does not overwrite an unreadable cookie jar safe file", async () => {
+    it("quarantines a corrupt cookie jar safe file and writes a fresh jar", async () => {
         const legacyFilePath = path.join(tempDir, "cookie_jar.json");
         const safeStorageFilePath = path.join(tempDir, "cookie_jar.safe.json");
         fs.writeFileSync(safeStorageFilePath, "corrupted");
@@ -159,8 +190,70 @@ describe("startup persistence absorb", () => {
 
         await absorbDBToJson();
 
-        expect(fs.readFileSync(safeStorageFilePath, "utf8")).toBe("corrupted");
+        expect(fs.readFileSync(safeStorageFilePath, "utf8")).toMatch(/^safe:/);
         expect(fs.existsSync(legacyFilePath)).toBe(false);
+        const quarantined = quarantinedFiles();
+        expect(quarantined).toHaveLength(1);
+        expect(fs.readFileSync(path.join(tempDir, quarantined[0]), "utf8")).toBe("corrupted");
+    });
+
+    it("quarantines cookie jar storage with valid encryption but invalid JSON", async () => {
+        const legacyFilePath = path.join(tempDir, "cookie_jar.json");
+        const safeStorageFilePath = path.join(tempDir, "cookie_jar.safe.json");
+        fs.writeFileSync(safeStorageFilePath, "safe:not-json");
+
+        jest.resetModules();
+        jest.dontMock("readium-desktop/main/network/fetch");
+        jest.dontMock("../../../src/main/network/fetch");
+        const diMock = mockPath(legacyFilePath);
+        jest.doMock("../../../src/main/di", () => diMock);
+        jest.doMock("readium-desktop/main/di", () => diMock);
+        const { absorbDBToJson } = await import("readium-desktop/main/network/fetch");
+
+        await absorbDBToJson();
+
+        expect(fs.readFileSync(safeStorageFilePath, "utf8")).toMatch(/^safe:/);
+        const quarantined = quarantinedFiles();
+        expect(quarantined).toHaveLength(1);
+        expect(fs.readFileSync(path.join(tempDir, quarantined[0]), "utf8")).toBe("safe:not-json");
+    });
+
+    it("recovers from a 0-byte legacy OPDS authentication token file", async () => {
+        const legacyFilePath = path.join(tempDir, "opds_auth.json");
+        const safeStorageFilePath = path.join(tempDir, "opds_auth.safe.json");
+        fs.writeFileSync(legacyFilePath, Buffer.alloc(0));
+
+        jest.resetModules();
+        const diMock = mockPath(legacyFilePath);
+        jest.doMock("../../../src/main/di", () => diMock);
+        jest.doMock("readium-desktop/main/di", () => diMock);
+        jest.doMock("readium-desktop/main/network/fetch", () => ({
+            fetchWithCookie: jest.fn(),
+        }));
+        const { absorbDBToJson, getAuthenticationToken } = await import("readium-desktop/main/network/http");
+
+        await absorbDBToJson();
+
+        expect(fs.readFileSync(safeStorageFilePath, "utf8")).toBe("safe:{}");
+        await expect(getAuthenticationToken(new URL("https://example.org/"))).resolves.toBeUndefined();
+    });
+
+    it("recovers from a 0-byte legacy cookie jar file", async () => {
+        const legacyFilePath = path.join(tempDir, "cookie_jar.json");
+        const safeStorageFilePath = path.join(tempDir, "cookie_jar.safe.json");
+        fs.writeFileSync(legacyFilePath, Buffer.alloc(0));
+
+        jest.resetModules();
+        jest.dontMock("readium-desktop/main/network/fetch");
+        jest.dontMock("../../../src/main/network/fetch");
+        const diMock = mockPath(legacyFilePath);
+        jest.doMock("../../../src/main/di", () => diMock);
+        jest.doMock("readium-desktop/main/di", () => diMock);
+        const { absorbDBToJson } = await import("readium-desktop/main/network/fetch");
+
+        await absorbDBToJson();
+
+        expect(fs.readFileSync(safeStorageFilePath, "utf8")).toMatch(/^safe:/);
     });
 
     it("removes legacy and safe OPDS auth files on explicit wipe", async () => {

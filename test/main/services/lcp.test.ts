@@ -239,7 +239,7 @@ describe("LcpManager secrets", () => {
         await expect(manager.getSecrets({ identifier: "publication-other" })).resolves.toContain("catalog-passphrase-hash");
     });
 
-    it("keeps a newly saved passphrase in memory when the safe vault is corrupt", async () => {
+    it("quarantines a corrupt safe vault and persists a fresh one", async () => {
         const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "thorium-lcp-vault-"));
         mockLcpHashesFilePath = path.join(tempDir, "lcp_hashes.json");
         const safeFilePath = getSafeStorageFilePath(mockLcpHashesFilePath);
@@ -251,7 +251,11 @@ describe("LcpManager secrets", () => {
             await manager.saveSecret({ identifier: "publication-1" }, "passphrase-hash");
 
             await expect(manager.getSecrets({ identifier: "publication-1" })).resolves.toContain("passphrase-hash");
-            expect(fs.readFileSync(safeFilePath)).toEqual(corruptData);
+            const quarantined = fs.readdirSync(tempDir).filter((name) => name.endsWith(".corrupt"));
+            expect(quarantined).toHaveLength(1);
+            expect(fs.readFileSync(path.join(tempDir, quarantined[0]))).toEqual(corruptData);
+            const persisted = JSON.parse(fs.readFileSync(safeFilePath, "utf8"));
+            expect(persisted["publication-1"]).toEqual({ passphrase: "passphrase-hash" });
         } finally {
             mockLcpHashesFilePath = "";
             fs.rmSync(tempDir, { recursive: true, force: true });
