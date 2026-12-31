@@ -213,13 +213,15 @@ export const getAuthenticationToken =
     };
 
 export const deleteAuthenticationToken = async (host: string) => {
-    if (!await authenticationTokenInit()) {
-        debug("deleteAuthenticationToken: skip persisting unreadable OPDS authentication token storage");
-        return;
-    }
+    const initialized = await authenticationTokenInit();
 
     const id = CONFIGREPOSITORY_OPDS_AUTHENTICATION_TOKEN_fn(host);
     delete authenticationToken[id];
+
+    if (!initialized) {
+        debug("deleteAuthenticationToken: skip persisting unreadable OPDS authentication token storage");
+        return;
+    }
 
     return await writePersistFile(
         opdsAuthFilePath,
