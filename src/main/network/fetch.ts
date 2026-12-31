@@ -44,7 +44,7 @@ const isValidCookieJar = (data: string): boolean => {
 };
 
 export const removeCookiesFromHost = async (host: string) => {
-    if (!cookieJar) {
+    if (!cookieJar || cookieJarUnreadable) {
         fetchLocal = await fetchFactory();
     }
     if (cookieJar) {
@@ -107,12 +107,28 @@ export const cleanCookieJar = async () => {
 // src/main/redux/sagas/app.ts
 export const fetchCookieJarPersistence = async () => {
 
+    if (cookieJarUnreadable) {
+        fetchLocal = await fetchFactory();
+    }
     if (!cookieJar || cookieJarUnreadable) {
         return;
     }
 
     const str = JSON.stringify(cookieJar.serializeSync());
     return await writePersistFile(cookiejarFilePath, CONFIGREPOSITORY_COOKIEJAR, str);
+};
+
+const mergeCookieJars = (currentCookieJar: CookieJar, loadedCookieJar: CookieJar): CookieJar => {
+    const serialized = loadedCookieJar.serializeSync();
+    const cookies = new Map<string, (typeof serialized.cookies)[number]>();
+    for (const cookie of serialized.cookies) {
+        cookies.set(`${cookie.domain}|${cookie.path}|${cookie.key}`, cookie);
+    }
+    for (const cookie of currentCookieJar.serializeSync().cookies) {
+        cookies.set(`${cookie.domain}|${cookie.path}|${cookie.key}`, cookie);
+    }
+    serialized.cookies = [...cookies.values()];
+    return CookieJar.deserializeSync(serialized);
 };
 
 const fetchFactory = async () => {
@@ -125,7 +141,8 @@ const fetchFactory = async () => {
         cookieJarUnreadable = false;
     } else if (result.status === "ok") {
         try {
-            cookieJar = CookieJar.deserializeSync(result.data);
+            const loadedCookieJar = CookieJar.deserializeSync(result.data);
+            cookieJar = cookieJar ? mergeCookieJars(cookieJar, loadedCookieJar) : loadedCookieJar;
             cookieJarUnreadable = false;
         } catch (e) {
             debug("fetchFactory: failed to deserialize cookie jar", e);
@@ -156,5 +173,9 @@ export const absorbDBToJson = async () => {
 };
 
 export const fetchWithCookie =
-    async (...arg: Parameters<typeof nodeFetch>) =>
-        (fetchLocal = fetchLocal || await fetchFactory())(...arg);
+    async (...arg: Parameters<typeof nodeFetch>) => {
+        if (!fetchLocal || cookieJarUnreadable) {
+            fetchLocal = await fetchFactory();
+        }
+        return fetchLocal(...arg);
+    };

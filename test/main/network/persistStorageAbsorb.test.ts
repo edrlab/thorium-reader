@@ -4,11 +4,16 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { CookieJar } from "tough-cookie";
 
+let mockDecryptUnavailable = false;
+
 jest.mock("electron", () => ({
     safeStorage: {
         isAsyncEncryptionAvailable: async () => true,
         encryptStringAsync: async (plainText: string) => Buffer.from(`safe:${plainText}`, "utf8"),
         decryptStringAsync: async (encrypted: Buffer) => {
+            if (mockDecryptUnavailable) {
+                throw Object.assign(new Error("resource busy"), { code: "EBUSY" });
+            }
             const value = encrypted.toString("utf8");
             if (!value.startsWith("safe:")) {
                 throw new Error("invalid encrypted payload");
@@ -87,6 +92,7 @@ describe("startup persistence absorb", () => {
     });
 
     afterEach(() => {
+        mockDecryptUnavailable = false;
         jest.resetModules();
         fs.rmSync(tempDir, { recursive: true, force: true });
     });
@@ -386,6 +392,38 @@ describe("startup persistence absorb", () => {
 
         expect(fs.existsSync(legacyFilePath)).toBe(false);
         expect(fs.existsSync(safeStorageFilePath)).toBe(true);
+        const persisted = await readPersistFile(legacyFilePath, "CONFIGREPOSITORY_COOKIEJAR");
+        expect(persisted.status).toBe("ok");
+        const restoredJar = CookieJar.deserializeSync(persisted.status === "ok" ? persisted.data : "{}");
+        await expect(restoredJar.getCookies("https://a.example.org/")).resolves.toHaveLength(0);
+        await expect(restoredJar.getCookies("https://b.example.org/")).resolves.toHaveLength(1);
+    });
+
+    it("retries transient cookie jar read failures and persists once readable", async () => {
+        const legacyFilePath = path.join(tempDir, "cookie_jar.json");
+        const safeStorageFilePath = path.join(tempDir, "cookie_jar.safe.json");
+        const jar = new CookieJar();
+        await jar.setCookie("session=secret-a; Path=/", "https://a.example.org/");
+        await jar.setCookie("session=secret-b; Path=/", "https://b.example.org/");
+        const originalContent = `safe:${JSON.stringify(jar.serializeSync())}`;
+        fs.writeFileSync(safeStorageFilePath, originalContent);
+
+        jest.resetModules();
+        jest.dontMock("readium-desktop/main/network/fetch");
+        jest.dontMock("../../../src/main/network/fetch");
+        const diMock = mockPath(legacyFilePath);
+        jest.doMock("../../../src/main/di", () => diMock);
+        jest.doMock("readium-desktop/main/di", () => diMock);
+        const { absorbDBToJson, removeCookiesFromHost } = await import("readium-desktop/main/network/fetch");
+
+        mockDecryptUnavailable = true;
+        await absorbDBToJson();
+        expect(fs.readFileSync(safeStorageFilePath, "utf8")).toBe(originalContent);
+
+        mockDecryptUnavailable = false;
+        await removeCookiesFromHost("a.example.org");
+
+        const { readPersistFile } = await import("readium-desktop/main/fs/persistCrypto");
         const persisted = await readPersistFile(legacyFilePath, "CONFIGREPOSITORY_COOKIEJAR");
         expect(persisted.status).toBe("ok");
         const restoredJar = CookieJar.deserializeSync(persisted.status === "ok" ? persisted.data : "{}");
