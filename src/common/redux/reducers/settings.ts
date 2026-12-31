@@ -13,6 +13,7 @@ import { ISettingsState } from "readium-desktop/common/redux/states/settings";
 const initialState: ISettingsState = {
     enableAPIAPP: false,
     disableGoogleAnalyticsTelemetry: false,
+    disableHttpProxy: false,
     disableKeyboardShortcutsTooltips: false,
     minimizeLibraryToTray: false,
     keepLibraryWindowInBackgroundOnReaderOpen: false,
@@ -27,6 +28,7 @@ function settingsReducer_(
     action:
         settingsActions.enableAPIAPP.TAction |
         settingsActions.disableGoogleAnalyticsTelemetry.TAction |
+        settingsActions.disableHttpProxy.TAction |
         settingsActions.disableKeyboardShortcutsTooltips.TAction |
         settingsActions.keepLibraryWindowInBackgroundOnReaderClose.TAction |
         settingsActions.keepLibraryWindowInBackgroundOnReaderOpen.TAction |
@@ -48,6 +50,12 @@ function settingsReducer_(
                 ...initialState,
                 ...state,
                 disableGoogleAnalyticsTelemetry: action.payload.disableGoogleAnalyticsTelemetry,
+            };
+        case settingsActions.disableHttpProxy.ID:
+            return {
+                ...initialState,
+                ...state,
+                disableHttpProxy: action.payload.disableHttpProxy,
             };
         case settingsActions.disableKeyboardShortcutsTooltips.ID:
             return {

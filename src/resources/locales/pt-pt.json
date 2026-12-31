@@ -1410,6 +1410,11 @@
             },
             "version": "Versão: {{- version}}"
         },
+        "proxy": {
+            "disableHttpProxy": "",
+            "disableHttpProxyDescription": "",
+            "title": ""
+        },
         "screenReaderActivate": {
             "help": "Quando a aplicação deteta a presença de tecnologia de apoio, a interface do utilizador funciona melhor com leitores de ecrã",
             "invite": "",

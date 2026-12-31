@@ -42,6 +42,7 @@ import TelemetrySettings from "./TelemetrySettings";
 import WindowBehaviorSettings from "./WindowBehaviorSettings";
 import Themes from "./ThemesSettings";
 import ConnectionSettings from "./ConnexionSettings";
+import ProxySettings from "./ProxySettings";
 
 import { VisuallyHidden } from "react-aria-components";
 
@@ -173,6 +174,7 @@ export const Settings: React.FC<ISettingsProps> = () => {
                         </TabPanel>
                         <TabPanel id="tab-advanced">
                             <div className={stylesSettings.settings_tab}>
+                                <ProxySettings />
                                 <ConnectionSettings />
                                 <ManageAccessToCatalogSettings />
                                 <SharedComputerSettings />

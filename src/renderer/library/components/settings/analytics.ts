@@ -19,7 +19,8 @@ type TAppSettingName =
     "minimize_library_to_tray" |
     "minimize_library" |
     "keep_library_background" |
-    "user_one_reader_window";
+    "user_one_reader_window" |
+    "disable_http_proxy";
 
 export const logAppSettingModified = (
     settingName: TAppSettingName,

@@ -1396,6 +1396,11 @@
             },
             "version": "版本：{{- version}}"
         },
+        "proxy": {
+            "disableHttpProxy": "",
+            "disableHttpProxyDescription": "",
+            "title": ""
+        },
         "screenReaderActivate": {
             "help": "当应用程序检测到辅助技术的存在时，用户界面在使用屏幕阅读器时将表现更佳",
             "invite": "为屏幕阅读器优化",

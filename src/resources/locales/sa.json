@@ -1403,6 +1403,11 @@
             },
             "version": "संस्करणम्: {{- version}}"
         },
+        "proxy": {
+            "disableHttpProxy": "",
+            "disableHttpProxyDescription": "",
+            "title": ""
+        },
         "screenReaderActivate": {
             "help": "अनुप्रयोगेन सहायकप्रौद्योगिकीयाः उपस्थितिज्ञाने पटपाठकैः सह उपयोक्तृसन्धानस्य श्रेष्ठतरं प्रवर्तनम्",
             "invite": "पटपाठकाय अनुकूलयतु",

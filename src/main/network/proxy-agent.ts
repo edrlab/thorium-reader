@@ -49,6 +49,11 @@ import { SocksProxyAgent } from "socks-proxy-agent"; // ---- LAZY vs. NOT LAZY
 
 const debug = createDebug("proxy-agent");
 
+let _httpProxyEnabled = true;
+export const setHttpProxyEnabled = (enabled: boolean) => {
+    _httpProxyEnabled = enabled;
+};
+
 type ValidProtocol =
     | (typeof HttpProxyAgent.protocols)[number]
     // eslint-disable-next-line @typescript-eslint/no-duplicate-type-constituents
@@ -362,6 +367,10 @@ export class ProxyAgent extends Agent {
         opts: AgentConnectOpts,
     ): Promise<http.Agent> {
         const { secureEndpoint } = opts;
+        if (!_httpProxyEnabled) {
+            debug("HTTP proxy disabled, connecting directly");
+            return secureEndpoint ? this.httpsAgent : this.httpAgent;
+        }
         const isWebSocket = req.getHeader("upgrade") === "websocket";
         const protocol = secureEndpoint
             ? isWebSocket

@@ -1417,6 +1417,11 @@
             },
             "version": "Wersja: {{- version}}"
         },
+        "proxy": {
+            "disableHttpProxy": "",
+            "disableHttpProxyDescription": "",
+            "title": ""
+        },
         "screenReaderActivate": {
             "help": "Gdy aplikacja wykryje obecność technologii wspomagającej, interfejs użytkownika lepiej współpracuje z czytnikami ekranu",
             "invite": "Optymalizacja wsparcia dla czytników ekranu",

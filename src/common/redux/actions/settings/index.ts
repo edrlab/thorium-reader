@@ -8,6 +8,7 @@
 import * as disableKeyboardShortcutsTooltips from "./disableKeyboardShortcutsTooltips";
 
 import * as disableGoogleAnalyticsTelemetry from "./disableGoogleAnalyticsTelemetry";
+import * as disableHttpProxy from "./disableHttpProxy";
 import * as enableAPIAPP from "./enableAPIAPP";
 import * as keepLibraryWindowInBackgroundOnReaderClose from "./keepLibraryWindowInBackgroundOnReaderClose";
 import * as keepLibraryWindowInBackgroundOnReaderOpen from "./keepLibraryWindowInBackgroundOnReaderOpen";
@@ -18,7 +19,7 @@ import * as minimizeLibraryToTray from "./minimizeLibraryToTray";
 import * as oneReaderWindowPerPublication from "./oneReaderWindowPerPublication";
 
 export {
-    disableGoogleAnalyticsTelemetry, disableKeyboardShortcutsTooltips, enableAPIAPP,
+    disableGoogleAnalyticsTelemetry, disableHttpProxy, disableKeyboardShortcutsTooltips, enableAPIAPP,
     keepLibraryWindowInBackgroundOnReaderClose,
     keepLibraryWindowInBackgroundOnReaderOpen, lcpAutoDeleteExpiredPublications,
     lcpAutoDeleteExpiredPublicationsForced, libraryView, minimizeLibraryToTray,

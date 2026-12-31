@@ -39,6 +39,7 @@ import * as lcp from "./lcp";
 import * as annotation from "./note";
 import * as persist from "./persist";
 import * as lcpSharedWorkstationCleanup from "./publication/lcpSharedWorkstationCleanup";
+import * as proxy from "./proxy";
 import * as reader from "./reader";
 import * as streamer from "./streamer";
 import * as telemetry from "./telemetry";
@@ -63,6 +64,8 @@ export function* rootSaga() {
 
     yield i18n.saga();
     // yield spawnLeading(i18n.watchers, (e) => error("main:rootSaga:i18n", e));
+
+    yield proxy.saga();
 
     try {
         yield all([

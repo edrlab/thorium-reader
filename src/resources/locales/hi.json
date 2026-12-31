@@ -1403,6 +1403,11 @@
             },
             "version": "संस्करण: {{- version}}"
         },
+        "proxy": {
+            "disableHttpProxy": "",
+            "disableHttpProxyDescription": "",
+            "title": ""
+        },
         "screenReaderActivate": {
             "help": "जब एप्लिकेशन सहायक तकनीक की उपस्थिति पहचानता है, तो उपयोगकर्ता इंटरफ़ेस स्क्रीन रीडर के साथ बेहतर काम करता है",
             "invite": "स्क्रीन रीडर के लिए अनुकूलित करें",

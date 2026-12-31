@@ -1403,6 +1403,11 @@
             },
             "version": "Versjon: {{- version}}"
         },
+        "proxy": {
+            "disableHttpProxy": "",
+            "disableHttpProxyDescription": "",
+            "title": ""
+        },
         "screenReaderActivate": {
             "help": "Når programmet oppdager at hjelpemiddelteknologi er i bruk, tilpasses brukergrensesnittet for å fungere bedre med skjermlesere",
             "invite": "Tilpass for skjermleser",

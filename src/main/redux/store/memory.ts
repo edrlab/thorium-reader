@@ -13,6 +13,7 @@ import {
 import { reduxSyncMiddleware } from "readium-desktop/main/redux/middleware/sync";
 import { rootReducer } from "readium-desktop/main/redux/reducers";
 import { rootSaga } from "readium-desktop/main/redux/sagas";
+import { applyPersistedHttpProxySetting } from "readium-desktop/main/redux/sagas/proxy";
 import { PersistRootState, RootState } from "readium-desktop/main/redux/states";
 import { tryCatch, tryCatchSync } from "readium-desktop/utils/tryCatch";
 import { applyMiddleware, legacy_createStore as createStore, type Store } from "redux";
@@ -1013,6 +1014,9 @@ export async function initStore()
             },
         };
     }
+
+    // Apply proxy preference before store creation so CLI imports and early startup requests honor it.
+    applyPersistedHttpProxySetting(preloadedState.settings);
 
     const sagaMiddleware = createSagaMiddleware();
 
