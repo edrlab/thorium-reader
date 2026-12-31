@@ -2200,6 +2200,13 @@ declare namespace typed_i18n {
     readonly "noSelectionToast": string,
     readonly "note": string,
     readonly "quickAnnotations": string,
+    readonly "recovery": {
+      readonly "conflict": string,
+      readonly "discard": string,
+      readonly "failed": string,
+      readonly "retry": string,
+      readonly "unconfirmed": string
+    },
     readonly "saveNote": string,
     readonly "sorting": {
       readonly "lastcreated": string,
@@ -2452,6 +2459,13 @@ declare namespace typed_i18n {
   readonly "noSelectionToast": string,
   readonly "note": string,
   readonly "quickAnnotations": string,
+  readonly "recovery": {
+    readonly "conflict": string,
+    readonly "discard": string,
+    readonly "failed": string,
+    readonly "retry": string,
+    readonly "unconfirmed": string
+  },
   readonly "saveNote": string,
   readonly "sorting": {
     readonly "lastcreated": string,
@@ -2500,6 +2514,18 @@ declare namespace typed_i18n {
   (_: "reader.annotations.noSelectionToast", __?: {}): string;
   (_: "reader.annotations.note", __?: {}): string;
   (_: "reader.annotations.quickAnnotations", __?: {}): string;
+  (_: "reader.annotations.recovery", __?: {}): {
+  readonly "conflict": string,
+  readonly "discard": string,
+  readonly "failed": string,
+  readonly "retry": string,
+  readonly "unconfirmed": string
+};
+  (_: "reader.annotations.recovery.conflict", __?: {}): string;
+  (_: "reader.annotations.recovery.discard", __?: {}): string;
+  (_: "reader.annotations.recovery.failed", __?: {}): string;
+  (_: "reader.annotations.recovery.retry", __?: {}): string;
+  (_: "reader.annotations.recovery.unconfirmed", __?: {}): string;
   (_: "reader.annotations.saveNote", __?: {}): string;
   (_: "reader.annotations.sorting", __?: {}): {
   readonly "lastcreated": string,

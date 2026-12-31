@@ -869,6 +869,13 @@
             "noSelectionToast": "Selecione o texto antes de criar uma anotação.",
             "note": "Nota {{- color}}",
             "quickAnnotations": "Criação rápida (pular editor)",
+            "recovery": {
+                "conflict": "",
+                "discard": "",
+                "failed": "",
+                "retry": "",
+                "unconfirmed": ""
+            },
             "saveNote": "Salvar",
             "sorting": {
                 "lastcreated": "Última criação",

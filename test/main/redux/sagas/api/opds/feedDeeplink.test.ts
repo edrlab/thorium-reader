@@ -1,6 +1,7 @@
 import { beforeEach, expect, it, jest } from "@jest/globals";
 import { runSaga } from "redux-saga";
 jest.mock("typed-redux-saga/macro", () => jest.requireActual("typed-redux-saga"));
+jest.mock("electron", () => ({ nativeImage: {} }));
 jest.mock("readium-desktop/main/di", () => ({ diMainGet: jest.fn() }));
 jest.mock("readium-desktop/main/analytics/catalog", () => ({ logCatalogAdd: jest.fn(), logCatalogEvent: jest.fn() }));
 jest.mock("readium-desktop/main/network/http", () => ({ httpGetWithAuth: jest.fn() }));

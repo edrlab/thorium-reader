@@ -863,6 +863,13 @@
             "noSelectionToast": "Select text before creating an annotation.",
             "note": "{{- color}} Note",
             "quickAnnotations": "Quick create (skip editor)",
+            "recovery": {
+                "conflict": "Another annotation already uses this identifier.",
+                "discard": "Discard",
+                "failed": "The annotation could not be saved.",
+                "retry": "Retry",
+                "unconfirmed": "Thorium could not confirm whether the annotation was saved."
+            },
             "saveNote": "Save",
             "sorting": {
                 "lastcreated": "Last created",

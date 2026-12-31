@@ -863,6 +863,13 @@
             "noSelectionToast": "Keine Auswahl",
             "note": "{{- color}} Notiz",
             "quickAnnotations": "Schnell erstellen (Editor überspringen)",
+            "recovery": {
+                "conflict": "",
+                "discard": "",
+                "failed": "",
+                "retry": "",
+                "unconfirmed": ""
+            },
             "saveNote": "Speichern",
             "sorting": {
                 "lastcreated": "Zuletzt erstellt",

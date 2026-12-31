@@ -863,6 +863,13 @@
             "noSelectionToast": "Geen selectie",
             "note": "{{- color}} Aantekening",
             "quickAnnotations": "Maak snel (editor overslaan)",
+            "recovery": {
+                "conflict": "",
+                "discard": "",
+                "failed": "",
+                "retry": "",
+                "unconfirmed": ""
+            },
             "saveNote": "Bewaar",
             "sorting": {
                 "lastcreated": "Laatst aangemaakt",

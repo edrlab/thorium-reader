@@ -887,6 +887,13 @@
             "noSelectionToast": "لم يتم تحديد شيء",
             "note": "ملاحظة {{- color}}",
             "quickAnnotations": "إنشاء سريع (تخطي المحرِّر)",
+            "recovery": {
+                "conflict": "",
+                "discard": "",
+                "failed": "",
+                "retry": "",
+                "unconfirmed": ""
+            },
             "saveNote": "حفظ",
             "sorting": {
                 "lastcreated": "الأحدث إنشاءً",

@@ -1,5 +1,6 @@
 .history
 dist
+/coverage/
 customization-dist
 /resources/customization-profile-keys/prod/private.pem
 /scripts/thorium-profile.cjs

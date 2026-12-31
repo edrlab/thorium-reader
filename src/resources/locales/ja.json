@@ -857,6 +857,13 @@
             "noSelectionToast": "選択されていません",
             "note": "{{- color}}のメモ",
             "quickAnnotations": "クイック作成（メモ編集画面をスキップ）",
+            "recovery": {
+                "conflict": "",
+                "discard": "",
+                "failed": "",
+                "retry": "",
+                "unconfirmed": ""
+            },
             "saveNote": "保存",
             "sorting": {
                 "lastcreated": "最終作成日",

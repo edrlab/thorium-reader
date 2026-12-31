@@ -863,6 +863,13 @@
             "noSelectionToast": "Ekkert valið",
             "note": "Glósa, litur: {{- color}}",
             "quickAnnotations": "Hraðgerð (sleppa ritli)",
+            "recovery": {
+                "conflict": "",
+                "discard": "",
+                "failed": "",
+                "retry": "",
+                "unconfirmed": ""
+            },
             "saveNote": "Vista",
             "sorting": {
                 "lastcreated": "Síðast búið til",

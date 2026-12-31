@@ -863,6 +863,13 @@
             "noSelectionToast": "Ez dago aukeraketarik",
             "note": "",
             "quickAnnotations": "Sortu azkarra (saltatu editorea)",
+            "recovery": {
+                "conflict": "",
+                "discard": "",
+                "failed": "",
+                "retry": "",
+                "unconfirmed": ""
+            },
             "saveNote": "Gorde",
             "sorting": {
                 "lastcreated": "",

@@ -863,6 +863,13 @@
             "noSelectionToast": "Valitse teksti, jotta voit lisätä muistiinpanon.",
             "note": "{{- color}} Muistiinpano",
             "quickAnnotations": "Pikatila (ohita muokkausikkuna)",
+            "recovery": {
+                "conflict": "",
+                "discard": "",
+                "failed": "",
+                "retry": "",
+                "unconfirmed": ""
+            },
             "saveNote": "Tallenna",
             "sorting": {
                 "lastcreated": "Luotu viimeksi",

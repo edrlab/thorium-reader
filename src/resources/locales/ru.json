@@ -875,6 +875,13 @@
             "noSelectionToast": "Выделите текст перед созданием аннотации.",
             "note": "{{- color}} заметка",
             "quickAnnotations": "Быстрое создание (пропуск редактора)",
+            "recovery": {
+                "conflict": "",
+                "discard": "",
+                "failed": "",
+                "retry": "",
+                "unconfirmed": ""
+            },
             "saveNote": "Сохранить",
             "sorting": {
                 "lastcreated": "Последние созданные",

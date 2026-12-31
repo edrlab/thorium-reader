@@ -12,6 +12,7 @@ import { INoteCreator } from "../creator";
 // import { IReadiumAnnotation } from "readium-desktop/common/readium/annotation/annotationModel.type";
 import { IColor } from "@r2-navigator-js/electron/common/highlight";
 import type { TDrawType } from "readium-desktop/common/type/note.type";
+import type { INoteState } from "./note";
 
 
 // export const annotationDrawType: TDrawType[] = [
@@ -38,15 +39,37 @@ export interface IAnnotationState {
 export type TAnnotationState = IQueueAnnotationState[];
 export type IQueueAnnotationState = IPQueueState<number, IAnnotationState>;
 
-export type IAnnotationModeState = {
-    enable: true;
+export interface IAnnotationFields {
+    color: IColor;
+    textualValue: string;
+    drawType: TDrawType;
+    tags: string[];
+}
+
+export interface IAnnotationDraft {
+    transactionId: string;
     locatorExtended: MiniLocatorExtended;
+    quote: string;
     fromKeyboard: boolean;
-} | {
-    enable: false;
-    locatorExtended: undefined;
-    fromKeyboard: undefined;
-};
+    fields: IAnnotationFields;
+}
+
+export type AnnotationSaveFailure = "failed" | "unconfirmed" | "conflict";
+export type AnnotationSaveResult =
+    | { outcome: "inserted" | "matched"; note: INoteState }
+    | { outcome: AnnotationSaveFailure };
+
+export interface IAnnotationSave {
+    draft: IAnnotationDraft;
+    noteUuid: string;
+    attemptId: string;
+}
+
+export interface IAnnotationEditorState {
+    draft?: IAnnotationDraft;
+    pendingSaves: Record<string, IAnnotationSave>;
+    failedSaves: Record<string, IAnnotationSave & { reason: AnnotationSaveFailure }>;
+}
 
 // export type TDrawView = "annotation" | "margin" | "hide";
 

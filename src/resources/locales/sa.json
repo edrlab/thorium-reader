@@ -863,6 +863,13 @@
             "noSelectionToast": "अङ्कनसृष्टेः पूर्वं पाठं चिनोतु।",
             "note": "{{- color}} टिप्पणी",
             "quickAnnotations": "शीघ्रसृष्टिः (सम्पादकं विहाय)",
+            "recovery": {
+                "conflict": "",
+                "discard": "",
+                "failed": "",
+                "retry": "",
+                "unconfirmed": ""
+            },
             "saveNote": "रक्षतु",
             "sorting": {
                 "lastcreated": "अन्तिमं सृष्टम्",

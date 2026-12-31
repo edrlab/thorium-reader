@@ -218,6 +218,41 @@
   }
 }
 
+[role="dialog"]:has(> .annotation_recovery) {
+  max-height: calc(100dvh - 120px);
+  overflow: auto;
+}
+
+.annotation_recovery,
+.annotation_recovery_overlay {
+  box-sizing: border-box;
+  width: min(450px, 95vw);
+  overflow-wrap: anywhere;
+  border: 1px solid var(--color-gray-300);
+  border-radius: 6px;
+  background-color: var(--color-gray-50);
+  color: var(--color-text-primary);
+
+  > div {
+    padding: 8px 12px;
+  }
+
+  [dir="auto"] {
+    user-select: text;
+    white-space: pre-wrap;
+  }
+}
+
+.annotation_recovery_overlay {
+  position: fixed;
+  inset-inline-end: 10px;
+  bottom: 60px;
+  z-index: 101;
+  max-height: 30vh;
+  overflow: auto;
+  box-shadow: 0 0 5px var(--color-gray-300);
+}
+
 .annotation_form {
   background-color: var(--color-gray-50);
   max-width: 450px;

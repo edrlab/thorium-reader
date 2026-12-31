@@ -863,6 +863,13 @@
             "noSelectionToast": "தேர்வு இல்லை",
             "note": "{{- color}} குறிப்பு",
             "quickAnnotations": "விரைவான உருவாக்கு (ச்கிப் எடிட்டரைத் தவிர்)",
+            "recovery": {
+                "conflict": "",
+                "discard": "",
+                "failed": "",
+                "retry": "",
+                "unconfirmed": ""
+            },
             "saveNote": "சேமி",
             "sorting": {
                 "lastcreated": "கடைசியாக உருவாக்கப்பட்டது",

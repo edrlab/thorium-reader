@@ -869,6 +869,13 @@
             "noSelectionToast": "Sélectionnez du texte avant de créer une annotation.",
             "note": "Note {{- color}}",
             "quickAnnotations": "Création rapide (sans édition)",
+            "recovery": {
+                "conflict": "Une autre annotation utilise déjà cet identifiant.",
+                "discard": "Abandonner",
+                "failed": "Impossible d’enregistrer l’annotation.",
+                "retry": "Réessayer",
+                "unconfirmed": "Thorium n’a pas pu confirmer l’enregistrement de l’annotation."
+            },
             "saveNote": "Sauvegarder",
             "sorting": {
                 "lastcreated": "Dernier créé",

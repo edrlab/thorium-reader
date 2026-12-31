@@ -875,6 +875,13 @@
             "noSelectionToast": "Žádný výběr",
             "note": "{{- color}} poznámka",
             "quickAnnotations": "",
+            "recovery": {
+                "conflict": "",
+                "discard": "",
+                "failed": "",
+                "retry": "",
+                "unconfirmed": ""
+            },
             "saveNote": "Uložit",
             "sorting": {
                 "lastcreated": "Naposled vytvořeno",

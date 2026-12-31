@@ -7,6 +7,8 @@ import type { Selection } from "react-aria-components";
 import { createStore } from "redux";
 import type { PublicationView } from "readium-desktop/common/views/publication";
 
+jest.mock("electron", () => ({ ipcRenderer: { on: jest.fn() } }));
+
 let Dialog: typeof import("readium-desktop/renderer/common/components/Dialog");
 let AlertDialog: typeof import("readium-desktop/renderer/common/components/AlertDialog");
 let DialogTrigger: typeof import("react-aria-components").DialogTrigger;
@@ -162,6 +164,10 @@ test("opens, labels, dismisses, and restores focus using the default portal", as
     await click(dialog.querySelector("button")!);
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(document.querySelector("[role=\"dialog\"]")).toBeNull();
+    // React Aria's FocusScope restores focus on the next animation frame.
+    await React.act(async () => {
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+    });
     expect(document.activeElement).toBe(trigger);
     await click(trigger);
     await escape();

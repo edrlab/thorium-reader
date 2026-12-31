@@ -863,6 +863,13 @@
             "noSelectionToast": "Επίλεξε κείμενο πριν δημιουργήσεις μια επισήμανση.",
             "note": "{{- color}} Σημείωση",
             "quickAnnotations": "Γρήγορη δημιουργία (παράκαμψη επεξεργασίας)",
+            "recovery": {
+                "conflict": "",
+                "discard": "",
+                "failed": "",
+                "retry": "",
+                "unconfirmed": ""
+            },
             "saveNote": "Αποθήκευση",
             "sorting": {
                 "lastcreated": "Τελευταία δημιουργία",

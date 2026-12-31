@@ -1,4 +1,4 @@
-import { expect, test } from "@jest/globals";
+import { expect, jest, test } from "@jest/globals";
 import Mustache from "mustache";
 import { annotationHtmlBody } from "readium-desktop/common/readium/annotation/htmlTemplate";
 
@@ -24,6 +24,8 @@ import type {
 } from "readium-desktop/common/readium/annotation/annotationModel.type";
 import { EDrawType, INoteState } from "readium-desktop/common/redux/states/renderer/note";
 import { PublicationView } from "readium-desktop/common/views/publication";
+
+jest.mock("electron", () => ({ ipcRenderer: { sendToHost: jest.fn() } }));
 
 const publicationView = {
     identifier: "pub-1",

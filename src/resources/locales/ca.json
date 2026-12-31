@@ -869,6 +869,13 @@
             "noSelectionToast": "Sense selecció",
             "note": "",
             "quickAnnotations": "Creació ràpida (omet l'editor)",
+            "recovery": {
+                "conflict": "",
+                "discard": "",
+                "failed": "",
+                "retry": "",
+                "unconfirmed": ""
+            },
             "saveNote": "Desa",
             "sorting": {
                 "lastcreated": "",

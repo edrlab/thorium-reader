@@ -19,11 +19,12 @@ import { Locator, LocatorLocations } from "../common/locator";
 import { DEBUG_AUDIO, IAudioPlaybackInfo } from "../common/audiobook";
 import { IDocInfo } from "../common/document";
 import {
-    IEventPayload_R2_EVENT_AUDIO_PLAYBACK_RATE, IEventPayload_R2_EVENT_LINK,
+    IEventPayload_R2_EVENT_AUDIO_PLAYBACK_RATE, IEventPayload_R2_EVENT_CLEAR_SELECTION_IF_CURRENT, IEventPayload_R2_EVENT_LINK,
     IEventPayload_R2_EVENT_LOCATOR_VISIBLE, IEventPayload_R2_EVENT_PAGE_TURN,
-    IEventPayload_R2_EVENT_READING_LOCATION, IEventPayload_R2_EVENT_READIUMCSS,
+    IEventPayload_R2_EVENT_READING_LOCATION, IEventPayload_R2_EVENT_READING_LOCATION_CLEAR_SELECTION,
+    IEventPayload_R2_EVENT_READIUMCSS,
     IEventPayload_R2_EVENT_SCROLLTO, IEventPayload_R2_EVENT_SHIFT_VIEW_X,
-    R2_EVENT_AUDIO_PLAYBACK_RATE,
+    R2_EVENT_AUDIO_PLAYBACK_RATE, R2_EVENT_CLEAR_SELECTION_IF_CURRENT,
     R2_EVENT_FOCUS_READING_LOC,
     R2_EVENT_LINK, R2_EVENT_LOCATOR_VISIBLE, R2_EVENT_PAGE_TURN,
     R2_EVENT_PAGE_TURN_RES, R2_EVENT_READING_LOCATION,
@@ -339,6 +340,12 @@ export function locationHandleIpcMessage(
             );
         }
     } else if (eventChannel === R2_EVENT_READING_LOCATION_CLEAR_SELECTION) {
+        // A newer selection or a document reload can overtake the guest's reply.
+        const cleared = eventArgs[0] as IEventPayload_R2_EVENT_READING_LOCATION_CLEAR_SELECTION | undefined;
+        if (activeWebView.READIUM2?.link?.Href !== _lastSavedReadingLocation?.locator.href) return true;
+        if (cleared !== undefined && (!_selectionIdentity ||
+            cleared?.documentInstanceId !== _selectionIdentity.documentInstanceId ||
+            cleared?.selectionGeneration !== _selectionIdentity.selectionGeneration)) return true;
         clearReadingSelection(activeWebView);
     } else if (eventChannel === R2_EVENT_READING_LOCATION) {
         const payload = eventArgs[0] as IEventPayload_R2_EVENT_READING_LOCATION;
@@ -1872,12 +1879,14 @@ export interface LocatorExtended {
 
 let _lastSavedReadingLocation: LocatorExtended | undefined;
 let _selectionWebView: IReadiumElectronWebview | undefined;
+let _selectionIdentity: IEventPayload_R2_EVENT_READING_LOCATION_CLEAR_SELECTION | undefined;
 let _lastSelectionTime: number | undefined;
 
 function clearReadingSelection(webView: IReadiumElectronWebview) {
     if (_selectionWebView === webView && _lastSavedReadingLocation?.selectionInfo) {
         const keyboardSelection = _lastSavedReadingLocation.keyboardSelection;
         _selectionWebView = undefined;
+        _selectionIdentity = undefined;
         _lastSelectionTime = undefined;
         _lastSavedReadingLocation = {
             ..._lastSavedReadingLocation, selectionInfo: undefined, selectionIsNew: undefined, keyboardSelection: undefined,
@@ -1888,6 +1897,10 @@ function clearReadingSelection(webView: IReadiumElectronWebview) {
     }
 }
 
+// The annotation shortcut can run while the saga still holds an older locator.
+// Require the exact report the navigator last accepted, even if the offsets match.
+// Check the owner and href too, since a reused webview can load a new document
+// whose locEventID counter starts over.
 export function isCurrentReadingSelection(candidate: LocatorExtended): boolean {
     const current = _lastSavedReadingLocation;
     return !!candidate?.selectionInfo && !!current?.selectionInfo &&
@@ -1895,6 +1908,35 @@ export function isCurrentReadingSelection(candidate: LocatorExtended): boolean {
         _selectionWebView.READIUM2.link?.Href === current.locator.href &&
         current.locator.href === candidate.locator.href && current.locEventID === candidate.locEventID &&
         sameRanges(current.selectionInfo.rangeInfo, candidate.selectionInfo.rangeInfo);
+}
+
+export interface IReadingSelectionSnapshot extends IEventPayload_R2_EVENT_CLEAR_SELECTION_IF_CURRENT {
+    readonly webviewId: number;
+    readonly href: string;
+}
+
+// Capture by value. Holding the webview or a live locator here could keep a
+// detached guest alive or follow an edit to another range while Save is pending.
+export function captureReadingSelection(candidate: LocatorExtended): IReadingSelectionSnapshot | undefined {
+    if (!isCurrentReadingSelection(candidate) || !_selectionWebView || !_selectionIdentity) return undefined;
+    return {
+        ..._selectionIdentity,
+        webviewId: _selectionWebView.getWebContentsId(),
+        href: candidate.locator.href,
+        rangeInfo: { ...candidate.selectionInfo.rangeInfo },
+    };
+}
+
+export async function clearReadingSelectionIfCurrent(snapshot: IReadingSelectionSnapshot): Promise<void> {
+    const owner = _selectionWebView;
+    if (!owner?.READIUM2?.DOMisReady || !win.READIUM2.getActiveWebViews().includes(owner) ||
+        owner.READIUM2.link?.Href !== snapshot.href || owner.getWebContentsId() !== snapshot.webviewId ||
+        _selectionIdentity?.documentInstanceId !== snapshot.documentInstanceId) return;
+
+    // The guest can reload or the user can reselect after this send. Only the
+    // guest can decide whether to clear. Its usual notification updates our cache.
+    const { documentInstanceId, selectionGeneration, rangeInfo } = snapshot;
+    await owner.send(R2_EVENT_CLEAR_SELECTION_IF_CURRENT, { documentInstanceId, selectionGeneration, rangeInfo });
 }
 
 export function getCurrentReadingLocation(): LocatorExtended | undefined {
@@ -1918,11 +1960,24 @@ const _saveReadingLocation = (activeWebView: IReadiumElectronWebview, locator: I
         break;
     }
 
-    // A delayed location from the opposite page must not replace the focused page's selection.
+    // A fixed-layout spread has two DOM selections but one quotation for the next annotation.
+    // Each guest reports independently, so IPC delivery order can differ from selection order.
+    //
+    //   Left guest             Reader                         Right guest
+    //   Alpha (t=10)             |                                 |
+    //     | delayed              | <------------------------ Bravo (t=20)
+    //     |                      | focus moves to the annotation toolbar
+    //     +--------------------> | keep Bravo and its right-page href
+    //
+    // Only protect the owner while both guests still display this spread. Here
+    // activeWebView is the sender and otherActive is the possible selection owner.
     const current = _lastSavedReadingLocation;
-    if (locator.docInfo?.isFixedLayout && current?.selectionInfo && current.secondWebViewHref === docHref &&
-        otherActive?.READIUM2?.DOMisReady && otherActive.READIUM2.link?.Href === current.locator.href) {
-        // The two guests have independent event IDs. Focus may already be on the annotation toolbar.
+    if (locator.docInfo?.isFixedLayout && current?.selectionInfo && current.docInfo?.isFixedLayout &&
+        current.secondWebViewHref === docHref && otherActive?.READIUM2?.DOMisReady &&
+        otherActive === _selectionWebView && otherActive.READIUM2.link?.Href === current.locator.href) {
+        // Both guests can report document.hasFocus(). Use the host's keyboard target.
+        // While the owner has focus, ignore even a fresh empty report from the other
+        // page after zoom. With toolbar focus, use timestamps to reject stale reports.
         const focused = win.document.activeElement;
         const time = locator.selectionInfo ? locator.selectionTime : locator.locationTime;
         const stale = focused !== activeWebView && time !== undefined &&
@@ -1973,6 +2028,8 @@ const _saveReadingLocation = (activeWebView: IReadiumElectronWebview, locator: I
     }
 
     _selectionWebView = locator.selectionInfo ? activeWebView : undefined;
+    _selectionIdentity = locator.selectionInfo && locator.selectionGeneration && locator.documentInstanceId ?
+        { selectionGeneration: locator.selectionGeneration, documentInstanceId: locator.documentInstanceId } : undefined;
     _lastSelectionTime = locator.selectionInfo ? locator.selectionTime : undefined;
     _lastSavedReadingLocation = {
         locEventID: locator.locEventID,
