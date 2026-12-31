@@ -4,6 +4,8 @@ import * as os from "node:os";
 import * as path from "node:path";
 
 let mockEncryptionAvailable = true;
+let mockEncryptionAvailableError: Error | undefined;
+let mockEncryptionPending = false;
 let mockStorageBackend: "gnome_libsecret" | "basic_text" = "gnome_libsecret";
 let mockEncryptReject = false;
 let mockDecryptError: Error | undefined;
@@ -12,12 +14,20 @@ let mockEncryptCount = 0;
 
 jest.mock("electron", () => ({
     safeStorage: {
-        isAsyncEncryptionAvailable: async () => mockEncryptionAvailable,
+        isAsyncEncryptionAvailable: async () => {
+            if (mockEncryptionAvailableError) {
+                throw mockEncryptionAvailableError;
+            }
+            if (mockEncryptionPending) {
+                return new Promise<boolean>(() => undefined);
+            }
+            return mockEncryptionAvailable;
+        },
         getSelectedStorageBackend: () => mockStorageBackend,
         encryptStringAsync: async (plainText: string) => {
             mockEncryptCount++;
             if (mockEncryptReject) {
-                throw new Error("encryption failed");
+                throw new Error("Error while encrypting the text provided to safeStorage.encryptStringAsync.");
             }
             return Buffer.from(`safe:${plainText}`, "utf8");
         },
@@ -30,7 +40,7 @@ jest.mock("electron", () => ({
             }
             const value = encrypted.toString("utf8");
             if (!value.startsWith("safe:")) {
-                throw new Error("invalid encrypted payload");
+                throw new Error("Error while decrypting the ciphertext provided to safeStorage.decryptStringAsync.");
             }
             return { result: value.slice("safe:".length), shouldReEncrypt: mockShouldReEncrypt };
         },
@@ -54,6 +64,8 @@ describe("Safe Storage persistence", () => {
 
     beforeEach(() => {
         mockEncryptionAvailable = true;
+        mockEncryptionAvailableError = undefined;
+        mockEncryptionPending = false;
         mockStorageBackend = "gnome_libsecret";
         mockEncryptReject = false;
         mockDecryptError = undefined;
@@ -143,6 +155,71 @@ describe("Safe Storage persistence", () => {
         await expect(readPersistFile(legacyFilePath, prefix)).resolves.toEqual({ status: "ok", data: "rotated-value" });
         expect(mockEncryptCount).toBe(1);
         expect(fs.readFileSync(getSafeStorageFilePath(legacyFilePath), "utf8")).toBe("safe:rotated-value");
+    });
+
+    it("keeps the previous safe storage file when the re-encryption write fails", async () => {
+        await writePersistFile(legacyFilePath, prefix, "rotated-value");
+        const safeStorageFilePath = getSafeStorageFilePath(legacyFilePath);
+        mockShouldReEncrypt = true;
+        mockEncryptCount = 0;
+        const renameSpy = jest.spyOn(fs.promises, "rename").mockRejectedValueOnce(
+            new Error("re-encryption write failed"),
+        );
+        try {
+            await expect(readPersistFile(legacyFilePath, prefix)).resolves.toEqual({
+                status: "ok",
+                data: "rotated-value",
+            });
+        } finally {
+            renameSpy.mockRestore();
+        }
+
+        expect(mockEncryptCount).toBe(1);
+        expect(fs.readFileSync(safeStorageFilePath, "utf8")).toBe("safe:rotated-value");
+        expect(fs.readdirSync(tempDir)).toEqual(["secrets.safe.json"]);
+
+        await expect(readPersistFile(legacyFilePath, prefix)).resolves.toEqual({ status: "ok", data: "rotated-value" });
+        expect(mockEncryptCount).toBe(2);
+        expect(fs.readFileSync(safeStorageFilePath, "utf8")).toBe("safe:rotated-value");
+    });
+
+    it("keeps the previous safe storage file when re-encryption encryption fails", async () => {
+        await writePersistFile(legacyFilePath, prefix, "rotated-value");
+        const safeStorageFilePath = getSafeStorageFilePath(legacyFilePath);
+        mockShouldReEncrypt = true;
+        mockEncryptReject = true;
+
+        await expect(readPersistFile(legacyFilePath, prefix)).resolves.toEqual({
+            status: "ok",
+            data: "rotated-value",
+        });
+        expect(fs.readFileSync(safeStorageFilePath, "utf8")).toBe("safe:rotated-value");
+        expect(fs.readdirSync(tempDir)).toEqual(["secrets.safe.json"]);
+    });
+
+    it("keeps legacy data available when the migration write fails", async () => {
+        const legacyData = jsonValue("legacy-plain-text");
+        const legacyEncrypted = encryptPersistLegacy(legacyData, prefix, legacyFilePath);
+        fs.writeFileSync(legacyFilePath, legacyEncrypted);
+        const safeStorageFilePath = getSafeStorageFilePath(legacyFilePath);
+        const renameSpy = jest.spyOn(fs.promises, "rename").mockRejectedValueOnce(
+            new Error("migration write failed"),
+        );
+        try {
+            await expect(readPersistFile(legacyFilePath, prefix)).resolves.toEqual({
+                status: "ok",
+                data: legacyData,
+            });
+        } finally {
+            renameSpy.mockRestore();
+        }
+
+        expect(fs.readFileSync(legacyFilePath)).toEqual(legacyEncrypted);
+        expect(fs.existsSync(safeStorageFilePath)).toBe(false);
+        expect(fs.readdirSync(tempDir)).toEqual(["secrets.json"]);
+
+        await expect(readPersistFile(legacyFilePath, prefix)).resolves.toEqual({ status: "ok", data: legacyData });
+        expect(fs.existsSync(safeStorageFilePath)).toBe(true);
     });
 
     it("prefers the safe storage file over the legacy file", async () => {
@@ -279,6 +356,57 @@ describe("Safe Storage persistence", () => {
         expect(fs.readFileSync(safeStorageFilePath, "utf8")).toBe("safe:value");
     });
 
+    it("does not fall back to legacy data when decryptStringAsync reports temporary unavailability", async () => {
+        const legacyEncrypted = encryptPersistLegacy(jsonValue("legacy-value"), prefix, legacyFilePath);
+        fs.writeFileSync(legacyFilePath, legacyEncrypted);
+        const safeStorageFilePath = getSafeStorageFilePath(legacyFilePath);
+        fs.writeFileSync(safeStorageFilePath, "safe:value");
+        mockDecryptError = new Error(
+            "safeStorage.decryptStringAsync is temporarily unavailable. Please try again.",
+        );
+
+        await expect(readPersistFile(legacyFilePath, prefix)).resolves.toEqual({ status: "unreadable" });
+        expect(fs.readFileSync(safeStorageFilePath, "utf8")).toBe("safe:value");
+        expect(fs.readFileSync(legacyFilePath)).toEqual(legacyEncrypted);
+        expect(fs.readdirSync(tempDir).filter((name) => name.endsWith(".corrupt"))).toHaveLength(0);
+    });
+
+    it("returns unreadable without falling back to legacy data when reading the safe storage file fails", async () => {
+        const legacyEncrypted = encryptPersistLegacy(jsonValue("legacy-value"), prefix, legacyFilePath);
+        fs.writeFileSync(legacyFilePath, legacyEncrypted);
+        const safeStorageFilePath = getSafeStorageFilePath(legacyFilePath);
+        fs.writeFileSync(safeStorageFilePath, "safe:value");
+        const readFileSpy = jest.spyOn(fs.promises, "readFile").mockRejectedValueOnce(
+            Object.assign(new Error("permission denied"), { code: "EACCES" }),
+        );
+        try {
+            await expect(readPersistFile(legacyFilePath, prefix)).resolves.toEqual({ status: "unreadable" });
+        } finally {
+            readFileSpy.mockRestore();
+        }
+
+        expect(fs.readFileSync(safeStorageFilePath, "utf8")).toBe("safe:value");
+        expect(fs.readFileSync(legacyFilePath)).toEqual(legacyEncrypted);
+        expect(fs.readdirSync(tempDir).filter((name) => name.endsWith(".corrupt"))).toHaveLength(0);
+    });
+
+    it("returns unreadable when reading the legacy file fails with a non-ENOENT error", async () => {
+        const legacyEncrypted = encryptPersistLegacy(jsonValue("legacy-value"), prefix, legacyFilePath);
+        fs.writeFileSync(legacyFilePath, legacyEncrypted);
+        const readFileSpy = jest.spyOn(fs.promises, "readFile");
+        readFileSpy.mockRejectedValueOnce(Object.assign(new Error("missing"), { code: "ENOENT" }));
+        readFileSpy.mockRejectedValueOnce(Object.assign(new Error("permission denied"), { code: "EACCES" }));
+        try {
+            await expect(readPersistFile(legacyFilePath, prefix)).resolves.toEqual({ status: "unreadable" });
+        } finally {
+            readFileSpy.mockRestore();
+        }
+
+        expect(fs.readFileSync(legacyFilePath)).toEqual(legacyEncrypted);
+        expect(fs.existsSync(getSafeStorageFilePath(legacyFilePath))).toBe(false);
+        expect(fs.readdirSync(tempDir).filter((name) => name.endsWith(".corrupt"))).toHaveLength(0);
+    });
+
     it("treats an empty safe storage file as missing", async () => {
         const safeStorageFilePath = getSafeStorageFilePath(legacyFilePath);
         fs.writeFileSync(safeStorageFilePath, Buffer.alloc(0));
@@ -329,6 +457,55 @@ describe("Safe Storage persistence", () => {
         expect(fs.existsSync(safeStorageFilePath)).toBe(false);
         expect(fs.readFileSync(legacyFilePath)).not.toEqual(Buffer.from(legacyData));
         await expect(readPersistFile(legacyFilePath, prefix)).resolves.toEqual({ status: "ok", data: legacyData });
+    });
+
+    it("falls back to legacy encryption when encryptStringAsync rejects", async () => {
+        const legacyData = jsonValue("plain-text");
+        mockEncryptReject = true;
+
+        await writePersistFile(legacyFilePath, prefix, legacyData);
+
+        expect(fs.existsSync(getSafeStorageFilePath(legacyFilePath))).toBe(false);
+        expect(fs.readFileSync(legacyFilePath)).not.toEqual(Buffer.from(legacyData));
+        await expect(readPersistFile(legacyFilePath, prefix)).resolves.toEqual({ status: "ok", data: legacyData });
+    });
+
+    it("falls back to legacy encryption when isAsyncEncryptionAvailable rejects", async () => {
+        const legacyData = jsonValue("plain-text");
+        mockEncryptionAvailableError = new Error("keychain initialization failed");
+
+        await writePersistFile(legacyFilePath, prefix, legacyData);
+
+        expect(fs.existsSync(getSafeStorageFilePath(legacyFilePath))).toBe(false);
+        expect(fs.readFileSync(legacyFilePath)).not.toEqual(Buffer.from(legacyData));
+        await expect(readPersistFile(legacyFilePath, prefix)).resolves.toEqual({ status: "ok", data: legacyData });
+    });
+
+    it("clears the availability timeout after a normal availability check", async () => {
+        jest.useFakeTimers();
+        try {
+            await writePersistFile(legacyFilePath, prefix, "plain-text");
+            expect(jest.getTimerCount()).toBe(0);
+        } finally {
+            jest.useRealTimers();
+        }
+    });
+
+    it("falls back to legacy encryption when the availability check stays pending", async () => {
+        jest.useFakeTimers();
+        try {
+            const legacyData = jsonValue("plain-text");
+            mockEncryptionPending = true;
+
+            const writePromise = writePersistFile(legacyFilePath, prefix, legacyData);
+            await jest.advanceTimersByTimeAsync(5_000);
+            await expect(writePromise).resolves.toBeUndefined();
+
+            expect(fs.existsSync(getSafeStorageFilePath(legacyFilePath))).toBe(false);
+            expect(fs.readFileSync(legacyFilePath)).not.toEqual(Buffer.from(legacyData));
+        } finally {
+            jest.useRealTimers();
+        }
     });
 
     it("falls back to legacy encryption when the Linux basic_text backend is selected", async () => {
@@ -421,5 +598,49 @@ describe("Safe Storage persistence", () => {
         expect(fs.existsSync(legacyFilePath)).toBe(false);
         expect(fs.existsSync(getSafeStorageFilePath(legacyFilePath))).toBe(false);
         await expect(readPersistFile(legacyFilePath, prefix)).resolves.toEqual({ status: "missing" });
+    });
+
+    it("removes the legacy file and reports the error when removing the safe file fails", async () => {
+        const legacyEncrypted = encryptPersistLegacy("legacy-value", prefix, legacyFilePath);
+        fs.writeFileSync(legacyFilePath, legacyEncrypted);
+        await writePersistFile(legacyFilePath, prefix, "current-value");
+        const safeStorageFilePath = getSafeStorageFilePath(legacyFilePath);
+        const originalRm = fs.promises.rm.bind(fs.promises);
+        const rmSpy = jest.spyOn(fs.promises, "rm").mockImplementation(async (filePath, options) => {
+            if (filePath === safeStorageFilePath) {
+                throw Object.assign(new Error("resource busy"), { code: "EBUSY" });
+            }
+            return originalRm(filePath, options);
+        });
+        try {
+            await expect(removePersistFile(legacyFilePath)).rejects.toThrow("resource busy");
+        } finally {
+            rmSpy.mockRestore();
+        }
+
+        expect(fs.existsSync(safeStorageFilePath)).toBe(true);
+        expect(fs.existsSync(legacyFilePath)).toBe(false);
+    });
+
+    it("removes the safe file and reports the error when removing the legacy file fails", async () => {
+        const legacyEncrypted = encryptPersistLegacy("legacy-value", prefix, legacyFilePath);
+        fs.writeFileSync(legacyFilePath, legacyEncrypted);
+        await writePersistFile(legacyFilePath, prefix, "current-value");
+        const safeStorageFilePath = getSafeStorageFilePath(legacyFilePath);
+        const originalRm = fs.promises.rm.bind(fs.promises);
+        const rmSpy = jest.spyOn(fs.promises, "rm").mockImplementation(async (filePath, options) => {
+            if (filePath === legacyFilePath) {
+                throw Object.assign(new Error("permission denied"), { code: "EACCES" });
+            }
+            return originalRm(filePath, options);
+        });
+        try {
+            await expect(removePersistFile(legacyFilePath)).rejects.toThrow("permission denied");
+        } finally {
+            rmSpy.mockRestore();
+        }
+
+        expect(fs.existsSync(safeStorageFilePath)).toBe(false);
+        expect(fs.existsSync(legacyFilePath)).toBe(true);
     });
 });

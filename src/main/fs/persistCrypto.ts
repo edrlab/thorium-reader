@@ -17,6 +17,7 @@ const debug = debug_("readium-desktop:persistCrypto");
 const AES_BLOCK_SIZE = 16;
 const SAFE_STORAGE_SUFFIX = ".safe";
 const PERSIST_FILE_MODE = 0o600;
+const SAFE_STORAGE_AVAILABILITY_TIMEOUT_MS = 5_000;
 const ATOMIC_RENAME_RETRY_DELAYS_MS = [100, 300, 900];
 const TRANSIENT_RENAME_ERROR_CODES = new Set(["EACCES", "EBUSY", "EPERM"]);
 
@@ -165,8 +166,18 @@ const isTemporaryError = (e: unknown): boolean => {
 };
 
 const isSafeStorageAvailable = async (): Promise<boolean> => {
+    let timeout: NodeJS.Timeout | undefined;
     try {
-        if (!await safeStorage.isAsyncEncryptionAvailable()) {
+        const available = await Promise.race([
+            safeStorage.isAsyncEncryptionAvailable(),
+            new Promise<boolean>((resolve) => {
+                timeout = setTimeout(() => {
+                    debug("isSafeStorageAvailable: availability check timed out");
+                    resolve(false);
+                }, SAFE_STORAGE_AVAILABILITY_TIMEOUT_MS);
+            }),
+        ]);
+        if (!available) {
             return false;
         }
         // The Linux basic_text backend encrypts with a hardcoded password.
@@ -177,6 +188,10 @@ const isSafeStorageAvailable = async (): Promise<boolean> => {
         return true;
     } catch (e) {
         debug("isSafeStorageAvailable", e);
+    } finally {
+        if (timeout) {
+            clearTimeout(timeout);
+        }
     }
     return false;
 };

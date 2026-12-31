@@ -1,5 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
 
+let mockSafeStorageEncryptError: Error | undefined;
+let mockSafeStorageDecryptError: Error | undefined;
+
 jest.mock("electron", () => ({
     app: {
         getPath: (): string => "",
@@ -12,8 +15,18 @@ jest.mock("electron", () => ({
     },
     safeStorage: {
         isAsyncEncryptionAvailable: async () => true,
-        encryptStringAsync: async (plainText: string) => Buffer.from(plainText, "utf8"),
-        decryptStringAsync: async (encrypted: Buffer) => ({ result: encrypted.toString("utf8"), shouldReEncrypt: false }),
+        encryptStringAsync: async (plainText: string) => {
+            if (mockSafeStorageEncryptError) {
+                throw mockSafeStorageEncryptError;
+            }
+            return Buffer.from(plainText, "utf8");
+        },
+        decryptStringAsync: async (encrypted: Buffer) => {
+            if (mockSafeStorageDecryptError) {
+                throw mockSafeStorageDecryptError;
+            }
+            return { result: encrypted.toString("utf8"), shouldReEncrypt: false };
+        },
     },
 }));
 
@@ -65,6 +78,8 @@ jest.mock("@r2-shared-js/parser/publication-parser", () => ({
 import { LcpManager } from "readium-desktop/main/services/lcp";
 import { httpGet } from "readium-desktop/main/network/http";
 import { encryptPersistLegacy, getSafeStorageFilePath } from "readium-desktop/main/fs/persistCrypto";
+import { streamerCachedPublication } from "readium-desktop/main/streamer/streamerNoHttp";
+import { toSha256Hex } from "readium-desktop/utils/lcp";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
@@ -109,7 +124,43 @@ type TLcpManagerForSecrets = {
         doc: { identifier: string; lcp?: { provider?: string } },
         lcpHashedPassphrase: string,
     ) => Promise<void>;
-}
+};
+
+type TLcpManagerForUnlock = TLcpManagerForSecrets & {
+    publicationStorage: {
+        getPublicationEpubPath: (identifier: string) => Promise<string>;
+    };
+    publicationViewConverter: {
+        unmarshallR2Publication: () => Promise<unknown>;
+    };
+    translator: {
+        translate: (key: string) => string;
+    };
+    unlockPublication: (
+        doc: { identifier: string; lcp?: { provider?: string } },
+        passphrase: string | undefined,
+    ) => Promise<string | number | null | undefined>;
+};
+
+const streamerCachedPublicationMock = streamerCachedPublication as jest.MockedFunction<
+    typeof streamerCachedPublication
+>;
+
+const createUnlockManager = (
+    publication: unknown,
+    epubPath: string,
+): TLcpManagerForUnlock =>
+    Object.assign(Object.create(LcpManager.prototype) as TLcpManagerForUnlock, {
+        publicationStorage: {
+            getPublicationEpubPath: jest.fn(async () => epubPath),
+        },
+        publicationViewConverter: {
+            unmarshallR2Publication: jest.fn(async () => publication),
+        },
+        translator: {
+            translate: (key: string) => key,
+        },
+    });
 type TLcpManagerForSecretAnalytics = {
     consumeDiscoveredPassphraseAnalytics: (
         publicationDocument: { identifier: string; lcp?: { provider?: string } },
@@ -148,6 +199,8 @@ const httpGetMock = httpGet as jest.MockedFunction<typeof httpGet>;
 
 beforeEach(() => {
     jest.clearAllMocks();
+    mockSafeStorageEncryptError = undefined;
+    mockSafeStorageDecryptError = undefined;
 });
 
 describe("LcpManager secrets", () => {
@@ -262,6 +315,34 @@ describe("LcpManager secrets", () => {
         }
     });
 
+    it("quarantines a safe vault when decryptStringAsync rejects with a decryption error", async () => {
+        const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "thorium-lcp-vault-"));
+        mockLcpHashesFilePath = path.join(tempDir, "lcp_hashes.json");
+        const safeFilePath = getSafeStorageFilePath(mockLcpHashesFilePath);
+        fs.writeFileSync(safeFilePath, "corrupted");
+        mockSafeStorageDecryptError = new Error(
+            "Error while decrypting the ciphertext provided to safeStorage.decryptStringAsync.",
+        );
+
+        try {
+            const manager = Object.create(LcpManager.prototype) as TLcpManagerForSecrets;
+            await expect(manager.getAllSecrets()).resolves.toEqual({});
+            expect(fs.existsSync(safeFilePath)).toBe(false);
+            const quarantined = fs.readdirSync(tempDir).filter((name) => name.endsWith(".corrupt"));
+            expect(quarantined).toHaveLength(1);
+            expect(fs.readFileSync(path.join(tempDir, quarantined[0]), "utf8")).toBe("corrupted");
+
+            await manager.saveSecret({ identifier: "publication-1" }, "passphrase-hash");
+            await expect(manager.getAllSecrets()).resolves.toEqual({
+                "publication-1": { passphrase: "passphrase-hash" },
+            });
+        } finally {
+            mockSafeStorageDecryptError = undefined;
+            mockLcpHashesFilePath = "";
+            fs.rmSync(tempDir, { recursive: true, force: true });
+        }
+    });
+
     it("quarantines a legacy vault truncated at a block boundary instead of migrating it", async () => {
         const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "thorium-lcp-vault-"));
         mockLcpHashesFilePath = path.join(tempDir, "lcp_hashes.json");
@@ -286,6 +367,257 @@ describe("LcpManager secrets", () => {
             expect(quarantined).toHaveLength(1);
             expect(fs.readFileSync(path.join(tempDir, quarantined[0]))).toEqual(truncated);
         } finally {
+            mockLcpHashesFilePath = "";
+            fs.rmSync(tempDir, { recursive: true, force: true });
+        }
+    });
+
+    it("migrates a legacy vault to safe storage on first read", async () => {
+        const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "thorium-lcp-vault-"));
+        mockLcpHashesFilePath = path.join(tempDir, "lcp_hashes.json");
+        const safeFilePath = getSafeStorageFilePath(mockLcpHashesFilePath);
+        const expectedSecrets = {
+            "publication-1": { passphrase: "passphrase-hash", provider: "provider-a" },
+            "__THORIUM_LCP_GENERIC_SECRET__:generic-hash": { passphrase: "generic-hash" },
+        };
+        const legacyData = JSON.stringify(expectedSecrets);
+        const legacyEncrypted = encryptPersistLegacy(
+            legacyData,
+            "CONFIGREPOSITORY_LCP_SECRETS",
+            mockLcpHashesFilePath,
+        );
+        fs.writeFileSync(mockLcpHashesFilePath, legacyEncrypted);
+
+        try {
+            const manager = Object.create(LcpManager.prototype) as TLcpManagerForSecrets;
+            await expect(manager.getAllSecrets()).resolves.toEqual(expectedSecrets);
+            expect(fs.readFileSync(mockLcpHashesFilePath)).toEqual(legacyEncrypted);
+            expect(fs.readFileSync(safeFilePath, "utf8")).toBe(legacyData);
+
+            const reopenedManager = Object.create(LcpManager.prototype) as TLcpManagerForSecrets;
+            await expect(reopenedManager.getAllSecrets()).resolves.toEqual(expectedSecrets);
+        } finally {
+            mockLcpHashesFilePath = "";
+            fs.rmSync(tempDir, { recursive: true, force: true });
+        }
+    });
+
+    it("quarantines a legacy vault whose JSON root is not an object instead of migrating it", async () => {
+        const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "thorium-lcp-vault-"));
+        mockLcpHashesFilePath = path.join(tempDir, "lcp_hashes.json");
+        const safeFilePath = getSafeStorageFilePath(mockLcpHashesFilePath);
+        const legacyData = JSON.stringify([]);
+        const legacyEncrypted = encryptPersistLegacy(
+            legacyData,
+            "CONFIGREPOSITORY_LCP_SECRETS",
+            mockLcpHashesFilePath,
+        );
+        fs.writeFileSync(mockLcpHashesFilePath, legacyEncrypted);
+
+        try {
+            const manager = Object.create(LcpManager.prototype) as TLcpManagerForSecrets;
+            await expect(manager.getAllSecrets()).resolves.toEqual({});
+            expect(fs.existsSync(safeFilePath)).toBe(false);
+            expect(fs.existsSync(mockLcpHashesFilePath)).toBe(false);
+            const quarantined = fs.readdirSync(tempDir).filter((name) => name.endsWith(".corrupt"));
+            expect(quarantined).toHaveLength(1);
+            expect(fs.readFileSync(path.join(tempDir, quarantined[0]))).toEqual(legacyEncrypted);
+
+            await manager.saveSecret({ identifier: "publication-1" }, "passphrase-hash");
+            await expect(manager.getAllSecrets()).resolves.toEqual({
+                "publication-1": { passphrase: "passphrase-hash" },
+            });
+        } finally {
+            mockLcpHashesFilePath = "";
+            fs.rmSync(tempDir, { recursive: true, force: true });
+        }
+    });
+
+    it("quarantines a safe vault whose JSON root is not an object and persists a fresh one", async () => {
+        const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "thorium-lcp-vault-"));
+        mockLcpHashesFilePath = path.join(tempDir, "lcp_hashes.json");
+        const safeFilePath = getSafeStorageFilePath(mockLcpHashesFilePath);
+        fs.writeFileSync(safeFilePath, JSON.stringify(null));
+
+        try {
+            const manager = Object.create(LcpManager.prototype) as TLcpManagerForSecrets;
+            await expect(manager.getAllSecrets()).resolves.toEqual({});
+            expect(fs.existsSync(safeFilePath)).toBe(false);
+            const quarantined = fs.readdirSync(tempDir).filter((name) => name.endsWith(".corrupt"));
+            expect(quarantined).toHaveLength(1);
+            expect(fs.readFileSync(path.join(tempDir, quarantined[0]), "utf8")).toBe("null");
+
+            await manager.saveSecret({ identifier: "publication-1" }, "passphrase-hash");
+            await expect(manager.getAllSecrets()).resolves.toEqual({
+                "publication-1": { passphrase: "passphrase-hash" },
+            });
+        } finally {
+            mockLcpHashesFilePath = "";
+            fs.rmSync(tempDir, { recursive: true, force: true });
+        }
+    });
+});
+
+describe("LcpManager unlock persistence", () => {
+    const publicationDocument = { identifier: "publication-1" };
+
+    const createPublication = (tryUserKeys: (passes: string[]) => Promise<void>) => ({
+        LCP: {
+            isNativeNodePlugin: () => true,
+            tryUserKeys,
+        },
+    });
+
+    it("persists an unlocked passphrase so a later open can unlock from the vault", async () => {
+        const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "thorium-lcp-vault-"));
+        mockLcpHashesFilePath = path.join(tempDir, "lcp_hashes.json");
+        const safeFilePath = getSafeStorageFilePath(mockLcpHashesFilePath);
+        const tryUserKeys = jest.fn(async (_passes: string[]) => undefined);
+        const publication = createPublication(tryUserKeys);
+        streamerCachedPublicationMock.mockReturnValue(
+            publication as unknown as ReturnType<typeof streamerCachedPublication>,
+        );
+
+        try {
+            const manager = createUnlockManager(publication, path.join(tempDir, "publication-1.epub"));
+            await expect(manager.unlockPublication(publicationDocument, "my-passphrase")).resolves.toBeUndefined();
+            const passphraseHash = toSha256Hex("my-passphrase");
+            expect(tryUserKeys).toHaveBeenCalledWith([passphraseHash]);
+            expect(JSON.parse(fs.readFileSync(safeFilePath, "utf8"))["publication-1"]).toEqual({
+                passphrase: passphraseHash,
+            });
+
+            tryUserKeys.mockClear();
+            const reopenedManager = createUnlockManager(publication, path.join(tempDir, "publication-1.epub"));
+            await expect(reopenedManager.unlockPublication(publicationDocument, undefined)).resolves.toBeUndefined();
+            expect(tryUserKeys).toHaveBeenCalledWith([passphraseHash]);
+        } finally {
+            streamerCachedPublicationMock.mockReset();
+            mockLcpHashesFilePath = "";
+            fs.rmSync(tempDir, { recursive: true, force: true });
+        }
+    });
+
+    it("keeps an unlocked passphrase in memory when the vault is unreadable so a later open succeeds", async () => {
+        const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "thorium-lcp-vault-"));
+        mockLcpHashesFilePath = path.join(tempDir, "lcp_hashes.json");
+        const safeFilePath = getSafeStorageFilePath(mockLcpHashesFilePath);
+        fs.writeFileSync(safeFilePath, "{}");
+        const tryUserKeys = jest.fn(async (_passes: string[]) => undefined);
+        const publication = createPublication(tryUserKeys);
+        streamerCachedPublicationMock.mockReturnValue(
+            publication as unknown as ReturnType<typeof streamerCachedPublication>,
+        );
+        mockSafeStorageDecryptError = Object.assign(new Error("resource busy"), { code: "EBUSY" });
+
+        try {
+            const manager = createUnlockManager(publication, path.join(tempDir, "publication-1.epub"));
+            await expect(manager.unlockPublication(publicationDocument, "my-passphrase")).resolves.toBeUndefined();
+            const passphraseHash = toSha256Hex("my-passphrase");
+            expect(tryUserKeys).toHaveBeenCalledWith([passphraseHash]);
+            expect(fs.readFileSync(safeFilePath, "utf8")).toBe("{}");
+
+            mockSafeStorageDecryptError = undefined;
+            tryUserKeys.mockClear();
+            await expect(manager.unlockPublication(publicationDocument, undefined)).resolves.toBeUndefined();
+            expect(tryUserKeys).toHaveBeenCalledWith([passphraseHash]);
+            expect(fs.readFileSync(safeFilePath, "utf8")).toBe("{}");
+        } finally {
+            streamerCachedPublicationMock.mockReset();
+            mockLcpHashesFilePath = "";
+            fs.rmSync(tempDir, { recursive: true, force: true });
+        }
+    });
+
+    it("keeps an unlocked passphrase in memory when saving the vault fails so a later open succeeds", async () => {
+        const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "thorium-lcp-vault-"));
+        mockLcpHashesFilePath = path.join(tempDir, "lcp_hashes.json");
+        const safeFilePath = getSafeStorageFilePath(mockLcpHashesFilePath);
+        fs.writeFileSync(safeFilePath, "{}");
+        const tryUserKeys = jest.fn(async (_passes: string[]) => undefined);
+        const publication = createPublication(tryUserKeys);
+        streamerCachedPublicationMock.mockReturnValue(
+            publication as unknown as ReturnType<typeof streamerCachedPublication>,
+        );
+        mockSafeStorageEncryptError = new Error("encryption failed");
+
+        try {
+            const manager = createUnlockManager(publication, path.join(tempDir, "publication-1.epub"));
+            await expect(manager.unlockPublication(publicationDocument, "my-passphrase")).resolves.toBeUndefined();
+            const passphraseHash = toSha256Hex("my-passphrase");
+            expect(tryUserKeys).toHaveBeenCalledWith([passphraseHash]);
+            expect(fs.readFileSync(safeFilePath, "utf8")).toBe("{}");
+
+            mockSafeStorageEncryptError = undefined;
+            tryUserKeys.mockClear();
+            await expect(manager.unlockPublication(publicationDocument, undefined)).resolves.toBeUndefined();
+            expect(tryUserKeys).toHaveBeenCalledWith([passphraseHash]);
+            expect(fs.readFileSync(safeFilePath, "utf8")).toBe("{}");
+        } finally {
+            streamerCachedPublicationMock.mockReset();
+            mockLcpHashesFilePath = "";
+            fs.rmSync(tempDir, { recursive: true, force: true });
+        }
+    });
+
+    it("keeps an unlocked passphrase in memory when writing the vault fails so a later open succeeds", async () => {
+        const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "thorium-lcp-vault-"));
+        mockLcpHashesFilePath = path.join(tempDir, "lcp_hashes.json");
+        const safeFilePath = getSafeStorageFilePath(mockLcpHashesFilePath);
+        fs.writeFileSync(safeFilePath, "{}");
+        const tryUserKeys = jest.fn(async (_passes: string[]) => undefined);
+        const publication = createPublication(tryUserKeys);
+        streamerCachedPublicationMock.mockReturnValue(
+            publication as unknown as ReturnType<typeof streamerCachedPublication>,
+        );
+
+        try {
+            const manager = createUnlockManager(publication, path.join(tempDir, "publication-1.epub"));
+            const passphraseHash = toSha256Hex("my-passphrase");
+            const renameSpy = jest.spyOn(fs.promises, "rename").mockRejectedValueOnce(new Error("rename failed"));
+            try {
+                await expect(manager.unlockPublication(publicationDocument, "my-passphrase")).resolves.toBeUndefined();
+            } finally {
+                renameSpy.mockRestore();
+            }
+            expect(tryUserKeys).toHaveBeenCalledWith([passphraseHash]);
+            expect(fs.readFileSync(safeFilePath, "utf8")).toBe("{}");
+            expect(fs.readdirSync(tempDir)).toEqual(["lcp_hashes.safe.json"]);
+
+            tryUserKeys.mockClear();
+            await expect(manager.unlockPublication(publicationDocument, undefined)).resolves.toBeUndefined();
+            expect(tryUserKeys).toHaveBeenCalledWith([passphraseHash]);
+            expect(fs.readFileSync(safeFilePath, "utf8")).toBe("{}");
+        } finally {
+            streamerCachedPublicationMock.mockReset();
+            mockLcpHashesFilePath = "";
+            fs.rmSync(tempDir, { recursive: true, force: true });
+        }
+    });
+
+    it("does not save a passphrase when unlockPublication rejects the key", async () => {
+        const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "thorium-lcp-vault-"));
+        mockLcpHashesFilePath = path.join(tempDir, "lcp_hashes.json");
+        const safeFilePath = getSafeStorageFilePath(mockLcpHashesFilePath);
+        const tryUserKeys = jest.fn(async (_passes: string[]) => {
+            throw 1;
+        });
+        const publication = createPublication(tryUserKeys);
+        streamerCachedPublicationMock.mockReturnValue(
+            publication as unknown as ReturnType<typeof streamerCachedPublication>,
+        );
+
+        try {
+            const manager = createUnlockManager(publication, path.join(tempDir, "publication-1.epub"));
+            await expect(manager.unlockPublication(publicationDocument, "wrong-passphrase")).resolves.toBe(1);
+            expect(fs.existsSync(safeFilePath)).toBe(false);
+            expect(fs.existsSync(mockLcpHashesFilePath)).toBe(false);
+
+            tryUserKeys.mockClear();
+            await expect(manager.unlockPublication(publicationDocument, undefined)).resolves.toBeNull();
+            expect(tryUserKeys).not.toHaveBeenCalled();
+        } finally {
+            streamerCachedPublicationMock.mockReset();
             mockLcpHashesFilePath = "";
             fs.rmSync(tempDir, { recursive: true, force: true });
         }
