@@ -25,9 +25,13 @@ jest.mock("inversify", () => ({
             target,
 }));
 
+let mockLcpHashesFilePath = "";
+
 jest.mock("../../../src/main/di", () => ({
     diMainGet: jest.fn(),
-    lcpHashesFilePath: "",
+    get lcpHashesFilePath() {
+        return mockLcpHashesFilePath;
+    },
 }));
 
 jest.mock("../../../src/main/redux/sagas/reader", () => ({
@@ -60,7 +64,10 @@ jest.mock("@r2-shared-js/parser/publication-parser", () => ({
 
 import { LcpManager } from "readium-desktop/main/services/lcp";
 import { httpGet } from "readium-desktop/main/network/http";
+import { getSafeStorageFilePath } from "readium-desktop/main/fs/persistCrypto";
 import * as fs from "node:fs";
+import * as os from "node:os";
+import * as path from "node:path";
 
 type TPublicationLink = {
     Hash?: string;
@@ -228,6 +235,27 @@ describe("LcpManager secrets", () => {
             manager.saveSecret({ identifier: "publication-1" }, "publication-passphrase-hash"),
         ).resolves.toBeUndefined();
         expect(persistSecrets).not.toHaveBeenCalled();
+        await expect(manager.getSecrets({ identifier: "publication-1" })).resolves.toContain("publication-passphrase-hash");
+        await expect(manager.getSecrets({ identifier: "publication-other" })).resolves.toContain("catalog-passphrase-hash");
+    });
+
+    it("keeps a newly saved passphrase in memory when the safe vault is corrupt", async () => {
+        const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "thorium-lcp-vault-"));
+        mockLcpHashesFilePath = path.join(tempDir, "lcp_hashes.json");
+        const safeFilePath = getSafeStorageFilePath(mockLcpHashesFilePath);
+        const corruptData = Buffer.from("not-json");
+        fs.writeFileSync(safeFilePath, corruptData);
+
+        try {
+            const manager = Object.create(LcpManager.prototype) as TLcpManagerForSecrets;
+            await manager.saveSecret({ identifier: "publication-1" }, "passphrase-hash");
+
+            await expect(manager.getSecrets({ identifier: "publication-1" })).resolves.toContain("passphrase-hash");
+            expect(fs.readFileSync(safeFilePath)).toEqual(corruptData);
+        } finally {
+            mockLcpHashesFilePath = "";
+            fs.rmSync(tempDir, { recursive: true, force: true });
+        }
     });
 });
 
