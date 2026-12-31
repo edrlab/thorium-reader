@@ -1,4 +1,4 @@
-import { expect, type ElectronApplication } from "@playwright/test";
+import { expect, type ElectronApplication, type Page } from "@playwright/test";
 import { openPreface, selectPreface, test } from "./fixtures";
 
 function chapterState(app: ElectronApplication, chapter = "pr01.xhtml") {
@@ -86,19 +86,42 @@ test("F7 allows native backward word selection and keeps editing shortcuts insid
     await expect(rows).toContainText("Opening remark");
 });
 
+async function enableScrolling(reader: Page) {
+    await reader.getByRole("button", { name: "Reader settings" }).click();
+    await reader.getByRole("tab", { name: "Display", exact: true }).click();
+    const scroll = reader.getByRole("radio", { name: "Scrollable", exact: true });
+    await scroll.press("Space");
+    await expect(scroll).toBeChecked();
+    await reader.keyboard.press("Escape");
+    await expect(scroll).toBeHidden();
+}
+
+test("Ctrl+Shift+F10 reveals the moving end of a selection in scrolling mode", async ({ app, reader }) => {
+    const win = await app.browserWindow(reader);
+    await win.evaluate(w => w.setContentSize(880, 550));
+    await enableScrolling(reader);
+    await selectPreface(reader, app);
+    await reader.keyboard.press("Shift+PageDown");
+    const state = () => chapterState(app);
+    await expect.poll(state).toMatchObject({ y: 1, visible: true, type: "Range" });
+    const { text } = await state();
+
+    // Start at the anchor so the assertion must wait for the delayed focus request.
+    const view = reader.locator("webview[src*='/pr01.xhtml']");
+    await view.evaluate(el => (el as Electron.WebviewTag).executeJavaScript("document.documentElement.scrollTop = 0"));
+    await expect.poll(state).toMatchObject({ visible: false });
+    await reader.keyboard.press("Control+Shift+F10");
+    await expect(view).toBeFocused();
+    await expect.poll(state).toMatchObject({ visible: true, focused: true, type: "Range", text });
+});
+
 for (const scrollable of [false, true]) {
     test("F7 extends and reverses a selection across paragraphs and pages in " +
         (scrollable ? "scrolling mode" : "paginated mode"), async ({ app, reader }) => {
         const win = await app.browserWindow(reader);
         await win.evaluate(w => w.setContentSize(880, 550));
         if (scrollable) {
-            await reader.getByRole("button", { name: "Reader settings" }).click();
-            await reader.getByRole("tab", { name: "Display", exact: true }).click();
-            const scroll = reader.getByRole("radio", { name: "Scrollable", exact: true });
-            await scroll.press("Space");
-            await expect(scroll).toBeChecked();
-            await reader.keyboard.press("Escape");
-            await expect(scroll).toBeHidden();
+            await enableScrolling(reader);
         }
         await selectPreface(reader, app);
         const state = () => chapterState(app);
@@ -294,8 +317,9 @@ test("reopening restores the chapter and optimized keyboard selection updates th
     const reopenedEditor = reopened.getByRole("dialog", { name: "Annotation", exact: true });
     await expect(reopenedEditor.locator("form p").first()).toHaveText("Preface");
     await reopenedEditor.getByRole("button", { name: "Cancel", exact: true }).press("Enter");
-    await expect.poll(selection).toMatchObject({ focused: true });
     const view = reopened.locator("webview[src*='/pr01.xhtml']");
+    await expect(view).toBeFocused();
+    await expect.poll(selection).toMatchObject({ focused: true });
     await view.evaluate(el => (el as Electron.WebviewTag).executeJavaScript(`(() => {
         const heading = document.getElementById("preface_h");
         heading.textContent = "A & B: 1 < 2";

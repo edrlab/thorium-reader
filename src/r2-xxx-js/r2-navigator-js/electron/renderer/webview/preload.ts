@@ -411,7 +411,7 @@ function revealReadingCaret(reason: "key" | "resize" | "focus") {
     // Only continuous scrolling can adjust scrollTop directly. In paginated mode
     // snap the moving endpoint to its spread, including the last odd column.
     if (!isPaginated(win.document)) {
-        return reason === "resize" && revealScrollableSelection(win.document);
+        return reason !== "key" && revealScrollableSelection(win.document);
     }
     const rect = readingCaretRect(win.document);
     if (!rect) return false;
