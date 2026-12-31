@@ -5442,8 +5442,6 @@ const notifyReadingLocationRaw = (userInteract?: boolean, ignoreMediaOverlays?: 
     const generation = selInfo ? selectionGeneration(win.getSelection()) : undefined;
     win.READIUM2.locationHashOverrideInfo = {
         locEventID: ++__locEventID, // 1-based
-        documentInstanceId: generation ? selectionDocumentId : undefined,
-        selectionGeneration: generation?.id,
         selectionTime: win.READIUM2.isFixedLayout ? generation?.time : undefined,
         audioPlaybackInfo: undefined,
         docInfo: {
@@ -5478,7 +5476,12 @@ const notifyReadingLocationRaw = (userInteract?: boolean, ignoreMediaOverlays?: 
     // }
     if (DEBUG_TRACE) debug("notifyReadingLocationRaw: locationHashOverrideInfo", win.READIUM2.locationHashOverrideInfo);
 
-    const payload: IEventPayload_R2_EVENT_READING_LOCATION = win.READIUM2.locationHashOverrideInfo;
+    // Keep live range IDs out of the locator shared with the clipboard and media overlays.
+    const payload: IEventPayload_R2_EVENT_READING_LOCATION = generation ? {
+        ...win.READIUM2.locationHashOverrideInfo,
+        documentInstanceId: selectionDocumentId,
+        selectionGeneration: generation.id,
+    } : win.READIUM2.locationHashOverrideInfo;
     ipcRenderer.sendToHost(R2_EVENT_READING_LOCATION, payload, selInfo ? win.location.pathname : undefined);
 
     if (!ignoreMediaOverlays) {
@@ -5982,7 +5985,8 @@ if (!win.READIUM2.isAudio) {
     ipcRenderer.on(R2_EVENT_CLEAR_SELECTION_IF_CURRENT, (_event, expected: IEventPayload_R2_EVENT_CLEAR_SELECTION_IF_CURRENT) => {
         const live = getCurrentSelectionInfo(win, getCssSelector, /* computeCFI, */ computeXPath);
         if (matchesReadingSelection(expected, win.getSelection(), live)) {
-            clearCurrentSelection(win);
+            const { documentInstanceId, selectionGeneration } = expected;
+            clearCurrentSelection(win, { documentInstanceId, selectionGeneration });
         }
     });
 

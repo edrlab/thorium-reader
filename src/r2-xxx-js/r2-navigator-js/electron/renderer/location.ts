@@ -21,7 +21,8 @@ import { IDocInfo } from "../common/document";
 import {
     IEventPayload_R2_EVENT_AUDIO_PLAYBACK_RATE, IEventPayload_R2_EVENT_CLEAR_SELECTION_IF_CURRENT, IEventPayload_R2_EVENT_LINK,
     IEventPayload_R2_EVENT_LOCATOR_VISIBLE, IEventPayload_R2_EVENT_PAGE_TURN,
-    IEventPayload_R2_EVENT_READING_LOCATION, IEventPayload_R2_EVENT_READIUMCSS,
+    IEventPayload_R2_EVENT_READING_LOCATION, IEventPayload_R2_EVENT_READING_LOCATION_CLEAR_SELECTION,
+    IEventPayload_R2_EVENT_READIUMCSS,
     IEventPayload_R2_EVENT_SCROLLTO, IEventPayload_R2_EVENT_SHIFT_VIEW_X,
     R2_EVENT_AUDIO_PLAYBACK_RATE, R2_EVENT_CLEAR_SELECTION_IF_CURRENT,
     R2_EVENT_FOCUS_READING_LOC,
@@ -335,6 +336,12 @@ export function locationHandleIpcMessage(
             );
         }
     } else if (eventChannel === R2_EVENT_READING_LOCATION_CLEAR_SELECTION) {
+        // A newer selection or a document reload can overtake the guest's reply.
+        const cleared = eventArgs[0] as IEventPayload_R2_EVENT_READING_LOCATION_CLEAR_SELECTION | undefined;
+        if (activeWebView.READIUM2?.link?.Href !== _lastSavedReadingLocation?.locator.href) return true;
+        if (cleared !== undefined && (!_selectionIdentity ||
+            cleared?.documentInstanceId !== _selectionIdentity.documentInstanceId ||
+            cleared?.selectionGeneration !== _selectionIdentity.selectionGeneration)) return true;
         clearReadingSelection(activeWebView);
     } else if (eventChannel === R2_EVENT_READING_LOCATION) {
         const payload = eventArgs[0] as IEventPayload_R2_EVENT_READING_LOCATION;
@@ -1867,7 +1874,7 @@ export interface LocatorExtended {
 
 let _lastSavedReadingLocation: LocatorExtended | undefined;
 let _selectionWebView: IReadiumElectronWebview | undefined;
-let _selectionIdentity: Pick<IEventPayload_R2_EVENT_CLEAR_SELECTION_IF_CURRENT, "selectionGeneration" | "documentInstanceId"> | undefined;
+let _selectionIdentity: IEventPayload_R2_EVENT_READING_LOCATION_CLEAR_SELECTION | undefined;
 let _lastSelectionTime: number | undefined;
 
 function clearReadingSelection(webView: IReadiumElectronWebview) {
