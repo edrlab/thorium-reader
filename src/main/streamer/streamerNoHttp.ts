@@ -56,6 +56,7 @@ import { isUUIDv4 } from "readium-desktop/utils/uuid";
 import { sqliteTableHasNotesWherePubId } from "../db/sqlite/note";
 import { diMainGet } from "../di";
 import { getNotesFromMainWinState } from "../redux/sagas/note";
+import { matchesIfNoneMatch } from "./entityTag";
 import { profileAssetResponse } from "./profileAssetResponse";
 import { PublicationCache } from "./publicationCache";
 import { transformPublicationStream } from "./transformPublicationStream";
@@ -824,10 +825,9 @@ const streamProtocolHandler = async (
 
             const checkSum = crypto.createHash("sha256");
             checkSum.update(jsonStr);
-            const hash = checkSum.digest("hex");
+            headers.ETag = `"${checkSum.digest("hex")}"`;
 
-            const match = req.headers["If-None-Match"];
-            if (match === hash) {
+            if (matchesIfNoneMatch(req.headers, headers.ETag)) {
                 debug("streamProtocolHandler smil cache");
                 const obj = {
                     // NodeJS.ReadableStream
@@ -841,7 +841,6 @@ const streamProtocolHandler = async (
 
             headers["Content-Type"] = "application/vnd.syncnarr+json; charset=utf-8";
 
-            headers.ETag = hash;
             // headers["Cache-Control"] = "public,max-age=86400";
 
             if (isHead) {
@@ -937,10 +936,9 @@ const streamProtocolHandler = async (
 
             const checkSum = crypto.createHash("sha256");
             checkSum.update(publicationJsonStr);
-            const hash = checkSum.digest("hex");
+            headers.ETag = `"${checkSum.digest("hex")}"`;
 
-            const match = req.headers["If-None-Match"];
-            if (match === hash) {
+            if (matchesIfNoneMatch(req.headers, headers.ETag)) {
                 debug("streamProtocolHandler manifest.json cache");
                 const obj = {
                     // NodeJS.ReadableStream
@@ -952,7 +950,6 @@ const streamProtocolHandler = async (
                 return;
             }
 
-            headers.ETag = hash;
             // headers["Cache-Control"] = "public,max-age=86400";
 
             const links = getPreFetchResources(publication);
@@ -1347,10 +1344,9 @@ const streamProtocolHandler = async (
 
             const checkSum = crypto.createHash("sha256");
             checkSum.update(buffer);
-            const hash = checkSum.digest("hex");
+            headers.ETag = `"${checkSum.digest("hex")}"`;
 
-            const match = req.headers["If-None-Match"];
-            if (match === hash) {
+            if (matchesIfNoneMatch(req.headers, headers.ETag)) {
                 debug("streamProtocolHandler cached: " + p);
                 const obj_: ProtocolResponse = {
                     // NodeJS.ReadableStream
@@ -1362,7 +1358,6 @@ const streamProtocolHandler = async (
                 return;
             }
 
-            headers.ETag = hash;
             // headers["Cache-Control"] = "public,max-age=86400";
 
             headers["Content-Length"] = buffer.length.toString();
