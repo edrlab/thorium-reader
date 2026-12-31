@@ -20,6 +20,7 @@ const jestPathAliases = Object.fromEntries(
 const pathMaps = pathsToModuleNameMapper(jestPathAliases, { prefix: "<rootDir>/" });
 // console.log(pathMaps);
 const moduleNameMapper = {
+    "^electron$": "<rootDir>/scripts/jest_electron.js",
     "^readium-desktop/main/di$": "<rootDir>/test/main/di.ts", // see src/common/utils.ts convertMultiLangStringToString()
     ...pathMaps,
     // ...{

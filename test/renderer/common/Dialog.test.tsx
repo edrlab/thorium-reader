@@ -7,6 +7,8 @@ import type { Selection } from "react-aria-components";
 import { createStore } from "redux";
 import type { PublicationView } from "readium-desktop/common/views/publication";
 
+jest.mock("electron", () => ({ ipcRenderer: { on: jest.fn() } }));
+
 let Dialog: typeof import("readium-desktop/renderer/common/components/Dialog");
 let AlertDialog: typeof import("readium-desktop/renderer/common/components/AlertDialog");
 let DialogTrigger: typeof import("react-aria-components").DialogTrigger;

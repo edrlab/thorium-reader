@@ -4,6 +4,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, expect, jest, test } from "
 import { JSDOM } from "jsdom";
 import type { Root } from "react-dom/client";
 
+jest.mock("electron", () => ({ ipcRenderer: { on: jest.fn() } }));
 jest.mock("readium-desktop/renderer/assets/styles/components/buttons.scss", () => ({}));
 jest.mock("readium-desktop/renderer/assets/styles/components/popoverDialog.scss", () => ({}));
 jest.mock("readium-desktop/renderer/assets/styles/components/combobox.scss", () => ({}));
