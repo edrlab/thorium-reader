@@ -101,6 +101,31 @@ export interface IOpdsAuthenticationToken {
     password?: string; // digest only
 }
 
+const parseAuthenticationTokenStorage = (data: string): Record<string, IOpdsAuthenticationToken> => {
+    const parsed = JSON.parse(data);
+    if (
+        typeof parsed !== "object" ||
+        parsed === null ||
+        Array.isArray(parsed) ||
+        !Object.entries(parsed)
+            .every(([k, v]) =>
+                k.startsWith(CONFIGREPOSITORY_OPDS_AUTHENTICATION_TOKEN)
+                && typeof v === "object" && v !== null)
+    ) {
+        throw new Error("invalid OPDS authentication token storage");
+    }
+    return parsed;
+};
+
+const isValidAuthenticationTokenStorage = (data: string): boolean => {
+    try {
+        parseAuthenticationTokenStorage(data);
+        return true;
+    } catch {
+        return false;
+    }
+};
+
 let authenticationTokenInitialized = false;
 let authenticationTokenUnreadable = false;
 const authenticationTokenInit = async (): Promise<boolean> => {
@@ -110,7 +135,11 @@ const authenticationTokenInit = async (): Promise<boolean> => {
     }
 
     const pendingTokens = authenticationTokenUnreadable ? authenticationToken : undefined;
-    const result = await readPersistFile(opdsAuthFilePath, CONFIGREPOSITORY_OPDS_AUTHENTICATION_TOKEN);
+    const result = await readPersistFile(
+        opdsAuthFilePath,
+        CONFIGREPOSITORY_OPDS_AUTHENTICATION_TOKEN,
+        isValidAuthenticationTokenStorage,
+    );
     if (result.status === "unreadable") {
         authenticationTokenUnreadable = true;
         debug("authenticationTokenInit: unreadable OPDS authentication token storage");
@@ -120,19 +149,7 @@ const authenticationTokenInit = async (): Promise<boolean> => {
     let docs: Record<string, IOpdsAuthenticationToken> = {};
     if (result.status === "ok") {
         try {
-            const parsed = JSON.parse(result.data);
-            if (
-                typeof parsed !== "object" ||
-                parsed === null ||
-                Array.isArray(parsed) ||
-                !Object.entries(parsed)
-                    .every(([k, v]) =>
-                        k.startsWith(CONFIGREPOSITORY_OPDS_AUTHENTICATION_TOKEN)
-                        && typeof v === "object" && v !== null)
-            ) {
-                throw new Error("invalid OPDS authentication token storage");
-            }
-            docs = parsed;
+            docs = parseAuthenticationTokenStorage(result.data);
         } catch (err) {
             debug("authenticationTokenInit: invalid OPDS authentication token storage", err);
             try {

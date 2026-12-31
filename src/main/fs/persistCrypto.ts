@@ -244,7 +244,22 @@ const readFileIfExists = async (filePath: string): Promise<Buffer | undefined> =
     }
 };
 
-export const readPersistFile = async (legacyFilePath: string, prefix: string): Promise<TPersistReadResult> => {
+const isValidJson = (data: string): boolean => {
+    try {
+        JSON.parse(data);
+        return true;
+    } catch {
+        return false;
+    }
+};
+
+export type TPersistDataValidator = (data: string) => boolean;
+
+export const readPersistFile = async (
+    legacyFilePath: string,
+    prefix: string,
+    validateLegacyData: TPersistDataValidator = isValidJson,
+): Promise<TPersistReadResult> => {
 
     const safeStorageFilePath = getSafeStorageFilePath(legacyFilePath);
     const discardCorruptFile = async (filePath: string): Promise<TPersistReadResult> => {
@@ -302,8 +317,16 @@ export const readPersistFile = async (legacyFilePath: string, prefix: string): P
     }
 
     const legacyDecrypted = decryptPersistLegacy(legacyEncrypted, prefix, legacyFilePath);
-    if (!legacyDecrypted) {
-        debug("readPersistFile: failed to decrypt", legacyFilePath);
+    let legacyDataIsValid = false;
+    if (legacyDecrypted) {
+        try {
+            legacyDataIsValid = validateLegacyData(legacyDecrypted);
+        } catch (e) {
+            debug("readPersistFile: validation failed", e);
+        }
+    }
+    if (!legacyDecrypted || !legacyDataIsValid) {
+        debug("readPersistFile: failed to decrypt or validate", legacyFilePath);
         return await discardCorruptFile(legacyFilePath);
     }
 

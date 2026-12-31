@@ -34,6 +34,14 @@ let cookieJarUnreadable = false;
 
 const CONFIGREPOSITORY_COOKIEJAR = "CONFIGREPOSITORY_COOKIEJAR";
 
+const isValidCookieJar = (data: string): boolean => {
+    try {
+        CookieJar.deserializeSync(data);
+        return true;
+    } catch {
+        return false;
+    }
+};
 
 export const removeCookiesFromHost = async (host: string) => {
     if (!cookieJar) {
@@ -109,7 +117,7 @@ export const fetchCookieJarPersistence = async () => {
 
 const fetchFactory = async () => {
 
-    const result = await readPersistFile(cookiejarFilePath, CONFIGREPOSITORY_COOKIEJAR);
+    const result = await readPersistFile(cookiejarFilePath, CONFIGREPOSITORY_COOKIEJAR, isValidCookieJar);
     if (result.status === "unreadable") {
         debug("fetchFactory: unreadable cookie jar");
         cookieJarUnreadable = true;

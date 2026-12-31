@@ -77,6 +77,23 @@ const LCP_GENERIC_SECRET_ID_PREFIX = "__THORIUM_LCP_GENERIC_SECRET__:";
 // (as in practice passphrases are sometimes shared between different publications from the same provider)
 type TLCPSecrets = Record<string, { passphrase?: string, provider?: string }>;
 
+const parseLcpSecrets = (data: string): TLCPSecrets => {
+    const json = JSON.parse(data);
+    if (typeof json !== "object" || json === null || Array.isArray(json)) {
+        throw new Error("invalid LCP vault contents");
+    }
+    return json;
+};
+
+const isValidLcpSecrets = (data: string): boolean => {
+    try {
+        parseLcpSecrets(data);
+        return true;
+    } catch {
+        return false;
+    }
+};
+
 const getGenericSecretId = (lcpHashedPassphrase: string): string =>
     `${LCP_GENERIC_SECRET_ID_PREFIX}${lcpHashedPassphrase}`;
 
@@ -142,7 +159,11 @@ export class LcpManager {
     private async readAllSecrets(): Promise<TLCPSecrets | undefined> {
         debug("LCP getAllSecrets ...");
 
-        const result = await readPersistFile(lcpHashesFilePath, CONFIGREPOSITORY_LCP_SECRETS);
+        const result = await readPersistFile(
+            lcpHashesFilePath,
+            CONFIGREPOSITORY_LCP_SECRETS,
+            isValidLcpSecrets,
+        );
         if (result.status === "missing") {
             return {};
         }
@@ -151,10 +172,7 @@ export class LcpManager {
             return undefined;
         }
         try {
-            const json = JSON.parse(result.data);
-            if (typeof json !== "object" || json === null || Array.isArray(json)) {
-                throw new Error("invalid LCP vault contents");
-            }
+            const json = parseLcpSecrets(result.data);
             debug("LCP getAllSecrets: ", json);
             return json;
         } catch (e) {

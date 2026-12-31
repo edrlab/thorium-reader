@@ -64,7 +64,7 @@ jest.mock("@r2-shared-js/parser/publication-parser", () => ({
 
 import { LcpManager } from "readium-desktop/main/services/lcp";
 import { httpGet } from "readium-desktop/main/network/http";
-import { getSafeStorageFilePath } from "readium-desktop/main/fs/persistCrypto";
+import { encryptPersistLegacy, getSafeStorageFilePath } from "readium-desktop/main/fs/persistCrypto";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
@@ -256,6 +256,35 @@ describe("LcpManager secrets", () => {
             expect(fs.readFileSync(path.join(tempDir, quarantined[0]))).toEqual(corruptData);
             const persisted = JSON.parse(fs.readFileSync(safeFilePath, "utf8"));
             expect(persisted["publication-1"]).toEqual({ passphrase: "passphrase-hash" });
+        } finally {
+            mockLcpHashesFilePath = "";
+            fs.rmSync(tempDir, { recursive: true, force: true });
+        }
+    });
+
+    it("quarantines a legacy vault truncated at a block boundary instead of migrating it", async () => {
+        const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "thorium-lcp-vault-"));
+        mockLcpHashesFilePath = path.join(tempDir, "lcp_hashes.json");
+        const safeFilePath = getSafeStorageFilePath(mockLcpHashesFilePath);
+        const legacyData = JSON.stringify({
+            "publication-1": { passphrase: "passphrase-hash" },
+        });
+        const legacyEncrypted = encryptPersistLegacy(
+            legacyData,
+            "CONFIGREPOSITORY_LCP_SECRETS",
+            mockLcpHashesFilePath,
+        );
+        const truncated = legacyEncrypted.slice(0, legacyEncrypted.length - 16);
+        fs.writeFileSync(mockLcpHashesFilePath, truncated);
+
+        try {
+            const manager = Object.create(LcpManager.prototype) as TLcpManagerForSecrets;
+            await expect(manager.getAllSecrets()).resolves.toEqual({});
+            expect(fs.existsSync(safeFilePath)).toBe(false);
+            expect(fs.existsSync(mockLcpHashesFilePath)).toBe(false);
+            const quarantined = fs.readdirSync(tempDir).filter((name) => name.endsWith(".corrupt"));
+            expect(quarantined).toHaveLength(1);
+            expect(fs.readFileSync(path.join(tempDir, quarantined[0]))).toEqual(truncated);
         } finally {
             mockLcpHashesFilePath = "";
             fs.rmSync(tempDir, { recursive: true, force: true });
