@@ -7,6 +7,12 @@ on:
 permissions:
   contents: read
 
+# https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching#defaults
+# Explicit workflow-level cache directive, honored by job/step-level 'actions/cache'.
+# Note that this workflow disables 'actions/setup-node' automatic caching,
+# instead 'actions/cache' is configured and invoked in order to cache NPM packages and Electron binaries.
+cache-mode: write
+
 jobs:
   tests:
     runs-on: ubuntu-24.04
@@ -22,8 +28,27 @@ jobs:
       - name: Install npm 12
         working-directory: ${{ runner.temp }}
         run: npm install --global npm@12.2.2 --ignore-scripts
+      - name: Get NPM cache
+        id: npm-config-get-cache
+        run: echo "dir=$(npm config get cache)" >> ${GITHUB_OUTPUT}
+        shell: bash
+      - name: Action Cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        id: action-cache
+        with:
+          path: ${{ steps.npm-config-get-cache.outputs.dir }}
+          key: npm-electron-cache-tests-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json') }}
+          restore-keys: |
+            npm-electron-cache-tests-${{ runner.os }}-${{ runner.arch }}-
       - name: Install locked dependencies
         run: npm ci --ignore-scripts --allow-git=root
+      - name: Download Electron binary
+        # npm ci --ignore-scripts skips Electron's post-install download; do it explicitly so Jest never triggers a lazy @electron/get download
+        run: >
+          cd node_modules/electron &&
+          DEBUG=@electron/get* force_no_cache=false electron_config_cache="$(npm config get cache)" node install.js &&
+          cd -
+        shell: bash
 
       - name: Run Jest
         run: npm test -- --roots=./test
