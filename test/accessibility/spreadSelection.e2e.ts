@@ -55,6 +55,74 @@ async function headingCenter(view: Locator) {
     return { x: box.x + point.x * box.width, y: box.y + point.y * box.height };
 }
 
+for (const source of pages) {
+    const facing = pages.find(page => page !== source);
+    test(`one pending annotation renders once when switching from the ${source.side} page`, async ({ app, reader }) => {
+        const win = await app.browserWindow(reader);
+        await win.evaluate(w => w.setContentSize(1000, 650));
+        const views = reader.locator("webview[data-wv-fxl]");
+        await expect(views).toHaveCount(2);
+        const original = reader.locator(`webview[data-wv-slot='${source.side}']`);
+        const other = reader.locator(`webview[data-wv-slot='${facing.side}']`);
+        await reader.getByRole("button", { name: "Navigation", exact: true }).click();
+        await reader.locator(`a[data-href='${source.side}.xhtml']`).click();
+        await expect(original).toBeFocused();
+
+        const pending = await original.evaluateHandle(el => {
+            const guest = el as Electron.WebviewTag;
+            const send = guest.send;
+            let release: () => void;
+            const gate = new Promise<void>(resolve => { release = resolve; });
+            const state = {
+                release: () => { guest.send = send; release(); },
+                selected: "", requests: 0, outstanding: new Set<number>(),
+            };
+            for (const view of document.querySelectorAll("webview[data-wv-fxl]")) {
+                view.addEventListener("ipc-message", event => {
+                    const { channel, args } = event as Electron.IpcMessageEvent;
+                    if (channel === "R2_EVENT_READING_LOCATION" && args[0].selectionInfo) {
+                        state.selected = args[0].selectionInfo.cleanText.trim();
+                    } else if (view === el && channel === "R2_EVENT_HIGHLIGHT_CREATE") {
+                        state.outstanding.delete(args[1]);
+                    }
+                });
+            }
+            // Hold the save and any redraw until the facing page has published its location.
+            guest.send = async (channel, ...args) => {
+                if (channel === "R2_EVENT_HIGHLIGHT_CREATE" && args[0].highlightDefinitions?.[0]?.group === "annotation") {
+                    state.requests++;
+                    state.outstanding.add(args[1]);
+                    await gate;
+                }
+                return send.call(guest, channel, ...args);
+            };
+            return state;
+        });
+
+        const start = await headingCenter(original);
+        await reader.mouse.dblclick(start.x, start.y);
+        await expect.poll(() => pending.evaluate(s => s.selected)).toBe(source.word);
+        await reader.locator("#annotationLabel").click();
+        const editor = reader.getByRole("dialog", { name: "Annotation", exact: true });
+        await expect(editor.locator("form p").first()).toHaveText(source.word);
+        await editor.getByRole("button", { name: "Save", exact: true }).click();
+        await expect(editor).toBeHidden();
+        await expect.poll(() => pending.evaluate(s => s.requests)).toBe(1);
+
+        const target = await headingCenter(other);
+        await reader.mouse.dblclick(target.x, target.y);
+        await expect.poll(() => pending.evaluate(s => s.selected)).toBe(facing.word);
+        await pending.evaluate(s => s.release());
+        await expect.poll(() => pending.evaluate(s => s.outstanding.size)).toBe(0);
+        const count = (view: Locator) => view.evaluate(el => (el as Electron.WebviewTag).executeJavaScript(
+            "document.querySelectorAll('.R2_CLASS_HIGHLIGHT_CONTAINER[data-group=annotation]').length"));
+        expect(await count(original)).toBe(1);
+        expect(await count(other)).toBe(0);
+        expect(await pending.evaluate(s => s.requests)).toBe(1);
+        await pending.dispose();
+    });
+}
+
 async function selectHeading(reader: Page, view: Locator, word: string) {
     await selectWord(reader, view, await headingCenter(view), word);
 }
