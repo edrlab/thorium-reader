@@ -2077,6 +2077,15 @@ export const lazyLoadMediaOverlays = async (publication: Publication, mo: MediaO
         flattenDaisy2SmilAudioSeq(mo.SmilPathInZip, smilXmlDoc);
     }
 
+    // DAISY 3 can wrap the text and audio of a note reference in a link, which
+    // the SMIL model does not have: keep the content, drop the link itself
+    for (const a of Array.from(smilXmlDoc.getElementsByTagName("a"))) {
+        while (a.firstChild) {
+            a.parentNode.insertBefore(a.firstChild, a);
+        }
+        a.parentNode.removeChild(a);
+    }
+
     const smil = XML.deserialize<SMIL>(smilXmlDoc, SMIL);
     smil.ZipPath = mo.SmilPathInZip;
 
