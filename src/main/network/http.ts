@@ -163,8 +163,8 @@ const authenticationTokenInit = async (): Promise<boolean> => {
     }
 
     authenticationToken = {
-        ...(pendingTokens || {}),
         ...docs,
+        ...(pendingTokens || {}),
     };
     authenticationTokenInitialized = true;
     authenticationTokenUnreadable = false;

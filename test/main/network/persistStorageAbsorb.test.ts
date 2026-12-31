@@ -399,6 +399,51 @@ describe("startup persistence absorb", () => {
         await expect(restoredJar.getCookies("https://b.example.org/")).resolves.toHaveLength(1);
     });
 
+    it("preserves a newer OPDS token stored during a transient read failure after recovery", async () => {
+        const legacyFilePath = path.join(tempDir, "opds_auth.json");
+        const safeStorageFilePath = path.join(tempDir, "opds_auth.safe.json");
+        const keyA = `CONFIGREPOSITORY_OPDS_AUTHENTICATION_TOKEN.${Buffer.from("example.org").toString("base64")}`;
+        const keyB = `CONFIGREPOSITORY_OPDS_AUTHENTICATION_TOKEN.${Buffer.from("other.example.org").toString("base64")}`;
+        fs.writeFileSync(safeStorageFilePath, `safe:${JSON.stringify({
+            [keyA]: { accessToken: "old-token", opdsAuthenticationUrl: "https://example.org/auth" },
+            [keyB]: { accessToken: "other-token", opdsAuthenticationUrl: "https://other.example.org/auth" },
+        })}`);
+
+        jest.resetModules();
+        const diMock = mockPath(legacyFilePath);
+        jest.doMock("../../../src/main/di", () => diMock);
+        jest.doMock("readium-desktop/main/di", () => diMock);
+        jest.doMock("readium-desktop/main/network/fetch", () => ({
+            fetchWithCookie: jest.fn(),
+        }));
+        const {
+            absorbDBToJson,
+            getAuthenticationToken,
+            httpSetAuthenticationToken,
+        } = await import("readium-desktop/main/network/http");
+
+        mockDecryptUnavailable = true;
+        await httpSetAuthenticationToken({
+            accessToken: "new-token",
+            opdsAuthenticationUrl: "https://example.org/auth",
+        });
+
+        mockDecryptUnavailable = false;
+        await expect(getAuthenticationToken(new URL("https://example.org/"))).resolves.toMatchObject({
+            accessToken: "new-token",
+        });
+        await expect(getAuthenticationToken(new URL("https://other.example.org/"))).resolves.toMatchObject({
+            accessToken: "other-token",
+        });
+
+        await absorbDBToJson();
+        const persisted = fs.readFileSync(safeStorageFilePath, "utf8");
+        expect(JSON.parse(persisted.replace(/^safe:/, ""))).toEqual({
+            [keyA]: { accessToken: "new-token", opdsAuthenticationUrl: "https://example.org/auth" },
+            [keyB]: { accessToken: "other-token", opdsAuthenticationUrl: "https://other.example.org/auth" },
+        });
+    });
+
     it("retries transient cookie jar read failures and persists once readable", async () => {
         const legacyFilePath = path.join(tempDir, "cookie_jar.json");
         const safeStorageFilePath = path.join(tempDir, "cookie_jar.safe.json");
