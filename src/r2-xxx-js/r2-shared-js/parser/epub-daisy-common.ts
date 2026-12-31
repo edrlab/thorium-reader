@@ -1831,6 +1831,18 @@ export const addMediaOverlaySMIL = async (link: Link, manItemSmil: Manifest, opf
 //     }
 // };
 
+// DAISY SMIL can wrap the text and audio of a note reference in a link, which
+// EPUB Media Overlays do not have: keep the content, drop the link itself.
+// Call this before flattenDaisy2SmilAudioSeq, which expects audio directly inside seq.
+export const unwrapSmilLinks = (smilXmlDoc: Document) => {
+    for (const a of Array.from(smilXmlDoc.getElementsByTagName("a"))) {
+        while (a.firstChild) {
+            a.parentNode.insertBefore(a.firstChild, a);
+        }
+        a.parentNode.removeChild(a);
+    }
+};
+
 export const flattenDaisy2SmilAudioSeq = (_smilPathInZip: string, smilXmlDoc: Document) => {
 
     // const beforeXML = new xmldom.XMLSerializer().serializeToString(smilXmlDoc.documentElement as unknown as xmldom.Element);
@@ -2069,21 +2081,13 @@ export const lazyLoadMediaOverlays = async (publication: Publication, mo: MediaO
     }
 
     const smilXmlDoc = new xmldom.DOMParser().parseFromString(smilStr, "application/xml") as unknown as Document;
+    unwrapSmilLinks(smilXmlDoc);
 
     const nccZipEntry = (await zip.getEntries()).find((entry) => {
         return /ncc\.html$/i.test(entry);
     });
     if (nccZipEntry) {
         flattenDaisy2SmilAudioSeq(mo.SmilPathInZip, smilXmlDoc);
-    }
-
-    // DAISY 3 can wrap the text and audio of a note reference in a link, which
-    // the SMIL model does not have: keep the content, drop the link itself
-    for (const a of Array.from(smilXmlDoc.getElementsByTagName("a"))) {
-        while (a.firstChild) {
-            a.parentNode.insertBefore(a.firstChild, a);
-        }
-        a.parentNode.removeChild(a);
     }
 
     const smil = XML.deserialize<SMIL>(smilXmlDoc, SMIL);

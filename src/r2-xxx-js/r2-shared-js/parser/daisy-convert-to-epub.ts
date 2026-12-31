@@ -23,7 +23,7 @@ import { IZip } from "@r2-utils-js/_utils/zip/zip";
 import { removeUTF8BOM } from "@r2-utils-js/_utils/bom";
 import {
     flattenDaisy2SmilAudioSeq, lazyLoadMediaOverlays, loadFileBufferFromZipPath,
-    loadFileStrFromZipPath, updateDurations,
+    loadFileStrFromZipPath, unwrapSmilLinks, updateDurations,
 } from "./epub-daisy-common";
 
 const debug = debug_("r2:shared#parser/daisy-convert-to-epub");
@@ -383,6 +383,7 @@ export const convertDaisyToReadiumWebPub = async (
                         return Promise.reject("!loadFileStrFromZipPath 1 " + smilPathInZip);
                     }
                     smilDoc = new xmldom.DOMParser().parseFromString(removeUTF8BOM(smilStr), "application/xml") as unknown as Document;
+                    unwrapSmilLinks(smilDoc);
                     if (nccZipEntry) {
                         flattenDaisy2SmilAudioSeq(smilPathInZip, smilDoc);
                     }
