@@ -443,28 +443,37 @@ function keyDownUpEventHandler(ev: KeyboardEvent, keyDown: boolean) {
     const caretKey = isCaretNavigationKey(caretBrowsing, ev.code);
     // On keyup the effective modifiers are the ones recorded at keydown, so
     // caretNavigation cannot disagree with the payload modifiers below.
+    // Auto-repeat keydowns use that initial snapshot too, so suppression
+    // and caret navigation follow the gesture that started the hold, not
+    // a modifier released mid-hold (Shift+Home, Shift up, repeat Home).
     const keyUp = keyDown ? undefined : caretKeyModifiers.resolveKeyUp(caretBrowsing, ev.code, ev);
-    const caretNavigation = keyUp ? keyUp.caretNavigation : isCaretNavigation(caretBrowsing, ev.code, ev);
+    const recordedModifiers = keyUp ??
+        (keyDown && ev.repeat ? caretKeyModifiers.recordedModifiers(ev.code) : undefined);
+    const effectiveModifiers = recordedModifiers ?? {
+        altKey: ev.altKey, ctrlKey: ev.ctrlKey, metaKey: ev.metaKey, shiftKey: ev.shiftKey,
+    };
+    const caretNavigation = keyUp ? keyUp.caretNavigation :
+        isCaretNavigation(caretBrowsing, ev.code, effectiveModifiers);
     // A remapped toggle (Home, PageDown) is also a navigation key. Match it
     // at keydown and suppress the default, or the selection collapses /
     // the viewport pages before the reader toggles on keyup.
-    if (isCaretToggleShortcut(caretToggleShortcut, ev) && caretKeyContext()) {
+    if (isCaretToggleShortcut(caretToggleShortcut, { code: ev.code, ...effectiveModifiers }) && caretKeyContext()) {
         if (keyDown) {
             ev.preventDefault();
-            caretKeyModifiers.recordKeyDown(ev.code, ev, true);
+            caretKeyModifiers.recordKeyDown(ev.code, effectiveModifiers, true, ev.repeat);
             return;
         }
     } else if (keyDown) {
-        caretKeyModifiers.recordKeyDown(ev.code, ev);
+        caretKeyModifiers.recordKeyDown(ev.code, effectiveModifiers, false, ev.repeat);
     }
     if (caretKey) {
         if (keyDown && canMoveReadingCaret()) {
-            shiftAtCaretKeyDown.set(ev.code, ev.shiftKey);
+            shiftAtCaretKeyDown.set(ev.code, effectiveModifiers.shiftKey);
             ensureReadingCaret();
             if (caretNavigation && !win.READIUM2.isFixedLayout &&
                 (ev.code === "PageUp" || ev.code === "PageDown") &&
                 moveReadingCaretByPage(win.document, {
-                    previous: ev.code === "PageUp", extend: ev.shiftKey,
+                    previous: ev.code === "PageUp", extend: effectiveModifiers.shiftKey,
                     horizontal: isPaginated(win.document) !== isVerticalWritingMode(), rtl: isRTL(),
                 })) {
                 ev.preventDefault();
@@ -506,15 +515,15 @@ function keyDownUpEventHandler(ev: KeyboardEvent, keyDown: boolean) {
         }
     }
     const payload: IEventPayload_R2_EVENT_WEBVIEW_KEYDOWN = { // same as IEventPayload_R2_EVENT_WEBVIEW_KEYUP
-        altKey: keyUp?.altKey ?? ev.altKey,
+        altKey: effectiveModifiers.altKey,
         caretNavigation,
         code: ev.code,
-        ctrlKey: keyUp?.ctrlKey ?? ev.ctrlKey,
+        ctrlKey: effectiveModifiers.ctrlKey,
         elementAttributes,
         elementName,
         key: ev.key,
-        metaKey: keyUp?.metaKey ?? ev.metaKey,
-        shiftKey: keyUp?.shiftKey ?? ev.shiftKey,
+        metaKey: effectiveModifiers.metaKey,
+        shiftKey: effectiveModifiers.shiftKey,
     };
     ipcRenderer.sendToHost(keyDown ? R2_EVENT_WEBVIEW_KEYDOWN : R2_EVENT_WEBVIEW_KEYUP, payload);
 }

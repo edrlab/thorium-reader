@@ -305,3 +305,43 @@ test("modifier release order does not change a navigation keyup", () => {
     expect(on.resolveKeyUp(true, "PageDown", { ...plain, ctrlKey: true }))
         .toMatchObject({ ctrlKey: true, caretNavigation: false });
 });
+
+test("auto-repeat after a modifier release keeps the initial gesture", () => {
+    const plain = { altKey: false, ctrlKey: false, metaKey: false, shiftKey: false };
+
+    // Shift+Home held, Shift released, then the OS repeats Home without
+    // Shift: the repeat must not overwrite the recorded Shift, or the
+    // keyup would read as a plain Home toggle.
+    const shiftHome = new CaretKeyModifierTracker();
+    shiftHome.recordKeyDown("Home", { ...plain, shiftKey: true });
+    shiftHome.recordKeyDown("Home", plain, false, true);
+    expect(shiftHome.recordedModifiers("Home")?.shiftKey).toBe(true);
+    expect(shiftHome.resolveKeyUp(false, "Home", plain).shiftKey).toBe(true);
+
+    // Ctrl+PageDown held, Ctrl released, then a repeat PageDown: still a
+    // chapter shortcut, not caret navigation.
+    const chapter = new CaretKeyModifierTracker();
+    chapter.recordKeyDown("PageDown", { ...plain, ctrlKey: true });
+    chapter.recordKeyDown("PageDown", plain, false, true);
+    expect(chapter.recordedModifiers("PageDown")?.ctrlKey).toBe(true);
+    expect(chapter.resolveKeyUp(true, "PageDown", plain))
+        .toMatchObject({ ctrlKey: true, caretNavigation: false });
+
+    // A plain Home toggle held while Shift is pressed: repeats stay the
+    // plain toggle gesture, so they keep being suppressed as one.
+    const toggle = new CaretKeyModifierTracker();
+    toggle.recordKeyDown("Home", plain, true);
+    toggle.recordKeyDown("Home", { ...plain, shiftKey: true }, true, true);
+    expect(toggle.recordedModifiers("Home")?.shiftKey).toBe(false);
+    expect(toggle.resolveKeyUp(true, "Home", { ...plain, shiftKey: true }).shiftKey).toBe(false);
+
+    // A fresh (non-repeat) press replaces a stale record, e.g. after a
+    // missed keyup, and a repeat with no record is recorded as-is.
+    const stale = new CaretKeyModifierTracker();
+    stale.recordKeyDown("Home", { ...plain, shiftKey: true });
+    stale.recordKeyDown("Home", plain);
+    expect(stale.recordedModifiers("Home")?.shiftKey).toBe(false);
+    stale.resolveKeyUp(false, "Home", plain);
+    stale.recordKeyDown("Home", plain, false, true);
+    expect(stale.recordedModifiers("Home")?.shiftKey).toBe(false);
+});

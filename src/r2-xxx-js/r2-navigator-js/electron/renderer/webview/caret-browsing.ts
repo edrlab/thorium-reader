@@ -46,17 +46,25 @@ export function isCaretNavigation(enabled: boolean, code: string, modifiers: ICa
 // keyup payload reports the keydown modifiers: releasing Shift before Home
 // must not read as a plain Home toggle while caret browsing is off, and
 // releasing Ctrl before PageDown must not turn a chapter shortcut into
-// caret navigation while it is on.
+// caret navigation while it is on. Auto-repeat keydowns keep the initial
+// snapshot as well: Shift+Home held, Shift released, then a repeat Home
+// (repeat=true, no Shift) is still the Shift+Home gesture, not a toggle,
+// and must not overwrite the recorded Shift before the keyup.
 export class CaretKeyModifierTracker {
     private readonly atKeyDown = new Map<string, ICaretKeyModifiers>();
 
-    public recordKeyDown(code: string, modifiers: ICaretKeyModifiers, always = false) {
-        if (always || isCaretNavigationKey(true, code)) {
+    public recordKeyDown(code: string, modifiers: ICaretKeyModifiers, always = false, repeat = false) {
+        if ((always || isCaretNavigationKey(true, code)) && !(repeat && this.atKeyDown.has(code))) {
             this.atKeyDown.set(code, {
                 altKey: modifiers.altKey, ctrlKey: modifiers.ctrlKey,
                 metaKey: modifiers.metaKey, shiftKey: modifiers.shiftKey,
             });
         }
+    }
+
+    public recordedModifiers(code: string) {
+        const modifiers = this.atKeyDown.get(code);
+        return modifiers ? { ...modifiers } : undefined;
     }
 
     public resolveKeyUp(enabled: boolean, code: string, modifiers: ICaretKeyModifiers) {
