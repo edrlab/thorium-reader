@@ -6,12 +6,18 @@
 // ==LICENSE-END==
 
 import * as crypto from "node:crypto";
+import * as fs from "node:fs";
+import * as path from "node:path";
 import debug_ from "debug";
+import { safeStorage } from "electron";
 import { uuidv4 } from "readium-desktop/utils/uuid";
 
 const debug = debug_("readium-desktop:persistCrypto");
 
 const AES_BLOCK_SIZE = 16;
+const SAFE_STORAGE_SUFFIX = ".safe";
+
+// Legacy (pre Safe Storage) encryption, kept to migrate existing files.
 
 const getKey = (k: string): Buffer => {
 
@@ -33,7 +39,7 @@ const getIV = (t: string): Buffer => {
     return ivBuff;
 };
 
-export const encryptPersist = (plainText: string, prefix: string, k: string): Buffer | undefined => {
+export const encryptPersistLegacy = (plainText: string, prefix: string, k: string): Buffer | undefined => {
 
     try {
         const keyBuff = getKey(k);
@@ -58,12 +64,12 @@ export const encryptPersist = (plainText: string, prefix: string, k: string): Bu
         // const base64 = Buffer.from(encrypted).toString("base64");
         return encrypted;
     } catch (e) {
-        debug("encryptPersist", e);
+        debug("encryptPersistLegacy", e);
     }
     return undefined;
 };
 
-export const decryptPersist = (encrypted_: Buffer, prefix: string, k: string): string | undefined | null => {
+export const decryptPersistLegacy = (encrypted_: Buffer, prefix: string, k: string): string | undefined | null => {
 
     try {
         const keyBuff = getKey(k);
@@ -92,40 +98,100 @@ export const decryptPersist = (encrypted_: Buffer, prefix: string, k: string): s
         }
         return null;
     } catch (e) {
-        debug("decryptPersist", e);
+        debug("decryptPersistLegacy", e);
     }
     return undefined;
 };
 
-export const test = () => {
-    const plainText = "THORIUM";
-    const prefix = "READIUM";
-    const k = "EDRLAB";
-    const encrypted = encryptPersist(plainText, prefix, k);
-    if (!encrypted) {
-        throw new Error("encryptPersist???! TEST");
+// Electron Safe Storage encryption.
+
+const encryptPersistSafe = (plainText: string): Buffer | undefined => {
+
+    try {
+        if (!safeStorage.isEncryptionAvailable()) {
+            debug("encryptPersistSafe: encryption unavailable");
+            return undefined;
+        }
+        return safeStorage.encryptString(plainText);
+    } catch (e) {
+        debug("encryptPersistSafe", e);
     }
-    const decrypted = decryptPersist(encrypted, prefix, k);
-    if (!decrypted) {
-        throw new Error("decryptPersist???! TEST");
+    return undefined;
+};
+
+const decryptPersistSafe = (encrypted: Buffer): string | undefined => {
+
+    try {
+        if (!safeStorage.isEncryptionAvailable()) {
+            debug("decryptPersistSafe: encryption unavailable");
+            return undefined;
+        }
+        return safeStorage.decryptString(encrypted);
+    } catch (e) {
+        debug("decryptPersistSafe", e);
     }
-    if (plainText !== decrypted) {
-        debug(plainText, decrypted);
-        throw new Error("PERSIST CRYPTO FAIL :(");
-    } else {
-        debug(plainText, decrypted);
-        throw new Error("PERSIST CRYPTO OKAY :)");
+    return undefined;
+};
+
+// New files use the same prefix as legacy files, with a different suffix,
+// so that legacy files remain intact (and usable by older Thorium versions).
+export const getSafeStorageFilePath = (legacyFilePath: string): string => {
+    const ext = path.extname(legacyFilePath);
+    const base = legacyFilePath.slice(0, legacyFilePath.length - ext.length);
+    return `${base}${SAFE_STORAGE_SUFFIX}${ext}`;
+};
+
+const readFileIfExists = async (filePath: string): Promise<Buffer | undefined> => {
+    try {
+        return await fs.promises.readFile(filePath);
+    } catch (e) {
+        if ((e as NodeJS.ErrnoException).code !== "ENOENT") {
+            debug("readFileIfExists", filePath, e);
+        }
+        return undefined;
     }
 };
 
-// CLI test:
-// npm exec --no --offline --cache /tmp/empty-npm-cache -- sucrase ./src/main/fs/ -d ./dist --transforms typescript,imports
-// &&
-// sed -i.old 's/debug = debug_/debug = debug_.default/g' dist/persistCrypto.js
-// &&
-// node -e "const x = require('./dist/persistCrypto');\
-// const fs = require('fs');\
-// const p = '.../cookie_jar.json';\
-// const txt = x.decryptPersist(fs.readFileSync(p), 'CONFIGREPOSITORY_COOKIEJAR', p); console.log(txt);\
-// const p2 = '.../opds_auth.json';\
-// const txt2 = x.decryptPersist(fs.readFileSync(p2), 'CONFIGREPOSITORY_OPDS_AUTHENTICATION_TOKEN', p2); console.log(txt2);"\
+export const readPersistFile = async (legacyFilePath: string, prefix: string): Promise<string | undefined> => {
+
+    const safeStorageFilePath = getSafeStorageFilePath(legacyFilePath);
+
+    const safeEncrypted = await readFileIfExists(safeStorageFilePath);
+    if (safeEncrypted) {
+        const decrypted = decryptPersistSafe(safeEncrypted);
+        if (decrypted === undefined) {
+            debug("readPersistFile: failed to decrypt", safeStorageFilePath);
+        }
+        return decrypted;
+    }
+
+    const legacyEncrypted = await readFileIfExists(legacyFilePath);
+    if (!legacyEncrypted) {
+        return undefined;
+    }
+
+    const legacyDecrypted = decryptPersistLegacy(legacyEncrypted, prefix, legacyFilePath);
+    if (!legacyDecrypted) {
+        return undefined;
+    }
+
+    const migrated = encryptPersistSafe(legacyDecrypted);
+    if (migrated) {
+        try {
+            await fs.promises.writeFile(safeStorageFilePath, migrated);
+            debug("readPersistFile: migrated", legacyFilePath, "to", safeStorageFilePath);
+        } catch (e) {
+            debug("readPersistFile: migration write failed", safeStorageFilePath, e);
+        }
+    }
+    return legacyDecrypted;
+};
+
+export const writePersistFile = async (legacyFilePath: string, prefix: string, plainText: string): Promise<void> => {
+
+    const encrypted = encryptPersistSafe(plainText);
+    if (!encrypted) {
+        throw new Error(`encryptPersistSafe???! ${prefix}`);
+    }
+    await fs.promises.writeFile(getSafeStorageFilePath(legacyFilePath), encrypted);
+};

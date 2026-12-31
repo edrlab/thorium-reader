@@ -18,7 +18,6 @@ import timeoutSignal from "timeout-signal";
 
 import { LRUCache } from "lru-cache";
 import debug_ from "debug";
-import * as fs from "node:fs";
 import * as http from "node:http";
 import * as https from "node:https";
 
@@ -36,7 +35,7 @@ import nodeFetch, { AbortError, Headers, RequestInit, Response } from "node-fetc
 import {
     IHttpGetResult, THttpGetCallback, THttpOptions, THttpResponse,
 } from "readium-desktop/common/utils/http";
-import { decryptPersist, encryptPersist } from "readium-desktop/main/fs/persistCrypto";
+import { readPersistFile, writePersistFile } from "readium-desktop/main/fs/persistCrypto";
 import { createOpdsPkceRefreshTokenRequest } from "readium-desktop/main/network/opdsPkce";
 import { tryCatch, tryCatchSync } from "readium-desktop/utils/tryCatch";
 import { contentTypeisApiProblem, parseContentType } from "readium-desktop/utils/contentType";
@@ -109,18 +108,11 @@ const authenticationTokenInit = async () => {
         return;
     }
 
-    const data = await tryCatch(() => fs.promises.readFile(opdsAuthFilePath), "");
     let docsFS: string | undefined;
-    if (data) {
-        try {
-            docsFS = decryptPersist(data, CONFIGREPOSITORY_OPDS_AUTHENTICATION_TOKEN, opdsAuthFilePath);
-            if (!docsFS) {
-                docsFS = undefined;
-                // throw new Error("decryptPersist???! CONFIGREPOSITORY_OPDS_AUTHENTICATION_TOKEN");
-            }
-        } catch (_err) {
-            docsFS = undefined;
-        }
+    try {
+        docsFS = await readPersistFile(opdsAuthFilePath, CONFIGREPOSITORY_OPDS_AUTHENTICATION_TOKEN);
+    } catch (_err) {
+        docsFS = undefined;
     }
 
     let docs: Record<string, IOpdsAuthenticationToken>;
@@ -175,11 +167,7 @@ export const httpSetAuthenticationToken =
 
 const persistJson = () => tryCatch(() => {
     if (!authenticationToken) return Promise.resolve();
-    const encrypted = encryptPersist(JSON.stringify(authenticationToken), CONFIGREPOSITORY_OPDS_AUTHENTICATION_TOKEN, opdsAuthFilePath);
-    if (!encrypted) {
-        throw new Error("encryptPersist???! CONFIGREPOSITORY_OPDS_AUTHENTICATION_TOKEN persistJson");
-    }
-    return fs.promises.writeFile(opdsAuthFilePath, encrypted);
+    return writePersistFile(opdsAuthFilePath, CONFIGREPOSITORY_OPDS_AUTHENTICATION_TOKEN, JSON.stringify(authenticationToken));
 }, "");
 
 export const absorbDBToJson = async () => {
@@ -213,22 +201,14 @@ export const deleteAuthenticationToken = async (host: string) => {
     const id = CONFIGREPOSITORY_OPDS_AUTHENTICATION_TOKEN_fn(host);
     delete authenticationToken[id];
 
-    const encrypted = encryptPersist(JSON.stringify(authenticationToken), CONFIGREPOSITORY_OPDS_AUTHENTICATION_TOKEN, opdsAuthFilePath);
-    if (!encrypted) {
-        throw new Error("encryptPersist???! CONFIGREPOSITORY_OPDS_AUTHENTICATION_TOKEN deleteAuthenticationToken");
-    }
-    return await fs.promises.writeFile(opdsAuthFilePath, encrypted);
+    return await writePersistFile(opdsAuthFilePath, CONFIGREPOSITORY_OPDS_AUTHENTICATION_TOKEN, JSON.stringify(authenticationToken));
 
 };
 
 export const wipeAuthenticationTokenStorage = async () => {
     // authenticationTokenInitialized = false;
     authenticationToken = {};
-    const encrypted = encryptPersist(JSON.stringify(authenticationToken), CONFIGREPOSITORY_OPDS_AUTHENTICATION_TOKEN, opdsAuthFilePath);
-    if (!encrypted) {
-        throw new Error("encryptPersist???! CONFIGREPOSITORY_OPDS_AUTHENTICATION_TOKEN wipeAuthenticationTokenStorage");
-    }
-    return await fs.promises.writeFile(opdsAuthFilePath, encrypted);
+    return await writePersistFile(opdsAuthFilePath, CONFIGREPOSITORY_OPDS_AUTHENTICATION_TOKEN, JSON.stringify(authenticationToken));
 };
 
 const _proxyAgentCache = new LRUCache<string, ProxyAgent>({

@@ -1,0 +1,83 @@
+import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
+import * as fs from "node:fs";
+import * as os from "node:os";
+import * as path from "node:path";
+
+jest.mock("electron", () => ({
+    safeStorage: {
+        isEncryptionAvailable: () => true,
+        encryptString: (plainText: string) => Buffer.from(`safe:${plainText}`, "utf8"),
+        decryptString: (encrypted: Buffer) => {
+            const value = encrypted.toString("utf8");
+            if (!value.startsWith("safe:")) {
+                throw new Error("invalid encrypted payload");
+            }
+            return value.slice("safe:".length);
+        },
+    },
+}));
+
+import {
+    encryptPersistLegacy,
+    getSafeStorageFilePath,
+    readPersistFile,
+    writePersistFile,
+} from "readium-desktop/main/fs/persistCrypto";
+
+describe("Safe Storage persistence", () => {
+    const prefix = "CONFIGREPOSITORY_TEST";
+    let tempDir: string;
+    let legacyFilePath: string;
+
+    beforeEach(() => {
+        tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "thorium-persist-crypto-"));
+        legacyFilePath = path.join(tempDir, "secrets.json");
+    });
+
+    afterEach(() => {
+        fs.rmSync(tempDir, { recursive: true, force: true });
+    });
+
+    it("derives a new filename with the same prefix and a different suffix", () => {
+        expect(getSafeStorageFilePath(legacyFilePath)).toBe(path.join(tempDir, "secrets.safe.json"));
+    });
+
+    it("writes encrypted data to the safe storage file without touching the legacy file", async () => {
+        await writePersistFile(legacyFilePath, prefix, "plain-text");
+
+        const safeStorageFilePath = getSafeStorageFilePath(legacyFilePath);
+        expect(fs.existsSync(legacyFilePath)).toBe(false);
+        expect(fs.readFileSync(safeStorageFilePath, "utf8")).toBe("safe:plain-text");
+        await expect(readPersistFile(legacyFilePath, prefix)).resolves.toBe("plain-text");
+    });
+
+    it("migrates legacy data to safe storage while leaving the legacy file intact", async () => {
+        const legacyEncrypted = encryptPersistLegacy("legacy-plain-text", prefix, legacyFilePath);
+        fs.writeFileSync(legacyFilePath, legacyEncrypted);
+
+        await expect(readPersistFile(legacyFilePath, prefix)).resolves.toBe("legacy-plain-text");
+
+        const safeStorageFilePath = getSafeStorageFilePath(legacyFilePath);
+        expect(fs.readFileSync(legacyFilePath)).toEqual(legacyEncrypted);
+        expect(fs.readFileSync(safeStorageFilePath, "utf8")).toBe("safe:legacy-plain-text");
+    });
+
+    it("prefers the safe storage file over the legacy file", async () => {
+        const legacyEncrypted = encryptPersistLegacy("legacy-value", prefix, legacyFilePath);
+        fs.writeFileSync(legacyFilePath, legacyEncrypted);
+        await writePersistFile(legacyFilePath, prefix, "current-value");
+
+        await expect(readPersistFile(legacyFilePath, prefix)).resolves.toBe("current-value");
+        expect(fs.readFileSync(legacyFilePath)).toEqual(legacyEncrypted);
+    });
+
+    it("does not fall back to stale legacy data when the safe storage file is unreadable", async () => {
+        const legacyEncrypted = encryptPersistLegacy("legacy-value", prefix, legacyFilePath);
+        fs.writeFileSync(legacyFilePath, legacyEncrypted);
+        const safeStorageFilePath = getSafeStorageFilePath(legacyFilePath);
+        fs.writeFileSync(safeStorageFilePath, "corrupted");
+
+        await expect(readPersistFile(legacyFilePath, prefix)).resolves.toBeUndefined();
+        expect(fs.readFileSync(safeStorageFilePath, "utf8")).toBe("corrupted");
+    });
+});

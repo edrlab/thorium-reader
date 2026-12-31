@@ -6,7 +6,6 @@
 // ==LICENSE-END==
 
 import fetchCookie from "fetch-cookie";
-import * as fs from "node:fs";
 import debug_ from "debug";
 
 // TypeScript GO:
@@ -21,7 +20,7 @@ import debug_ from "debug";
 import nodeFetch from "node-fetch";
 
 import { ok } from "readium-desktop/common/utils/assert";
-import { decryptPersist, encryptPersist } from "readium-desktop/main/fs/persistCrypto";
+import { readPersistFile, writePersistFile } from "readium-desktop/main/fs/persistCrypto";
 import { tryCatch } from "readium-desktop/utils/tryCatch";
 import { CookieJar } from "tough-cookie";
 
@@ -96,26 +95,16 @@ export const fetchCookieJarPersistence = async () => {
     }
 
     const str = JSON.stringify(cookieJar.serializeSync());
-    const encrypted = encryptPersist(str, CONFIGREPOSITORY_COOKIEJAR, cookiejarFilePath);
-    if (!encrypted) {
-        throw new Error("encryptPersist???! CONFIGREPOSITORY_COOKIEJAR");
-    }
-    return await fs.promises.writeFile(cookiejarFilePath, encrypted);
+    return await writePersistFile(cookiejarFilePath, CONFIGREPOSITORY_COOKIEJAR, str);
 };
 
 const fetchFactory = async () => {
 
     await tryCatch(async () => {
 
-        let data: Buffer | string | undefined = await tryCatch(() => fs.promises.readFile(cookiejarFilePath), "");
-        if (data) {
-            data = decryptPersist(data, CONFIGREPOSITORY_COOKIEJAR, cookiejarFilePath);
-            if (!data) {
-                throw new Error("decryptPersist???! CONFIGREPOSITORY_COOKIEJAR");
-            }
-        }
+        const data = await readPersistFile(cookiejarFilePath, CONFIGREPOSITORY_COOKIEJAR);
         ok(data, "NO COOKIE JAR FOUND ON FS");
-        cookieJar = CookieJar.deserializeSync(data as string);
+        cookieJar = CookieJar.deserializeSync(data);
 
     }, "src/main/network/fetch");
 

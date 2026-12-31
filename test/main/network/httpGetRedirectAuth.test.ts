@@ -13,6 +13,14 @@ import { Readable } from "node:stream";
 import { transferProfile } from "readium-desktop/main/customization/transfer";
 import { _APP_VERSION } from "readium-desktop/preprocessor-directives";
 
+jest.mock("electron", () => ({
+    safeStorage: {
+        isEncryptionAvailable: () => true,
+        encryptString: (plainText: string) => Buffer.from(plainText, "utf8"),
+        decryptString: (encrypted: Buffer) => encrypted.toString("utf8"),
+    },
+}));
+
 jest.mock("timeout-signal", () => ({
     __esModule: true,
     default: () => new AbortController().signal,

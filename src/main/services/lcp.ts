@@ -29,7 +29,7 @@ import {
 } from "readium-desktop/main/db/document/publication";
 import { PublicationRepository } from "readium-desktop/main/db/repository/publication";
 import { diSymbolTable } from "readium-desktop/main/diSymbolTable";
-import { decryptPersist, encryptPersist } from "readium-desktop/main/fs/persistCrypto";
+import { readPersistFile, writePersistFile } from "readium-desktop/main/fs/persistCrypto";
 import { createTempDir } from "readium-desktop/main/fs/path";
 import { httpGet } from "readium-desktop/main/network/http";
 import { RootState } from "readium-desktop/main/redux/states";
@@ -39,7 +39,6 @@ import { ContentType, contentTypeisApiProblem, parseContentType } from "readium-
 import { rmrf } from "readium-desktop/utils/fs";
 import { toSha256Hex } from "readium-desktop/utils/lcp";
 import { findExtWithMimeType } from "readium-desktop/utils/mimeTypes";
-import { tryCatch } from "readium-desktop/utils/tryCatch";
 import { type Store } from "redux";
 import isURL from "readium-desktop/common/utils/isURL";
 
@@ -135,33 +134,12 @@ export class LcpManager {
     public async getAllSecrets(): Promise<TLCPSecrets> {
         debug("LCP getAllSecrets ...");
 
-        const buff = await tryCatch(async () => {
-            try {
-                return await fs.promises.readFile(lcpHashesFilePath);
-            } catch (e) {
-                // The vault does not exist until the first passphrase is saved.
-                if ((e as NodeJS.ErrnoException).code === "ENOENT") {
-                    return undefined;
-                }
-                throw e;
-            }
-        }, "getAllSecrets fs.promises.readFile?");
-        if (buff) {
-            debug("LCP getAllSecrets from JSON", buff.length);
-
-            const str = decryptPersist(buff, CONFIGREPOSITORY_LCP_SECRETS, lcpHashesFilePath);
-            // if (!str) {
-            //     throw new Error("decryptPersist???! CONFIGREPOSITORY_LCP_SECRETS");
-            // }
-            if (!str) {
-                return {};
-            }
-            const json = JSON.parse(str);
-            debug("LCP getAllSecrets: ", json);
-            return json;
+        const str = await readPersistFile(lcpHashesFilePath, CONFIGREPOSITORY_LCP_SECRETS);
+        if (!str) {
+            return {};
         }
-
-        const json: TLCPSecrets = {};
+        const json = JSON.parse(str);
+        debug("LCP getAllSecrets: ", json);
         return json;
     }
 
@@ -209,11 +187,7 @@ export class LcpManager {
 
     private async persistSecrets(allSecrets: TLCPSecrets): Promise<void> {
         const str = JSON.stringify(allSecrets);
-        const encrypted = encryptPersist(str, CONFIGREPOSITORY_LCP_SECRETS, lcpHashesFilePath);
-        if (!encrypted) {
-            throw new Error("encryptPersist???! CONFIGREPOSITORY_LCP_SECRETS");
-        }
-        await fs.promises.writeFile(lcpHashesFilePath, encrypted);
+        await writePersistFile(lcpHashesFilePath, CONFIGREPOSITORY_LCP_SECRETS, str);
     }
 
     public async saveGenericSecret(lcpHashedPassphrase: string) {

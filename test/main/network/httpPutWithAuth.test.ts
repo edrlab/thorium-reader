@@ -9,6 +9,14 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, jest } from "@je
 import * as fs from "node:fs";
 import fetchCookie from "fetch-cookie";
 
+jest.mock("electron", () => ({
+    safeStorage: {
+        isEncryptionAvailable: () => true,
+        encryptString: (plainText: string) => Buffer.from(plainText, "utf8"),
+        decryptString: (encrypted: Buffer) => encrypted.toString("utf8"),
+    },
+}));
+
 jest.mock("timeout-signal", () => ({
     __esModule: true,
     default: () => new AbortController().signal,
