@@ -131,16 +131,24 @@ export class LcpManager {
         debug("+++++ LCP secrets absorbDBToJson");
     }
 
-    public async getAllSecrets(): Promise<TLCPSecrets> {
+    private async readAllSecrets(): Promise<TLCPSecrets | undefined> {
         debug("LCP getAllSecrets ...");
 
-        const str = await readPersistFile(lcpHashesFilePath, CONFIGREPOSITORY_LCP_SECRETS);
-        if (!str) {
+        const result = await readPersistFile(lcpHashesFilePath, CONFIGREPOSITORY_LCP_SECRETS);
+        if (result.status === "missing") {
             return {};
         }
-        const json = JSON.parse(str);
+        if (result.status === "unreadable") {
+            debug("LCP getAllSecrets: unreadable vault");
+            return undefined;
+        }
+        const json = JSON.parse(result.data);
         debug("LCP getAllSecrets: ", json);
         return json;
+    }
+
+    public async getAllSecrets(): Promise<TLCPSecrets> {
+        return (await this.readAllSecrets()) || {};
     }
 
     private async getSecrets(doc: PublicationDocument): Promise<string[]> {
@@ -193,7 +201,11 @@ export class LcpManager {
     public async saveGenericSecret(lcpHashedPassphrase: string) {
         debug("LCP saveGenericSecret ...");
 
-        const allSecrets = await this.getAllSecrets();
+        const allSecrets = await this.readAllSecrets();
+        if (!allSecrets) {
+            debug("LCP saveGenericSecret: unreadable vault, skipping persistence");
+            return;
+        }
         allSecrets[getGenericSecretId(lcpHashedPassphrase)] = {
             passphrase: lcpHashedPassphrase,
         };
@@ -232,7 +244,11 @@ export class LcpManager {
         //     secret: lcpHashedPassphrase,
         // });
 
-        const allSecrets = await this.getAllSecrets();
+        const allSecrets = await this.readAllSecrets();
+        if (!allSecrets) {
+            debug("LCP saveSecret: unreadable vault, skipping persistence");
+            return;
+        }
         if (!allSecrets[doc.identifier]) {
             allSecrets[doc.identifier] = {};
         }

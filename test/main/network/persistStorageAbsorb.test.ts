@@ -1,0 +1,131 @@
+import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
+import * as fs from "node:fs";
+import * as os from "node:os";
+import * as path from "node:path";
+
+jest.mock("electron", () => ({
+    safeStorage: {
+        isEncryptionAvailable: () => true,
+        encryptString: (plainText: string) => Buffer.from(`safe:${plainText}`, "utf8"),
+        decryptString: (encrypted: Buffer) => {
+            const value = encrypted.toString("utf8");
+            if (!value.startsWith("safe:")) {
+                throw new Error("invalid encrypted payload");
+            }
+            return value.slice("safe:".length);
+        },
+    },
+}));
+
+jest.mock("timeout-signal", () => ({
+    __esModule: true,
+    default: () => new AbortController().signal,
+}));
+
+jest.mock("node-fetch", () => {
+    class Headers {
+        private readonly values = new Map<string, string>();
+
+        constructor(initial?: Headers | Record<string, string>) {
+            if (initial instanceof Headers) {
+                for (const [key, value] of initial.values) {
+                    this.values.set(key, value);
+                }
+            } else if (initial) {
+                for (const [key, value] of Object.entries(initial)) {
+                    this.set(key, value);
+                }
+            }
+        }
+
+        public delete(key: string) {
+            this.values.delete(key.toLowerCase());
+        }
+
+        public get(key: string) {
+            return this.values.get(key.toLowerCase()) || null;
+        }
+
+        public raw() {
+            return Object.fromEntries([...this.values].map(([key, value]) => [key, [value]]));
+        }
+
+        public set(key: string, value: string) {
+            this.values.set(key.toLowerCase(), value);
+        }
+    }
+
+    class AbortError extends Error {}
+
+    return { AbortError, Headers, default: jest.fn() };
+});
+
+jest.mock("../../../src/main/network/proxy-agent", () => ({
+    ProxyAgent: class ProxyAgent {
+        public readonly options: Record<string, unknown>;
+
+        constructor(options: Record<string, unknown>) {
+            this.options = options;
+        }
+    },
+}));
+
+const mockPath = (filePath: string) => ({
+    diMainGet: () => {
+        throw new Error("No store in this isolated test");
+    },
+    cookiejarFilePath: filePath,
+    opdsAuthFilePath: filePath,
+});
+
+describe("startup persistence absorb", () => {
+    let tempDir: string;
+
+    beforeEach(() => {
+        tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "thorium-persist-absorb-"));
+    });
+
+    afterEach(() => {
+        jest.resetModules();
+        fs.rmSync(tempDir, { recursive: true, force: true });
+    });
+
+    it("does not overwrite an unreadable OPDS authentication token safe file", async () => {
+        const legacyFilePath = path.join(tempDir, "opds_auth.json");
+        const safeStorageFilePath = path.join(tempDir, "opds_auth.safe.json");
+        fs.writeFileSync(safeStorageFilePath, "corrupted");
+
+        jest.resetModules();
+        const diMock = mockPath(legacyFilePath);
+        jest.doMock("../../../src/main/di", () => diMock);
+        jest.doMock("readium-desktop/main/di", () => diMock);
+        jest.doMock("readium-desktop/main/network/fetch", () => ({
+            fetchWithCookie: jest.fn(),
+        }));
+        const { absorbDBToJson } = await import("readium-desktop/main/network/http");
+
+        await absorbDBToJson();
+
+        expect(fs.readFileSync(safeStorageFilePath, "utf8")).toBe("corrupted");
+        expect(fs.existsSync(legacyFilePath)).toBe(false);
+    });
+
+    it("does not overwrite an unreadable cookie jar safe file", async () => {
+        const legacyFilePath = path.join(tempDir, "cookie_jar.json");
+        const safeStorageFilePath = path.join(tempDir, "cookie_jar.safe.json");
+        fs.writeFileSync(safeStorageFilePath, "corrupted");
+
+        jest.resetModules();
+        jest.dontMock("readium-desktop/main/network/fetch");
+        jest.dontMock("../../../src/main/network/fetch");
+        const diMock = mockPath(legacyFilePath);
+        jest.doMock("../../../src/main/di", () => diMock);
+        jest.doMock("readium-desktop/main/di", () => diMock);
+        const { absorbDBToJson } = await import("readium-desktop/main/network/fetch");
+
+        await absorbDBToJson();
+
+        expect(fs.readFileSync(safeStorageFilePath, "utf8")).toBe("corrupted");
+        expect(fs.existsSync(legacyFilePath)).toBe(false);
+    });
+});

@@ -150,39 +150,63 @@ export const getSafeStorageFilePath = (legacyFilePath: string): string => {
     return `${base}${SAFE_STORAGE_SUFFIX}${ext}`;
 };
 
+export type TPersistReadResult =
+    | { status: "missing" }
+    | { status: "ok"; data: string }
+    | { status: "unreadable" };
+
 const readFileIfExists = async (filePath: string): Promise<Buffer | undefined> => {
     try {
         return await fs.promises.readFile(filePath);
     } catch (e) {
-        if ((e as NodeJS.ErrnoException).code !== "ENOENT") {
-            debug("readFileIfExists", filePath, e);
+        if ((e as NodeJS.ErrnoException).code === "ENOENT") {
+            return undefined;
         }
-        return undefined;
+        throw e;
     }
 };
 
-export const readPersistFile = async (legacyFilePath: string, prefix: string): Promise<string | undefined> => {
+export const readPersistFile = async (legacyFilePath: string, prefix: string): Promise<TPersistReadResult> => {
 
     const safeStorageFilePath = getSafeStorageFilePath(legacyFilePath);
 
-    const safeEncrypted = await readFileIfExists(safeStorageFilePath);
-    if (safeEncrypted && isSafeStorageAvailable()) {
+    let safeEncrypted: Buffer | undefined;
+    try {
+        safeEncrypted = await readFileIfExists(safeStorageFilePath);
+    } catch (e) {
+        debug("readPersistFile: failed to read", safeStorageFilePath, e);
+        return { status: "unreadable" };
+    }
+    if (safeEncrypted !== undefined) {
+        // Once present, the safe storage file is authoritative:
+        // never fall back to stale legacy data if it cannot be read.
+        if (!isSafeStorageAvailable()) {
+            debug("readPersistFile: safe storage unavailable", safeStorageFilePath);
+            return { status: "unreadable" };
+        }
         const decrypted = decryptPersistSafe(safeEncrypted);
         if (!decrypted) {
             debug("readPersistFile: failed to decrypt", safeStorageFilePath);
-            return undefined;
+            return { status: "unreadable" };
         }
-        return decrypted;
+        return { status: "ok", data: decrypted };
     }
 
-    const legacyEncrypted = await readFileIfExists(legacyFilePath);
-    if (!legacyEncrypted) {
-        return undefined;
+    let legacyEncrypted: Buffer | undefined;
+    try {
+        legacyEncrypted = await readFileIfExists(legacyFilePath);
+    } catch (e) {
+        debug("readPersistFile: failed to read", legacyFilePath, e);
+        return { status: "unreadable" };
+    }
+    if (legacyEncrypted === undefined) {
+        return { status: "missing" };
     }
 
     const legacyDecrypted = decryptPersistLegacy(legacyEncrypted, prefix, legacyFilePath);
     if (!legacyDecrypted) {
-        return undefined;
+        debug("readPersistFile: failed to decrypt", legacyFilePath);
+        return { status: "unreadable" };
     }
 
     const migrated = encryptPersistSafe(legacyDecrypted);
@@ -194,7 +218,7 @@ export const readPersistFile = async (legacyFilePath: string, prefix: string): P
             debug("readPersistFile: migration write failed", safeStorageFilePath, e);
         }
     }
-    return legacyDecrypted;
+    return { status: "ok", data: legacyDecrypted };
 };
 
 export const writePersistFile = async (legacyFilePath: string, prefix: string, plainText: string): Promise<void> => {

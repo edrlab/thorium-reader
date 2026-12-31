@@ -94,9 +94,14 @@ type TLcpSecrets = Record<string, { passphrase?: string; provider?: string }>;
 
 type TLcpManagerForSecrets = {
     getAllSecrets: () => Promise<TLcpSecrets>;
+    readAllSecrets: () => Promise<TLcpSecrets | undefined>;
     getSecrets: (doc: { identifier: string; lcp?: { provider?: string } }) => Promise<string[]>;
     persistSecrets: (allSecrets: TLcpSecrets) => Promise<void>;
     saveGenericSecret: (lcpHashedPassphrase: string) => Promise<void>;
+    saveSecret: (
+        doc: { identifier: string; lcp?: { provider?: string } },
+        lcpHashedPassphrase: string,
+    ) => Promise<void>;
 }
 type TLcpManagerForSecretAnalytics = {
     consumeDiscoveredPassphraseAnalytics: (
@@ -191,7 +196,7 @@ describe("LcpManager secrets", () => {
         };
 
         const manager = Object.create(LcpManager.prototype) as TLcpManagerForSecrets;
-        manager.getAllSecrets = jest.fn(async () => persistedSecrets);
+        manager.readAllSecrets = jest.fn(async () => persistedSecrets);
         manager.persistSecrets = jest.fn(async (allSecrets: TLcpSecrets) => {
             persistedSecrets = allSecrets;
         });
@@ -210,6 +215,19 @@ describe("LcpManager secrets", () => {
         );
         expect(genericEntries).toHaveLength(1);
         expect(genericEntries[0][1]).toEqual({ passphrase: "catalog-passphrase-hash" });
+    });
+
+    it("does not overwrite an unreadable vault when saving secrets", async () => {
+        const manager = Object.create(LcpManager.prototype) as TLcpManagerForSecrets;
+        manager.readAllSecrets = jest.fn(async () => undefined);
+        const persistSecrets = jest.fn(async (_allSecrets: TLcpSecrets) => undefined);
+        manager.persistSecrets = persistSecrets;
+
+        await expect(manager.saveGenericSecret("catalog-passphrase-hash")).resolves.toBeUndefined();
+        await expect(
+            manager.saveSecret({ identifier: "publication-1" }, "publication-passphrase-hash"),
+        ).resolves.toBeUndefined();
+        expect(persistSecrets).not.toHaveBeenCalled();
     });
 });
 

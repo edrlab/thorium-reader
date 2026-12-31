@@ -134,7 +134,9 @@ describe("authenticated HTTP GET redirects", () => {
 
     beforeAll(() => {
         (globalThis as any).__TH__IS_DEV__ = false;
-        readFileSpy = jest.spyOn(fs.promises, "readFile").mockRejectedValue(new Error("not found"));
+        readFileSpy = jest.spyOn(fs.promises, "readFile").mockRejectedValue(
+            Object.assign(new Error("not found"), { code: "ENOENT" }),
+        );
         writeFileSpy = jest.spyOn(fs.promises, "writeFile").mockResolvedValue();
     });
 

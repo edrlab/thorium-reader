@@ -19,9 +19,7 @@ import debug_ from "debug";
 // @__ts-ignore TS1479
 import nodeFetch from "node-fetch";
 
-import { ok } from "readium-desktop/common/utils/assert";
 import { readPersistFile, writePersistFile } from "readium-desktop/main/fs/persistCrypto";
-import { tryCatch } from "readium-desktop/utils/tryCatch";
 import { CookieJar } from "tough-cookie";
 
 import { cookiejarFilePath } from "../di";
@@ -32,6 +30,7 @@ const debug = debug_(filename_);
 
 let fetchLocal: typeof nodeFetch;
 let cookieJar: CookieJar;
+let cookieJarUnreadable = false;
 
 const CONFIGREPOSITORY_COOKIEJAR = "CONFIGREPOSITORY_COOKIEJAR";
 
@@ -90,7 +89,7 @@ export const cleanCookieJar = async () => {
 // src/main/redux/sagas/app.ts
 export const fetchCookieJarPersistence = async () => {
 
-    if (!cookieJar) {
+    if (!cookieJar || cookieJarUnreadable) {
         return;
     }
 
@@ -100,13 +99,18 @@ export const fetchCookieJarPersistence = async () => {
 
 const fetchFactory = async () => {
 
-    await tryCatch(async () => {
-
-        const data = await readPersistFile(cookiejarFilePath, CONFIGREPOSITORY_COOKIEJAR);
-        ok(data, "NO COOKIE JAR FOUND ON FS");
-        cookieJar = CookieJar.deserializeSync(data);
-
-    }, "src/main/network/fetch");
+    const result = await readPersistFile(cookiejarFilePath, CONFIGREPOSITORY_COOKIEJAR);
+    if (result.status === "unreadable") {
+        debug("fetchFactory: unreadable cookie jar");
+        cookieJarUnreadable = true;
+    } else if (result.status === "ok") {
+        try {
+            cookieJar = CookieJar.deserializeSync(result.data);
+        } catch (e) {
+            debug("fetchFactory: failed to deserialize cookie jar", e);
+            cookieJarUnreadable = true;
+        }
+    }
 
     // lazy global var init
     if (!cookieJar) {

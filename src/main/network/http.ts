@@ -102,35 +102,49 @@ export interface IOpdsAuthenticationToken {
 }
 
 let authenticationTokenInitialized = false;
-const authenticationTokenInit = async () => {
+let authenticationTokenUnreadable = false;
+const authenticationTokenInit = async (): Promise<boolean> => {
 
     if (authenticationTokenInitialized) {
-        return;
+        return true;
     }
 
-    let docsFS: string | undefined;
-    try {
-        docsFS = await readPersistFile(opdsAuthFilePath, CONFIGREPOSITORY_OPDS_AUTHENTICATION_TOKEN);
-    } catch (_err) {
-        docsFS = undefined;
+    const result = await readPersistFile(opdsAuthFilePath, CONFIGREPOSITORY_OPDS_AUTHENTICATION_TOKEN);
+    if (result.status === "unreadable") {
+        authenticationTokenUnreadable = true;
+        debug("authenticationTokenInit: unreadable OPDS authentication token storage");
+        return false;
     }
 
-    let docs: Record<string, IOpdsAuthenticationToken>;
-    const isValid = typeof docsFS === "string" && (
-        docs = JSON.parse(docsFS),
-        typeof docs === "object" &&
-        Object.entries(docs)
-            .reduce((pv, [k, v]) =>
-                pv &&
-                k.startsWith(CONFIGREPOSITORY_OPDS_AUTHENTICATION_TOKEN)
-                && typeof v === "object", true));
-
-    if (!docs || !isValid) {
-        docs = {};
+    let docs: Record<string, IOpdsAuthenticationToken> = {};
+    if (result.status === "ok") {
+        try {
+            const parsed = JSON.parse(result.data);
+            if (
+                typeof parsed !== "object" ||
+                parsed === null ||
+                Array.isArray(parsed) ||
+                !Object.entries(parsed)
+                    .every(([k, v]) =>
+                        k.startsWith(CONFIGREPOSITORY_OPDS_AUTHENTICATION_TOKEN)
+                        && typeof v === "object" && v !== null)
+            ) {
+                debug("authenticationTokenInit: invalid OPDS authentication token storage");
+                authenticationTokenUnreadable = true;
+                return false;
+            }
+            docs = parsed;
+        } catch (err) {
+            debug("authenticationTokenInit: failed to parse OPDS authentication token storage", err);
+            authenticationTokenUnreadable = true;
+            return false;
+        }
     }
 
     authenticationToken = docs;
     authenticationTokenInitialized = true;
+    authenticationTokenUnreadable = false;
+    return true;
 
 };
 
@@ -166,12 +180,15 @@ export const httpSetAuthenticationToken =
     };
 
 const persistJson = () => tryCatch(() => {
-    if (!authenticationToken) return Promise.resolve();
+    if (!authenticationToken || authenticationTokenUnreadable) return Promise.resolve();
     return writePersistFile(opdsAuthFilePath, CONFIGREPOSITORY_OPDS_AUTHENTICATION_TOKEN, JSON.stringify(authenticationToken));
 }, "");
 
 export const absorbDBToJson = async () => {
-    await authenticationTokenInit();
+    if (!await authenticationTokenInit()) {
+        debug("absorbDBToJson: skip persisting unreadable OPDS authentication token storage");
+        return;
+    }
     await persistJson();
 };
 
@@ -196,7 +213,10 @@ export const getAuthenticationToken =
     };
 
 export const deleteAuthenticationToken = async (host: string) => {
-    await authenticationTokenInit();
+    if (!await authenticationTokenInit()) {
+        debug("deleteAuthenticationToken: skip persisting unreadable OPDS authentication token storage");
+        return;
+    }
 
     const id = CONFIGREPOSITORY_OPDS_AUTHENTICATION_TOKEN_fn(host);
     delete authenticationToken[id];
@@ -206,8 +226,9 @@ export const deleteAuthenticationToken = async (host: string) => {
 };
 
 export const wipeAuthenticationTokenStorage = async () => {
-    // authenticationTokenInitialized = false;
     authenticationToken = {};
+    authenticationTokenInitialized = true;
+    authenticationTokenUnreadable = false;
     return await writePersistFile(opdsAuthFilePath, CONFIGREPOSITORY_OPDS_AUTHENTICATION_TOKEN, JSON.stringify(authenticationToken));
 };
 
