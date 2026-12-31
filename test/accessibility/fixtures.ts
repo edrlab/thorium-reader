@@ -1,11 +1,13 @@
 import { _electron, expect, test as base, type ElectronApplication, type Page } from "@playwright/test";
+import { existsSync, readFileSync } from "node:fs";
 import * as path from "node:path";
 
 const root = path.resolve(__dirname, "../..");
 
 export const test = base.extend<{ app: ElectronApplication; library: Page; reader: Page; publicationPath: string }>({
     publicationPath: [path.join(root, "projects/opds-progression/fixtures/accessible_epub_3.epub"), { option: true }],
-    app: async ({ publicationPath }, use, info) => {
+    app: async ({ publicationPath }, provide, info) => {
+        const failure = info.outputPath("main-process-error.log");
         const app = await _electron.launch({
             cwd: root,
             args: [
@@ -15,17 +17,29 @@ export const test = base.extend<{ app: ElectronApplication; library: Page; reade
                 publicationPath,
             ],
         });
+        const main = app.process();
         try {
-            await use(app);
+            // Playwright disconnects the debugger during quit. Surface late exceptions without a modal dialog.
+            await app.evaluate(({ app: electron }, file) => {
+                process.on("uncaughtException", error => {
+                    process.getBuiltinModule("node:fs").writeFileSync(file, error.stack ?? String(error));
+                    electron.exit(1);
+                });
+            }, failure);
+            await provide(app);
         } finally {
             await app.close();
+            if (existsSync(failure)) {
+                throw new Error(readFileSync(failure, "utf8"));
+            }
+            expect(main.exitCode, "Electron main process exit code").toBe(0);
         }
     },
-    library: async ({ app }, use) => {
-        await use(await thoriumWindow(app, "library"));
+    library: async ({ app }, provide) => {
+        await provide(await thoriumWindow(app, "library"));
     },
-    reader: async ({ app }, use) => {
-        await use(await thoriumWindow(app, "reader"));
+    reader: async ({ app }, provide) => {
+        await provide(await thoriumWindow(app, "reader"));
     },
 });
 

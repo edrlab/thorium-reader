@@ -59,6 +59,26 @@ async function selectHeading(reader: Page, view: Locator, word: string) {
     await selectWord(reader, view, await headingCenter(view), word);
 }
 
+test("Thorium quits cleanly immediately after saving a note on the right page of a spread (#4298)", async ({ app, reader }) => {
+    const win = await app.browserWindow(reader);
+    await win.evaluate(w => w.setContentSize(1000, 650));
+    await expect(reader.locator("webview[data-wv-fxl]")).toHaveCount(2);
+    const right = reader.locator("webview[data-wv-slot='right']");
+    await reader.getByRole("button", { name: "Navigation", exact: true }).press("Enter");
+    await reader.locator("a[data-href='right.xhtml']").press("Enter");
+    await expect(right).toBeFocused();
+    await selectHeading(reader, right, "Bravo");
+    await reader.locator("#annotationButton").press("Enter");
+    const editor = reader.getByRole("dialog", { name: "Annotation", exact: true });
+    await expect(editor.locator("form p").first()).toHaveText("Bravo");
+    await editor.getByRole("textbox", { name: "Annotation note" }).fill("Keep this quote");
+    await editor.getByRole("button", { name: "Save", exact: true }).press("Enter");
+    await expect(editor).toBeHidden();
+    await expect.poll(() => right.evaluate(el => (el as Electron.WebviewTag).executeJavaScript(
+        "document.querySelectorAll('.R2_CLASS_HIGHLIGHT_CONTAINER[data-group=annotation]').length"))).toBe(1);
+    // Let the fixture quit immediately, while export selectors may still be reading right.xhtml.
+});
+
 test("late Quick Annotation cleanup from the left page preserves a new mouse selection on the right", async ({ app, reader }) => {
     const win = await app.browserWindow(reader);
     await win.evaluate(w => w.setContentSize(1000, 650));
