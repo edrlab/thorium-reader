@@ -2,9 +2,9 @@ import { jest } from "@jest/globals";
 
 jest.mock("electron", () => ({
     safeStorage: {
-        isEncryptionAvailable: () => true,
-        encryptString: (plainText: string) => Buffer.from(plainText, "utf8"),
-        decryptString: (encrypted: Buffer) => encrypted.toString("utf8"),
+        isAsyncEncryptionAvailable: async () => true,
+        encryptStringAsync: async (plainText: string) => Buffer.from(plainText, "utf8"),
+        decryptStringAsync: async (encrypted: Buffer) => ({ result: encrypted.toString("utf8"), shouldReEncrypt: false }),
     },
 }));
 jest.mock("../../../src/main/di", () => ({}));

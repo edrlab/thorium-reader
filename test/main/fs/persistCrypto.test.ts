@@ -4,20 +4,25 @@ import * as os from "node:os";
 import * as path from "node:path";
 
 let mockEncryptionAvailable = true;
+let mockShouldReEncrypt = false;
+let mockEncryptCount = 0;
 
 jest.mock("electron", () => ({
     safeStorage: {
-        isEncryptionAvailable: () => mockEncryptionAvailable,
-        encryptString: (plainText: string) => Buffer.from(`safe:${plainText}`, "utf8"),
-        decryptString: (encrypted: Buffer) => {
+        isAsyncEncryptionAvailable: async () => mockEncryptionAvailable,
+        encryptStringAsync: async (plainText: string) => {
+            mockEncryptCount++;
+            return Buffer.from(`safe:${plainText}`, "utf8");
+        },
+        decryptStringAsync: async (encrypted: Buffer) => {
             if (encrypted.length === 0) {
-                return "";
+                return { result: "", shouldReEncrypt: false };
             }
             const value = encrypted.toString("utf8");
             if (!value.startsWith("safe:")) {
                 throw new Error("invalid encrypted payload");
             }
-            return value.slice("safe:".length);
+            return { result: value.slice("safe:".length), shouldReEncrypt: mockShouldReEncrypt };
         },
     },
 }));
@@ -36,6 +41,8 @@ describe("Safe Storage persistence", () => {
 
     beforeEach(() => {
         mockEncryptionAvailable = true;
+        mockShouldReEncrypt = false;
+        mockEncryptCount = 0;
         tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "thorium-persist-crypto-"));
         legacyFilePath = path.join(tempDir, "secrets.json");
     });
@@ -95,6 +102,16 @@ describe("Safe Storage persistence", () => {
         const safeStorageFilePath = getSafeStorageFilePath(legacyFilePath);
         expect(fs.readFileSync(legacyFilePath)).toEqual(legacyEncrypted);
         expect(fs.readFileSync(safeStorageFilePath, "utf8")).toBe("safe:legacy-plain-text");
+    });
+
+    it("re-encrypts the safe storage file when the key has been rotated", async () => {
+        await writePersistFile(legacyFilePath, prefix, "rotated-value");
+        mockShouldReEncrypt = true;
+        mockEncryptCount = 0;
+
+        await expect(readPersistFile(legacyFilePath, prefix)).resolves.toEqual({ status: "ok", data: "rotated-value" });
+        expect(mockEncryptCount).toBe(1);
+        expect(fs.readFileSync(getSafeStorageFilePath(legacyFilePath), "utf8")).toBe("safe:rotated-value");
     });
 
     it("prefers the safe storage file over the legacy file", async () => {

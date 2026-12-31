@@ -11,9 +11,9 @@ import fetchCookie from "fetch-cookie";
 
 jest.mock("electron", () => ({
     safeStorage: {
-        isEncryptionAvailable: () => true,
-        encryptString: (plainText: string) => Buffer.from(plainText, "utf8"),
-        decryptString: (encrypted: Buffer) => encrypted.toString("utf8"),
+        isAsyncEncryptionAvailable: async () => true,
+        encryptStringAsync: async (plainText: string) => Buffer.from(plainText, "utf8"),
+        decryptStringAsync: async (encrypted: Buffer) => ({ result: encrypted.toString("utf8"), shouldReEncrypt: false }),
     },
 }));
 
@@ -129,6 +129,7 @@ const response = (
 describe("authenticated HTTP PUT", () => {
     let readFileSpy: jest.SpiedFunction<typeof fs.promises.readFile>;
     let writeFileSpy: jest.SpiedFunction<typeof fs.promises.writeFile>;
+    let renameSpy: jest.SpiedFunction<typeof fs.promises.rename>;
 
     beforeAll(() => {
         (globalThis as any).__TH__IS_DEV__ = false;
@@ -136,6 +137,13 @@ describe("authenticated HTTP PUT", () => {
             Object.assign(new Error("not found"), { code: "ENOENT" }),
         );
         writeFileSpy = jest.spyOn(fs.promises, "writeFile").mockResolvedValue();
+        const originalRename = fs.promises.rename.bind(fs.promises);
+        renameSpy = jest.spyOn(fs.promises, "rename").mockImplementation(async (oldPath, newPath) => {
+            if (typeof newPath === "string" && newPath.endsWith(".safe.json")) {
+                return;
+            }
+            return originalRename(oldPath, newPath);
+        });
     });
 
     beforeEach(async () => {
@@ -151,6 +159,7 @@ describe("authenticated HTTP PUT", () => {
     afterAll(() => {
         readFileSpy.mockRestore();
         writeFileSpy.mockRestore();
+        renameSpy.mockRestore();
     });
 
     it("sends an authenticated DELETE and preserves the response", async () => {

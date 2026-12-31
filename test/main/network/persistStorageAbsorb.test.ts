@@ -5,14 +5,14 @@ import * as path from "node:path";
 
 jest.mock("electron", () => ({
     safeStorage: {
-        isEncryptionAvailable: () => true,
-        encryptString: (plainText: string) => Buffer.from(`safe:${plainText}`, "utf8"),
-        decryptString: (encrypted: Buffer) => {
+        isAsyncEncryptionAvailable: async () => true,
+        encryptStringAsync: async (plainText: string) => Buffer.from(`safe:${plainText}`, "utf8"),
+        decryptStringAsync: async (encrypted: Buffer) => {
             const value = encrypted.toString("utf8");
             if (!value.startsWith("safe:")) {
                 throw new Error("invalid encrypted payload");
             }
-            return value.slice("safe:".length);
+            return { result: value.slice("safe:".length), shouldReEncrypt: false };
         },
     },
 }));

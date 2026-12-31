@@ -121,37 +121,38 @@ export const decryptPersistLegacy = (encrypted_: Buffer, prefix: string, k: stri
 
 // Electron Safe Storage encryption.
 
-const isSafeStorageAvailable = (): boolean => {
+const isSafeStorageAvailable = async (): Promise<boolean> => {
     try {
-        return safeStorage.isEncryptionAvailable();
+        return await safeStorage.isAsyncEncryptionAvailable();
     } catch (e) {
         debug("isSafeStorageAvailable", e);
     }
     return false;
 };
 
-const encryptPersistSafe = (plainText: string): Buffer | undefined => {
+const encryptPersistSafe = async (plainText: string): Promise<Buffer | undefined> => {
 
     try {
-        if (!isSafeStorageAvailable()) {
+        if (!await isSafeStorageAvailable()) {
             debug("encryptPersistSafe: encryption unavailable");
             return undefined;
         }
-        return safeStorage.encryptString(plainText);
+        return await safeStorage.encryptStringAsync(plainText);
     } catch (e) {
         debug("encryptPersistSafe", e);
     }
     return undefined;
 };
 
-const decryptPersistSafe = (encrypted: Buffer): string | undefined => {
+const decryptPersistSafe = async (encrypted: Buffer): Promise<{ data: string; shouldReEncrypt: boolean } | undefined> => {
 
     try {
-        if (!isSafeStorageAvailable()) {
+        if (!await isSafeStorageAvailable()) {
             debug("decryptPersistSafe: encryption unavailable");
             return undefined;
         }
-        return safeStorage.decryptString(encrypted);
+        const decrypted = await safeStorage.decryptStringAsync(encrypted);
+        return { data: decrypted.result, shouldReEncrypt: decrypted.shouldReEncrypt };
     } catch (e) {
         debug("decryptPersistSafe", e);
     }
@@ -196,16 +197,23 @@ export const readPersistFile = async (legacyFilePath: string, prefix: string): P
     if (safeEncrypted !== undefined) {
         // Once present, the safe storage file is authoritative:
         // never fall back to stale legacy data if it cannot be read.
-        if (!isSafeStorageAvailable()) {
-            debug("readPersistFile: safe storage unavailable", safeStorageFilePath);
-            return { status: "unreadable" };
-        }
-        const decrypted = decryptPersistSafe(safeEncrypted);
-        if (!decrypted) {
+        const decrypted = await decryptPersistSafe(safeEncrypted);
+        if (!decrypted || !decrypted.data) {
             debug("readPersistFile: failed to decrypt", safeStorageFilePath);
             return { status: "unreadable" };
         }
-        return { status: "ok", data: decrypted };
+        if (decrypted.shouldReEncrypt) {
+            const reEncrypted = await encryptPersistSafe(decrypted.data);
+            if (reEncrypted) {
+                try {
+                    await writeFileAtomic(safeStorageFilePath, reEncrypted);
+                    debug("readPersistFile: re-encrypted", safeStorageFilePath);
+                } catch (e) {
+                    debug("readPersistFile: re-encryption write failed", safeStorageFilePath, e);
+                }
+            }
+        }
+        return { status: "ok", data: decrypted.data };
     }
 
     let legacyEncrypted: Buffer | undefined;
@@ -225,7 +233,7 @@ export const readPersistFile = async (legacyFilePath: string, prefix: string): P
         return { status: "unreadable" };
     }
 
-    const migrated = encryptPersistSafe(legacyDecrypted);
+    const migrated = await encryptPersistSafe(legacyDecrypted);
     if (migrated) {
         try {
             await writeFileAtomic(safeStorageFilePath, migrated);
@@ -239,7 +247,7 @@ export const readPersistFile = async (legacyFilePath: string, prefix: string): P
 
 export const writePersistFile = async (legacyFilePath: string, prefix: string, plainText: string): Promise<void> => {
 
-    const encrypted = encryptPersistSafe(plainText);
+    const encrypted = await encryptPersistSafe(plainText);
     if (encrypted) {
         await writeFileAtomic(getSafeStorageFilePath(legacyFilePath), encrypted);
         return;
