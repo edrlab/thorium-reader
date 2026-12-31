@@ -12,7 +12,7 @@ import { ISettingsState, settingsHttpProxyIsEnabled } from "readium-desktop/comm
 
 describe("settings HTTP proxy state", () => {
     it("is enabled by default for new and legacy persisted states", () => {
-        expect(settingsReducer(undefined, settingsActions.enableAPIAPP.build(false)).disableHttpProxy).toBe(false);
+        expect(settingsReducer(undefined, settingsActions.disableHttpProxy.build(false)).disableHttpProxy).toBe(false);
         expect(settingsHttpProxyIsEnabled(undefined)).toBe(true);
         expect(settingsHttpProxyIsEnabled({})).toBe(true);
         expect(settingsHttpProxyIsEnabled({ disableHttpProxy: true })).toBe(false);
