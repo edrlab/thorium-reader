@@ -44,13 +44,33 @@ test.describe("custom caret shortcut", () => {
     test("Home toggles caret browsing both ways without leaving the publication", async ({ app, reader }) => {
         const id = await openPreface(reader, app);
         const enabled = () => app.evaluate(({ webContents }, guestId) => webContents.fromId(guestId)?.caretBrowsingEnabled, id);
+        const selectedText = () => app.evaluate(({ webContents }, guestId) =>
+            webContents.fromId(guestId)?.executeJavaScript("document.getSelection().toString()"), id);
         await reader.keyboard.press("Home");
         await expect.poll(enabled).toBe(true);
         await reader.keyboard.press("Shift+ArrowRight");
         await expect.poll(() => chapterState(app)).toMatchObject({ focused: true, text: "P" });
+        // Toggling off with Home must not collapse the selection first.
         await reader.keyboard.press("Home");
         await expect.poll(enabled).toBe(false);
+        await expect.poll(selectedText).toBe("P");
         await expect(reader.locator("webview[src*='/pr01.xhtml']")).toBeFocused();
+        await reader.keyboard.press("Alt+Shift+a");
+        const editor = reader.getByRole("dialog", { name: "Annotation", exact: true });
+        await expect(editor.getByText("P", { exact: true })).toBeVisible();
+        await reader.getByRole("button", { name: "Cancel", exact: true }).press("Enter");
+        await expect(editor).toBeHidden();
+        // Shift+Home extends the selection; releasing Shift before Home
+        // must not turn it into a plain Home toggle.
+        await reader.keyboard.press("Home");
+        await expect.poll(enabled).toBe(true);
+        await reader.keyboard.down("Shift");
+        await reader.keyboard.down("Home");
+        await reader.keyboard.up("Shift");
+        await reader.keyboard.up("Home");
+        await expect.poll(enabled).toBe(true);
+        await reader.keyboard.press("Home");
+        await expect.poll(enabled).toBe(false);
     });
 });
 

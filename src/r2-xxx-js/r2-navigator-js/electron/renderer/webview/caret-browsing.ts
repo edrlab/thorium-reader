@@ -12,6 +12,24 @@ export function isCaretNavigationKey(enabled: boolean, code: string) {
         code === "PageUp" || code === "PageDown");
 }
 
+export interface ICaretToggleShortcut {
+    key: string;
+    alt?: boolean;
+    control?: boolean;
+    shift?: boolean;
+    meta?: boolean;
+}
+
+// Exact match, modifiers included: Shift+Home extends a selection and must
+// not be read as a plain Home toggle, whatever order the keys are released in.
+export function isCaretToggleShortcut(shortcut: ICaretToggleShortcut | undefined, ev: {
+    code: string; altKey: boolean; ctrlKey: boolean; metaKey: boolean; shiftKey: boolean;
+}) {
+    return !!shortcut && shortcut.key === ev.code &&
+        !!shortcut.alt === ev.altKey && !!shortcut.control === ev.ctrlKey &&
+        !!shortcut.meta === ev.metaKey && !!shortcut.shift === ev.shiftKey;
+}
+
 export function isReadingSelectionAnchor(target: HTMLElement) {
     const selection = target.ownerDocument.getSelection();
     return selection?.isCollapsed === false && target.contains(selection.anchorNode);

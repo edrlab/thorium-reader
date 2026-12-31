@@ -70,7 +70,7 @@ import {
 import { TDispatch } from "readium-desktop/typings/redux";
 import { mimeTypes } from "readium-desktop/utils/mimeTypes";
 
-import { IEventPayload_R2_EVENT_CLIPBOARD_COPY, IEventPayload_R2_EVENT_LINK, R2_EVENT_CARET_BROWSING, R2_EVENT_LINK } from "@r2-navigator-js/electron/common/events";
+import { IEventPayload_R2_EVENT_CLIPBOARD_COPY, IEventPayload_R2_EVENT_LINK, R2_EVENT_CARET_BROWSING, R2_EVENT_CARET_BROWSING_SHORTCUT, R2_EVENT_LINK } from "@r2-navigator-js/electron/common/events";
 import { Locator as R2Locator } from "@r2-navigator-js/electron/common/locator";
 import {
     convertCustomSchemeToHttpUrl, READIUM2_ELECTRON_HTTP_PROTOCOL,
@@ -706,6 +706,7 @@ class Reader extends React.Component<IProps, IState> {
                 }
             });
             setReadingLocationSaver(this.handleReadingLocationChange, () => this.setState({ selectedText: undefined }));
+            ipcRenderer.invoke(R2_EVENT_CARET_BROWSING_SHORTCUT, this.props.keyboardShortcuts.ToggleCaretBrowsing).catch(() => undefined);
             setEpubReadingSystemInfo({ name: _APP_NAME, version: _APP_VERSION });
             this.loadPublicationIntoViewport();
         }
@@ -783,6 +784,7 @@ class Reader extends React.Component<IProps, IState> {
             console.log("READER RELOAD KEYBOARD SHORTCUTS");
             this.unregisterAllKeyboardListeners();
             this.registerAllKeyboardListeners();
+            ipcRenderer.invoke(R2_EVENT_CARET_BROWSING_SHORTCUT, this.props.keyboardShortcuts.ToggleCaretBrowsing).catch(() => undefined);
         }
         if (this.props.readerConfig.readerDockingMode === "full" && oldProps.menuOpen === true && this.props.menuOpen === false) {
             this.setState({shortcutEnable: true});
@@ -2412,7 +2414,7 @@ class Reader extends React.Component<IProps, IState> {
             unavailable();
             return;
         }
-        ipcRenderer.invoke(R2_EVENT_CARET_BROWSING).then((enabled: boolean | undefined) => {
+        ipcRenderer.invoke(R2_EVENT_CARET_BROWSING, this.props.keyboardShortcuts.ToggleCaretBrowsing).then((enabled: boolean | undefined) => {
             if (enabled === undefined) {
                 unavailable();
                 return;
