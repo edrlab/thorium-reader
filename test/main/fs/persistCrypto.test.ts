@@ -31,6 +31,7 @@ import {
     encryptPersistLegacy,
     getSafeStorageFilePath,
     readPersistFile,
+    removePersistFile,
     writePersistFile,
 } from "readium-desktop/main/fs/persistCrypto";
 
@@ -170,5 +171,54 @@ describe("Safe Storage persistence", () => {
         await expect(readPersistFile(legacyFilePath, prefix)).resolves.toEqual({ status: "ok", data: "legacy-plain-text" });
         expect(fs.readFileSync(legacyFilePath)).toEqual(legacyEncrypted);
         expect(fs.existsSync(getSafeStorageFilePath(legacyFilePath))).toBe(false);
+    });
+
+    it("removes the legacy file when writePersistFile is called with removeLegacy", async () => {
+        const legacyEncrypted = encryptPersistLegacy("legacy-value", prefix, legacyFilePath);
+        fs.writeFileSync(legacyFilePath, legacyEncrypted);
+
+        await writePersistFile(legacyFilePath, prefix, "updated-value", { removeLegacy: true });
+
+        expect(fs.existsSync(legacyFilePath)).toBe(false);
+        expect(fs.readFileSync(getSafeStorageFilePath(legacyFilePath), "utf8")).toBe("safe:updated-value");
+    });
+
+    it("keeps the updated legacy file when removeLegacy is requested while Safe Storage is unavailable", async () => {
+        mockEncryptionAvailable = false;
+        const legacyEncrypted = encryptPersistLegacy("legacy-value", prefix, legacyFilePath);
+        fs.writeFileSync(legacyFilePath, legacyEncrypted);
+
+        await writePersistFile(legacyFilePath, prefix, "updated-value", { removeLegacy: true });
+
+        expect(fs.existsSync(legacyFilePath)).toBe(true);
+        expect(fs.existsSync(getSafeStorageFilePath(legacyFilePath))).toBe(false);
+        await expect(readPersistFile(legacyFilePath, prefix)).resolves.toEqual({ status: "ok", data: "updated-value" });
+    });
+
+    it("preserves the legacy file if atomic write fails when removeLegacy is requested", async () => {
+        const legacyEncrypted = encryptPersistLegacy("legacy-value", prefix, legacyFilePath);
+        fs.writeFileSync(legacyFilePath, legacyEncrypted);
+        const renameSpy = jest.spyOn(fs.promises, "rename").mockRejectedValueOnce(new Error("rename failed"));
+        try {
+            await expect(
+                writePersistFile(legacyFilePath, prefix, "updated-value", { removeLegacy: true }),
+            ).rejects.toThrow("rename failed");
+        } finally {
+            renameSpy.mockRestore();
+        }
+
+        expect(fs.readFileSync(legacyFilePath)).toEqual(legacyEncrypted);
+    });
+
+    it("removes both safe storage and legacy files with removePersistFile", async () => {
+        const legacyEncrypted = encryptPersistLegacy("legacy-value", prefix, legacyFilePath);
+        fs.writeFileSync(legacyFilePath, legacyEncrypted);
+        await writePersistFile(legacyFilePath, prefix, "current-value");
+
+        await removePersistFile(legacyFilePath);
+
+        expect(fs.existsSync(legacyFilePath)).toBe(false);
+        expect(fs.existsSync(getSafeStorageFilePath(legacyFilePath))).toBe(false);
+        await expect(readPersistFile(legacyFilePath, prefix)).resolves.toEqual({ status: "missing" });
     });
 });

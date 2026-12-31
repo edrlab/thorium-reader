@@ -35,7 +35,7 @@ import nodeFetch, { AbortError, Headers, RequestInit, Response } from "node-fetc
 import {
     IHttpGetResult, THttpGetCallback, THttpOptions, THttpResponse,
 } from "readium-desktop/common/utils/http";
-import { readPersistFile, writePersistFile } from "readium-desktop/main/fs/persistCrypto";
+import { readPersistFile, removePersistFile, writePersistFile } from "readium-desktop/main/fs/persistCrypto";
 import { createOpdsPkceRefreshTokenRequest } from "readium-desktop/main/network/opdsPkce";
 import { tryCatch, tryCatchSync } from "readium-desktop/utils/tryCatch";
 import { contentTypeisApiProblem, parseContentType } from "readium-desktop/utils/contentType";
@@ -221,7 +221,12 @@ export const deleteAuthenticationToken = async (host: string) => {
     const id = CONFIGREPOSITORY_OPDS_AUTHENTICATION_TOKEN_fn(host);
     delete authenticationToken[id];
 
-    return await writePersistFile(opdsAuthFilePath, CONFIGREPOSITORY_OPDS_AUTHENTICATION_TOKEN, JSON.stringify(authenticationToken));
+    return await writePersistFile(
+        opdsAuthFilePath,
+        CONFIGREPOSITORY_OPDS_AUTHENTICATION_TOKEN,
+        JSON.stringify(authenticationToken),
+        { removeLegacy: true },
+    );
 
 };
 
@@ -229,7 +234,7 @@ export const wipeAuthenticationTokenStorage = async () => {
     authenticationToken = {};
     authenticationTokenInitialized = true;
     authenticationTokenUnreadable = false;
-    return await writePersistFile(opdsAuthFilePath, CONFIGREPOSITORY_OPDS_AUTHENTICATION_TOKEN, JSON.stringify(authenticationToken));
+    return await removePersistFile(opdsAuthFilePath);
 };
 
 const _proxyAgentCache = new LRUCache<string, ProxyAgent>({

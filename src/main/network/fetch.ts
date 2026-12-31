@@ -19,7 +19,7 @@ import debug_ from "debug";
 // @__ts-ignore TS1479
 import nodeFetch from "node-fetch";
 
-import { readPersistFile, writePersistFile } from "readium-desktop/main/fs/persistCrypto";
+import { readPersistFile, removePersistFile, writePersistFile } from "readium-desktop/main/fs/persistCrypto";
 import { CookieJar } from "tough-cookie";
 
 import { cookiejarFilePath } from "../di";
@@ -36,6 +36,9 @@ const CONFIGREPOSITORY_COOKIEJAR = "CONFIGREPOSITORY_COOKIEJAR";
 
 
 export const removeCookiesFromHost = async (host: string) => {
+    if (!cookieJar) {
+        fetchLocal = await fetchFactory();
+    }
     if (cookieJar) {
         const cookiesFromDomain = await cookieJar.store.findCookies(host, null);
         if (cookiesFromDomain?.length) {
@@ -75,6 +78,11 @@ export const removeCookiesFromHost = async (host: string) => {
         } else {
             debug("NO COOKIES FOUND FROM ", host);
         }
+
+        if (!cookieJarUnreadable) {
+            const str = JSON.stringify(cookieJar.serializeSync());
+            await writePersistFile(cookiejarFilePath, CONFIGREPOSITORY_COOKIEJAR, str, { removeLegacy: true });
+        }
     }
 };
 
@@ -84,6 +92,8 @@ export const cleanCookieJar = async () => {
     if (cookieJar) {
         await cookieJar.removeAllCookies();
     }
+    cookieJarUnreadable = false;
+    await removePersistFile(cookiejarFilePath);
 };
 
 // src/main/redux/sagas/app.ts

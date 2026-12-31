@@ -245,11 +245,19 @@ export const readPersistFile = async (legacyFilePath: string, prefix: string): P
     return { status: "ok", data: legacyDecrypted };
 };
 
-export const writePersistFile = async (legacyFilePath: string, prefix: string, plainText: string): Promise<void> => {
+export const writePersistFile = async (
+    legacyFilePath: string,
+    prefix: string,
+    plainText: string,
+    options?: { removeLegacy?: boolean },
+): Promise<void> => {
 
     const encrypted = await encryptPersistSafe(plainText);
     if (encrypted) {
         await writeFileAtomic(getSafeStorageFilePath(legacyFilePath), encrypted);
+        if (options?.removeLegacy) {
+            await fs.promises.rm(legacyFilePath, { force: true });
+        }
         return;
     }
     // Fall back to legacy encryption when Safe Storage is unavailable,
@@ -259,4 +267,15 @@ export const writePersistFile = async (legacyFilePath: string, prefix: string, p
         throw new Error(`encryptPersistLegacy???! ${prefix}`);
     }
     await writeFileAtomic(legacyFilePath, legacyEncrypted);
+};
+
+export const removePersistFile = async (legacyFilePath: string): Promise<void> => {
+    const results = await Promise.allSettled([
+        fs.promises.rm(getSafeStorageFilePath(legacyFilePath), { force: true }),
+        fs.promises.rm(legacyFilePath, { force: true }),
+    ]);
+    const rejected = results.find((result): result is PromiseRejectedResult => result.status === "rejected");
+    if (rejected) {
+        throw rejected.reason;
+    }
 };
