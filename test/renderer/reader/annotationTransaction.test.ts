@@ -347,6 +347,45 @@ test.each([true, false])("deleting a committed note prevents a late reply or Ret
     expect(clearReadingSelectionIfCurrent).not.toHaveBeenCalled();
 });
 
+test("a delayed retry broadcast cannot restore a locally deleted annotation", async () => {
+    jest.useFakeTimers();
+    const { dispatch, inserts, annotation, notes, counts, draws } = await openReader(true);
+    dispatch(annotations.trigger.build(true));
+    const { note, attemptId } = inserts[0].payload;
+    const publish = { ...readerActions.note.addUpdate.committed("book", note), sender: { type: SenderType.Main } };
+    dispatch(publish);
+    await jest.advanceTimersByTimeAsync(10_001);
+    const [transactionId] = Object.keys(annotation().failedSaves);
+    dispatch(annotations.retryRequested(transactionId, attemptId));
+    dispatch(readerActions.note.remove.build(note));
+    dispatch(publish);
+    dispatch(reply(inserts[1], "matched"));
+    expect({ notes: notes.size, counts, draws: draws.length }).toEqual({ notes: 0, counts: [1], draws: 1 });
+    expect(annotation().pendingSaves).toEqual({});
+    expect(clearReadingSelectionIfCurrent).not.toHaveBeenCalled();
+});
+
+test("deleting an edited annotation after a retry conflict ends recovery", async () => {
+    jest.useFakeTimers();
+    const { dispatch, inserts, annotation } = await openReader(true);
+    dispatch(annotations.trigger.build(true));
+    const { note, attemptId } = inserts[0].payload;
+    dispatch(readerActions.note.addUpdate.committed("book", note));
+    await jest.advanceTimersByTimeAsync(10_001);
+    const [transactionId] = Object.keys(annotation().failedSaves);
+    const edited = { ...note, textualValue: "Edited" };
+    dispatch(readerActions.note.addUpdate.build("book", edited, note));
+    dispatch(annotations.retryRequested(transactionId, attemptId));
+    dispatch(reply(inserts[1], "conflict"));
+    const failed = annotation().failedSaves[transactionId];
+    expect(failed.reason).toBe("conflict");
+    dispatch(readerActions.note.remove.build(edited));
+    dispatch(annotations.retryRequested(transactionId, failed.attemptId));
+    expect(inserts).toHaveLength(2);
+    expect(annotation().failedSaves).toEqual({});
+    expect(annotation().pendingSaves).toEqual({});
+});
+
 test("a retry that cannot reach main preserves uncertainty and Discard leaves a committed note intact", async () => {
     jest.useFakeTimers();
     const { dispatch, inserts, annotation, updates, counts, draws } = await openReader(true);

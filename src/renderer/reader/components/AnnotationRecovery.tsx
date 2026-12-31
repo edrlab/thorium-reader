@@ -28,7 +28,7 @@ function FailedAnnotation({ draft, attemptId, reason }: IAnnotationEditorState["
         return () => {
             if (element.contains(document.activeElement)) {
                 const editor = element.closest("[role=dialog]")?.querySelector<HTMLTextAreaElement>("textarea[name=addNote]");
-                (editor ?? document.getElementById("annotationButton"))?.focus();
+                (editor ?? document.getElementById("annotationButton") ?? document.getElementById("main-content"))?.focus();
             }
         };
     }, []);

@@ -363,7 +363,7 @@ function* saveAnnotation(
         const failed = yield* selectTyped((state: IReaderRootState) => state.annotation.failedSaves[transactionId]);
         if (failed?.attemptId === attemptId) {
             const decision = yield* takeTyped((action: { type: string; payload?: { transactionId?: string; attemptId?: string; note?: INoteState } }) =>
-                (uncertain && deletesNote(action)) ||
+                deletesNote(action) ||
                 (action.type === annotations.RETRY_REQUESTED || action.type === annotations.DISCARDED) &&
                 action.payload?.transactionId === transactionId && action.payload.attemptId === attemptId);
             if (decision.type === readerActions.note.remove.ID) {

@@ -307,6 +307,21 @@ for (const action of ["Retry", "Discard"]) {
     });
 }
 
+test("keyboard Discard returns focus to the publication in Zen mode", async ({ app, reader }) => {
+    await selectHeading(reader, app);
+    const store = noteStore(app);
+    await store.blockInserts();
+    await reader.keyboard.press("Alt+Shift+q");
+    const alert = reader.getByRole("alert").filter({ hasText: "The annotation could not be saved." });
+    await expect(alert).toContainText("Preface");
+    await reader.keyboard.press("Control+Shift+F11");
+    await expect(reader.getByRole("button", { name: "Exit Zen mode" })).toBeVisible();
+    await alert.getByRole("button", { name: "Discard", exact: true }).press("Enter");
+    await expect(alert).toBeHidden();
+    await expect(reader.locator("#main-content")).toBeFocused();
+    expect(await store.annotations()).toEqual([]);
+});
+
 test("retrying Quick Annotation clears the original selection after a newer editor on that range was cancelled", async ({ app, reader }) => {
     const { selection, highlights, view } = await selectHeading(reader, app);
     const store = noteStore(app);
