@@ -8,7 +8,7 @@ import { Publication } from "@r2-shared-js/models/publication";
 import { IZip } from "@r2-utils-js/_utils/zip/zip";
 import { URL_HOST_COMMON, URL_PATH_PREFIX_PUB, URL_PROTOCOL_THORIUMHTTPS } from "readium-desktop/common/streamerProtocol";
 import { findDeclaredLink } from "readium-desktop/main/streamer/publicationZipEntry";
-import { initSessions, streamerUncachePublication } from "readium-desktop/main/streamer/streamerNoHttp";
+import { initSessions, streamerCachedPublication, streamerUncachePublication } from "readium-desktop/main/streamer/streamerNoHttp";
 import { ZipFile } from "yazl";
 
 type THandler = (req: Request) => Promise<Response>;
@@ -49,7 +49,7 @@ afterEach(() => {
 
 const cssFor = (entry: string) => `p { content: "${encodeURIComponent(entry)}"; }`;
 
-async function writeBook(entries: string[], hrefs: string[]) {
+async function writeBook(entries: string[], hrefs: string[], content = (entry: string) => cssFor(entry)) {
     const zip = new ZipFile();
     const add = (name: string, text: string) => zip.addBuffer(Buffer.from(text), name);
     add("mimetype", "application/epub+zip");
@@ -61,17 +61,21 @@ async function writeBook(entries: string[], hrefs: string[]) {
         ${hrefs.map((href, i) => `<item id="css${i}" href="${encodeURIComponent(href)}" media-type="text/css"/>`).join("")}</manifest>
         <spine><itemref idref="page"/></spine></package>`);
     add("OPS/page.xhtml", "<html xmlns=\"http://www.w3.org/1999/xhtml\"><head><title>Test</title></head><body/></html>");
-    entries.forEach((entry) => add("OPS/" + entry, cssFor(entry)));
+    entries.forEach((entry) => add("OPS/" + entry, content(entry)));
     zip.end();
     await pipeline(zip.outputStream, fs.createWriteStream(book));
 }
 
-async function request(name: string) {
+function rawRequest(name: string, method = "GET") {
     const id = encodeURIComponent(Buffer.from(book).toString("base64"));
     const url = `${URL_PROTOCOL_THORIUMHTTPS}://${URL_HOST_COMMON}/${URL_PATH_PREFIX_PUB}/${id}/OPS/${encodeURIComponent(name)}`;
-    const response = await mockHandlers.get(URL_PROTOCOL_THORIUMHTTPS)({
-        headers: new Headers(), method: "GET", referrer: "", signal: new AbortController().signal, url,
+    return mockHandlers.get(URL_PROTOCOL_THORIUMHTTPS)({
+        headers: new Headers(), method, referrer: "", signal: new AbortController().signal, url,
     } as Request);
+}
+
+async function request(name: string) {
+    const response = await rawRequest(name);
     return { status: response.status, body: await response.text() };
 }
 
@@ -122,5 +126,82 @@ describe("publication resources with composed and decomposed names", () => {
         }, Publication);
         const zip = { hasEntry: (name: string) => name === NFD } as Partial<IZip> as IZip;
         expect(findDeclaredLink(publication, zip, NFD)?.Href).toBe(NFD);
+    });
+});
+
+describe("publication eviction during asset requests", () => {
+    it("defers archive release until the pending response is consumed", async () => {
+        await writeBook([NFC], [NFC]);
+        const response = await rawRequest(NFC);
+        const publication = streamerCachedPublication(book);
+        expect(publication).toBeDefined();
+        const destroy = jest.spyOn(publication, "freeDestroy");
+
+        streamerUncachePublication(book);
+        expect(destroy).not.toHaveBeenCalled();
+        expect(response.status).toBe(200);
+        expect(await response.text()).toBe(cssFor(NFC));
+        await new Promise((resolve) => setImmediate(resolve));
+        expect(destroy).toHaveBeenCalledTimes(1);
+
+        streamerUncachePublication(book);
+        expect(destroy).toHaveBeenCalledTimes(1);
+    });
+
+    it("allows a fresh publication while the retired one is still streaming", async () => {
+        const bigCss = "p { content: \"" + "x".repeat(1024 * 1024) + "\"; }";
+        await writeBook([NFC], [NFC], () => bigCss);
+        const first = await rawRequest(NFC);
+        const retired = streamerCachedPublication(book);
+        const retiredDestroy = jest.spyOn(retired, "freeDestroy");
+
+        streamerUncachePublication(book);
+        const second = await rawRequest(NFC);
+        const fresh = streamerCachedPublication(book);
+        expect(fresh).toBeDefined();
+        expect(fresh).not.toBe(retired);
+        const freshDestroy = jest.spyOn(fresh, "freeDestroy");
+        expect(retiredDestroy).not.toHaveBeenCalled();
+        expect(freshDestroy).not.toHaveBeenCalled();
+
+        expect(await first.text()).toBe(bigCss);
+        expect(await second.text()).toBe(bigCss);
+        await new Promise((resolve) => setImmediate(resolve));
+        expect(retiredDestroy).toHaveBeenCalledTimes(1);
+        expect(freshDestroy).not.toHaveBeenCalled();
+
+        streamerUncachePublication(book);
+        expect(freshDestroy).toHaveBeenCalledTimes(1);
+    });
+
+    it("keeps the archive alive for concurrent reads until all responses finish", async () => {
+        const bigCss = "p { content: \"" + "x".repeat(1024 * 1024) + "\"; }";
+        await writeBook([NFC], [NFC], () => bigCss);
+        const first = await rawRequest(NFC);
+        const second = await rawRequest(NFC);
+        const publication = streamerCachedPublication(book);
+        const destroy = jest.spyOn(publication, "freeDestroy");
+
+        streamerUncachePublication(book);
+        expect(destroy).not.toHaveBeenCalled();
+        expect(await first.text()).toBe(bigCss);
+        expect(destroy).not.toHaveBeenCalled();
+        expect(await second.text()).toBe(bigCss);
+        await new Promise((resolve) => setImmediate(resolve));
+        expect(destroy).toHaveBeenCalledTimes(1);
+    });
+
+    it("releases the archive when a response is cancelled", async () => {
+        const bigCss = "p { content: \"" + "x".repeat(1024 * 1024) + "\"; }";
+        await writeBook([NFC], [NFC], () => bigCss);
+        const response = await rawRequest(NFC);
+        const publication = streamerCachedPublication(book);
+        const destroy = jest.spyOn(publication, "freeDestroy");
+
+        streamerUncachePublication(book);
+        expect(destroy).not.toHaveBeenCalled();
+        await response.body?.cancel();
+        await new Promise((resolve) => setImmediate(resolve));
+        expect(destroy).toHaveBeenCalledTimes(1);
     });
 });

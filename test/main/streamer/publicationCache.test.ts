@@ -95,6 +95,51 @@ it("rejects all waiting loads if a later cache hit removes and replaces their pu
     assert.equal(replacement.destroyed, 0);
 });
 
+it("keeps a retired publication alive until its last lease is released", async () => {
+    const book = publication();
+    const cache = new PublicationCache(async () => book);
+    const first = await cache.acquire("a");
+    const second = await cache.acquire("a");
+    assert.equal(first.publication, book);
+    assert.equal(second.publication, book);
+
+    cache.remove("a");
+    assert.equal(book.destroyed, 0);
+    first.release();
+    first.release();
+    assert.equal(book.destroyed, 0);
+    cache.remove("a");
+    assert.equal(book.destroyed, 0);
+
+    second.release();
+    assert.equal(book.destroyed, 1);
+    cache.remove("a");
+    assert.equal(book.destroyed, 1);
+});
+
+it("serves a fresh publication after eviction while the retired one is leased", async () => {
+    const old = publication();
+    const fresh = publication();
+    let calls = 0;
+    const cache = new PublicationCache(async () => ++calls === 1 ? old : fresh);
+    const lease = await cache.acquire("a");
+
+    cache.remove("a");
+    const next = await cache.acquire("a");
+    assert.equal(next.publication, fresh);
+    assert.equal(cache.get("a"), fresh);
+    assert.equal(calls, 2);
+    assert.equal(old.destroyed, 0);
+    assert.equal(fresh.destroyed, 0);
+
+    lease.release();
+    assert.equal(old.destroyed, 1);
+    assert.equal(fresh.destroyed, 0);
+    next.release();
+    cache.remove("a");
+    assert.equal(fresh.destroyed, 1);
+});
+
 it("discards an invalidated load without clearing its pending replacement", async () => {
     const old = pendingLoad();
     const fresh = pendingLoad();

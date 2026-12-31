@@ -6,10 +6,61 @@
 // ==LICENSE-END==
 
 import debug_ from "debug";
+import * as fs from "node:fs";
+import { Readable, Transform } from "node:stream";
+import * as zlib from "node:zlib";
 
 import StreamZip from "node-stream-zip";
 
 import { IStreamAndLength, IZip, IZipEntryMetadata, Zip } from "./zip";
+
+const LOCAL_HEADER_SIZE = 30;
+const STORED = 0;
+const DEFLATED = 8;
+const FLG_DESC = 0x8;
+
+class EntryVerifyStream extends Transform {
+    private crc = 0;
+    private size = 0;
+
+    constructor(private readonly expectedCrc: number, private readonly expectedSize: number) {
+        super();
+    }
+
+    public _transform(chunk: Buffer, _encoding: string, callback: (error?: Error | null, data?: Buffer) => void): void {
+        this.size += chunk.length;
+        if (this.size > this.expectedSize) {
+            callback(new Error("Invalid size"));
+            return;
+        }
+        this.crc = zlib.crc32(chunk, this.crc);
+        callback(null, chunk);
+    }
+
+    public _flush(callback: (error?: Error | null) => void): void {
+        if (this.size !== this.expectedSize) {
+            callback(new Error("Invalid size"));
+        } else if (this.crc !== this.expectedCrc) {
+            callback(new Error("Invalid CRC"));
+        } else {
+            callback();
+        }
+    }
+}
+
+function pipeWithErrorForwarding(source: Readable, destination: Transform): Readable {
+    source.on("error", (err) => {
+        if (!destination.destroyed) {
+            destination.destroy(err);
+        }
+    });
+    destination.on("close", () => {
+        if (!source.destroyed) {
+            source.destroy();
+        }
+    });
+    return source.pipe(destination);
+}
 
 // import { setDefaultHighWaterMark } from "node:stream";
 
@@ -65,6 +116,8 @@ export class Zip1 extends Zip {
         });
     }
 
+    private destroyed = false;
+
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     private constructor(readonly filePath: string, readonly zip: any) {
         super();
@@ -72,7 +125,8 @@ export class Zip1 extends Zip {
 
     public freeDestroy(): void {
         debug("freeDestroy: Zip1 -- " + this.filePath);
-        if (this.zip) {
+        if (this.zip && !this.destroyed) {
+            this.destroyed = true;
             this.zip.close();
         }
     }
@@ -136,27 +190,40 @@ export class Zip1 extends Zip {
         return new Promise<IStreamAndLength>((resolve, reject) => {
 
             // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            this.zip.stream(entryPath, (err: any, stream: NodeJS.ReadableStream) => {
+            this.zip.openEntry(entryPath, (err: any, entry: any) => {
                 if (err) {
                     // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors
                     reject(err);
                     return;
                 }
+                if (entry.method !== STORED && entry.method !== DEFLATED) {
+                    reject(new Error("Unknown compression method: " + entry.method));
+                    return;
+                }
 
-                const entry = this.zip.entries()[entryPath];
-
-                // const passtream = new PassThrough({
-                //   readableHighWaterMark: 65536,
-                //   writableHighWaterMark: 65536,
-                // });
-                // stream.pipe(passtream);
+                let stream: Readable;
+                if (entry.compressedSize === 0) {
+                    stream = Readable.from([]);
+                } else {
+                    const dataOffset = entry.offset + LOCAL_HEADER_SIZE + entry.fnameLen + entry.extraLen;
+                    stream = fs.createReadStream(this.filePath, {
+                        start: dataOffset,
+                        end: dataOffset + entry.compressedSize - 1,
+                    });
+                }
+                if (entry.method === DEFLATED) {
+                    stream = pipeWithErrorForwarding(stream, zlib.createInflateRaw());
+                }
+                if ((entry.flags & FLG_DESC) !== FLG_DESC) {
+                    stream = pipeWithErrorForwarding(stream, new EntryVerifyStream(entry.crc, entry.size));
+                }
 
                 const streamAndLength: IStreamAndLength = {
                     length: entry.size,
                     reset: async () => {
                         return this.entryStreamPromise(entryPath);
                     },
-                    stream, // : passtream,
+                    stream,
                 };
                 resolve(streamAndLength);
             });

@@ -57,7 +57,7 @@ import { sqliteTableHasNotesWherePubId } from "../db/sqlite/note";
 import { diMainGet } from "../di";
 import { getNotesFromMainWinState } from "../redux/sagas/note";
 import { profileAssetResponse } from "./profileAssetResponse";
-import { PublicationCache } from "./publicationCache";
+import { PublicationCache, PublicationLease } from "./publicationCache";
 import { transformPublicationStream } from "./transformPublicationStream";
 
 // import { clearSessions } from "@r2-navigator-js/electron/main/sessions";
@@ -458,11 +458,58 @@ const webviewPDF_streamProtocolHandler__ = (
     return streamProtocolHandler__(req, callback, "webviewPDF");
 };
 
+interface IStreamProtocolHandlerContext {
+    lease?: PublicationLease<R2Publication>;
+    heldStream?: NodeJS.ReadableStream;
+}
+
 const streamProtocolHandler = async (
     req: ProtocolRequest,
     // callback: (stream: (NodeJS.ReadableStream) | (ProtocolResponse)) => void,
     callback: (res: ProtocolResponse) => void,
     fromWebView?: "webview" | "webviewPDF",
+) => {
+    const context: IStreamProtocolHandlerContext = {};
+    let leaseTransferred = false;
+    let leaseReleased = false;
+    const releaseLease = () => {
+        if (context.lease && !leaseReleased) {
+            leaseReleased = true;
+            context.lease.release();
+        }
+    };
+    try {
+        await streamProtocolHandlerInner(req, (res) => {
+            const heldStream = context.heldStream;
+            if (context.lease && heldStream && res.data === heldStream) {
+                leaseTransferred = true;
+                let streamReleased = false;
+                const releaseStream = () => {
+                    if (streamReleased) {
+                        return;
+                    }
+                    streamReleased = true;
+                    releaseLease();
+                };
+                heldStream.once("end", releaseStream);
+                heldStream.once("close", releaseStream);
+                heldStream.once("error", releaseStream);
+            }
+            callback(res);
+        }, fromWebView, context);
+    } finally {
+        if (!leaseTransferred) {
+            releaseLease();
+        }
+    }
+};
+
+const streamProtocolHandlerInner = async (
+    req: ProtocolRequest,
+    // callback: (stream: (NodeJS.ReadableStream) | (ProtocolResponse)) => void,
+    callback: (res: ProtocolResponse) => void,
+    fromWebView: "webview" | "webviewPDF" | undefined,
+    context: IStreamProtocolHandlerContext,
 ) => {
     _customUrlProtocolSchemeHandlerWasCalled = true;
 
@@ -754,7 +801,8 @@ const streamProtocolHandler = async (
 
         let publication: R2Publication;
         try {
-            publication = await streamerLoadOrGetCachedPublication(publicationPath);
+            context.lease = await streamerAcquirePublication(publicationPath);
+            publication = context.lease.publication;
         } catch (err) {
             debug(err);
             const buff = Buffer.from("<html><body><p>Internal Server Error</p><p>" + err + "</p></body></html>");
@@ -1297,6 +1345,7 @@ const streamProtocolHandler = async (
         } else {
             debug("streamProtocolHandler GET RESPONSE HEADERS: ", headers);
 
+            context.heldStream = zipStream_.stream;
             const obj = {
                 // NodeJS.ReadableStream
                 data: zipStream_.stream,
@@ -1849,6 +1898,16 @@ export async function streamerLoadOrGetCachedPublication(filePath: string): Prom
 
     try {
         return await publicationCache.load(filePath);
+    } catch (err) {
+        debug(err);
+        throw err;
+    }
+}
+
+export async function streamerAcquirePublication(filePath: string): Promise<PublicationLease<R2Publication>> {
+
+    try {
+        return await publicationCache.acquire(filePath);
     } catch (err) {
         debug(err);
         throw err;
