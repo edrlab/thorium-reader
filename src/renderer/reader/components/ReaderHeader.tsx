@@ -1084,6 +1084,7 @@ export class ReaderHeader extends React.Component<IProps, IState> {
                                     tooltipkeyboardShortcutsDescriptions={[this.props.__("settings.keyboard.list.FocusReaderNavigation.description"), this.props.__("settings.keyboard.list.FocusReaderNavigationTOC.description"), this.props.__("settings.keyboard.list.FocusReaderGotoPage.description")]}
                                 >
                                     <button
+                                        data-reader-navigation-trigger=""
                                         aria-pressed={this.props.menuOpen}
                                         aria-label={__("reader.navigation.openTableOfContentsTitle")}
                                         className={stylesReader.menu_button}

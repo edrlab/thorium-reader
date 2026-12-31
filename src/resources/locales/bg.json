@@ -946,6 +946,9 @@
             "annotationTitle": "",
             "backHomeTitle": "обратно към лавицата с книги",
             "bookmarkTitle": "Отметка",
+            "caretBrowsingOff": "",
+            "caretBrowsingOn": "",
+            "caretBrowsingUnavailable": "",
             "currentPage": "Текуща страница: {{- current}}",
             "currentPageTotal": "Текуща страница: {{- current}}/{{- total}}",
             "goTo": "Иди на",
@@ -964,6 +967,7 @@
             "printDisabled": "",
             "screenNext": "",
             "screenPrevious": "",
+            "selectedText": "",
             "settingsTitle": "настройки"
         },
         "notes": {
@@ -1353,6 +1357,10 @@
                     "name": ""
                 },
                 "ToggleBookmark": {
+                    "description": "",
+                    "name": ""
+                },
+                "ToggleCaretBrowsing": {
                     "description": "",
                     "name": ""
                 },

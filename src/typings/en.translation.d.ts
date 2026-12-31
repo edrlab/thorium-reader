@@ -2276,6 +2276,9 @@ declare namespace typed_i18n {
     readonly "annotationTitle": string,
     readonly "backHomeTitle": string,
     readonly "bookmarkTitle": string,
+    readonly "caretBrowsingOff": string,
+    readonly "caretBrowsingOn": string,
+    readonly "caretBrowsingUnavailable": string,
     readonly "currentPage": string,
     readonly "currentPageTotal": string,
     readonly "goTo": string,
@@ -2294,6 +2297,7 @@ declare namespace typed_i18n {
     readonly "printDisabled": string,
     readonly "screenNext": string,
     readonly "screenPrevious": string,
+    readonly "selectedText": string,
     readonly "settingsTitle": string
   },
   readonly "notes": {
@@ -2638,6 +2642,9 @@ declare namespace typed_i18n {
   readonly "annotationTitle": string,
   readonly "backHomeTitle": string,
   readonly "bookmarkTitle": string,
+  readonly "caretBrowsingOff": string,
+  readonly "caretBrowsingOn": string,
+  readonly "caretBrowsingUnavailable": string,
   readonly "currentPage": string,
   readonly "currentPageTotal": string,
   readonly "goTo": string,
@@ -2656,6 +2663,7 @@ declare namespace typed_i18n {
   readonly "printDisabled": string,
   readonly "screenNext": string,
   readonly "screenPrevious": string,
+  readonly "selectedText": string,
   readonly "settingsTitle": string
 };
   (_: "reader.navigation.ZenModeExit", __?: {}): string;
@@ -2663,6 +2671,9 @@ declare namespace typed_i18n {
   (_: "reader.navigation.annotationTitle", __?: {}): string;
   (_: "reader.navigation.backHomeTitle", __?: {}): string;
   (_: "reader.navigation.bookmarkTitle", __?: {}): string;
+  (_: "reader.navigation.caretBrowsingOff", __?: {}): string;
+  (_: "reader.navigation.caretBrowsingOn", __?: {}): string;
+  (_: "reader.navigation.caretBrowsingUnavailable", __?: {}): string;
   (_: "reader.navigation.currentPage", __?: {}): string;
   (_: "reader.navigation.currentPageTotal", __?: {}): string;
   (_: "reader.navigation.goTo", __?: {}): string;
@@ -2681,6 +2692,7 @@ declare namespace typed_i18n {
   (_: "reader.navigation.printDisabled", __?: {}): string;
   (_: "reader.navigation.screenNext", __?: {}): string;
   (_: "reader.navigation.screenPrevious", __?: {}): string;
+  (_: "reader.navigation.selectedText", __?: {}): string;
   (_: "reader.navigation.settingsTitle", __?: {}): string;
   (_: "reader.notes", __?: {}): {
   readonly "colors": {
@@ -3248,6 +3260,10 @@ declare namespace typed_i18n {
         readonly "description": string,
         readonly "name": string
       },
+      readonly "ToggleCaretBrowsing": {
+        readonly "description": string,
+        readonly "name": string
+      },
       readonly "ToggleReaderFullscreen": {
         readonly "description": string,
         readonly "name": string
@@ -3663,6 +3679,10 @@ declare namespace typed_i18n {
       readonly "description": string,
       readonly "name": string
     },
+    readonly "ToggleCaretBrowsing": {
+      readonly "description": string,
+      readonly "name": string
+    },
     readonly "ToggleReaderFullscreen": {
       readonly "description": string,
       readonly "name": string
@@ -3918,6 +3938,10 @@ declare namespace typed_i18n {
     readonly "description": string,
     readonly "name": string
   },
+  readonly "ToggleCaretBrowsing": {
+    readonly "description": string,
+    readonly "name": string
+  },
   readonly "ToggleReaderFullscreen": {
     readonly "description": string,
     readonly "name": string
@@ -4102,6 +4126,9 @@ declare namespace typed_i18n {
   (_: "settings.keyboard.list.ToggleBookmark", __?: {}): { readonly "description": string, readonly "name": string };
   (_: "settings.keyboard.list.ToggleBookmark.description", __?: {}): string;
   (_: "settings.keyboard.list.ToggleBookmark.name", __?: {}): string;
+  (_: "settings.keyboard.list.ToggleCaretBrowsing", __?: {}): { readonly "description": string, readonly "name": string };
+  (_: "settings.keyboard.list.ToggleCaretBrowsing.description", __?: {}): string;
+  (_: "settings.keyboard.list.ToggleCaretBrowsing.name", __?: {}): string;
   (_: "settings.keyboard.list.ToggleReaderFullscreen", __?: {}): { readonly "description": string, readonly "name": string };
   (_: "settings.keyboard.list.ToggleReaderFullscreen.description", __?: {}): string;
   (_: "settings.keyboard.list.ToggleReaderFullscreen.name", __?: {}): string;

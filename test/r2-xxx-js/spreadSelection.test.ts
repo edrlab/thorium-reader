@@ -42,11 +42,13 @@ test("a late location can only be ignored while the same spread still owns the s
         const { getCurrentReadingLocation, locationHandleIpcMessage, setReadingLocationSaver } =
             await import("@r2-navigator-js/electron/renderer/location");
         const save = jest.fn();
-        setReadingLocationSaver(save);
+        const cleared = jest.fn();
+        setReadingLocationSaver(save, cleared);
         const publish = (view: typeof left, text?: string, isFixedLayout = true, time?: number) => {
             const payload = {
                 selectionTime: text ? time : undefined, locationTime: text ? undefined : time,
                 docInfo: { isFixedLayout }, locations: {}, userInteract: true,
+                keyboardSelection: !!text,
                 selectionInfo: text ? { cleanText: text } : undefined,
             };
             locationHandleIpcMessage(R2_EVENT_READING_LOCATION, [payload], view as unknown as IReadiumElectronWebview);
@@ -63,7 +65,11 @@ test("a late location can only be ignored while the same spread still owns the s
         expect(publish(right).locator.href).toBe("right.xhtml");
         const bravo = publish(right, "Bravo");
         expect(publish(left)).toBe(bravo);
+        locationHandleIpcMessage(R2_EVENT_READING_LOCATION_CLEAR_SELECTION, [], left as unknown as IReadiumElectronWebview);
+        expect(cleared).not.toHaveBeenCalled();
         locationHandleIpcMessage(R2_EVENT_READING_LOCATION_CLEAR_SELECTION, [], right as unknown as IReadiumElectronWebview);
+        expect(cleared).toHaveBeenCalledTimes(1);
+        expect(getCurrentReadingLocation().keyboardSelection).toBeUndefined();
         expect(publish(left).locator.href).toBe("left.xhtml");
 
         // A selection can arrive after focus has moved from the book to the annotation toolbar.

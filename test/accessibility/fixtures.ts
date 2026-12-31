@@ -1,12 +1,19 @@
 import { _electron, expect, test as base, type ElectronApplication, type Page } from "@playwright/test";
 import { existsSync } from "node:fs";
+import { mkdir, writeFile } from "node:fs/promises";
 import * as path from "node:path";
 
 const root = path.resolve(__dirname, "../..");
 
-export const test = base.extend<{ app: ElectronApplication; library: Page; reader: Page; publicationPath: string }>({
+export const test = base.extend<{ app: ElectronApplication; library: Page; reader: Page; publicationPath: string; caretShortcut: string }>({
+    caretShortcut: ["", { option: true }],
     publicationPath: [path.join(root, "projects/opds-progression/fixtures/accessible_epub_3.epub"), { option: true }],
-    app: async ({ publicationPath }, use, info) => {
+    app: async ({ publicationPath, caretShortcut }, use, info) => {
+        if (caretShortcut) {
+            const folder = info.outputPath("profile", "keyboardShortcuts");
+            await mkdir(folder, { recursive: true });
+            await writeFile(path.join(folder, "user_.json"), JSON.stringify({ ToggleCaretBrowsing: { key: caretShortcut } }));
+        }
         const app = await _electron.launch({
             cwd: root,
             args: [
@@ -71,4 +78,20 @@ export async function openPreface(reader: Page, app: ElectronApplication) {
     await expect.poll(() => app.evaluate(({ webContents }, guestId) => webContents.fromId(guestId)?.executeJavaScript(
         "document.hasFocus() && document.activeElement.id === 'preface_h'"), id)).toBe(true);
     return id;
+}
+
+export async function selectPreface(reader: Page, app: ElectronApplication) {
+    const id = await openPreface(reader, app);
+    const selection = () => app.evaluate(({ webContents }, guestId) => webContents.fromId(guestId)?.executeJavaScript(
+        "({focused: document.hasFocus(), type: getSelection().type, text: getSelection().toString().trim()})"), id);
+    await reader.keyboard.press("F7");
+    const enabled = () => app.evaluate(({ webContents }, guestId) => webContents.fromId(guestId)?.caretBrowsingEnabled, id);
+    await expect.poll(enabled).toBe(true);
+    await expect.poll(() => reader.evaluate(() => document.activeElement?.tagName)).toBe("WEBVIEW");
+    await expect.poll(selection).toMatchObject({ focused: true, type: "Caret" });
+    for (let i = 0; i < 7; i++) {
+        await reader.keyboard.press("Shift+ArrowRight");
+    }
+    await expect.poll(selection).toMatchObject({ text: "Preface" });
+    return { enabled, selection };
 }

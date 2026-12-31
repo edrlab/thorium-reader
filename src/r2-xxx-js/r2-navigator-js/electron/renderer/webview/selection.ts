@@ -369,7 +369,10 @@ export function getCurrentSelectionInfo(
         rangeInfo,
 
         cleanBefore: textInfo.cleanBefore,
-        cleanText: textInfo.cleanText,
+        // Range.toString() can join adjacent blocks. Preserve the rendered word
+        // breaks for display without changing the raw text or offsets used for anchoring.
+        cleanText: cleanText.length > textInfo.cleanText.length &&
+            cleanText.replace(/\s/g, "") === textInfo.cleanText.replace(/\s/g, "") ? cleanText : textInfo.cleanText,
         cleanAfter: textInfo.cleanAfter,
 
         rawBefore: textInfo.rawBefore,

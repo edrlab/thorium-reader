@@ -958,6 +958,9 @@
             "annotationTitle": "Pastaba",
             "backHomeTitle": "Užverti šį skaitytuvės langą (grįžti į knygų lentyną)",
             "bookmarkTitle": "Sukurti skirtuką",
+            "caretBrowsingOff": "",
+            "caretBrowsingOn": "",
+            "caretBrowsingUnavailable": "",
             "currentPage": "Dabartinis puslapis: {{- current}}",
             "currentPageTotal": "Dabartinis puslapis: {{- current}}/{{- total}}",
             "goTo": "Eiti į",
@@ -976,6 +979,7 @@
             "printDisabled": "Spausdinti draudžiama",
             "screenNext": "Eiti pirmyn",
             "screenPrevious": "Eiti atgal",
+            "selectedText": "",
             "settingsTitle": "Skaitytuvės nuostatos"
         },
         "notes": {
@@ -1369,6 +1373,10 @@
                 "ToggleBookmark": {
                     "description": "Pridėti naują skirtuką arba šalinti egzistuojantį, jei jis šiuo metu pažymėtas",
                     "name": "Perjungti skirtuką"
+                },
+                "ToggleCaretBrowsing": {
+                    "description": "",
+                    "name": ""
                 },
                 "ToggleReaderFullscreen": {
                     "description": "Skaitytuvės lange įjungti sistemos viso ekrano režimą arba atkurti įprastą lango režimą. Atkreipkite dėmesį, jog tai skiriasi nuo „zen“ režimo, kuris supaprastina naudotojo sąsają",

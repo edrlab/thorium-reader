@@ -226,8 +226,12 @@ export function keyboardFocusRequest(deep: boolean, webview?: IReadiumElectronWe
         webview = win.READIUM2?.getFirstOrSecondWebView();
     }
 
-    if (!webview || !webview.READIUM2.DOMisReady) {
-        debug("KEYBOARD FOCUS REQUEST (222) -- NO WEBVIEW??! FAIL :(", !!webview, webview?.READIUM2.DOMisReady);
+    // After Cancel followed by a chapter shortcut, the host can receive the next
+    // Shift+Arrow even though the guest has a caret. A single connected webview
+    // can take keyboard focus while loading. Deep focus needs a ready IPC receiver,
+    // and in a spread we need to know which guest displays the requested href.
+    if (!webview?.isConnected || (!webview.READIUM2.DOMisReady && (deep || win.READIUM2.getActiveWebViews().length > 1))) {
+        debug("KEYBOARD FOCUS REQUEST (222) -- NO WEBVIEW??! FAIL :(", !!webview, webview?.READIUM2?.DOMisReady);
         return;
     }
 
@@ -1856,6 +1860,7 @@ export interface LocatorExtended {
     locator: Locator;
     paginationInfo: IPaginationInfo | undefined;
     selectionInfo: ISelectionInfo | undefined;
+    keyboardSelection?: boolean;
     selectionIsNew: boolean | undefined;
     docInfo: IDocInfo | undefined;
 
@@ -1879,12 +1884,16 @@ let _lastSelectionTime: number | undefined;
 
 function clearReadingSelection(webView: IReadiumElectronWebview) {
     if (_selectionWebView === webView && _lastSavedReadingLocation?.selectionInfo) {
+        const keyboardSelection = _lastSavedReadingLocation.keyboardSelection;
         _selectionWebView = undefined;
         _selectionIdentity = undefined;
         _lastSelectionTime = undefined;
         _lastSavedReadingLocation = {
-            ..._lastSavedReadingLocation, selectionInfo: undefined, selectionIsNew: undefined,
+            ..._lastSavedReadingLocation, selectionInfo: undefined, selectionIsNew: undefined, keyboardSelection: undefined,
         };
+        if (keyboardSelection) {
+            _onKeyboardSelectionCleared?.();
+        }
     }
 }
 
@@ -1933,6 +1942,7 @@ export async function clearReadingSelectionIfCurrent(snapshot: IReadingSelection
 export function getCurrentReadingLocation(): LocatorExtended | undefined {
     return _lastSavedReadingLocation;
 }
+let _onKeyboardSelectionCleared: (() => void) | undefined;
 let _readingLocationSaver: ((locator: LocatorExtended) => void) | undefined;
 const _saveReadingLocation = (activeWebView: IReadiumElectronWebview, locator: IEventPayload_R2_EVENT_READING_LOCATION) => {
 
@@ -2048,6 +2058,7 @@ const _saveReadingLocation = (activeWebView: IReadiumElectronWebview, locator: I
         paginationInfo: locator.paginationInfo,
         secondWebViewHref: locator.secondWebViewHref || otherActive?.READIUM2.link?.Href,
         selectionInfo: locator.selectionInfo,
+        keyboardSelection: locator.keyboardSelection,
         selectionIsNew: locator.selectionIsNew,
         followingElementIDs: locator.followingElementIDs,
     };
@@ -2076,8 +2087,9 @@ const _saveReadingLocation = (activeWebView: IReadiumElectronWebview, locator: I
     //     }
     // })();
 };
-export function setReadingLocationSaver(func: (locator: LocatorExtended) => void) {
+export function setReadingLocationSaver(func: (locator: LocatorExtended) => void, onKeyboardSelectionCleared?: () => void) {
     _readingLocationSaver = func;
+    _onKeyboardSelectionCleared = onKeyboardSelectionCleared;
 }
 
 let __eventIDCounter = 0;
