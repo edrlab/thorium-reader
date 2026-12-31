@@ -168,8 +168,9 @@ export const readPersistFile = async (legacyFilePath: string, prefix: string): P
     const safeEncrypted = await readFileIfExists(safeStorageFilePath);
     if (safeEncrypted && isSafeStorageAvailable()) {
         const decrypted = decryptPersistSafe(safeEncrypted);
-        if (decrypted === undefined) {
+        if (!decrypted) {
             debug("readPersistFile: failed to decrypt", safeStorageFilePath);
+            return undefined;
         }
         return decrypted;
     }
