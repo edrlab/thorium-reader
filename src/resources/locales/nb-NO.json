@@ -968,6 +968,7 @@
             "screenNext": "Gå fremover",
             "screenPrevious": "Gå bakover",
             "selectedText": "",
+            "selectedTextCount": "",
             "settingsTitle": "Innstillinger"
         },
         "notes": {

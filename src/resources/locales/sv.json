@@ -968,6 +968,7 @@
             "screenNext": "Nästa sida",
             "screenPrevious": "Föregående sida",
             "selectedText": "",
+            "selectedTextCount": "",
             "settingsTitle": "Läsarinställningar"
         },
         "notes": {

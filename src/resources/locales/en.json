@@ -968,6 +968,7 @@
             "screenNext": "Go forward",
             "screenPrevious": "Go backward",
             "selectedText": "Selected: {{- text}}",
+            "selectedTextCount": "{{count}} characters selected",
             "settingsTitle": "Reader settings"
         },
         "notes": {

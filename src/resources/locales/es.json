@@ -974,6 +974,7 @@
             "screenNext": "Adelante",
             "screenPrevious": "Atrás",
             "selectedText": "",
+            "selectedTextCount": "",
             "settingsTitle": "Ajustes de lectura"
         },
         "notes": {

@@ -968,6 +968,7 @@
             "screenNext": "İleri git",
             "screenPrevious": "Geri git",
             "selectedText": "",
+            "selectedTextCount": "",
             "settingsTitle": "Okuyucu ayarları"
         },
         "notes": {

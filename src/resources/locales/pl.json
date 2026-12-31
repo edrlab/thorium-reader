@@ -980,6 +980,7 @@
             "screenNext": "Idź do przodu",
             "screenPrevious": "Idź do tyłu",
             "selectedText": "",
+            "selectedTextCount": "",
             "settingsTitle": "Ustawienia czytnika"
         },
         "notes": {

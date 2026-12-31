@@ -968,6 +968,7 @@
             "screenNext": "Siirry eteenpäin",
             "screenPrevious": "Siirry taaksepäin",
             "selectedText": "",
+            "selectedTextCount": "",
             "settingsTitle": "Lukuasetukset"
         },
         "notes": {

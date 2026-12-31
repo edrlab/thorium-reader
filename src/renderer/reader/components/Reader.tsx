@@ -58,7 +58,7 @@ import {
     registerKeyboardListener, unregisterKeyboardListener,
 } from "readium-desktop/renderer/common/keyboard";
 import { AnnotationRecovery } from "readium-desktop/renderer/reader/components/AnnotationRecovery";
-import { NavigationAnnouncement, NavigationAnnouncementHandle } from "readium-desktop/renderer/reader/components/NavigationAnnouncement";
+import { formatSelectionAnnouncement, NavigationAnnouncement, NavigationAnnouncementHandle } from "readium-desktop/renderer/reader/components/NavigationAnnouncement";
 import ReaderFooter from "readium-desktop/renderer/reader/components/ReaderFooter";
 import ReaderHeader from "readium-desktop/renderer/reader/components/ReaderHeader";
 import { normalizeLocatorProgressionForPublication } from "readium-desktop/renderer/reader/locatorProgression";
@@ -1153,8 +1153,7 @@ class Reader extends React.Component<IProps, IState> {
         return (
             <>
             <NavigationAnnouncement ref={this.screenReaderAnnouncementRef} enabled={true}
-                selection={this.state.accessibilitySupportEnabled && this.state.selectedText ?
-                    this.props.__("reader.navigation.selectedText", { text: this.state.selectedText }) : undefined} />
+                selection={this.state.accessibilitySupportEnabled ? this.state.selectedText : undefined} />
 
             <div className={classNames(
                 this.props.readerConfig.theme === "night" ? stylesReader.nightMode :
@@ -3261,11 +3260,8 @@ class Reader extends React.Component<IProps, IState> {
             (this.props.isPdf ? locatorExtended : (getCurrentReadingLocation() || locatorExtended));
         const selected = locatorExtended.keyboardSelection && this.state.accessibilitySupportEnabled &&
             document.activeElement?.tagName === "WEBVIEW" ? locatorExtended.selectionInfo?.cleanText : undefined;
-        // Limit only the live announcement. 242 UTF-16 units leave room for 120
-        // complete code points plus one more to tell us whether to add an ellipsis.
-        const preview = selected && selected.length > 120 ? Array.from(selected.slice(0, 242)) : undefined;
-        this.setState({ currentLocation: l, selectedText: preview?.length > 120 ?
-            preview.slice(0, 120).join("") + "…" : selected });
+        this.setState({ currentLocation: l,
+            selectedText: formatSelectionAnnouncement(selected, this.props.__) });
 
         if (locatorExtended?.locator?.href && window.history.length === 1 && !window.history.state) {
 

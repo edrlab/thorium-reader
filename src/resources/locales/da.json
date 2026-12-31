@@ -968,6 +968,7 @@
             "screenNext": "Gå frem",
             "screenPrevious": "Gå tilbage",
             "selectedText": "",
+            "selectedTextCount": "",
             "settingsTitle": "Læserindstillinger"
         },
         "notes": {

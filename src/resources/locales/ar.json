@@ -992,6 +992,7 @@
             "screenNext": "تقدم للأمام",
             "screenPrevious": "تراجع للخلف",
             "selectedText": "",
+            "selectedTextCount": "",
             "settingsTitle": "إعدادات القارئ"
         },
         "notes": {

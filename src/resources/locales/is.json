@@ -968,6 +968,7 @@
             "screenNext": "Áfram",
             "screenPrevious": "Til baka",
             "selectedText": "",
+            "selectedTextCount": "",
             "settingsTitle": "Lestrarstillingar"
         },
         "notes": {

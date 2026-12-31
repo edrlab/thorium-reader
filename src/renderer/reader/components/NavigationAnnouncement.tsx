@@ -7,6 +7,27 @@
 
 import * as React from "react";
 import { VisuallyHidden } from "react-aria-components";
+import type { I18nFunction } from "readium-desktop/common/services/translator";
+
+export const SELECTION_ANNOUNCEMENT_MAX_CHARACTERS = 120;
+
+// Quote short selections. For longer ones, announce the character count instead:
+// a truncated quote stays identical while the selection grows or shrinks past the
+// limit, so the live region would never update. The count changes on every
+// extension or reduction. Characters are Unicode code points, so an emoji counts
+// once however many UTF-16 units it takes.
+export function formatSelectionAnnouncement(selected: string | undefined, __: I18nFunction): string | undefined {
+    if (!selected) {
+        return undefined;
+    }
+    let count = 0;
+    for (const _character of selected) {
+        count++;
+    }
+    return count > SELECTION_ANNOUNCEMENT_MAX_CHARACTERS ?
+        __("reader.navigation.selectedTextCount", { count }) :
+        __("reader.navigation.selectedText", { text: selected });
+}
 
 export interface NavigationAnnouncementHandle {
     announce: (message: string) => void;

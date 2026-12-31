@@ -968,6 +968,7 @@
             "screenNext": "",
             "screenPrevious": "",
             "selectedText": "",
+            "selectedTextCount": "",
             "settingsTitle": "настройки"
         },
         "notes": {

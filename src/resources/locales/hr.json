@@ -974,6 +974,7 @@
             "screenNext": "Idi naprijed",
             "screenPrevious": "Idi nazad",
             "selectedText": "",
+            "selectedTextCount": "",
             "settingsTitle": "Postavke čitača"
         },
         "notes": {

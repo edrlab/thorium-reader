@@ -10,6 +10,7 @@ let root: Root;
 let host: HTMLDivElement;
 let announcement: React.RefObject<NavigationAnnouncementHandle>;
 let NavigationAnnouncement: typeof import("readium-desktop/renderer/reader/components/NavigationAnnouncement").NavigationAnnouncement;
+let formatSelectionAnnouncement: typeof import("readium-desktop/renderer/reader/components/NavigationAnnouncement").formatSelectionAnnouncement;
 const savedGlobals = new Map<string, PropertyDescriptor | undefined>();
 
 beforeAll(() => {
@@ -33,7 +34,7 @@ beforeAll(() => {
         Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
     }
     // eslint-disable-next-line @typescript-eslint/no-require-imports
-    ({ NavigationAnnouncement } = require("readium-desktop/renderer/reader/components/NavigationAnnouncement"));
+    ({ NavigationAnnouncement, formatSelectionAnnouncement } = require("readium-desktop/renderer/reader/components/NavigationAnnouncement"));
 });
 
 beforeEach(async () => {
@@ -187,4 +188,25 @@ test("explicit reading positions are repeatable with enhanced navigation disable
     } finally {
         input.remove();
     }
+});
+
+test("long selections announce a character count that changes as the selection grows or shrinks", () => {
+    expect(formatSelectionAnnouncement(undefined, translate)).toBeUndefined();
+    expect(formatSelectionAnnouncement("", translate)).toBeUndefined();
+    // At and below the limit the selection itself is quoted.
+    for (const length of [119, 120]) {
+        const text = "a".repeat(length);
+        expect(formatSelectionAnnouncement(text, translate)).toBe("Selected: " + text);
+    }
+    // Past the limit the count is announced, so extending or shrinking the
+    // selection always produces a different live-region text.
+    expect(formatSelectionAnnouncement("a".repeat(121), translate)).toBe("121 characters selected");
+    expect(formatSelectionAnnouncement("a".repeat(122), translate)).toBe("122 characters selected");
+    expect(formatSelectionAnnouncement("a".repeat(1990), translate)).toBe("1990 characters selected");
+    // Shrinking back across the threshold returns to the quote.
+    expect(formatSelectionAnnouncement("a".repeat(120), translate)).toBe("Selected: " + "a".repeat(120));
+    // Emoji and combining accents count as single characters, not UTF-16 units.
+    expect(formatSelectionAnnouncement("\u{1F600}".repeat(121), translate)).toBe("121 characters selected");
+    expect(formatSelectionAnnouncement("e\u0301".repeat(60), translate)).toBe("Selected: " + "e\u0301".repeat(60));
+    expect(formatSelectionAnnouncement("e\u0301".repeat(61), translate)).toBe("122 characters selected");
 });
