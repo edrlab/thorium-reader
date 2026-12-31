@@ -57,6 +57,31 @@ describe("Safe Storage persistence", () => {
         await expect(readPersistFile(legacyFilePath, prefix)).resolves.toEqual({ status: "ok", data: "plain-text" });
     });
 
+    it("writes files atomically with owner-only permissions", async () => {
+        await writePersistFile(legacyFilePath, prefix, "plain-text");
+
+        const safeStorageFilePath = getSafeStorageFilePath(legacyFilePath);
+        expect(fs.readdirSync(tempDir)).toEqual(["secrets.safe.json"]);
+        if (process.platform !== "win32") {
+            expect(fs.statSync(safeStorageFilePath).mode & 0o777).toBe(0o600);
+        }
+    });
+
+    it("keeps the previous safe storage file intact when atomic replacement fails", async () => {
+        await writePersistFile(legacyFilePath, prefix, "old-value");
+        const safeStorageFilePath = getSafeStorageFilePath(legacyFilePath);
+        const renameSpy = jest.spyOn(fs.promises, "rename").mockRejectedValueOnce(new Error("rename failed"));
+        try {
+            await expect(writePersistFile(legacyFilePath, prefix, "new-value")).rejects.toThrow("rename failed");
+        } finally {
+            renameSpy.mockRestore();
+        }
+
+        expect(fs.readFileSync(safeStorageFilePath, "utf8")).toBe("safe:old-value");
+        await expect(readPersistFile(legacyFilePath, prefix)).resolves.toEqual({ status: "ok", data: "old-value" });
+        expect(fs.readdirSync(tempDir)).toEqual(["secrets.safe.json"]);
+    });
+
     it("reports a missing vault when no persistence file exists", async () => {
         await expect(readPersistFile(legacyFilePath, prefix)).resolves.toEqual({ status: "missing" });
     });

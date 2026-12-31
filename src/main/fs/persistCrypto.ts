@@ -16,6 +16,22 @@ const debug = debug_("readium-desktop:persistCrypto");
 
 const AES_BLOCK_SIZE = 16;
 const SAFE_STORAGE_SUFFIX = ".safe";
+const PERSIST_FILE_MODE = 0o600;
+
+const writeFileAtomic = async (filePath: string, data: Buffer): Promise<void> => {
+    const tempFilePath = `${filePath}.${process.pid}.${crypto.randomBytes(6).toString("hex")}.tmp`;
+    try {
+        await fs.promises.writeFile(tempFilePath, data, { mode: PERSIST_FILE_MODE });
+        await fs.promises.rename(tempFilePath, filePath);
+    } catch (e) {
+        try {
+            await fs.promises.rm(tempFilePath, { force: true });
+        } catch (cleanupError) {
+            debug("writeFileAtomic: cleanup failed", tempFilePath, cleanupError);
+        }
+        throw e;
+    }
+};
 
 // Legacy (pre Safe Storage) encryption, kept to migrate existing files.
 
@@ -212,7 +228,7 @@ export const readPersistFile = async (legacyFilePath: string, prefix: string): P
     const migrated = encryptPersistSafe(legacyDecrypted);
     if (migrated) {
         try {
-            await fs.promises.writeFile(safeStorageFilePath, migrated);
+            await writeFileAtomic(safeStorageFilePath, migrated);
             debug("readPersistFile: migrated", legacyFilePath, "to", safeStorageFilePath);
         } catch (e) {
             debug("readPersistFile: migration write failed", safeStorageFilePath, e);
@@ -225,7 +241,7 @@ export const writePersistFile = async (legacyFilePath: string, prefix: string, p
 
     const encrypted = encryptPersistSafe(plainText);
     if (encrypted) {
-        await fs.promises.writeFile(getSafeStorageFilePath(legacyFilePath), encrypted);
+        await writeFileAtomic(getSafeStorageFilePath(legacyFilePath), encrypted);
         return;
     }
     // Fall back to legacy encryption when Safe Storage is unavailable,
@@ -234,5 +250,5 @@ export const writePersistFile = async (legacyFilePath: string, prefix: string, p
     if (!legacyEncrypted) {
         throw new Error(`encryptPersistLegacy???! ${prefix}`);
     }
-    await fs.promises.writeFile(legacyFilePath, legacyEncrypted);
+    await writeFileAtomic(legacyFilePath, legacyEncrypted);
 };
