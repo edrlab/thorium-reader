@@ -17,12 +17,27 @@ const debug = debug_("readium-desktop:persistCrypto");
 const AES_BLOCK_SIZE = 16;
 const SAFE_STORAGE_SUFFIX = ".safe";
 const PERSIST_FILE_MODE = 0o600;
+const ATOMIC_RENAME_RETRY_DELAYS_MS = [100, 300, 900];
+const TRANSIENT_RENAME_ERROR_CODES = new Set(["EACCES", "EBUSY", "EPERM"]);
 
 const writeFileAtomic = async (filePath: string, data: Buffer): Promise<void> => {
     const tempFilePath = `${filePath}.${process.pid}.${crypto.randomBytes(6).toString("hex")}.tmp`;
     try {
-        await fs.promises.writeFile(tempFilePath, data, { mode: PERSIST_FILE_MODE });
-        await fs.promises.rename(tempFilePath, filePath);
+        await fs.promises.writeFile(tempFilePath, data, { mode: PERSIST_FILE_MODE, flush: true });
+        for (let attempt = 0; ; attempt++) {
+            try {
+                await fs.promises.rename(tempFilePath, filePath);
+                return;
+            } catch (e) {
+                const retryDelay = ATOMIC_RENAME_RETRY_DELAYS_MS[attempt];
+                const code = (e as NodeJS.ErrnoException)?.code;
+                if (!code || !TRANSIENT_RENAME_ERROR_CODES.has(code) || retryDelay === undefined) {
+                    throw e;
+                }
+                debug("writeFileAtomic: rename failed, retrying", filePath, code, retryDelay);
+                await new Promise((resolve) => setTimeout(resolve, retryDelay));
+            }
+        }
     } catch (e) {
         try {
             await fs.promises.rm(tempFilePath, { force: true });

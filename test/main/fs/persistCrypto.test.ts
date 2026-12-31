@@ -102,6 +102,20 @@ describe("Safe Storage persistence", () => {
         expect(fs.readdirSync(tempDir)).toEqual(["secrets.safe.json"]);
     });
 
+    it("retries transient rename failures when writing atomically", async () => {
+        const renameSpy = jest.spyOn(fs.promises, "rename").mockRejectedValueOnce(
+            Object.assign(new Error("resource busy"), { code: "EBUSY" }),
+        );
+        try {
+            await writePersistFile(legacyFilePath, prefix, "retried-value");
+        } finally {
+            renameSpy.mockRestore();
+        }
+
+        expect(fs.readFileSync(getSafeStorageFilePath(legacyFilePath), "utf8")).toBe("safe:retried-value");
+        expect(fs.readdirSync(tempDir)).toEqual(["secrets.safe.json"]);
+    });
+
     it("reports a missing vault when no persistence file exists", async () => {
         await expect(readPersistFile(legacyFilePath, prefix)).resolves.toEqual({ status: "missing" });
     });
