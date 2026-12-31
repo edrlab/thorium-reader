@@ -1286,6 +1286,7 @@ const streamProtocolHandler = async (
 
         if (isHead) {
             debug("streamProtocolHandler HEAD RESPONSE HEADERS: ", headers);
+            if (zipStream_.stream instanceof Readable) zipStream_.stream.destroy();
             const obj = {
                 // NodeJS.ReadableStream
                 // data: null,

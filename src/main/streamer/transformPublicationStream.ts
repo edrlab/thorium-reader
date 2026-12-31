@@ -5,33 +5,27 @@
 // that can be found in the LICENSE file exposed on Github (readium) in the project repository.
 // ==LICENSE-END==
 
+import { Readable } from "node:stream";
 import { Transformers } from "@r2-shared-js/transform/transformer";
-import { RangeStream } from "@r2-utils-js/_utils/stream/RangeStream";
-import { IStreamAndLength } from "@r2-utils-js/_utils/zip/zip";
-
-function byteRange(stream: IStreamAndLength, begin: number, end: number): IStreamAndLength {
-    const rangeStream = new RangeStream(begin, end < 0 ? stream.length - 1 : end, stream.length, () => {
-        // stream.stream.unpipe(rangeStream);
-        // if (typeof (stream.stream as any).destroy === "function") {
-        //     stream.stream.once("error", (err) => {
-        //         console.log(err);
-        //     });
-        //     (stream.stream as any).destroy();
-        // }
-    });
-    return {
-        // The response Content-Range needs the full resource length.
-        length: stream.length,
-        stream: stream.stream.pipe(rangeStream),
-        reset: async () => byteRange(await stream.reset(), begin, end),
-    };
-}
+import { byteRange, IStreamAndLength } from "@r2-utils-js/_utils/zip/zip";
 
 export async function transformPublicationStream(
     ...args: Parameters<typeof Transformers.tryStream>
 ): Promise<IStreamAndLength> {
     const [, link, , stream, isPartialByteRangeRequest, begin, end] = args;
-    const transformed = await Transformers.tryStream(...args);
+    const source = stream.stream;
+    const releaseSource = () => {
+        if (source instanceof Readable && !source.destroyed) source.destroy();
+    };
+    let transformed: IStreamAndLength;
+    try {
+        transformed = await Transformers.tryStream(...args);
+    } finally {
+        if (!transformed) releaseSource();
+    }
+    if (transformed && transformed.stream !== source) {
+        transformed.stream.once("close", releaseSource);
+    }
 
     // Encryption metadata makes the protocol handler open the full ZIP entry.
     // Access-restriction metadata can have no matching transformer, leaving that

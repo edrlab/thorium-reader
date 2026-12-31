@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, jest } from "@jest/globals";
-import { Readable } from "node:stream";
+import { once } from "node:events";
+import { PassThrough, Readable } from "node:stream";
+import { buffer } from "node:stream/consumers";
 import { TaJsonDeserialize } from "@r2-lcp-js/serializable";
 import { Publication } from "@r2-shared-js/models/publication";
 import { Link } from "@r2-shared-js/models/publication-link";
@@ -68,5 +70,44 @@ describe("transformPublicationStream", () => {
             fullStream(), true, 198765, 198828, undefined);
         expect(result).toBe(decrypted);
         expect(await streamToBufferPromise(result.stream)).toEqual(content.subarray(198765, 198829));
+    });
+
+    it("releases the original entry on transformer failure or cancellation without touching a reset stream", async () => {
+        const failed = new PassThrough();
+        const source = new PassThrough();
+        const reset = new PassThrough();
+        const output = new PassThrough();
+        const replacement = { ...fullStream(), stream: reset };
+        const transformed = { stream: output, length: 64, reset: async () => replacement };
+        const failure = new Error("transform rejected");
+        jest.spyOn(Transformers, "tryStream")
+            .mockRejectedValueOnce(failure)
+            .mockResolvedValueOnce(transformed);
+
+        await expect(transformPublicationStream(publication, restrictedLink, undefined,
+            { ...fullStream(), stream: failed }, true, 0, 63, undefined)).rejects.toBe(failure);
+        expect(failed.destroyed).toBe(true);
+
+        const result = await transformPublicationStream(publication, restrictedLink, undefined,
+            { ...fullStream(), stream: source }, true, 0, 63, undefined);
+        expect(result).toBe(transformed);
+        expect(source.destroyed).toBe(false);
+        expect(await result.reset()).toBe(replacement);
+        const closed = once(source, "close");
+        output.destroy();
+        await closed;
+        expect(reset.destroyed).toBe(false);
+        reset.destroy();
+    });
+
+    it("forwards a ZIP read failure while waiting for the first requested byte", async () => {
+        const source = new PassThrough();
+        const result = await transformPublicationStream(publication, restrictedLink, undefined,
+            { ...fullStream(), stream: source }, true, 128, 191, undefined);
+        const failure = new Error("read failed");
+        const rejected = expect(buffer(result.stream)).rejects.toBe(failure);
+        source.write(content.subarray(0, 64));
+        source.destroy(failure);
+        await rejected;
     });
 });
