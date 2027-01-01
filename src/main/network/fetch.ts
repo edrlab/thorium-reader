@@ -142,6 +142,7 @@ export const removeCookiesFromHost = async (host: string) => {
         if (generation === cookieJarGeneration) {
             pendingCookieDeletions.delete(host);
             pendingCookieJarWipe = false;
+            pendingCookieJarCleanup = false;
         }
     }
 };

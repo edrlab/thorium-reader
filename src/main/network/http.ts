@@ -164,8 +164,9 @@ const persistAuthenticationTokenSnapshot = async (clearPendingWipe = pendingToke
         CONFIGREPOSITORY_OPDS_AUTHENTICATION_TOKEN,
         JSON.stringify(authenticationToken),
     );
-    if (deletions.length > 0) {
-        // Explicit credential removal must not remain recoverable in legacy backups.
+    if (deletions.length > 0 || pendingAuthenticationTokenCleanup) {
+        // Explicit credential removal and failed-wipe remnants must not remain
+        // recoverable in legacy backups, without removing a live legacy fallback.
         await cleanupPersistFileRemnants(opdsAuthFilePath, writeResult === "legacy");
     }
     if (generation === authenticationTokenGeneration && revision === authenticationTokenRevision) {
@@ -174,6 +175,7 @@ const persistAuthenticationTokenSnapshot = async (clearPendingWipe = pendingToke
             pendingAuthenticationTokenWipe = false;
             pendingAuthenticationTokenWipeRevision = 0;
         }
+        pendingAuthenticationTokenCleanup = false;
         for (const id of deletions) {
             pendingTokenDeletions.delete(id);
         }

@@ -405,7 +405,7 @@ describe("startup persistence absorb", () => {
             await import("readium-desktop/main/network/http");
 
         await absorbDBToJson();
-        expect(fs.existsSync(legacyFilePath)).toBe(false);
+        expect(fs.existsSync(legacyFilePath)).toBe(true);
         expect(fs.existsSync(safeStorageFilePath)).toBe(true);
         fs.writeFileSync(`${safeStorageFilePath}.123.abc.corrupt`, "quarantined");
 
@@ -968,8 +968,8 @@ describe("startup persistence absorb", () => {
         const { absorbDBToJson, deleteAuthenticationToken } = await import("readium-desktop/main/network/http");
 
         await absorbDBToJson();
-        expect(fs.existsSync(legacyFilePath)).toBe(false);
-        expect(fs.existsSync(`${legacyFilePath}.backup`)).toBe(true);
+        expect(fs.existsSync(legacyFilePath)).toBe(true);
+        expect(fs.existsSync(`${legacyFilePath}.backup`)).toBe(false);
 
         await deleteAuthenticationToken("a.example.org");
 
@@ -1080,7 +1080,7 @@ describe("startup persistence absorb", () => {
         const { absorbDBToJson, cleanCookieJar } = await import("readium-desktop/main/network/fetch");
 
         await absorbDBToJson();
-        expect(fs.existsSync(legacyFilePath)).toBe(false);
+        expect(fs.existsSync(legacyFilePath)).toBe(true);
         expect(fs.existsSync(safeStorageFilePath)).toBe(true);
 
         await cleanCookieJar();
@@ -1110,8 +1110,8 @@ describe("startup persistence absorb", () => {
         const { absorbDBToJson, removeCookiesFromHost } = await import("readium-desktop/main/network/fetch");
 
         await absorbDBToJson();
-        expect(fs.existsSync(legacyFilePath)).toBe(false);
-        expect(fs.existsSync(`${legacyFilePath}.backup`)).toBe(true);
+        expect(fs.existsSync(legacyFilePath)).toBe(true);
+        expect(fs.existsSync(`${legacyFilePath}.backup`)).toBe(false);
 
         await removeCookiesFromHost("a.example.org");
 
@@ -1887,7 +1887,7 @@ describe("startup persistence absorb", () => {
             removeSpy.mockRestore();
         }
         expect(fs.existsSync(safeStorageFilePath)).toBe(true);
-        expect(fs.existsSync(legacyFilePath)).toBe(false);
+        expect(fs.existsSync(legacyFilePath)).toBe(true);
 
         await fetchWithCookie("https://a.example.org/");
         await fetchCookieJarPersistence();
@@ -1899,6 +1899,55 @@ describe("startup persistence absorb", () => {
         const restoredJar = CookieJar.deserializeSync(persisted.status === "ok" ? persisted.data : "{}");
         const cookies = await restoredJar.getCookies("https://a.example.org/");
         expect(cookies.map((cookie) => cookie.key)).toEqual(["fresh"]);
+    });
+
+    it("preserves OPDS credentials saved to the legacy fallback after a failed wipe", async () => {
+        const legacyFilePath = path.join(tempDir, "opds_auth.json");
+        const safeStorageFilePath = path.join(tempDir, "opds_auth.safe.json");
+        const keyA = `CONFIGREPOSITORY_OPDS_AUTHENTICATION_TOKEN.${Buffer.from("example.org").toString("base64")}`;
+        fs.writeFileSync(safeStorageFilePath, `safe:${JSON.stringify({
+            [keyA]: { accessToken: "old-token", opdsAuthenticationUrl: "https://example.org/auth" },
+        })}`);
+
+        jest.resetModules();
+        const diMock = mockPath(legacyFilePath);
+        jest.doMock("../../../src/main/di", () => diMock);
+        jest.doMock("readium-desktop/main/di", () => diMock);
+        jest.doMock("readium-desktop/main/network/fetch", () => ({
+            fetchWithCookie: jest.fn(),
+        }));
+        const {
+            absorbDBToJson,
+            flushPendingAuthenticationTokens,
+            httpSetAuthenticationToken,
+            wipeAuthenticationTokenStorage,
+        } = await import("readium-desktop/main/network/http");
+
+        await absorbDBToJson();
+        const removeSpy = jest.spyOn(fs.promises, "rm").mockRejectedValueOnce(new Error("remove failed"));
+        try {
+            await expect(wipeAuthenticationTokenStorage()).rejects.toThrow("remove failed");
+        } finally {
+            removeSpy.mockRestore();
+        }
+
+        mockEncryptionUnavailable = true;
+        await httpSetAuthenticationToken({
+            accessToken: "new-token",
+            opdsAuthenticationUrl: "https://example.org/auth",
+        });
+        expect(fs.existsSync(legacyFilePath)).toBe(true);
+
+        await flushPendingAuthenticationTokens();
+        expect(fs.existsSync(legacyFilePath)).toBe(true);
+        const future = new Date(Date.now() + 60_000);
+        fs.utimesSync(legacyFilePath, future, future);
+        const { readPersistFile } = await import("readium-desktop/main/fs/persistCrypto");
+        const persisted = await readPersistFile(legacyFilePath, "CONFIGREPOSITORY_OPDS_AUTHENTICATION_TOKEN");
+        expect(persisted.status).toBe("ok");
+        expect(JSON.parse(persisted.status === "ok" ? persisted.data : "{}")).toEqual({
+            [keyA]: { accessToken: "new-token", opdsAuthenticationUrl: "https://example.org/auth" },
+        });
     });
 
     it("persists OPDS credentials saved after a failed wipe during shutdown flush", async () => {

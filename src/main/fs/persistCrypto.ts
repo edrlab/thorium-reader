@@ -18,10 +18,10 @@ const AES_BLOCK_SIZE = 16;
 const SAFE_STORAGE_SUFFIX = ".safe";
 const LEGACY_BACKUP_SUFFIX = ".backup";
 const PERSIST_FILE_MODE = 0o600;
-// Obsolete legacy-encrypted files are renamed to .backup instead of being deleted,
-// as a last-resort recovery path for users who revert to an older Thorium version
-// after an unsatisfactory update. Set to true in a later release, once most users
-// have migrated, to delete these legacy backups.
+// Valid legacy-encrypted files are kept in place after migration so users who
+// revert to an older Thorium version after an unsatisfactory update can still
+// read them. Set to true in a later release, once most users have migrated, to
+// delete these obsolete files (and corrupt legacy backups) instead.
 const DELETE_OLD_ENCRYPTED_PERSISTED_DATA = false;
 // Interactive OS keychain prompts can require more than a few seconds to complete.
 const SAFE_STORAGE_TIMEOUT_MS = 60_000;
@@ -508,9 +508,20 @@ const removeLegacyPersistFile = async (legacyFilePath: string, label: string): P
     );
 };
 
-const removeLegacyPersistFileBestEffort = async (legacyFilePath: string, label: string): Promise<void> => {
+const retireLegacyPersistFile = async (legacyFilePath: string, label: string): Promise<void> => {
+    if (!DELETE_OLD_ENCRYPTED_PERSISTED_DATA) {
+        return;
+    }
+    await retryTransientFileOperation(
+        label,
+        legacyFilePath,
+        () => fs.promises.rm(legacyFilePath, { force: true }),
+    );
+};
+
+const retireLegacyPersistFileBestEffort = async (legacyFilePath: string, label: string): Promise<void> => {
     try {
-        await removeLegacyPersistFile(legacyFilePath, label);
+        await retireLegacyPersistFile(legacyFilePath, label);
     } catch (e) {
         debug(label, "failed", legacyFilePath, e);
     }
@@ -707,7 +718,7 @@ const readPersistFileUnsafe = async (
                         try {
                             await writeFileAtomic(safeStorageFilePath, migrated);
                             debug("readPersistFile: migrated newer legacy", legacyFilePath, "to", safeStorageFilePath);
-                            await removeLegacyPersistFileBestEffort(legacyFilePath, "readPersistFile: remove migrated legacy");
+                            await retireLegacyPersistFileBestEffort(legacyFilePath, "readPersistFile: retire migrated legacy");
                         } catch (e) {
                             debug("readPersistFile: migration write failed", safeStorageFilePath, e);
                         }
@@ -755,8 +766,9 @@ const readPersistFileUnsafe = async (
                 }
             }
         }
-        // The safe file is authoritative, so any leftover legacy file is stale.
-        await removeLegacyPersistFileBestEffort(legacyFilePath, "readPersistFile: remove stale legacy");
+        // The safe file is authoritative. Keep the legacy file in place for
+        // downgrade compatibility unless obsolescent data cleanup is enabled.
+        await retireLegacyPersistFileBestEffort(legacyFilePath, "readPersistFile: retire stale legacy");
         return { status: "ok", data: decrypted.data };
     }
 
@@ -791,7 +803,7 @@ const readPersistFileUnsafe = async (
         try {
             await writeFileAtomic(safeStorageFilePath, migrated);
             debug("readPersistFile: migrated", legacyFilePath, "to", safeStorageFilePath);
-            await removeLegacyPersistFileBestEffort(legacyFilePath, "readPersistFile: remove migrated legacy");
+            await retireLegacyPersistFileBestEffort(legacyFilePath, "readPersistFile: retire migrated legacy");
         } catch (e) {
             debug("readPersistFile: migration write failed", safeStorageFilePath, e);
         }
@@ -821,7 +833,7 @@ const writePersistFileUnsafe = async (
     const encrypted = await encryptPersistSafe(plainText);
     if (encrypted) {
         await writeFileAtomic(safeStorageFilePath, encrypted);
-        await removeLegacyPersistFileBestEffort(legacyFilePath, "writePersistFile: remove legacy");
+        await retireLegacyPersistFileBestEffort(legacyFilePath, "writePersistFile: retire legacy");
         return "safe";
     }
     // When Safe Storage is unavailable, keep writing the legacy format with

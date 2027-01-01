@@ -453,7 +453,7 @@ describe("LcpManager secrets", () => {
         }
     });
 
-    it("migrates a legacy vault to safe storage and backs up the legacy file on first read", async () => {
+    it("migrates a legacy vault to safe storage and keeps the legacy file on first read", async () => {
         const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "thorium-lcp-vault-"));
         mockLcpHashesFilePath = path.join(tempDir, "lcp_hashes.json");
         const safeFilePath = getSafeStorageFilePath(mockLcpHashesFilePath);
@@ -472,8 +472,8 @@ describe("LcpManager secrets", () => {
         try {
             const manager = Object.create(LcpManager.prototype) as TLcpManagerForSecrets;
             await expect(manager.getAllSecrets()).resolves.toEqual(expectedSecrets);
-            expect(fs.existsSync(mockLcpHashesFilePath)).toBe(false);
-            expect(fs.readFileSync(`${mockLcpHashesFilePath}.backup`)).toEqual(legacyEncrypted);
+            expect(fs.readFileSync(mockLcpHashesFilePath)).toEqual(legacyEncrypted);
+            expect(fs.existsSync(`${mockLcpHashesFilePath}.backup`)).toBe(false);
             expect(fs.readFileSync(safeFilePath, "utf8")).toBe(legacyData);
 
             const reopenedManager = Object.create(LcpManager.prototype) as TLcpManagerForSecrets;
