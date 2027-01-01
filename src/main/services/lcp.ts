@@ -102,12 +102,15 @@ const parseLcpSecrets = (data: string): TLCPSecrets => {
     if (typeof json !== "object" || json === null || Array.isArray(json)) {
         throw new Error("invalid LCP vault contents");
     }
-    for (const value of Object.values(json)) {
-        if (!isLcpSecretValue(value)) {
-            throw new Error("invalid LCP vault entry");
+    const secrets: TLCPSecrets = {};
+    for (const [id, value] of Object.entries(json)) {
+        if (isLcpSecretValue(value)) {
+            secrets[id] = value;
+        } else {
+            debug("parseLcpSecrets: ignoring invalid vault entry", id);
         }
     }
-    return json as TLCPSecrets;
+    return secrets;
 };
 
 const isValidLcpSecrets = (data: string): boolean => {

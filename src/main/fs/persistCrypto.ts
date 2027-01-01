@@ -250,6 +250,11 @@ let availabilityCheck: Promise<boolean> | undefined;
 let timedOutAvailabilityCheck: Promise<boolean> | undefined;
 let availabilityDeadline = 0;
 let availabilityRetryAfter = 0;
+const decryptRetryAfterByPath = new Map<string, number>();
+
+const markDecryptTimeout = (filePath: string): void => {
+    decryptRetryAfterByPath.set(filePath, Date.now() + SAFE_STORAGE_RETRY_COOLDOWN_MS);
+};
 
 const startAvailabilityCheck = (): Promise<boolean> => {
     const check = (async () => {
@@ -351,7 +356,7 @@ const encryptPersistSafe = async (plainText: string): Promise<Buffer | undefined
     return undefined;
 };
 
-const probeSafeStorage = async (): Promise<{ keyAvailable: boolean; providerTag?: string }> => {
+const probeSafeStorage = async (filePath: string): Promise<{ keyAvailable: boolean; providerTag?: string }> => {
     const probePlainText = `thorium-safe-storage-probe-${crypto.randomBytes(16).toString("hex")}`;
     try {
         const encryptedProbe = await withTimeout(
@@ -359,6 +364,7 @@ const probeSafeStorage = async (): Promise<{ keyAvailable: boolean; providerTag?
             SAFE_STORAGE_TIMEOUT_MS,
         );
         if (!encryptedProbe) {
+            markDecryptTimeout(filePath);
             return { keyAvailable: false };
         }
         const providerTag = process.platform === "linux" ? getLinuxProviderTag(encryptedProbe) : undefined;
@@ -370,6 +376,9 @@ const probeSafeStorage = async (): Promise<{ keyAvailable: boolean; providerTag?
             safeStorage.decryptStringAsync(encryptedProbe),
             SAFE_STORAGE_TIMEOUT_MS,
         );
+        if (!decryptedProbe) {
+            markDecryptTimeout(filePath);
+        }
         return {
             keyAvailable: decryptedProbe?.result === probePlainText,
             providerTag,
@@ -385,7 +394,7 @@ type TSafeDecryptResult =
     | { status: "unavailable" }
     | { status: "corrupt" };
 
-const decryptPersistSafe = async (encrypted: Buffer): Promise<TSafeDecryptResult> => {
+const decryptPersistSafe = async (encrypted: Buffer, filePath: string): Promise<TSafeDecryptResult> => {
     const decryptOnce = async (): Promise<TSafeDecryptResult> => {
         const decrypted = await withTimeout(
             safeStorage.decryptStringAsync(encrypted),
@@ -393,6 +402,7 @@ const decryptPersistSafe = async (encrypted: Buffer): Promise<TSafeDecryptResult
         );
         if (!decrypted) {
             debug("decryptPersistSafe: decryption timed out");
+            markDecryptTimeout(filePath);
             return { status: "unavailable" };
         }
         if (!decrypted.result) {
@@ -401,6 +411,10 @@ const decryptPersistSafe = async (encrypted: Buffer): Promise<TSafeDecryptResult
         return { status: "ok", data: decrypted.result, shouldReEncrypt: decrypted.shouldReEncrypt };
     };
 
+    if (Date.now() < (decryptRetryAfterByPath.get(filePath) || 0)) {
+        debug("decryptPersistSafe: cooling down after decrypt timeout");
+        return { status: "unavailable" };
+    }
     if (!await isSafeStorageAvailable()) {
         debug("decryptPersistSafe: encryption unavailable");
         return { status: "unavailable" };
@@ -416,7 +430,7 @@ const decryptPersistSafe = async (encrypted: Buffer): Promise<TSafeDecryptResult
         if (isTemporaryError(e)) {
             return { status: "unavailable" };
         }
-        const probe = await probeSafeStorage();
+        const probe = await probeSafeStorage(filePath);
         if (!probe.keyAvailable) {
             return { status: "unavailable" };
         }
@@ -517,6 +531,46 @@ const quarantinePersistFileUnsafe = async (filePath: string): Promise<void> => {
     }
 };
 
+const removeOrphanedPersistFiles = async (filePaths: string[], suffixes: string[]): Promise<void> => {
+    const dir = path.dirname(filePaths[0]);
+    const basenamePrefixes = filePaths.map((filePath) => `${path.basename(filePath)}.`);
+    let entries: string[];
+    try {
+        entries = await fs.promises.readdir(dir);
+    } catch (e) {
+        if ((e as NodeJS.ErrnoException).code === "ENOENT") {
+            return;
+        }
+        throw e;
+    }
+    const orphanedPaths = entries
+        .filter((name) => suffixes.some((suffix) => name.endsWith(suffix))
+            && basenamePrefixes.some((prefix) => name.startsWith(prefix)))
+        .map((name) => path.join(dir, name));
+    await Promise.all(orphanedPaths.map((orphanedPath) =>
+        retryTransientFileOperation(
+            "removeOrphanedPersistFiles",
+            orphanedPath,
+            () => fs.promises.rm(orphanedPath, { force: true }),
+        ),
+    ));
+};
+
+const cleanedOrphanedTempPaths = new Set<string>();
+
+const cleanupOrphanedTempFiles = async (filePaths: string[]): Promise<void> => {
+    const cleanupKey = filePaths[0];
+    if (cleanedOrphanedTempPaths.has(cleanupKey)) {
+        return;
+    }
+    cleanedOrphanedTempPaths.add(cleanupKey);
+    try {
+        await removeOrphanedPersistFiles(filePaths, [".tmp"]);
+    } catch (e) {
+        debug("cleanupOrphanedTempFiles", e);
+    }
+};
+
 const readFileIfExists = async (filePath: string): Promise<Buffer | undefined> => {
     try {
         return await fs.promises.readFile(filePath);
@@ -572,6 +626,7 @@ const readPersistFileUnsafe = async (
         }
     };
 
+    await cleanupOrphanedTempFiles([legacyFilePath, safeStorageFilePath]);
     let safeEncrypted: Buffer | undefined;
     try {
         safeEncrypted = await readFileIfExists(safeStorageFilePath);
@@ -579,14 +634,22 @@ const readPersistFileUnsafe = async (
         debug("readPersistFile: failed to read", safeStorageFilePath, e);
         return { status: "unreadable" };
     }
+    if (safeEncrypted !== undefined && safeEncrypted.length === 0) {
+        // An empty safe file is an incomplete write rather than authoritative ciphertext,
+        // so quarantine it and keep reading the legacy file as a recoverable fallback.
+        debug("readPersistFile: empty safe storage file", safeStorageFilePath);
+        try {
+            await quarantinePersistFileUnsafe(safeStorageFilePath);
+        } catch (e) {
+            debug("readPersistFile: failed to quarantine empty safe file", safeStorageFilePath, e);
+            return { status: "unreadable" };
+        }
+        safeEncrypted = undefined;
+    }
     if (safeEncrypted !== undefined) {
         // Once present, the safe storage file is authoritative:
         // never fall back to stale legacy data if it cannot be read.
-        if (safeEncrypted.length === 0) {
-            debug("readPersistFile: empty safe storage file", safeStorageFilePath);
-            return await discardCorruptFile(safeStorageFilePath, legacyFilePath);
-        }
-        const decrypted = await decryptPersistSafe(safeEncrypted);
+        const decrypted = await decryptPersistSafe(safeEncrypted, safeStorageFilePath);
         if (decrypted.status === "unavailable") {
             debug("readPersistFile: safe storage unavailable", safeStorageFilePath);
             return { status: "unreadable" };
@@ -683,8 +746,8 @@ const writePersistFileUnsafe = async (
     // encryption when no safe file exists, otherwise the write would be ignored.
     let safeStorageFileExists: boolean;
     try {
-        await fs.promises.stat(safeStorageFilePath);
-        safeStorageFileExists = true;
+        const safeStorageStat = await fs.promises.stat(safeStorageFilePath);
+        safeStorageFileExists = safeStorageStat.size > 0;
     } catch (e) {
         if ((e as NodeJS.ErrnoException).code !== "ENOENT") {
             throw e;
@@ -717,27 +780,7 @@ export const writePersistFile = (
     );
 
 const removeQuarantinedPersistFiles = async (filePaths: string[]): Promise<void> => {
-    const dir = path.dirname(filePaths[0]);
-    const basenamePrefixes = filePaths.map((filePath) => `${path.basename(filePath)}.`);
-    let entries: string[];
-    try {
-        entries = await fs.promises.readdir(dir);
-    } catch (e) {
-        if ((e as NodeJS.ErrnoException).code === "ENOENT") {
-            return;
-        }
-        throw e;
-    }
-    const quarantinedPaths = entries
-        .filter((name) => name.endsWith(".corrupt") && basenamePrefixes.some((prefix) => name.startsWith(prefix)))
-        .map((name) => path.join(dir, name));
-    await Promise.all(quarantinedPaths.map((quarantinedPath) =>
-        retryTransientFileOperation(
-            "removePersistFile: remove quarantined",
-            quarantinedPath,
-            () => fs.promises.rm(quarantinedPath, { force: true }),
-        ),
-    ));
+    await removeOrphanedPersistFiles(filePaths, [".corrupt", ".tmp"]);
 };
 
 const removePersistFileUnsafe = async (legacyFilePath: string): Promise<void> => {

@@ -283,21 +283,24 @@ describe("LcpManager secrets", () => {
         expect(genericEntries[0][1]).toEqual({ passphrase: "catalog-passphrase-hash" });
     });
 
-    it("quarantines a vault with an invalid entry instead of crashing secret lookup", async () => {
+    it("ignores an invalid vault entry instead of discarding the whole vault", async () => {
         const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "thorium-lcp-vault-"));
         mockLcpHashesFilePath = path.join(tempDir, "lcp_hashes.json");
         const safeFilePath = getSafeStorageFilePath(mockLcpHashesFilePath);
-        fs.writeFileSync(safeFilePath, JSON.stringify({ "publication-1": null }));
+        fs.writeFileSync(safeFilePath, JSON.stringify({
+            "publication-1": null,
+            "publication-2": { passphrase: "valid-passphrase", provider: "provider-a" },
+        }));
 
         try {
             const manager = Object.create(LcpManager.prototype) as TLcpManagerForSecrets;
             await expect(manager.getSecrets({
                 identifier: "publication-2",
                 lcp: { provider: "provider-a" },
-            })).resolves.toEqual([]);
-            expect(fs.existsSync(safeFilePath)).toBe(false);
+            })).resolves.toEqual(["valid-passphrase"]);
+            expect(fs.existsSync(safeFilePath)).toBe(true);
             const quarantined = fs.readdirSync(tempDir).filter((name) => name.endsWith(".corrupt"));
-            expect(quarantined).toHaveLength(1);
+            expect(quarantined).toHaveLength(0);
         } finally {
             mockLcpHashesFilePath = "";
             fs.rmSync(tempDir, { recursive: true, force: true });

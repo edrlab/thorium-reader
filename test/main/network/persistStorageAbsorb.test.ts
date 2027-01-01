@@ -228,6 +228,33 @@ describe("startup persistence absorb", () => {
         expect(fs.readFileSync(path.join(tempDir, quarantined[0]), "utf8")).toBe("safe:not-json");
     });
 
+    it("keeps valid OPDS tokens when one stored entry is invalid", async () => {
+        const legacyFilePath = path.join(tempDir, "opds_auth.json");
+        const safeStorageFilePath = path.join(tempDir, "opds_auth.safe.json");
+        const keyA = `CONFIGREPOSITORY_OPDS_AUTHENTICATION_TOKEN.${Buffer.from("a.example.org").toString("base64")}`;
+        fs.writeFileSync(safeStorageFilePath, `safe:${JSON.stringify({
+            [keyA]: { accessToken: "token-a", opdsAuthenticationUrl: "https://a.example.org/auth" },
+            "unexpected-key": { accessToken: "ignored" },
+        })}`);
+
+        jest.resetModules();
+        const diMock = mockPath(legacyFilePath);
+        jest.doMock("../../../src/main/di", () => diMock);
+        jest.doMock("readium-desktop/main/di", () => diMock);
+        jest.doMock("readium-desktop/main/network/fetch", () => ({
+            fetchWithCookie: jest.fn(),
+        }));
+        const { absorbDBToJson, getAuthenticationToken } = await import("readium-desktop/main/network/http");
+
+        await absorbDBToJson();
+
+        await expect(getAuthenticationToken(new URL("https://a.example.org/"))).resolves.toMatchObject({
+            accessToken: "token-a",
+        });
+        expect(fs.existsSync(safeStorageFilePath)).toBe(true);
+        expect(quarantinedFiles()).toHaveLength(0);
+    });
+
     it("quarantines a corrupt OPDS authentication token safe file when updating tokens", async () => {
         const legacyFilePath = path.join(tempDir, "opds_auth.json");
         const safeStorageFilePath = path.join(tempDir, "opds_auth.safe.json");
@@ -1105,6 +1132,35 @@ describe("startup persistence absorb", () => {
         expect(JSON.parse(persisted.replace(/^safe:/, ""))).toEqual({
             [keyA]: { accessToken: "token", opdsAuthenticationUrl: "https://example.org/auth" },
         });
+    });
+
+    it("reports pending OPDS tokens when flushing while storage stays unreadable", async () => {
+        const legacyFilePath = path.join(tempDir, "opds_auth.json");
+        const safeStorageFilePath = path.join(tempDir, "opds_auth.safe.json");
+        const keyA = `CONFIGREPOSITORY_OPDS_AUTHENTICATION_TOKEN.${Buffer.from("example.org").toString("base64")}`;
+        fs.writeFileSync(safeStorageFilePath, `safe:${JSON.stringify({
+            [keyA]: { accessToken: "stored-token", opdsAuthenticationUrl: "https://example.org/auth" },
+        })}`);
+
+        jest.resetModules();
+        const diMock = mockPath(legacyFilePath);
+        jest.doMock("../../../src/main/di", () => diMock);
+        jest.doMock("readium-desktop/main/di", () => diMock);
+        jest.doMock("readium-desktop/main/network/fetch", () => ({
+            fetchWithCookie: jest.fn(),
+        }));
+        const {
+            flushPendingAuthenticationTokens,
+            httpSetAuthenticationToken,
+        } = await import("readium-desktop/main/network/http");
+
+        mockDecryptUnavailable = true;
+        await httpSetAuthenticationToken({
+            accessToken: "in-memory-token",
+            opdsAuthenticationUrl: "https://example.org/auth",
+        });
+
+        await expect(flushPendingAuthenticationTokens()).rejects.toThrow("unreadable");
     });
 
     it("retains failed OPDS token deletions after initialization and flushes them on shutdown", async () => {

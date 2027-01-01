@@ -23,6 +23,7 @@ let mockDecryptPrefix = "safe:";
 let mockDecryptFailValue: string | undefined;
 let mockShouldReEncrypt = false;
 let mockEncryptCount = 0;
+let mockDecryptCount = 0;
 
 jest.mock("electron", () => ({
     safeStorage: {
@@ -55,6 +56,7 @@ jest.mock("electron", () => ({
             return Buffer.from(`${mockEncryptPrefix}${plainText}`, "utf8");
         },
         decryptStringAsync: async (encrypted: Buffer) => {
+            mockDecryptCount++;
             if (mockDecryptErrorOnce) {
                 const error = mockDecryptErrorOnce;
                 mockDecryptErrorOnce = undefined;
@@ -126,6 +128,7 @@ describe("Safe Storage persistence", () => {
         mockDecryptFailValue = undefined;
         mockShouldReEncrypt = false;
         mockEncryptCount = 0;
+        mockDecryptCount = 0;
         tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "thorium-persist-crypto-"));
         legacyFilePath = path.join(tempDir, "secrets.json");
     });
@@ -736,31 +739,31 @@ describe("Safe Storage persistence", () => {
         await expect(readPersistFile(legacyFilePath, prefix)).resolves.toEqual({ status: "ok", data: freshData });
     });
 
-    it("does not migrate legacy data when the safe storage file is empty", async () => {
+    it("migrates legacy data when the safe storage file is empty", async () => {
         const legacyData = jsonValue("legacy-plain-text");
         const legacyEncrypted = encryptPersistLegacy(legacyData, prefix, legacyFilePath);
         fs.writeFileSync(legacyFilePath, legacyEncrypted);
         const safeStorageFilePath = getSafeStorageFilePath(legacyFilePath);
         fs.writeFileSync(safeStorageFilePath, Buffer.alloc(0));
 
-        await expect(readPersistFile(legacyFilePath, prefix)).resolves.toEqual({ status: "missing" });
+        await expect(readPersistFile(legacyFilePath, prefix)).resolves.toEqual({ status: "ok", data: legacyData });
 
-        expect(fs.existsSync(safeStorageFilePath)).toBe(false);
+        expect(fs.readFileSync(safeStorageFilePath, "utf8")).toBe(`safe:${legacyData}`);
         expect(fs.existsSync(legacyFilePath)).toBe(false);
         expect(fs.readFileSync(`${legacyFilePath}.backup`)).toEqual(legacyEncrypted);
         expect(fs.readdirSync(tempDir).filter((name) => name.endsWith(".corrupt"))).toHaveLength(1);
     });
 
-    it("rejects a legacy write when an empty safe storage file exists and Safe Storage is unavailable", async () => {
+    it("writes legacy fallback when an empty safe storage file exists and Safe Storage is unavailable", async () => {
         mockEncryptionAvailable = false;
         const safeStorageFilePath = getSafeStorageFilePath(legacyFilePath);
         fs.writeFileSync(safeStorageFilePath, Buffer.alloc(0));
+        const data = jsonValue("plain-text");
 
-        await expect(writePersistFile(legacyFilePath, prefix, jsonValue("plain-text"))).rejects.toThrow(
-            `encryptPersistSafe failed for existing ${safeStorageFilePath}`,
-        );
+        await expect(writePersistFile(legacyFilePath, prefix, data)).resolves.toBeUndefined();
 
-        expect(fs.existsSync(legacyFilePath)).toBe(false);
+        expect(fs.existsSync(legacyFilePath)).toBe(true);
+        await expect(readPersistFile(legacyFilePath, prefix)).resolves.toEqual({ status: "ok", data });
     });
 
     it("falls back to legacy encryption when Safe Storage is unavailable", async () => {
@@ -921,6 +924,36 @@ describe("Safe Storage persistence", () => {
 
             expect(fs.readFileSync(safeStorageFilePath, "utf8")).toBe("safe:value");
             expect(fs.readdirSync(tempDir).filter((name) => name.endsWith(".corrupt"))).toHaveLength(0);
+        } finally {
+            jest.useRealTimers();
+        }
+    });
+
+    it("caches decrypt timeouts for a short cooldown across reads", async () => {
+        jest.useFakeTimers();
+        try {
+            const data = jsonValue("value");
+            const safeStorageFilePath = getSafeStorageFilePath(legacyFilePath);
+            fs.writeFileSync(safeStorageFilePath, `safe:${data}`);
+            let decryptStarted!: () => void;
+            const decryptStartedPromise = new Promise<void>((resolve) => {
+                decryptStarted = resolve;
+            });
+            mockDecryptPending = true;
+            mockDecryptPendingStarted = decryptStarted;
+            const firstRead = readPersistFile(legacyFilePath, prefix);
+            await decryptStartedPromise;
+            await jest.advanceTimersByTimeAsync(60_000);
+            await expect(firstRead).resolves.toEqual({ status: "unreadable" });
+            expect(mockDecryptCount).toBe(1);
+
+            await expect(readPersistFile(legacyFilePath, prefix)).resolves.toEqual({ status: "unreadable" });
+            expect(mockDecryptCount).toBe(1);
+
+            mockDecryptPending = false;
+            await jest.advanceTimersByTimeAsync(5_000);
+            await expect(readPersistFile(legacyFilePath, prefix)).resolves.toEqual({ status: "ok", data });
+            expect(mockDecryptCount).toBe(2);
         } finally {
             jest.useRealTimers();
         }
@@ -1193,6 +1226,25 @@ describe("Safe Storage persistence", () => {
 
         expect(fs.existsSync(legacyFilePath)).toBe(false);
         expect(fs.existsSync(getSafeStorageFilePath(legacyFilePath))).toBe(false);
+    });
+
+    it("removes orphaned temporary files on read and removal", async () => {
+        const data = jsonValue("plain-text");
+        const safeStorageFilePath = getSafeStorageFilePath(legacyFilePath);
+        const orphanedTemp = `${safeStorageFilePath}.${process.pid}.abcdef.tmp`;
+        const otherTemp = path.join(tempDir, "other.json.123.abcdef.tmp");
+        fs.writeFileSync(safeStorageFilePath, `safe:${data}`);
+        fs.writeFileSync(orphanedTemp, "secret");
+        fs.writeFileSync(otherTemp, "secret");
+
+        await expect(readPersistFile(legacyFilePath, prefix)).resolves.toEqual({ status: "ok", data });
+        expect(fs.existsSync(orphanedTemp)).toBe(false);
+        expect(fs.existsSync(otherTemp)).toBe(true);
+
+        fs.writeFileSync(orphanedTemp, "secret");
+        await removePersistFile(legacyFilePath);
+        expect(fs.existsSync(orphanedTemp)).toBe(false);
+        expect(fs.existsSync(otherTemp)).toBe(true);
     });
 
     it("keeps the safe file and reports the error when removing the legacy file fails", async () => {

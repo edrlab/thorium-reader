@@ -107,18 +107,19 @@ export interface IOpdsAuthenticationToken {
 
 const parseAuthenticationTokenStorage = (data: string): Record<string, IOpdsAuthenticationToken> => {
     const parsed = JSON.parse(data);
-    if (
-        typeof parsed !== "object" ||
-        parsed === null ||
-        Array.isArray(parsed) ||
-        !Object.entries(parsed)
-            .every(([k, v]) =>
-                k.startsWith(CONFIGREPOSITORY_OPDS_AUTHENTICATION_TOKEN)
-                && typeof v === "object" && v !== null)
-    ) {
+    if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
         throw new Error("invalid OPDS authentication token storage");
     }
-    return parsed;
+    const tokens: Record<string, IOpdsAuthenticationToken> = {};
+    for (const [key, value] of Object.entries(parsed)) {
+        if (key.startsWith(CONFIGREPOSITORY_OPDS_AUTHENTICATION_TOKEN)
+            && typeof value === "object" && value !== null) {
+            tokens[key] = value as IOpdsAuthenticationToken;
+        } else {
+            debug("parseAuthenticationTokenStorage: ignoring invalid entry", key);
+        }
+    }
+    return tokens;
 };
 
 const isValidAuthenticationTokenStorage = (data: string): boolean => {
@@ -291,7 +292,10 @@ export const httpSetAuthenticationToken =
     };
 
 const persistJson = async () => {
-    if (!authenticationToken || authenticationTokenUnreadable) return;
+    if (!authenticationToken || authenticationTokenUnreadable) {
+        debug("persistJson: skipping persistence while token storage is unreadable");
+        return;
+    }
     try {
         await persistAuthenticationTokenSnapshot();
     } catch (e) {
@@ -302,6 +306,10 @@ const persistJson = async () => {
 export const flushPendingAuthenticationTokens = async (): Promise<void> => {
     const initialized = await authenticationTokenInit();
     if (!initialized) {
+        if (hasPendingAuthenticationTokenPersistence()) {
+            throw new Error("OPDS authentication token storage is unreadable; pending tokens were not persisted");
+        }
+        debug("flushPendingAuthenticationTokens: token storage is unreadable");
         return;
     }
     if (authenticationTokenWipePromise !== undefined) {
