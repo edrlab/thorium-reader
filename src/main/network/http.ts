@@ -106,6 +106,27 @@ export interface IOpdsAuthenticationToken {
     password?: string; // digest only
 }
 
+const OPDS_AUTHENTICATION_TOKEN_STRING_FIELDS = [
+    "id",
+    "opdsAuthenticationUrl",
+    "refreshUrl",
+    "authenticateUrl",
+    "accessToken",
+    "refreshToken",
+    "tokenType",
+    "password",
+] as const;
+
+const isOpdsAuthenticationToken = (value: unknown): value is IOpdsAuthenticationToken => {
+    if (typeof value !== "object" || value === null || Array.isArray(value)) {
+        return false;
+    }
+    const record = value as Record<string, unknown>;
+    return OPDS_AUTHENTICATION_TOKEN_STRING_FIELDS.every((field) =>
+        typeof record[field] === "undefined" || typeof record[field] === "string")
+        && (typeof record.pkce === "undefined" || typeof record.pkce === "boolean");
+};
+
 const parseAuthenticationTokenStorage = (data: string): Record<string, IOpdsAuthenticationToken> => {
     const parsed = JSON.parse(data);
     if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
@@ -114,8 +135,8 @@ const parseAuthenticationTokenStorage = (data: string): Record<string, IOpdsAuth
     const tokens: Record<string, IOpdsAuthenticationToken> = {};
     for (const [key, value] of Object.entries(parsed)) {
         if (key.startsWith(CONFIGREPOSITORY_OPDS_AUTHENTICATION_TOKEN)
-            && typeof value === "object" && value !== null) {
-            tokens[key] = value as IOpdsAuthenticationToken;
+            && isOpdsAuthenticationToken(value)) {
+            tokens[key] = value;
         } else {
             debug("parseAuthenticationTokenStorage: ignoring invalid entry", key);
         }

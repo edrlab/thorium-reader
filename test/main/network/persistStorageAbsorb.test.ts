@@ -239,8 +239,14 @@ describe("startup persistence absorb", () => {
         const legacyFilePath = path.join(tempDir, "opds_auth.json");
         const safeStorageFilePath = path.join(tempDir, "opds_auth.safe.json");
         const keyA = `CONFIGREPOSITORY_OPDS_AUTHENTICATION_TOKEN.${Buffer.from("a.example.org").toString("base64")}`;
+        const keyB = `CONFIGREPOSITORY_OPDS_AUTHENTICATION_TOKEN.${Buffer.from("b.example.org").toString("base64")}`;
+        const keyC = `CONFIGREPOSITORY_OPDS_AUTHENTICATION_TOKEN.${Buffer.from("c.example.org").toString("base64")}`;
+        const keyD = `CONFIGREPOSITORY_OPDS_AUTHENTICATION_TOKEN.${Buffer.from("d.example.org").toString("base64")}`;
         fs.writeFileSync(safeStorageFilePath, `safe:${JSON.stringify({
             [keyA]: { accessToken: "token-a", opdsAuthenticationUrl: "https://a.example.org/auth" },
+            [keyB]: ["token-b"],
+            [keyC]: { accessToken: 123, opdsAuthenticationUrl: "https://c.example.org/auth" },
+            [keyD]: { accessToken: "token-d", pkce: "yes" },
             "unexpected-key": { accessToken: "ignored" },
         })}`);
 
@@ -258,6 +264,9 @@ describe("startup persistence absorb", () => {
         await expect(getAuthenticationToken(new URL("https://a.example.org/"))).resolves.toMatchObject({
             accessToken: "token-a",
         });
+        await expect(getAuthenticationToken(new URL("https://b.example.org/"))).resolves.toBeUndefined();
+        await expect(getAuthenticationToken(new URL("https://c.example.org/"))).resolves.toBeUndefined();
+        await expect(getAuthenticationToken(new URL("https://d.example.org/"))).resolves.toBeUndefined();
         expect(fs.existsSync(safeStorageFilePath)).toBe(true);
         expect(quarantinedFiles()).toHaveLength(0);
     });

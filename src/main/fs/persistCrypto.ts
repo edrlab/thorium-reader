@@ -621,8 +621,7 @@ const getFileMtimeMsIfExists = async (filePath: string): Promise<number | undefi
         if ((e as NodeJS.ErrnoException).code === "ENOENT") {
             return undefined;
         }
-        debug("getFileMtimeMsIfExists", filePath, e);
-        return undefined;
+        throw e;
     }
 };
 
@@ -695,13 +694,23 @@ const readPersistFileUnsafe = async (
         // Writes fall back to the legacy file when Safe Storage is unavailable, and
         // older Thorium versions may write the legacy file after migration. A newer
         // legacy file therefore takes precedence until it can be migrated again.
-        const [safeMtimeMs, legacyMtimeMs] = await Promise.all([
-            getFileMtimeMsIfExists(safeStorageFilePath),
-            getFileMtimeMsIfExists(legacyFilePath),
-        ]);
-        const legacyIsNewer = legacyMtimeMs !== undefined
+        let safeMtimeMs: number | undefined;
+        let legacyMtimeMs: number | undefined;
+        try {
+            [safeMtimeMs, legacyMtimeMs] = await Promise.all([
+                getFileMtimeMsIfExists(safeStorageFilePath),
+                getFileMtimeMsIfExists(legacyFilePath),
+            ]);
+        } catch (e) {
+            debug("readPersistFile: failed to stat persistence files", e);
+            return { status: "unreadable" };
+        }
+        const legacyMtimeIsNewer = legacyMtimeMs !== undefined
             && (safeMtimeMs === undefined || legacyMtimeMs > safeMtimeMs);
-        if (legacyIsNewer) {
+        const mtimesEqual = safeMtimeMs !== undefined
+            && legacyMtimeMs !== undefined
+            && legacyMtimeMs === safeMtimeMs;
+        if (legacyMtimeIsNewer) {
             let legacyEncrypted: Buffer | undefined;
             try {
                 legacyEncrypted = await readFileIfExists(legacyFilePath);
@@ -734,6 +743,33 @@ const readPersistFileUnsafe = async (
                 }
             }
             // Fall through to the safe file when the newer legacy file vanished or was corrupt.
+        } else if (mtimesEqual) {
+            // Equal mtimes are ambiguous: compare the decrypted payloads and fail
+            // closed when they diverge instead of letting the stale file win.
+            let legacyEncrypted: Buffer | undefined;
+            try {
+                legacyEncrypted = await readFileIfExists(legacyFilePath);
+            } catch (e) {
+                debug("readPersistFile: failed to read", legacyFilePath, e);
+                return { status: "unreadable" };
+            }
+            if (legacyEncrypted !== undefined && legacyEncrypted.length > 0) {
+                const legacyDecrypted = decryptPersistLegacy(legacyEncrypted, prefix, legacyFilePath);
+                if (legacyDecrypted && isValidData(legacyDecrypted)) {
+                    const safeDecrypted = await decryptPersistSafe(safeEncrypted);
+                    if (safeDecrypted.status === "unavailable") {
+                        debug("readPersistFile: safe storage unavailable while comparing equal mtimes", safeStorageFilePath);
+                        return { status: "unreadable" };
+                    }
+                    if (safeDecrypted.status === "ok" && isValidData(safeDecrypted.data)
+                        && safeDecrypted.data !== legacyDecrypted) {
+                        debug("readPersistFile: ambiguous equal-mtime persistence files", legacyFilePath, safeStorageFilePath);
+                        return { status: "unreadable" };
+                    }
+                }
+            }
+            // Fall through to the safe file when the payloads agree or the safe
+            // file is the only readable one.
         }
     }
 
