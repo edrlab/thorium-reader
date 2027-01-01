@@ -45,6 +45,9 @@ const retryTransientFileOperation = async (
 const persistOperationQueues = new Map<string, Promise<void>>();
 
 const getLogicalPersistFilePath = (filePath: string): string => {
+    if (filePath.endsWith(SAFE_STORAGE_SUFFIX)) {
+        return filePath.slice(0, -SAFE_STORAGE_SUFFIX.length);
+    }
     const ext = path.extname(filePath);
     const base = filePath.slice(0, filePath.length - ext.length);
     if (base.endsWith(SAFE_STORAGE_SUFFIX)) {
@@ -325,6 +328,10 @@ const probeSafeStorage = async (): Promise<{ keyAvailable: boolean; providerTag?
             return { keyAvailable: false };
         }
         const providerTag = process.platform === "linux" ? getLinuxProviderTag(encryptedProbe) : undefined;
+        if (process.platform === "linux" && providerTag === "v10") {
+            debug("probeSafeStorage: hardcoded-key ciphertext is not secure");
+            return { keyAvailable: false, providerTag };
+        }
         const decryptedProbe = await withTimeout(
             safeStorage.decryptStringAsync(encryptedProbe),
             SAFE_STORAGE_TIMEOUT_MS,
@@ -451,7 +458,18 @@ const readPersistFileUnsafe = async (
 ): Promise<TPersistReadResult> => {
 
     const safeStorageFilePath = getSafeStorageFilePath(legacyFilePath);
-    const discardCorruptFile = async (filePath: string): Promise<TPersistReadResult> => {
+    const discardCorruptFile = async (filePath: string, relatedFilePath?: string): Promise<TPersistReadResult> => {
+        if (relatedFilePath) {
+            try {
+                await fs.promises.lstat(relatedFilePath);
+                await quarantinePersistFileUnsafe(relatedFilePath);
+            } catch (e) {
+                if ((e as NodeJS.ErrnoException).code !== "ENOENT") {
+                    debug("readPersistFile: failed to quarantine related file", relatedFilePath, e);
+                    return { status: "unreadable" };
+                }
+            }
+        }
         try {
             await quarantinePersistFileUnsafe(filePath);
         } catch (e) {
@@ -486,12 +504,13 @@ const readPersistFileUnsafe = async (
         }
         if (decrypted.status === "corrupt") {
             debug("readPersistFile: failed to decrypt", safeStorageFilePath);
-            // Never quarantine the legacy file because the safe file could not be decrypted.
-            return await discardCorruptFile(safeStorageFilePath);
+            // The safe file is authoritative; quarantine the stale legacy copy too so
+            // a subsequent read cannot promote it after the safe file is discarded.
+            return await discardCorruptFile(safeStorageFilePath, legacyFilePath);
         }
         if (!isValidData(decrypted.data)) {
             debug("readPersistFile: safe storage data failed validation", safeStorageFilePath);
-            return await discardCorruptFile(safeStorageFilePath);
+            return await discardCorruptFile(safeStorageFilePath, legacyFilePath);
         }
         if (decrypted.shouldReEncrypt) {
             const reEncrypted = await encryptPersistSafe(decrypted.data);

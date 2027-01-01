@@ -13,7 +13,7 @@ import { getOpdsNewCatalogsStringUrlChannel } from "readium-desktop/main/event";
 import {
     absorbDBToJson as absorbDBToJsonCookieJar, fetchCookieJarPersistence,
 } from "readium-desktop/main/network/fetch";
-import { absorbDBToJson as absorbDBToJsonOpdsAuth } from "readium-desktop/main/network/http";
+import { absorbDBToJson as absorbDBToJsonOpdsAuth, flushPendingAuthenticationTokens } from "readium-desktop/main/network/http";
 import { needToPersistFinalState } from "readium-desktop/main/redux/sagas/persist";
 import {
     flushMeasurementProtocolQueue,
@@ -303,6 +303,15 @@ function* closeProcess(shouldExit: boolean) {
                         debug("Success to persist fetch cookieJar");
                     } catch (e) {
                         debug("ERROR to persist fetch cookieJar", e);
+                    }
+                }),
+                call(function*() {
+
+                    try {
+                        yield call(flushPendingAuthenticationTokens);
+                        debug("Success to persist OPDS authentication tokens");
+                    } catch (e) {
+                        debug("ERROR to persist OPDS authentication tokens", e);
                     }
                 }),
                 call(function*() {

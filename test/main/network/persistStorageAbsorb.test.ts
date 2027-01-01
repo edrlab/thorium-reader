@@ -157,7 +157,7 @@ describe("startup persistence absorb", () => {
         expect(fs.readFileSync(path.join(tempDir, quarantined[0]), "utf8")).toBe("safe:not-json");
     });
 
-    it("quarantines only an invalid OPDS authentication token safe file while preserving valid legacy data", async () => {
+    it("quarantines an invalid OPDS authentication token safe file and stale legacy data", async () => {
         const legacyFilePath = path.join(tempDir, "opds_auth.json");
         const safeStorageFilePath = path.join(tempDir, "opds_auth.safe.json");
         const { encryptPersistLegacy } = await import("readium-desktop/main/fs/persistCrypto");
@@ -187,11 +187,15 @@ describe("startup persistence absorb", () => {
         await absorbDBToJson();
 
         expect(fs.existsSync(safeStorageFilePath)).toBe(false);
-        expect(fs.readFileSync(legacyFilePath)).toEqual(legacyEncrypted);
+        expect(fs.existsSync(legacyFilePath)).toBe(false);
         const quarantined = quarantinedFiles();
-        expect(quarantined).toHaveLength(1);
-        expect(quarantined[0].startsWith("opds_auth.safe.json.")).toBe(true);
-        expect(fs.readFileSync(path.join(tempDir, quarantined[0]), "utf8")).toBe("safe:not-json");
+        expect(quarantined).toHaveLength(2);
+        const safeQuarantine = quarantined.find((name) => name.startsWith("opds_auth.safe.json."));
+        const legacyQuarantine = quarantined.find((name) => name.startsWith("opds_auth.json."));
+        expect(safeQuarantine).toBeDefined();
+        expect(legacyQuarantine).toBeDefined();
+        expect(fs.readFileSync(path.join(tempDir, safeQuarantine), "utf8")).toBe("safe:not-json");
+        expect(fs.readFileSync(path.join(tempDir, legacyQuarantine))).toEqual(legacyEncrypted);
     });
 
     it("quarantines a corrupt OPDS authentication token safe file when updating tokens", async () => {
@@ -594,6 +598,172 @@ describe("startup persistence absorb", () => {
         await expect(getAuthenticationToken(new URL("https://b.example.org/"))).resolves.toMatchObject({
             accessToken: "token-b",
         });
+    });
+
+    it("removes legacy OPDS auth storage when recovering a pending deletion after quarantine", async () => {
+        const legacyFilePath = path.join(tempDir, "opds_auth.json");
+        const safeStorageFilePath = path.join(tempDir, "opds_auth.safe.json");
+        const { encryptPersistLegacy } = await import("readium-desktop/main/fs/persistCrypto");
+        const keyA = `CONFIGREPOSITORY_OPDS_AUTHENTICATION_TOKEN.${Buffer.from("a.example.org").toString("base64")}`;
+        const legacyData = JSON.stringify({
+            [keyA]: { accessToken: "token-a", opdsAuthenticationUrl: "https://a.example.org/auth" },
+        });
+        fs.writeFileSync(
+            legacyFilePath,
+            encryptPersistLegacy(legacyData, "CONFIGREPOSITORY_OPDS_AUTHENTICATION_TOKEN", legacyFilePath),
+        );
+        fs.writeFileSync(safeStorageFilePath, "corrupted");
+
+        jest.resetModules();
+        const diMock = mockPath(legacyFilePath);
+        jest.doMock("../../../src/main/di", () => diMock);
+        jest.doMock("readium-desktop/main/di", () => diMock);
+        jest.doMock("readium-desktop/main/network/fetch", () => ({
+            fetchWithCookie: jest.fn(),
+        }));
+        const {
+            absorbDBToJson,
+            deleteAuthenticationToken,
+            flushPendingAuthenticationTokens,
+            getAuthenticationToken,
+        } = await import("readium-desktop/main/network/http");
+
+        mockDecryptUnavailable = true;
+        await expect(deleteAuthenticationToken("a.example.org")).rejects.toThrow("unreadable");
+
+        mockDecryptUnavailable = false;
+        await absorbDBToJson();
+        await flushPendingAuthenticationTokens();
+
+        expect(fs.existsSync(legacyFilePath)).toBe(false);
+        const persisted = fs.readFileSync(safeStorageFilePath, "utf8");
+        expect(JSON.parse(persisted.replace(/^safe:/, ""))).toEqual({});
+        await expect(getAuthenticationToken(new URL("https://a.example.org/"))).resolves.toBeUndefined();
+        expect(quarantinedFiles()).toHaveLength(2);
+    });
+
+    it("retains failed OPDS token writes after initialization and flushes them on shutdown", async () => {
+        const legacyFilePath = path.join(tempDir, "opds_auth.json");
+        const safeStorageFilePath = path.join(tempDir, "opds_auth.safe.json");
+        const keyA = `CONFIGREPOSITORY_OPDS_AUTHENTICATION_TOKEN.${Buffer.from("example.org").toString("base64")}`;
+
+        jest.resetModules();
+        const diMock = mockPath(legacyFilePath);
+        jest.doMock("../../../src/main/di", () => diMock);
+        jest.doMock("readium-desktop/main/di", () => diMock);
+        jest.doMock("readium-desktop/main/network/fetch", () => ({
+            fetchWithCookie: jest.fn(),
+        }));
+        const {
+            absorbDBToJson,
+            flushPendingAuthenticationTokens,
+            httpSetAuthenticationToken,
+        } = await import("readium-desktop/main/network/http");
+
+        await absorbDBToJson();
+        const renameSpy = jest.spyOn(fs.promises, "rename").mockRejectedValueOnce(new Error("rename failed"));
+        try {
+            await httpSetAuthenticationToken({
+                accessToken: "token",
+                opdsAuthenticationUrl: "https://example.org/auth",
+            });
+        } finally {
+            renameSpy.mockRestore();
+        }
+        expect(fs.existsSync(safeStorageFilePath)).toBe(false);
+
+        await flushPendingAuthenticationTokens();
+        const persisted = fs.readFileSync(safeStorageFilePath, "utf8");
+        expect(JSON.parse(persisted.replace(/^safe:/, ""))).toEqual({
+            [keyA]: { accessToken: "token", opdsAuthenticationUrl: "https://example.org/auth" },
+        });
+    });
+
+    it("retains failed OPDS token deletions after initialization and flushes them on shutdown", async () => {
+        const legacyFilePath = path.join(tempDir, "opds_auth.json");
+        const safeStorageFilePath = path.join(tempDir, "opds_auth.safe.json");
+        const keyA = `CONFIGREPOSITORY_OPDS_AUTHENTICATION_TOKEN.${Buffer.from("example.org").toString("base64")}`;
+        const storageData = JSON.stringify({
+            [keyA]: { accessToken: "token", opdsAuthenticationUrl: "https://example.org/auth" },
+        });
+        fs.writeFileSync(safeStorageFilePath, `safe:${storageData}`);
+
+        jest.resetModules();
+        const diMock = mockPath(legacyFilePath);
+        jest.doMock("../../../src/main/di", () => diMock);
+        jest.doMock("readium-desktop/main/di", () => diMock);
+        jest.doMock("readium-desktop/main/network/fetch", () => ({
+            fetchWithCookie: jest.fn(),
+        }));
+        const {
+            absorbDBToJson,
+            deleteAuthenticationToken,
+            flushPendingAuthenticationTokens,
+            getAuthenticationToken,
+        } = await import("readium-desktop/main/network/http");
+
+        await absorbDBToJson();
+        const renameSpy = jest.spyOn(fs.promises, "rename").mockRejectedValueOnce(new Error("rename failed"));
+        try {
+            await expect(deleteAuthenticationToken("example.org")).rejects.toThrow("rename failed");
+        } finally {
+            renameSpy.mockRestore();
+        }
+        expect(fs.readFileSync(safeStorageFilePath, "utf8")).toBe(`safe:${storageData}`);
+
+        await flushPendingAuthenticationTokens();
+        expect(fs.readFileSync(safeStorageFilePath, "utf8")).toBe("safe:{}");
+        await expect(getAuthenticationToken(new URL("https://example.org/"))).resolves.toBeUndefined();
+    });
+
+    it("preserves newer in-memory cookies when recovering pending host deletions", async () => {
+        const legacyFilePath = path.join(tempDir, "cookie_jar.json");
+        const safeStorageFilePath = path.join(tempDir, "cookie_jar.safe.json");
+        const jar = new CookieJar();
+        await jar.setCookie("session=old; Path=/", "https://a.example.org/");
+        await jar.setCookie("session=keep; Path=/", "https://b.example.org/");
+        const storageData = JSON.stringify(jar.serializeSync());
+        fs.writeFileSync(
+            legacyFilePath,
+            (await import("readium-desktop/main/fs/persistCrypto")).encryptPersistLegacy(
+                storageData,
+                "CONFIGREPOSITORY_COOKIEJAR",
+                legacyFilePath,
+            ),
+        );
+        fs.writeFileSync(safeStorageFilePath, `safe:${storageData}`);
+
+        jest.resetModules();
+        jest.dontMock("readium-desktop/main/network/fetch");
+        jest.dontMock("../../../src/main/network/fetch");
+        const diMock = mockPath(legacyFilePath);
+        jest.doMock("../../../src/main/di", () => diMock);
+        jest.doMock("readium-desktop/main/di", () => diMock);
+        const { absorbDBToJson, fetchWithCookie, removeCookiesFromHost } =
+            await import("readium-desktop/main/network/fetch");
+        mockNodeFetchResponse = {
+            status: 200,
+            url: "https://a.example.org/",
+            headers: {
+                raw: () => ({ "set-cookie": ["session=renewed; Path=/"] }),
+            },
+        };
+
+        mockDecryptUnavailable = true;
+        await absorbDBToJson();
+        await expect(removeCookiesFromHost("a.example.org")).rejects.toThrow("unreadable");
+        await fetchWithCookie("https://a.example.org/");
+
+        mockDecryptUnavailable = false;
+        await absorbDBToJson();
+
+        expect(fs.existsSync(legacyFilePath)).toBe(false);
+        const { readPersistFile } = await import("readium-desktop/main/fs/persistCrypto");
+        const persisted = await readPersistFile(legacyFilePath, "CONFIGREPOSITORY_COOKIEJAR");
+        expect(persisted.status).toBe("ok");
+        const restoredJar = CookieJar.deserializeSync(persisted.status === "ok" ? persisted.data : "{}");
+        await expect(restoredJar.getCookies("https://a.example.org/")).resolves.toMatchObject([{ value: "renewed" }]);
+        await expect(restoredJar.getCookies("https://b.example.org/")).resolves.toMatchObject([{ value: "keep" }]);
     });
 
     it("persists cookies set while the jar was unreadable once recovery succeeds without losing newer values", async () => {

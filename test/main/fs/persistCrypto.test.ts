@@ -73,6 +73,7 @@ jest.mock("electron", () => ({
 import {
     encryptPersistLegacy,
     getSafeStorageFilePath,
+    quarantinePersistFile,
     readPersistFile,
     removePersistFile,
     writePersistFile,
@@ -398,7 +399,7 @@ describe("Safe Storage persistence", () => {
         expect(fs.readFileSync(legacyFilePath)).toEqual(legacyEncrypted);
     });
 
-    it("quarantines a corrupt safe storage file without touching valid legacy data", async () => {
+    it("quarantines a corrupt safe storage file and stale legacy data without promoting it", async () => {
         const legacyEncrypted = encryptPersistLegacy("legacy-value", prefix, legacyFilePath);
         fs.writeFileSync(legacyFilePath, legacyEncrypted);
         const safeStorageFilePath = getSafeStorageFilePath(legacyFilePath);
@@ -406,12 +407,16 @@ describe("Safe Storage persistence", () => {
 
         await expect(readPersistFile(legacyFilePath, prefix)).resolves.toEqual({ status: "missing" });
         expect(fs.existsSync(safeStorageFilePath)).toBe(false);
-        expect(fs.readFileSync(legacyFilePath)).toEqual(legacyEncrypted);
+        expect(fs.existsSync(legacyFilePath)).toBe(false);
         const quarantined = fs.readdirSync(tempDir).filter((name) => name.endsWith(".corrupt"));
-        expect(quarantined).toHaveLength(1);
+        expect(quarantined).toHaveLength(2);
         const safeQuarantine = quarantined.find((name) => name.startsWith("secrets.safe.json."));
+        const legacyQuarantine = quarantined.find((name) => name.startsWith("secrets.json."));
         expect(safeQuarantine).toBeDefined();
+        expect(legacyQuarantine).toBeDefined();
         expect(fs.readFileSync(path.join(tempDir, safeQuarantine), "utf8")).toBe("corrupted");
+        expect(fs.readFileSync(path.join(tempDir, legacyQuarantine))).toEqual(legacyEncrypted);
+        await expect(readPersistFile(legacyFilePath, prefix)).resolves.toEqual({ status: "missing" });
 
         const freshData = jsonValue("fresh-value");
         await writePersistFile(legacyFilePath, prefix, freshData);
@@ -528,7 +533,7 @@ describe("Safe Storage persistence", () => {
         expect(fs.readdirSync(tempDir).filter((name) => name.endsWith(".corrupt"))).toHaveLength(0);
     });
 
-    it("preserves valid legacy data when a same-tag safe storage file is quarantined", async () => {
+    it("quarantines stale legacy data when a same-tag safe storage file is quarantined", async () => {
         const legacyEncrypted = encryptPersistLegacy(jsonValue("legacy-value"), prefix, legacyFilePath);
         fs.writeFileSync(legacyFilePath, legacyEncrypted);
         const safeStorageFilePath = getSafeStorageFilePath(legacyFilePath);
@@ -537,10 +542,13 @@ describe("Safe Storage persistence", () => {
 
         await expect(readPersistFile(legacyFilePath, prefix)).resolves.toEqual({ status: "missing" });
         expect(fs.existsSync(safeStorageFilePath)).toBe(false);
-        expect(fs.readFileSync(legacyFilePath)).toEqual(legacyEncrypted);
+        expect(fs.existsSync(legacyFilePath)).toBe(false);
         const quarantined = fs.readdirSync(tempDir).filter((name) => name.endsWith(".corrupt"));
-        expect(quarantined).toHaveLength(1);
-        expect(fs.readFileSync(path.join(tempDir, quarantined[0]), "utf8")).toBe("safe:other-key-value");
+        expect(quarantined).toHaveLength(2);
+        const safeQuarantine = quarantined.find((name) => name.startsWith("secrets.safe.json."));
+        expect(safeQuarantine).toBeDefined();
+        expect(fs.readFileSync(path.join(tempDir, safeQuarantine), "utf8")).toBe("safe:other-key-value");
+        await expect(readPersistFile(legacyFilePath, prefix)).resolves.toEqual({ status: "missing" });
     });
 
     it("does not quarantine a safe storage file when macOS Keychain access is denied", async () => {
@@ -871,6 +879,27 @@ describe("Safe Storage persistence", () => {
         expect(fs.readFileSync(getSafeStorageFilePath(legacyFilePath), "utf8")).toBe(`v11:${legacyData}`);
     });
 
+    it("treats Linux v10 hardcoded-key probe results as unavailable without quarantining unknown-tag files", async () => {
+        const platformDescriptor = Object.getOwnPropertyDescriptor(process, "platform");
+        Object.defineProperty(process, "platform", { value: "linux" });
+        mockEncryptPrefix = "v10:";
+        mockDecryptPrefix = "v10:";
+        const legacyEncrypted = encryptPersistLegacy(jsonValue("legacy-value"), prefix, legacyFilePath);
+        fs.writeFileSync(legacyFilePath, legacyEncrypted);
+        const safeStorageFilePath = getSafeStorageFilePath(legacyFilePath);
+        const safeEncrypted = Buffer.from("untagged-safe-value", "utf8");
+        fs.writeFileSync(safeStorageFilePath, safeEncrypted);
+        try {
+            await expect(readPersistFile(legacyFilePath, prefix)).resolves.toEqual({ status: "unreadable" });
+        } finally {
+            Object.defineProperty(process, "platform", platformDescriptor);
+        }
+
+        expect(fs.readFileSync(safeStorageFilePath)).toEqual(safeEncrypted);
+        expect(fs.readFileSync(legacyFilePath)).toEqual(legacyEncrypted);
+        expect(fs.readdirSync(tempDir).filter((name) => name.endsWith(".corrupt"))).toHaveLength(0);
+    });
+
     it("treats a Linux v10 hardcoded-key safe storage file as unavailable without quarantining it", async () => {
         const platformDescriptor = Object.getOwnPropertyDescriptor(process, "platform");
         Object.defineProperty(process, "platform", { value: "linux" });
@@ -956,6 +985,42 @@ describe("Safe Storage persistence", () => {
         }
 
         expect(fs.readFileSync(legacyFilePath)).toEqual(legacyEncrypted);
+    });
+
+    it("serializes operations on extensionless legacy paths and their safe files", async () => {
+        const extensionlessLegacyFilePath = path.join(tempDir, "secrets");
+        const extensionlessSafeFilePath = getSafeStorageFilePath(extensionlessLegacyFilePath);
+        expect(extensionlessSafeFilePath).toBe(path.join(tempDir, "secrets.safe"));
+        fs.writeFileSync(extensionlessSafeFilePath, "corrupted");
+
+        let releaseQuarantine!: () => void;
+        const quarantineGate = new Promise<void>((resolve) => {
+            releaseQuarantine = resolve;
+        });
+        const originalRename = fs.promises.rename.bind(fs.promises);
+        const renameSpy = jest.spyOn(fs.promises, "rename").mockImplementation(async (oldPath, newPath) => {
+            if (oldPath === extensionlessSafeFilePath && String(newPath).endsWith(".corrupt")) {
+                await quarantineGate;
+            }
+            return originalRename(oldPath, newPath);
+        });
+        const writeFileSpy = jest.spyOn(fs.promises, "writeFile");
+        try {
+            const quarantinePromise = quarantinePersistFile(extensionlessSafeFilePath);
+            const writePromise = writePersistFile(extensionlessLegacyFilePath, prefix, jsonValue("fresh-value"));
+            await new Promise((resolve) => setTimeout(resolve, 0));
+            expect(writeFileSpy).not.toHaveBeenCalled();
+            releaseQuarantine();
+            await Promise.all([quarantinePromise, writePromise]);
+        } finally {
+            releaseQuarantine();
+            renameSpy.mockRestore();
+            writeFileSpy.mockRestore();
+        }
+        await expect(readPersistFile(extensionlessLegacyFilePath, prefix)).resolves.toEqual({
+            status: "ok",
+            data: jsonValue("fresh-value"),
+        });
     });
 
     it("removes both safe storage and legacy files with removePersistFile", async () => {

@@ -137,6 +137,33 @@ let authenticationTokenUnreadable = false;
 let authenticationTokenInitPromise: Promise<boolean> | undefined;
 let authenticationTokenGeneration = 0;
 const pendingTokenDeletions = new Set<string>();
+let authenticationTokenRevision = 0;
+let persistedAuthenticationTokenRevision = 0;
+let pendingTokenLegacyRemoval = false;
+
+const persistAuthenticationTokenSnapshot = async (removeLegacy = pendingTokenLegacyRemoval || pendingTokenDeletions.size > 0): Promise<void> => {
+    const generation = authenticationTokenGeneration;
+    const revision = authenticationTokenRevision;
+    const deletions = [...pendingTokenDeletions];
+    await writePersistFile(
+        opdsAuthFilePath,
+        CONFIGREPOSITORY_OPDS_AUTHENTICATION_TOKEN,
+        JSON.stringify(authenticationToken),
+        { removeLegacy },
+    );
+    if (generation === authenticationTokenGeneration && revision === authenticationTokenRevision) {
+        persistedAuthenticationTokenRevision = revision;
+        pendingTokenLegacyRemoval = false;
+        for (const id of deletions) {
+            pendingTokenDeletions.delete(id);
+        }
+    }
+};
+
+const hasPendingAuthenticationTokenPersistence = (): boolean =>
+    authenticationTokenRevision > persistedAuthenticationTokenRevision
+    || pendingTokenLegacyRemoval
+    || pendingTokenDeletions.size > 0;
 
 const authenticationTokenInitInternal = async (generation: number): Promise<boolean> => {
 
@@ -156,11 +183,9 @@ const authenticationTokenInitInternal = async (generation: number): Promise<bool
     }
 
     let docs: Record<string, IOpdsAuthenticationToken> = {};
-    let loadedFromDisk = false;
     if (result.status === "ok") {
         try {
             docs = parseAuthenticationTokenStorage(result.data);
-            loadedFromDisk = true;
         } catch (err) {
             debug("authenticationTokenInit: invalid OPDS authentication token storage", err);
             try {
@@ -189,27 +214,21 @@ const authenticationTokenInitInternal = async (generation: number): Promise<bool
     authenticationToken = mergedTokens;
     const hasPendingTokens = Object.keys(pendingTokens || {}).length > 0;
     const hasPendingDeletions = pendingTokenDeletions.size > 0;
-    if (hasPendingTokens || hasPendingDeletions) {
-        if (loadedFromDisk || Object.keys(mergedTokens).length > 0) {
-            try {
-                await writePersistFile(
-                    opdsAuthFilePath,
-                    CONFIGREPOSITORY_OPDS_AUTHENTICATION_TOKEN,
-                    JSON.stringify(authenticationToken),
-                    { removeLegacy: hasPendingDeletions },
-                );
-            } catch (err) {
-                debug("authenticationTokenInit: failed to persist pending token changes", err);
-                if (generation === authenticationTokenGeneration) {
-                    authenticationTokenUnreadable = true;
-                }
-                return false;
+    if (hasPendingTokens || hasPendingDeletions || pendingTokenLegacyRemoval) {
+        try {
+            await persistAuthenticationTokenSnapshot(
+                hasPendingDeletions || pendingTokenLegacyRemoval,
+            );
+        } catch (err) {
+            debug("authenticationTokenInit: failed to persist pending token changes", err);
+            if (generation === authenticationTokenGeneration) {
+                authenticationTokenUnreadable = true;
             }
-            if (generation !== authenticationTokenGeneration) {
-                return false;
-            }
+            return false;
         }
-        pendingTokenDeletions.clear();
+        if (generation !== authenticationTokenGeneration) {
+            return false;
+        }
     }
     authenticationTokenInitialized = true;
     authenticationTokenUnreadable = false;
@@ -247,6 +266,7 @@ export const httpSetAuthenticationToken =
         const id = CONFIGREPOSITORY_OPDS_AUTHENTICATION_TOKEN_fn(host);
         pendingTokenDeletions.delete(id);
         const res = authenticationToken[id] = data;
+        authenticationTokenRevision++;
 
         await persistJson();
 
@@ -263,10 +283,24 @@ export const httpSetAuthenticationToken =
         return res;
     };
 
-const persistJson = () => tryCatch(() => {
-    if (!authenticationToken || authenticationTokenUnreadable) return Promise.resolve();
-    return writePersistFile(opdsAuthFilePath, CONFIGREPOSITORY_OPDS_AUTHENTICATION_TOKEN, JSON.stringify(authenticationToken));
-}, "");
+const persistJson = async () => {
+    if (!authenticationToken || authenticationTokenUnreadable) return;
+    try {
+        await persistAuthenticationTokenSnapshot();
+    } catch (e) {
+        debug("persistJson: failed to persist OPDS authentication token storage", e);
+    }
+};
+
+export const flushPendingAuthenticationTokens = async (): Promise<void> => {
+    const initialized = await authenticationTokenInit();
+    if (!initialized) {
+        return;
+    }
+    while (hasPendingAuthenticationTokenPersistence()) {
+        await persistAuthenticationTokenSnapshot();
+    }
+};
 
 export const absorbDBToJson = async () => {
     if (!await authenticationTokenInit()) {
@@ -299,25 +333,24 @@ export const deleteAuthenticationToken = async (host: string) => {
 
     const id = CONFIGREPOSITORY_OPDS_AUTHENTICATION_TOKEN_fn(host);
     delete authenticationToken[id];
+    authenticationTokenRevision++;
+    pendingTokenLegacyRemoval = true;
+    pendingTokenDeletions.add(id);
 
     if (!initialized) {
-        pendingTokenDeletions.add(id);
         throw new Error(`OPDS authentication token storage is unreadable; cannot persist token removal for ${host}`);
     }
 
-    return await writePersistFile(
-        opdsAuthFilePath,
-        CONFIGREPOSITORY_OPDS_AUTHENTICATION_TOKEN,
-        JSON.stringify(authenticationToken),
-        { removeLegacy: true },
-    );
-
+    await persistAuthenticationTokenSnapshot(true);
 };
 
 export const wipeAuthenticationTokenStorage = async () => {
     authenticationTokenGeneration++;
     authenticationToken = {};
     pendingTokenDeletions.clear();
+    pendingTokenLegacyRemoval = false;
+    authenticationTokenRevision++;
+    persistedAuthenticationTokenRevision = authenticationTokenRevision;
     authenticationTokenInitialized = true;
     authenticationTokenUnreadable = false;
     return await removePersistFile(opdsAuthFilePath);

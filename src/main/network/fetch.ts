@@ -132,9 +132,12 @@ export const fetchCookieJarPersistence = async () => {
     }
 
     const str = JSON.stringify(cookieJar.serializeSync());
-    if (pendingCookieDeletions.size > 0) {
+    const pendingDeletions = [...pendingCookieDeletions];
+    if (pendingDeletions.length > 0) {
         await writePersistFile(cookiejarFilePath, CONFIGREPOSITORY_COOKIEJAR, str, { removeLegacy: true });
-        pendingCookieDeletions.clear();
+        for (const host of pendingDeletions) {
+            pendingCookieDeletions.delete(host);
+        }
         return;
     }
     return await writePersistFile(cookiejarFilePath, CONFIGREPOSITORY_COOKIEJAR, str);
@@ -166,7 +169,6 @@ const fetchFactoryUnsafe = async (generation: number): Promise<typeof nodeFetch>
 
     const wasUnreadable = cookieJarUnreadable;
     const result = await readPersistFile(cookiejarFilePath, CONFIGREPOSITORY_COOKIEJAR, isValidCookieJar);
-    let loadedFromDisk = false;
     if (generation !== cookieJarGeneration) {
         debug("fetchFactory: cookie jar cleaned while loading");
     } else if (result.status === "unreadable") {
@@ -193,15 +195,24 @@ const fetchFactoryUnsafe = async (generation: number): Promise<typeof nodeFetch>
             }
         }
         if (loadedCookieJar && generation === cookieJarGeneration) {
-            if (cookieJar) {
-                // Mutate the existing jar so in-flight fetch-cookie wrappers see recovered cookies.
-                await importCookies(cookieJar, loadedCookieJar, generation);
-            } else {
-                cookieJar = loadedCookieJar;
+            // Drop stale cookies for logged-out hosts from the loaded copy before
+            // merging, so newer in-memory cookies survive recovery.
+            for (const host of pendingCookieDeletions) {
+                if (generation !== cookieJarGeneration) {
+                    break;
+                }
+                await removeCookiesFromJar(loadedCookieJar, host);
             }
             if (generation === cookieJarGeneration) {
-                cookieJarUnreadable = false;
-                loadedFromDisk = true;
+                if (cookieJar) {
+                    // Mutate the existing jar so in-flight fetch-cookie wrappers see recovered cookies.
+                    await importCookies(cookieJar, loadedCookieJar, generation);
+                } else {
+                    cookieJar = loadedCookieJar;
+                }
+                if (generation === cookieJarGeneration) {
+                    cookieJarUnreadable = false;
+                }
             }
         }
     }
@@ -213,35 +224,23 @@ const fetchFactoryUnsafe = async (generation: number): Promise<typeof nodeFetch>
 
     if (generation === cookieJarGeneration && !cookieJarUnreadable) {
         const pendingDeletions = [...pendingCookieDeletions];
-        for (const host of pendingDeletions) {
-            if (generation !== cookieJarGeneration) {
-                break;
-            }
-            await removeCookiesFromJar(cookieJar, host);
-        }
-        if (generation === cookieJarGeneration) {
-            const shouldPersist = wasUnreadable || (pendingDeletions.length > 0 && loadedFromDisk);
-            if (shouldPersist) {
-                try {
-                    const str = JSON.stringify(cookieJar.serializeSync());
-                    await writePersistFile(
-                        cookiejarFilePath,
-                        CONFIGREPOSITORY_COOKIEJAR,
-                        str,
-                        pendingDeletions.length > 0 ? { removeLegacy: true } : undefined,
-                    );
-                    if (generation === cookieJarGeneration) {
-                        for (const host of pendingDeletions) {
-                            pendingCookieDeletions.delete(host);
-                        }
+        const shouldPersist = wasUnreadable || pendingDeletions.length > 0;
+        if (shouldPersist) {
+            try {
+                const str = JSON.stringify(cookieJar.serializeSync());
+                await writePersistFile(
+                    cookiejarFilePath,
+                    CONFIGREPOSITORY_COOKIEJAR,
+                    str,
+                    pendingDeletions.length > 0 ? { removeLegacy: true } : undefined,
+                );
+                if (generation === cookieJarGeneration) {
+                    for (const host of pendingDeletions) {
+                        pendingCookieDeletions.delete(host);
                     }
-                } catch (e) {
-                    debug("fetchFactory: failed to persist pending cookie changes", e);
                 }
-            } else {
-                for (const host of pendingDeletions) {
-                    pendingCookieDeletions.delete(host);
-                }
+            } catch (e) {
+                debug("fetchFactory: failed to persist pending cookie changes", e);
             }
         }
     }
