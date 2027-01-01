@@ -1060,20 +1060,40 @@ describe("Safe Storage persistence", () => {
         expect(fs.existsSync(getSafeStorageFilePath(legacyFilePath))).toBe(false);
     });
 
-    it("does not fall back to legacy encryption while a safe storage file exists", async () => {
+    it("falls back to legacy writes when Safe Storage fails while a safe file exists", async () => {
         fs.writeFileSync(legacyFilePath, encryptPersistLegacy("legacy-value", prefix, legacyFilePath));
         const currentData = jsonValue("current-value");
         await writePersistFile(legacyFilePath, prefix, currentData);
         const safeStorageFilePath = getSafeStorageFilePath(legacyFilePath);
+        const updatedData = jsonValue("updated-value");
         mockEncryptReject = true;
 
-        await expect(
-            writePersistFile(legacyFilePath, prefix, jsonValue("updated-value")),
-        ).rejects.toThrow("encryptPersistSafe failed for existing");
+        await new Promise((resolve) => setTimeout(resolve, 10));
+        await writePersistFile(legacyFilePath, prefix, updatedData);
 
-        expect(fs.existsSync(legacyFilePath)).toBe(false);
+        expect(fs.existsSync(legacyFilePath)).toBe(true);
         expect(fs.readFileSync(safeStorageFilePath, "utf8")).toBe(`safe:${currentData}`);
-        await expect(readPersistFile(legacyFilePath, prefix)).resolves.toEqual({ status: "ok", data: currentData });
+        await expect(readPersistFile(legacyFilePath, prefix)).resolves.toEqual({ status: "ok", data: updatedData });
+    });
+
+    it("prefers a legacy file written after migration and migrates it again", async () => {
+        const legacyData = jsonValue("legacy-value");
+        const legacyEncrypted = encryptPersistLegacy(legacyData, prefix, legacyFilePath);
+        fs.writeFileSync(legacyFilePath, legacyEncrypted);
+        await expect(readPersistFile(legacyFilePath, prefix)).resolves.toEqual({ status: "ok", data: legacyData });
+        const safeStorageFilePath = getSafeStorageFilePath(legacyFilePath);
+        expect(fs.existsSync(safeStorageFilePath)).toBe(true);
+
+        const downgradedData = jsonValue("downgraded-value");
+        const downgradedEncrypted = encryptPersistLegacy(downgradedData, prefix, legacyFilePath);
+        fs.writeFileSync(legacyFilePath, downgradedEncrypted);
+        const future = new Date(Date.now() + 60_000);
+        fs.utimesSync(legacyFilePath, future, future);
+
+        await expect(readPersistFile(legacyFilePath, prefix)).resolves.toEqual({ status: "ok", data: downgradedData });
+        expect(fs.existsSync(legacyFilePath)).toBe(false);
+        expect(fs.readFileSync(safeStorageFilePath, "utf8")).toBe(`safe:${downgradedData}`);
+        expect(fs.readFileSync(`${legacyFilePath}.backup`)).toEqual(downgradedEncrypted);
     });
 
     it("backs up the legacy file on every successful write", async () => {

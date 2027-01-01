@@ -137,6 +137,8 @@ export const removeCookiesFromHost = async (host: string) => {
         }
         const str = JSON.stringify(cookieJar.serializeSync());
         await writePersistFile(cookiejarFilePath, CONFIGREPOSITORY_COOKIEJAR, str);
+        // Explicit cookie removal must not remain recoverable in legacy backups.
+        await cleanupPersistFileRemnants(cookiejarFilePath);
         if (generation === cookieJarGeneration) {
             pendingCookieDeletions.delete(host);
             pendingCookieJarWipe = false;
@@ -219,6 +221,7 @@ export const fetchCookieJarPersistence = async () => {
     const pendingDeletions = [...pendingCookieDeletions];
     if (pendingDeletions.length > 0) {
         await writePersistFile(cookiejarFilePath, CONFIGREPOSITORY_COOKIEJAR, str);
+        await cleanupPersistFileRemnants(cookiejarFilePath);
         if (generation === cookieJarGeneration) {
             for (const host of pendingDeletions) {
                 pendingCookieDeletions.delete(host);
@@ -317,6 +320,9 @@ const fetchFactoryUnsafe = async (generation: number): Promise<typeof nodeFetch>
                     CONFIGREPOSITORY_COOKIEJAR,
                     str,
                 );
+                if (pendingDeletions.length > 0) {
+                    await cleanupPersistFileRemnants(cookiejarFilePath);
+                }
                 if (generation === cookieJarGeneration) {
                     for (const host of pendingDeletions) {
                         pendingCookieDeletions.delete(host);

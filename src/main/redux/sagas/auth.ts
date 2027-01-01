@@ -454,8 +454,11 @@ export function saga() {
             authActions.logout.ID,
             function* (action: authActions.logout.TAction) {
                 const feedUrl = action.payload.feedUrl;
-                yield* callTyped(logoutOpdsCatalog, feedUrl);
-                yield put(opdsActions.refresh.build());
+                try {
+                    yield* callTyped(logoutOpdsCatalog, feedUrl);
+                } finally {
+                    yield put(opdsActions.refresh.build());
+                }
             },
             (e) => debug("opds LOGOUT", e),
         ),

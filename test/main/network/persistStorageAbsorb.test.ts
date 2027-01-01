@@ -280,15 +280,14 @@ describe("startup persistence absorb", () => {
         await expect(getAuthenticationToken(new URL("https://example.org/"))).resolves.toMatchObject({
             accessToken: "token",
         });
+        expect(quarantinedFiles()).toHaveLength(1);
 
         await deleteAuthenticationToken("example.org");
 
         await expect(getAuthenticationToken(new URL("https://example.org/"))).resolves.toBeUndefined();
         expect(fs.readFileSync(safeStorageFilePath, "utf8")).toBe("safe:{}");
         expect(fs.existsSync(legacyFilePath)).toBe(false);
-        const quarantined = quarantinedFiles();
-        expect(quarantined).toHaveLength(1);
-        expect(fs.readFileSync(path.join(tempDir, quarantined[0]), "utf8")).toBe("corrupted");
+        expect(quarantinedFiles()).toHaveLength(0);
     });
 
     it("quarantines a corrupt cookie jar safe file without writing an empty jar", async () => {
@@ -577,8 +576,9 @@ describe("startup persistence absorb", () => {
             opdsAuthenticationUrl: "https://a.example.org/auth",
         });
         releaseResponse();
-        await requestPromise;
+        const result = await requestPromise;
 
+        expect(result.statusCode).toBe(200);
         await expect(getAuthenticationToken(new URL("https://a.example.org/"))).resolves.toMatchObject({
             accessToken: "new-token",
         });
@@ -665,6 +665,96 @@ describe("startup persistence absorb", () => {
                 opdsAuthenticationUrl: "https://a.example.org/auth",
             },
         });
+    });
+
+    it("commits refreshed tokens even when the retried request still fails", async () => {
+        const legacyFilePath = path.join(tempDir, "opds_auth.json");
+        const safeStorageFilePath = path.join(tempDir, "opds_auth.safe.json");
+        const keyA = `CONFIGREPOSITORY_OPDS_AUTHENTICATION_TOKEN.${Buffer.from("a.example.org").toString("base64")}`;
+        fs.writeFileSync(safeStorageFilePath, `safe:${JSON.stringify({
+            [keyA]: {
+                accessToken: "old-token",
+                refreshToken: "refresh-token",
+                refreshUrl: "https://a.example.org/token",
+                opdsAuthenticationUrl: "https://a.example.org/auth",
+            },
+        })}`);
+
+        jest.resetModules();
+        const diMock = mockPath(legacyFilePath);
+        jest.doMock("../../../src/main/di", () => diMock);
+        jest.doMock("readium-desktop/main/di", () => diMock);
+        jest.doMock("readium-desktop/main/network/fetch", () => ({
+            fetchWithCookie: jest.fn(async (url: string) => {
+                if (url === "https://a.example.org/token") {
+                    return makeHttpResponse(200, url, {
+                        access_token: "refreshed-token",
+                        refresh_token: "refreshed-refresh-token",
+                    });
+                }
+                return makeHttpResponse(401, url);
+            }),
+        }));
+        const {
+            absorbDBToJson,
+            getAuthenticationToken,
+            httpGet,
+        } = await import("readium-desktop/main/network/http");
+
+        await absorbDBToJson();
+        await expect(httpGet("https://a.example.org/resource")).resolves.toMatchObject({ statusCode: 401 });
+
+        await expect(getAuthenticationToken(new URL("https://a.example.org/"))).resolves.toMatchObject({
+            accessToken: "refreshed-token",
+            refreshToken: "refreshed-refresh-token",
+        });
+        const persisted = fs.readFileSync(safeStorageFilePath, "utf8");
+        expect(JSON.parse(persisted.replace(/^safe:/, ""))).toEqual({
+            [keyA]: {
+                accessToken: "refreshed-token",
+                refreshToken: "refreshed-refresh-token",
+                refreshUrl: "https://a.example.org/token",
+                opdsAuthenticationUrl: "https://a.example.org/auth",
+            },
+        });
+    });
+
+    it("follows redirects for GET token refreshes", async () => {
+        const legacyFilePath = path.join(tempDir, "opds_auth.json");
+        const safeStorageFilePath = path.join(tempDir, "opds_auth.safe.json");
+        const keyA = `CONFIGREPOSITORY_OPDS_AUTHENTICATION_TOKEN.${Buffer.from("a.example.org").toString("base64")}`;
+        fs.writeFileSync(safeStorageFilePath, `safe:${JSON.stringify({
+            [keyA]: {
+                accessToken: "old-token",
+                refreshToken: "refresh-token",
+                refreshUrl: "https://a.example.org/token",
+                opdsAuthenticationUrl: "https://a.example.org/auth",
+            },
+        })}`);
+
+        jest.resetModules();
+        const diMock = mockPath(legacyFilePath);
+        jest.doMock("../../../src/main/di", () => diMock);
+        jest.doMock("readium-desktop/main/di", () => diMock);
+        let refreshRedirect: unknown = "manual";
+        let resourceRequestCount = 0;
+        jest.doMock("readium-desktop/main/network/fetch", () => ({
+            fetchWithCookie: jest.fn(async (url: string, options?: { redirect?: unknown }) => {
+                if (url === "https://a.example.org/token") {
+                    refreshRedirect = options?.redirect;
+                    return makeHttpResponse(200, url, { access_token: "refreshed-token" });
+                }
+                return makeHttpResponse(resourceRequestCount++ === 0 ? 401 : 200, url);
+            }),
+        }));
+        const {
+            absorbDBToJson,
+            httpGet,
+        } = await import("readium-desktop/main/network/http");
+
+        await absorbDBToJson();
+        await expect(httpGet("https://a.example.org/resource")).resolves.toMatchObject({ statusCode: 200 });
+        expect(refreshRedirect).toBeUndefined();
     });
 
     it("does not overwrite recovered OPDS credentials with a tokenless login placeholder", async () => {
@@ -872,10 +962,12 @@ describe("startup persistence absorb", () => {
 
         await absorbDBToJson();
         expect(fs.existsSync(legacyFilePath)).toBe(false);
+        expect(fs.existsSync(`${legacyFilePath}.backup`)).toBe(true);
 
         await deleteAuthenticationToken("a.example.org");
 
         expect(fs.existsSync(legacyFilePath)).toBe(false);
+        expect(fs.existsSync(`${legacyFilePath}.backup`)).toBe(false);
         expect(fs.existsSync(safeStorageFilePath)).toBe(true);
         const persisted = await readPersistFile(legacyFilePath, "CONFIGREPOSITORY_OPDS_AUTHENTICATION_TOKEN");
         expect(persisted.status).toBe("ok");
@@ -935,10 +1027,12 @@ describe("startup persistence absorb", () => {
 
         await absorbDBToJson();
         expect(fs.existsSync(legacyFilePath)).toBe(false);
+        expect(fs.existsSync(`${legacyFilePath}.backup`)).toBe(true);
 
         await removeCookiesFromHost("a.example.org");
 
         expect(fs.existsSync(legacyFilePath)).toBe(false);
+        expect(fs.existsSync(`${legacyFilePath}.backup`)).toBe(false);
         expect(fs.existsSync(safeStorageFilePath)).toBe(true);
         const persisted = await readPersistFile(legacyFilePath, "CONFIGREPOSITORY_COOKIEJAR");
         expect(persisted.status).toBe("ok");
@@ -1133,7 +1227,7 @@ describe("startup persistence absorb", () => {
         const persisted = fs.readFileSync(safeStorageFilePath, "utf8");
         expect(JSON.parse(persisted.replace(/^safe:/, ""))).toEqual({});
         await expect(getAuthenticationToken(new URL("https://a.example.org/"))).resolves.toBeUndefined();
-        expect(quarantinedFiles()).toHaveLength(1);
+        expect(quarantinedFiles()).toHaveLength(0);
     });
 
     it("retains failed OPDS token writes after initialization and flushes them on shutdown", async () => {
