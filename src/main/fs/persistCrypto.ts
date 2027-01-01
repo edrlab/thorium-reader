@@ -16,7 +16,13 @@ const debug = debug_("readium-desktop:persistCrypto");
 
 const AES_BLOCK_SIZE = 16;
 const SAFE_STORAGE_SUFFIX = ".safe";
+const LEGACY_BACKUP_SUFFIX = ".backup";
 const PERSIST_FILE_MODE = 0o600;
+// Obsolete legacy-encrypted files are renamed to .backup instead of being deleted,
+// as a last-resort recovery path for users who revert to an older Thorium version
+// after an unsatisfactory update. Set to true in a later release, once most users
+// have migrated, to delete these legacy backups.
+const DELETE_OLD_ENCRYPTED_PERSISTED_DATA = false;
 // Interactive OS keychain prompts can require more than a few seconds to complete.
 const SAFE_STORAGE_TIMEOUT_MS = 60_000;
 const SAFE_STORAGE_RETRY_COOLDOWN_MS = 5_000;
@@ -436,11 +442,34 @@ export const getSafeStorageFilePath = (legacyFilePath: string): string => {
     return `${base}${SAFE_STORAGE_SUFFIX}${ext}`;
 };
 
+const getLegacyBackupFilePath = (legacyFilePath: string): string =>
+    `${legacyFilePath}${LEGACY_BACKUP_SUFFIX}`;
+
 const removeLegacyPersistFile = async (legacyFilePath: string, label: string): Promise<void> => {
+    if (DELETE_OLD_ENCRYPTED_PERSISTED_DATA) {
+        await retryTransientFileOperation(
+            label,
+            legacyFilePath,
+            () => fs.promises.rm(legacyFilePath, { force: true }),
+        );
+        return;
+    }
+    const backupFilePath = getLegacyBackupFilePath(legacyFilePath);
     await retryTransientFileOperation(
         label,
         legacyFilePath,
-        () => fs.promises.rm(legacyFilePath, { force: true }),
+        async () => {
+            try {
+                await fs.promises.access(legacyFilePath);
+                await fs.promises.rename(legacyFilePath, backupFilePath);
+                debug(label, "backed up legacy file", legacyFilePath, "to", backupFilePath);
+            } catch (e) {
+                if ((e as NodeJS.ErrnoException).code === "ENOENT") {
+                    return;
+                }
+                throw e;
+            }
+        },
     );
 };
 
@@ -718,6 +747,12 @@ const removePersistFileUnsafe = async (legacyFilePath: string): Promise<void> =>
         "removePersistFile: remove legacy",
         legacyFilePath,
         () => fs.promises.rm(legacyFilePath, { force: true }),
+    );
+    const legacyBackupFilePath = getLegacyBackupFilePath(legacyFilePath);
+    await retryTransientFileOperation(
+        "removePersistFile: remove legacy backup",
+        legacyBackupFilePath,
+        () => fs.promises.rm(legacyBackupFilePath, { force: true }),
     );
     const safeStorageFilePath = getSafeStorageFilePath(legacyFilePath);
     await retryTransientFileOperation(
