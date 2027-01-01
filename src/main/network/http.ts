@@ -359,7 +359,7 @@ export const getAuthenticationToken =
         return context?.auth;
     };
 
-export const deleteAuthenticationToken = async (host: string, epoch = authenticationTokenGeneration) => {
+export const deleteAuthenticationToken = async (host: string, epoch = authenticationTokenGeneration, tokenRevision?: number) => {
     const generation = epoch;
     const initialized = await authenticationTokenInit();
     if (generation !== authenticationTokenGeneration || authenticationTokenWipePromise !== undefined) {
@@ -368,6 +368,10 @@ export const deleteAuthenticationToken = async (host: string, epoch = authentica
     }
 
     const id = CONFIGREPOSITORY_OPDS_AUTHENTICATION_TOKEN_fn(host);
+    if (tokenRevision !== undefined && tokenRevision !== getTokenRevision(id)) {
+        debug("deleteAuthenticationToken: ignoring token replaced or deleted while request was in flight", host);
+        return;
+    }
     delete authenticationToken[id];
     bumpTokenRevision(id);
     authenticationTokenRevision++;
@@ -901,7 +905,7 @@ const httpGetUnauthorized =
                     // In some cases the returned content won't launch a new authentication process
                     // It's safer to just delete the access token and start afresh now.
                     await tryCatch(
-                        () => deleteAuthenticationToken(url.host, epoch),
+                        () => deleteAuthenticationToken(url.host, epoch, tokenRevision),
                         filename_,
                         "failed to delete OPDS authentication token after 401",
                     );
@@ -942,20 +946,24 @@ const httpGetUnauthorizedRefresh =
                 const newRefreshToken = typeof jsonDataResponse?.refresh_token === "string"
                     ? jsonDataResponse.refresh_token
                     : undefined;
-                auth.refreshToken = newRefreshToken || auth.refreshToken;
 
                 const newAccessToken = typeof jsonDataResponse?.access_token === "string"
                     ? jsonDataResponse.access_token
                     : undefined;
-                auth.accessToken = newAccessToken || auth.accessToken;
 
-                const httpGetResponse = await httpGetUnauthorized(auth, epoch, false)(...arg);
+                const refreshedAuth: IOpdsAuthenticationToken = {
+                    ...auth,
+                    refreshToken: newRefreshToken || auth.refreshToken,
+                    accessToken: newAccessToken || auth.accessToken,
+                };
+
+                const httpGetResponse = await httpGetUnauthorized(refreshedAuth, epoch, false)(...arg);
 
                 if (httpGetResponse.statusCode !== 401) {
 
                     debug("authenticate with the new access_token");
                     debug("saved it into db");
-                    await httpSetAuthenticationToken(auth, epoch, tokenRevision);
+                    await httpSetAuthenticationToken(refreshedAuth, epoch, tokenRevision);
                 }
                 return httpGetResponse;
             }
@@ -1063,7 +1071,7 @@ const httpWriteUnauthorized =
                     }
 
                     await tryCatch(
-                        () => deleteAuthenticationToken(url.host, epoch),
+                        () => deleteAuthenticationToken(url.host, epoch, tokenRevision),
                         filename_,
                         "failed to delete OPDS authentication token after 401",
                     );
@@ -1119,20 +1127,24 @@ const httpWriteUnauthorizedRefresh =
             const newRefreshToken = typeof jsonDataResponse?.refresh_token === "string"
                 ? jsonDataResponse.refresh_token
                 : undefined;
-            auth.refreshToken = newRefreshToken || auth.refreshToken;
 
             const newAccessToken = typeof jsonDataResponse?.access_token === "string"
                 ? jsonDataResponse.access_token
                 : undefined;
-            auth.accessToken = newAccessToken || auth.accessToken;
+
+            const refreshedAuth: IOpdsAuthenticationToken = {
+                ...auth,
+                refreshToken: newRefreshToken || auth.refreshToken,
+                accessToken: newAccessToken || auth.accessToken,
+            };
 
             const httpPutResponse = await httpWriteUnauthorized(
-                auth,
+                refreshedAuth,
                 epoch,
                 false,
             )(...arg);
             if (httpPutResponse.statusCode !== 401) {
-                await httpSetAuthenticationToken(auth, epoch, tokenRevision);
+                await httpSetAuthenticationToken(refreshedAuth, epoch, tokenRevision);
             }
             return httpPutResponse;
         };

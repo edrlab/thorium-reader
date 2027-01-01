@@ -501,6 +501,161 @@ describe("startup persistence absorb", () => {
         });
     });
 
+    it("does not delete credentials saved by a newer login when an older request returns 401", async () => {
+        const legacyFilePath = path.join(tempDir, "opds_auth.json");
+        const safeStorageFilePath = path.join(tempDir, "opds_auth.safe.json");
+        const keyA = `CONFIGREPOSITORY_OPDS_AUTHENTICATION_TOKEN.${Buffer.from("a.example.org").toString("base64")}`;
+        const storageData = JSON.stringify({
+            [keyA]: {
+                accessToken: "old-token",
+                opdsAuthenticationUrl: "https://a.example.org/auth",
+            },
+        });
+        fs.writeFileSync(safeStorageFilePath, `safe:${storageData}`);
+
+        jest.resetModules();
+        const diMock = mockPath(legacyFilePath);
+        jest.doMock("../../../src/main/di", () => diMock);
+        jest.doMock("readium-desktop/main/di", () => diMock);
+
+        let releaseResponse!: () => void;
+        const responseGate = new Promise<void>((resolve) => {
+            releaseResponse = resolve;
+        });
+        let requestStarted!: () => void;
+        const requestStartedPromise = new Promise<void>((resolve) => {
+            requestStarted = resolve;
+        });
+        let requestCount = 0;
+        jest.doMock("readium-desktop/main/network/fetch", () => ({
+            fetchWithCookie: jest.fn(async (url: string) => {
+                if (requestCount++ === 0) {
+                    requestStarted();
+                    await responseGate;
+                    return makeHttpResponse(401, url);
+                }
+                return makeHttpResponse(200, url);
+            }),
+        }));
+        const {
+            absorbDBToJson,
+            getAuthenticationToken,
+            httpGet,
+            httpSetAuthenticationToken,
+        } = await import("readium-desktop/main/network/http");
+
+        await absorbDBToJson();
+        const requestPromise = httpGet("https://a.example.org/resource");
+        await requestStartedPromise;
+        await httpSetAuthenticationToken({
+            accessToken: "new-token",
+            opdsAuthenticationUrl: "https://a.example.org/auth",
+        });
+        releaseResponse();
+        await requestPromise;
+
+        await expect(getAuthenticationToken(new URL("https://a.example.org/"))).resolves.toMatchObject({
+            accessToken: "new-token",
+        });
+        const persisted = fs.readFileSync(safeStorageFilePath, "utf8");
+        expect(JSON.parse(persisted.replace(/^safe:/, ""))).toEqual({
+            [keyA]: {
+                accessToken: "new-token",
+                opdsAuthenticationUrl: "https://a.example.org/auth",
+            },
+        });
+    });
+
+    it("does not overwrite live credentials when a concurrent refresh completes with a stale revision", async () => {
+        const legacyFilePath = path.join(tempDir, "opds_auth.json");
+        const safeStorageFilePath = path.join(tempDir, "opds_auth.safe.json");
+        const keyA = `CONFIGREPOSITORY_OPDS_AUTHENTICATION_TOKEN.${Buffer.from("a.example.org").toString("base64")}`;
+        const storageData = JSON.stringify({
+            [keyA]: {
+                accessToken: "old-token",
+                refreshToken: "refresh-token",
+                refreshUrl: "https://a.example.org/token",
+                opdsAuthenticationUrl: "https://a.example.org/auth",
+            },
+        });
+        fs.writeFileSync(safeStorageFilePath, `safe:${storageData}`);
+
+        jest.resetModules();
+        const diMock = mockPath(legacyFilePath);
+        jest.doMock("../../../src/main/di", () => diMock);
+        jest.doMock("readium-desktop/main/di", () => diMock);
+
+        let releaseFirstRefresh!: () => void;
+        const firstRefreshGate = new Promise<void>((resolve) => {
+            releaseFirstRefresh = resolve;
+        });
+        let releaseSecondRefresh!: () => void;
+        const secondRefreshGate = new Promise<void>((resolve) => {
+            releaseSecondRefresh = resolve;
+        });
+        let firstRefreshStarted!: () => void;
+        const firstRefreshStartedPromise = new Promise<void>((resolve) => {
+            firstRefreshStarted = resolve;
+        });
+        let secondRefreshStarted!: () => void;
+        const secondRefreshStartedPromise = new Promise<void>((resolve) => {
+            secondRefreshStarted = resolve;
+        });
+        let refreshCount = 0;
+        const requestCounts: Record<string, number> = {};
+        jest.doMock("readium-desktop/main/network/fetch", () => ({
+            fetchWithCookie: jest.fn(async (url: string) => {
+                if (url === "https://a.example.org/token") {
+                    if (refreshCount++ === 0) {
+                        firstRefreshStarted();
+                        await firstRefreshGate;
+                        return makeHttpResponse(200, url, {
+                            access_token: "refreshed-token-1",
+                            refresh_token: "refreshed-refresh-token-1",
+                        });
+                    }
+                    secondRefreshStarted();
+                    await secondRefreshGate;
+                    return makeHttpResponse(200, url, {
+                        access_token: "refreshed-token-2",
+                        refresh_token: "refreshed-refresh-token-2",
+                    });
+                }
+                requestCounts[url] = (requestCounts[url] || 0) + 1;
+                return makeHttpResponse(requestCounts[url] === 1 ? 401 : 200, url);
+            }),
+        }));
+        const {
+            absorbDBToJson,
+            getAuthenticationToken,
+            httpGet,
+        } = await import("readium-desktop/main/network/http");
+
+        await absorbDBToJson();
+        const firstRequest = httpGet("https://a.example.org/first");
+        const secondRequest = httpGet("https://a.example.org/second");
+        await Promise.all([firstRefreshStartedPromise, secondRefreshStartedPromise]);
+
+        releaseFirstRefresh();
+        await expect(firstRequest).resolves.toMatchObject({ statusCode: 200 });
+        releaseSecondRefresh();
+        await expect(secondRequest).resolves.toMatchObject({ statusCode: 200 });
+
+        await expect(getAuthenticationToken(new URL("https://a.example.org/"))).resolves.toMatchObject({
+            accessToken: "refreshed-token-1",
+            refreshToken: "refreshed-refresh-token-1",
+        });
+        const persisted = fs.readFileSync(safeStorageFilePath, "utf8");
+        expect(JSON.parse(persisted.replace(/^safe:/, ""))).toEqual({
+            [keyA]: {
+                accessToken: "refreshed-token-1",
+                refreshToken: "refreshed-refresh-token-1",
+                refreshUrl: "https://a.example.org/token",
+                opdsAuthenticationUrl: "https://a.example.org/auth",
+            },
+        });
+    });
+
     it("does not resurrect OPDS auth storage when a token refresh finishes after an explicit wipe", async () => {
         const legacyFilePath = path.join(tempDir, "opds_auth.json");
         const safeStorageFilePath = path.join(tempDir, "opds_auth.safe.json");
