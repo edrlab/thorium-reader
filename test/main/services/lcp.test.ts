@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals
 
 let mockSafeStorageEncryptError: Error | undefined;
 let mockSafeStorageDecryptError: Error | undefined;
+let mockSafeStorageDecryptErrorCiphertext: string | undefined;
 
 jest.mock("electron", () => ({
     app: {
@@ -22,7 +23,10 @@ jest.mock("electron", () => ({
             return Buffer.from(plainText, "utf8");
         },
         decryptStringAsync: async (encrypted: Buffer) => {
-            if (mockSafeStorageDecryptError) {
+            if (
+                mockSafeStorageDecryptError
+                && (!mockSafeStorageDecryptErrorCiphertext || encrypted.toString("utf8") === mockSafeStorageDecryptErrorCiphertext)
+            ) {
                 throw mockSafeStorageDecryptError;
             }
             return { result: encrypted.toString("utf8"), shouldReEncrypt: false };
@@ -201,6 +205,7 @@ beforeEach(() => {
     jest.clearAllMocks();
     mockSafeStorageEncryptError = undefined;
     mockSafeStorageDecryptError = undefined;
+    mockSafeStorageDecryptErrorCiphertext = undefined;
 });
 
 describe("LcpManager secrets", () => {
@@ -323,6 +328,7 @@ describe("LcpManager secrets", () => {
         mockSafeStorageDecryptError = new Error(
             "Error while decrypting the ciphertext provided to safeStorage.decryptStringAsync.",
         );
+        mockSafeStorageDecryptErrorCiphertext = "corrupted";
 
         try {
             const manager = Object.create(LcpManager.prototype) as TLcpManagerForSecrets;
@@ -338,6 +344,7 @@ describe("LcpManager secrets", () => {
             });
         } finally {
             mockSafeStorageDecryptError = undefined;
+            mockSafeStorageDecryptErrorCiphertext = undefined;
             mockLcpHashesFilePath = "";
             fs.rmSync(tempDir, { recursive: true, force: true });
         }

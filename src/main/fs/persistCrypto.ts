@@ -18,6 +18,7 @@ const AES_BLOCK_SIZE = 16;
 const SAFE_STORAGE_SUFFIX = ".safe";
 const PERSIST_FILE_MODE = 0o600;
 const SAFE_STORAGE_AVAILABILITY_TIMEOUT_MS = 5_000;
+const SAFE_STORAGE_PROBE_TIMEOUT_MS = 5_000;
 const ATOMIC_RENAME_RETRY_DELAYS_MS = [100, 300, 900];
 const TRANSIENT_RENAME_ERROR_CODES = new Set(["EACCES", "EBUSY", "EPERM"]);
 
@@ -165,19 +166,30 @@ const isTemporaryError = (e: unknown): boolean => {
     return !/invalid|corrupt|decrypt|cipher|malformed|padding/.test(message);
 };
 
-const isSafeStorageAvailable = async (): Promise<boolean> => {
+const withTimeout = async <T>(promise: Promise<T>, timeoutMs: number): Promise<T | undefined> => {
     let timeout: NodeJS.Timeout | undefined;
     try {
-        const available = await Promise.race([
-            safeStorage.isAsyncEncryptionAvailable(),
-            new Promise<boolean>((resolve) => {
-                timeout = setTimeout(() => {
-                    debug("isSafeStorageAvailable: availability check timed out");
-                    resolve(false);
-                }, SAFE_STORAGE_AVAILABILITY_TIMEOUT_MS);
+        return await Promise.race([
+            promise,
+            new Promise<undefined>((resolve) => {
+                timeout = setTimeout(() => resolve(undefined), timeoutMs);
             }),
         ]);
+    } finally {
+        if (timeout) {
+            clearTimeout(timeout);
+        }
+    }
+};
+
+const isSafeStorageAvailable = async (): Promise<boolean> => {
+    try {
+        const available = await withTimeout(
+            safeStorage.isAsyncEncryptionAvailable(),
+            SAFE_STORAGE_AVAILABILITY_TIMEOUT_MS,
+        );
         if (!available) {
+            debug("isSafeStorageAvailable: encryption unavailable or availability check timed out");
             return false;
         }
         // The Linux basic_text backend encrypts with a hardcoded password.
@@ -188,10 +200,6 @@ const isSafeStorageAvailable = async (): Promise<boolean> => {
         return true;
     } catch (e) {
         debug("isSafeStorageAvailable", e);
-    } finally {
-        if (timeout) {
-            clearTimeout(timeout);
-        }
     }
     return false;
 };
@@ -208,6 +216,39 @@ const encryptPersistSafe = async (plainText: string): Promise<Buffer | undefined
         debug("encryptPersistSafe", e);
     }
     return undefined;
+};
+
+const getLinuxProviderTag = (encrypted: Buffer): string | undefined => {
+    if (encrypted.length < 3) {
+        return undefined;
+    }
+    const tag = encrypted.subarray(0, 3).toString("ascii");
+    return tag === "v10" || tag === "v11" || tag === "v12" ? tag : undefined;
+};
+
+const probeSafeStorage = async (): Promise<{ keyAvailable: boolean; providerTag?: string }> => {
+    const probePlainText = `thorium-safe-storage-probe-${crypto.randomBytes(16).toString("hex")}`;
+    try {
+        const encryptedProbe = await withTimeout(
+            safeStorage.encryptStringAsync(probePlainText),
+            SAFE_STORAGE_PROBE_TIMEOUT_MS,
+        );
+        if (!encryptedProbe) {
+            return { keyAvailable: false };
+        }
+        const providerTag = process.platform === "linux" ? getLinuxProviderTag(encryptedProbe) : undefined;
+        const decryptedProbe = await withTimeout(
+            safeStorage.decryptStringAsync(encryptedProbe),
+            SAFE_STORAGE_PROBE_TIMEOUT_MS,
+        );
+        return {
+            keyAvailable: decryptedProbe?.result === probePlainText,
+            providerTag,
+        };
+    } catch (e) {
+        debug("probeSafeStorage", e);
+        return { keyAvailable: false };
+    }
 };
 
 type TSafeDecryptResult =
@@ -229,7 +270,21 @@ const decryptPersistSafe = async (encrypted: Buffer): Promise<TSafeDecryptResult
         return { status: "ok", data: decrypted.result, shouldReEncrypt: decrypted.shouldReEncrypt };
     } catch (e) {
         debug("decryptPersistSafe", e);
-        return { status: isTemporaryError(e) ? "unavailable" : "corrupt" };
+        if (isTemporaryError(e)) {
+            return { status: "unavailable" };
+        }
+        const probe = await probeSafeStorage();
+        if (!probe.keyAvailable) {
+            return { status: "unavailable" };
+        }
+        if (process.platform === "linux") {
+            const encryptedTag = getLinuxProviderTag(encrypted);
+            if (encryptedTag && encryptedTag !== probe.providerTag) {
+                debug("decryptPersistSafe: provider tag mismatch", encryptedTag, probe.providerTag);
+                return { status: "unavailable" };
+            }
+        }
+        return { status: "corrupt" };
     }
 };
 
@@ -246,19 +301,20 @@ export type TPersistReadResult =
     | { status: "ok"; data: string }
     | { status: "unreadable" };
 
-export const quarantinePersistFile = async (legacyFilePath: string): Promise<void> => {
-    const quarantineFile = async (filePath: string): Promise<void> => {
-        const quarantineFilePath = `${filePath}.${Date.now()}.${crypto.randomBytes(4).toString("hex")}.corrupt`;
-        try {
-            await fs.promises.rename(filePath, quarantineFilePath);
-            debug("quarantinePersistFile: moved corrupt file", filePath, "to", quarantineFilePath);
-        } catch (e) {
-            if ((e as NodeJS.ErrnoException).code === "ENOENT") {
-                return;
-            }
-            throw e;
+const quarantineFile = async (filePath: string): Promise<void> => {
+    const quarantineFilePath = `${filePath}.${Date.now()}.${crypto.randomBytes(4).toString("hex")}.corrupt`;
+    try {
+        await fs.promises.rename(filePath, quarantineFilePath);
+        debug("quarantinePersistFile: moved corrupt file", filePath, "to", quarantineFilePath);
+    } catch (e) {
+        if ((e as NodeJS.ErrnoException).code === "ENOENT") {
+            return;
         }
-    };
+        throw e;
+    }
+};
+
+export const quarantinePersistFile = async (legacyFilePath: string): Promise<void> => {
     const results = await Promise.allSettled([
         quarantineFile(getSafeStorageFilePath(legacyFilePath)),
         quarantineFile(legacyFilePath),
@@ -327,7 +383,14 @@ export const readPersistFile = async (
         }
         if (decrypted.status === "corrupt") {
             debug("readPersistFile: failed to decrypt", safeStorageFilePath);
-            return await discardCorruptFile(safeStorageFilePath);
+            try {
+                // Never quarantine the legacy file because the safe file could not be decrypted.
+                await quarantineFile(safeStorageFilePath);
+            } catch (e) {
+                debug("readPersistFile: failed to quarantine corrupt file", safeStorageFilePath, e);
+                return { status: "unreadable" };
+            }
+            return { status: "missing" };
         }
         if (decrypted.shouldReEncrypt) {
             const reEncrypted = await encryptPersistSafe(decrypted.data);

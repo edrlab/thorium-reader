@@ -9,6 +9,9 @@ let mockEncryptionPending = false;
 let mockStorageBackend: "gnome_libsecret" | "basic_text" = "gnome_libsecret";
 let mockEncryptReject = false;
 let mockDecryptError: Error | undefined;
+let mockEncryptPrefix = "safe:";
+let mockDecryptPrefix = "safe:";
+let mockDecryptFailValue: string | undefined;
 let mockShouldReEncrypt = false;
 let mockEncryptCount = 0;
 
@@ -29,7 +32,7 @@ jest.mock("electron", () => ({
             if (mockEncryptReject) {
                 throw new Error("Error while encrypting the text provided to safeStorage.encryptStringAsync.");
             }
-            return Buffer.from(`safe:${plainText}`, "utf8");
+            return Buffer.from(`${mockEncryptPrefix}${plainText}`, "utf8");
         },
         decryptStringAsync: async (encrypted: Buffer) => {
             if (mockDecryptError) {
@@ -39,10 +42,10 @@ jest.mock("electron", () => ({
                 return { result: "", shouldReEncrypt: false };
             }
             const value = encrypted.toString("utf8");
-            if (!value.startsWith("safe:")) {
+            if (!value.startsWith(mockDecryptPrefix) || value === mockDecryptFailValue) {
                 throw new Error("Error while decrypting the ciphertext provided to safeStorage.decryptStringAsync.");
             }
-            return { result: value.slice("safe:".length), shouldReEncrypt: mockShouldReEncrypt };
+            return { result: value.slice(mockDecryptPrefix.length), shouldReEncrypt: mockShouldReEncrypt };
         },
     },
 }));
@@ -69,6 +72,9 @@ describe("Safe Storage persistence", () => {
         mockStorageBackend = "gnome_libsecret";
         mockEncryptReject = false;
         mockDecryptError = undefined;
+        mockEncryptPrefix = "safe:";
+        mockDecryptPrefix = "safe:";
+        mockDecryptFailValue = undefined;
         mockShouldReEncrypt = false;
         mockEncryptCount = 0;
         tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "thorium-persist-crypto-"));
@@ -231,7 +237,7 @@ describe("Safe Storage persistence", () => {
         expect(fs.readFileSync(legacyFilePath)).toEqual(legacyEncrypted);
     });
 
-    it("quarantines a corrupt safe storage file and does not fall back to stale legacy data", async () => {
+    it("quarantines a corrupt safe storage file without touching valid legacy data", async () => {
         const legacyEncrypted = encryptPersistLegacy("legacy-value", prefix, legacyFilePath);
         fs.writeFileSync(legacyFilePath, legacyEncrypted);
         const safeStorageFilePath = getSafeStorageFilePath(legacyFilePath);
@@ -239,9 +245,9 @@ describe("Safe Storage persistence", () => {
 
         await expect(readPersistFile(legacyFilePath, prefix)).resolves.toEqual({ status: "missing" });
         expect(fs.existsSync(safeStorageFilePath)).toBe(false);
-        expect(fs.existsSync(legacyFilePath)).toBe(false);
+        expect(fs.readFileSync(legacyFilePath)).toEqual(legacyEncrypted);
         const quarantined = fs.readdirSync(tempDir).filter((name) => name.endsWith(".corrupt"));
-        expect(quarantined).toHaveLength(2);
+        expect(quarantined).toHaveLength(1);
         const safeQuarantine = quarantined.find((name) => name.startsWith("secrets.safe.json."));
         expect(safeQuarantine).toBeDefined();
         expect(fs.readFileSync(path.join(tempDir, safeQuarantine), "utf8")).toBe("corrupted");
@@ -312,6 +318,63 @@ describe("Safe Storage persistence", () => {
 
         await expect(readPersistFile(legacyFilePath, prefix)).resolves.toEqual({ status: "unreadable" });
         expect(fs.readFileSync(safeStorageFilePath, "utf8")).toBe("safe:value");
+        expect(fs.readdirSync(tempDir).filter((name) => name.endsWith(".corrupt"))).toHaveLength(0);
+    });
+
+    it("does not quarantine a safe storage file when the matching Linux keyring key is unavailable", async () => {
+        const platformDescriptor = Object.getOwnPropertyDescriptor(process, "platform");
+        Object.defineProperty(process, "platform", { value: "linux" });
+        mockEncryptPrefix = "v10:";
+        mockDecryptPrefix = "v10:";
+        const legacyEncrypted = encryptPersistLegacy(jsonValue("legacy-value"), prefix, legacyFilePath);
+        fs.writeFileSync(legacyFilePath, legacyEncrypted);
+        const safeStorageFilePath = getSafeStorageFilePath(legacyFilePath);
+        const safeEncrypted = Buffer.from("v11:safe-value", "utf8");
+        fs.writeFileSync(safeStorageFilePath, safeEncrypted);
+        try {
+            await expect(readPersistFile(legacyFilePath, prefix)).resolves.toEqual({ status: "unreadable" });
+        } finally {
+            Object.defineProperty(process, "platform", platformDescriptor);
+        }
+
+        expect(fs.readFileSync(safeStorageFilePath)).toEqual(safeEncrypted);
+        expect(fs.readFileSync(legacyFilePath)).toEqual(legacyEncrypted);
+        expect(fs.readdirSync(tempDir).filter((name) => name.endsWith(".corrupt"))).toHaveLength(0);
+    });
+
+    it("preserves valid legacy data when a same-tag safe storage file is quarantined", async () => {
+        const legacyEncrypted = encryptPersistLegacy(jsonValue("legacy-value"), prefix, legacyFilePath);
+        fs.writeFileSync(legacyFilePath, legacyEncrypted);
+        const safeStorageFilePath = getSafeStorageFilePath(legacyFilePath);
+        fs.writeFileSync(safeStorageFilePath, "safe:other-key-value");
+        mockDecryptFailValue = "safe:other-key-value";
+
+        await expect(readPersistFile(legacyFilePath, prefix)).resolves.toEqual({ status: "missing" });
+        expect(fs.existsSync(safeStorageFilePath)).toBe(false);
+        expect(fs.readFileSync(legacyFilePath)).toEqual(legacyEncrypted);
+        const quarantined = fs.readdirSync(tempDir).filter((name) => name.endsWith(".corrupt"));
+        expect(quarantined).toHaveLength(1);
+        expect(fs.readFileSync(path.join(tempDir, quarantined[0]), "utf8")).toBe("safe:other-key-value");
+    });
+
+    it("does not quarantine a safe storage file when macOS Keychain access is denied", async () => {
+        const platformDescriptor = Object.getOwnPropertyDescriptor(process, "platform");
+        Object.defineProperty(process, "platform", { value: "darwin" });
+        mockDecryptError = new Error(
+            "Error while decrypting the ciphertext provided to safeStorage.decryptStringAsync.",
+        );
+        const legacyEncrypted = encryptPersistLegacy(jsonValue("legacy-value"), prefix, legacyFilePath);
+        fs.writeFileSync(legacyFilePath, legacyEncrypted);
+        const safeStorageFilePath = getSafeStorageFilePath(legacyFilePath);
+        fs.writeFileSync(safeStorageFilePath, "safe:value");
+        try {
+            await expect(readPersistFile(legacyFilePath, prefix)).resolves.toEqual({ status: "unreadable" });
+        } finally {
+            Object.defineProperty(process, "platform", platformDescriptor);
+        }
+
+        expect(fs.readFileSync(safeStorageFilePath, "utf8")).toBe("safe:value");
+        expect(fs.readFileSync(legacyFilePath)).toEqual(legacyEncrypted);
         expect(fs.readdirSync(tempDir).filter((name) => name.endsWith(".corrupt"))).toHaveLength(0);
     });
 
