@@ -136,6 +136,7 @@ let authenticationTokenInitialized = false;
 let authenticationTokenUnreadable = false;
 let authenticationTokenInitPromise: Promise<boolean> | undefined;
 let authenticationTokenGeneration = 0;
+const pendingTokenDeletions = new Set<string>();
 
 const authenticationTokenInitInternal = async (generation: number): Promise<boolean> => {
 
@@ -155,9 +156,11 @@ const authenticationTokenInitInternal = async (generation: number): Promise<bool
     }
 
     let docs: Record<string, IOpdsAuthenticationToken> = {};
+    let loadedFromDisk = false;
     if (result.status === "ok") {
         try {
             docs = parseAuthenticationTokenStorage(result.data);
+            loadedFromDisk = true;
         } catch (err) {
             debug("authenticationTokenInit: invalid OPDS authentication token storage", err);
             try {
@@ -175,10 +178,36 @@ const authenticationTokenInitInternal = async (generation: number): Promise<bool
         }
     }
 
-    authenticationToken = {
+    const mergedTokens: Record<string, IOpdsAuthenticationToken> = {
         ...docs,
         ...(pendingTokens || {}),
     };
+    for (const id of pendingTokenDeletions) {
+        delete mergedTokens[id];
+    }
+    authenticationToken = mergedTokens;
+    if (pendingTokenDeletions.size > 0) {
+        if (loadedFromDisk) {
+            try {
+                await writePersistFile(
+                    opdsAuthFilePath,
+                    CONFIGREPOSITORY_OPDS_AUTHENTICATION_TOKEN,
+                    JSON.stringify(authenticationToken),
+                    { removeLegacy: true },
+                );
+            } catch (err) {
+                debug("authenticationTokenInit: failed to persist pending token deletions", err);
+                if (generation === authenticationTokenGeneration) {
+                    authenticationTokenUnreadable = true;
+                }
+                return false;
+            }
+            if (generation !== authenticationTokenGeneration) {
+                return false;
+            }
+        }
+        pendingTokenDeletions.clear();
+    }
     authenticationTokenInitialized = true;
     authenticationTokenUnreadable = false;
     return true;
@@ -213,6 +242,7 @@ export const httpSetAuthenticationToken =
         debug("SET opds authentication credentials for", host); // data
 
         const id = CONFIGREPOSITORY_OPDS_AUTHENTICATION_TOKEN_fn(host);
+        pendingTokenDeletions.delete(id);
         const res = authenticationToken[id] = data;
 
         await persistJson();
@@ -270,8 +300,8 @@ export const deleteAuthenticationToken = async (host: string) => {
     delete authenticationToken[id];
 
     if (!initialized) {
-        debug("deleteAuthenticationToken: skip persisting unreadable OPDS authentication token storage");
-        return;
+        pendingTokenDeletions.add(id);
+        throw new Error(`OPDS authentication token storage is unreadable; cannot persist token removal for ${host}`);
     }
 
     return await writePersistFile(
@@ -286,6 +316,7 @@ export const deleteAuthenticationToken = async (host: string) => {
 export const wipeAuthenticationTokenStorage = async () => {
     authenticationTokenGeneration++;
     authenticationToken = {};
+    pendingTokenDeletions.clear();
     authenticationTokenInitialized = true;
     authenticationTokenUnreadable = false;
     return await removePersistFile(opdsAuthFilePath);
@@ -783,7 +814,11 @@ const httpGetUnauthorized =
                     // Most likely because of a wrong access token, rovoked/invalid token
                     // In some cases the returned content won't launch a new authentication process
                     // It's safer to just delete the access token and start afresh now.
-                    await deleteAuthenticationToken(url.host);
+                    await tryCatch(
+                        () => deleteAuthenticationToken(url.host),
+                        filename_,
+                        "failed to delete OPDS authentication token after 401",
+                    );
                     (options.headers as Headers).delete("Authorization");
                     return await httpGetWithAuth(
                         false,
@@ -937,7 +972,11 @@ const httpWriteUnauthorized =
                         }
                     }
 
-                    await deleteAuthenticationToken(url.host);
+                    await tryCatch(
+                        () => deleteAuthenticationToken(url.host),
+                        filename_,
+                        "failed to delete OPDS authentication token after 401",
+                    );
                     (options.headers as Headers).delete("Authorization");
                     return httpWriteWithAuthInternal(false)(
                         response.url,

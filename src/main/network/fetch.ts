@@ -39,6 +39,7 @@ let cookieJar: CookieJar;
 let cookieJarUnreadable = false;
 let cookieJarGeneration = 0;
 let fetchFactoryPromise: Promise<typeof nodeFetch> | undefined;
+const pendingCookieDeletions = new Set<string>();
 
 const CONFIGREPOSITORY_COOKIEJAR = "CONFIGREPOSITORY_COOKIEJAR";
 
@@ -51,54 +52,60 @@ const isValidCookieJar = (data: string): boolean => {
     }
 };
 
+const removeCookiesFromJar = async (jar: CookieJar, host: string) => {
+    const cookiesFromDomain = await jar.store.findCookies(host, null);
+    if (cookiesFromDomain?.length) {
+        debug("FOUND COOKIES FROM", host);
+        debug(JSON.stringify(cookiesFromDomain));
+        await jar.store.removeCookies(host, null);
+
+        const p = cookiesFromDomain.map(async (cookie) => {
+            const domain = cookie["domain"];
+            if (domain) {
+
+                await jar.store.removeCookies(domain, null);
+                const cookiesFromDomainRemoved = await jar.store.findCookies(domain, null);
+                if (cookiesFromDomainRemoved?.length) {
+                    debug("COOKIE NOT REMOVED for this domain:", domain);
+                    debug(JSON.stringify(cookiesFromDomainRemoved));
+                } else {
+                    debug("COOKIE REMOVED for this domain:", domain);
+                }
+            }
+
+        });
+        try {
+            await Promise.all(p);
+        } catch {
+            // ignore
+        }
+
+        const cookiesFromDomainRemoved = await jar.store.findCookies(host, null);
+        if (cookiesFromDomainRemoved?.length) {
+            debug("COOKIE NOT REMOVED");
+            debug(JSON.stringify(cookiesFromDomainRemoved));
+        } else {
+            debug("COOKIE REMOVED");
+        }
+
+    } else {
+        debug("NO COOKIES FOUND FROM ", host);
+    }
+};
+
 export const removeCookiesFromHost = async (host: string) => {
     if (!cookieJar || cookieJarUnreadable) {
         fetchLocal = await fetchFactory();
     }
     if (cookieJar) {
-        const cookiesFromDomain = await cookieJar.store.findCookies(host, null);
-        if (cookiesFromDomain?.length) {
-            debug("FOUND COOKIES FROM", host);
-            debug(JSON.stringify(cookiesFromDomain));
-            await cookieJar.store.removeCookies(host, null);
-
-            const p = cookiesFromDomain.map(async (cookie) => {
-                const domain = cookie["domain"];
-                if (domain) {
-
-                    await cookieJar.store.removeCookies(domain, null);
-                    const cookiesFromDomainRemoved = await cookieJar.store.findCookies(domain, null);
-                    if (cookiesFromDomainRemoved?.length) {
-                        debug("COOKIE NOT REMOVED for this domain:", domain);
-                        debug(JSON.stringify(cookiesFromDomainRemoved));
-                    } else {
-                        debug("COOKIE REMOVED for this domain:", domain);
-                    }
-                }
-
-            });
-            try {
-                await Promise.all(p);
-            } catch {
-                // ignore
-            }
-
-            const cookiesFromDomainRemoved = await cookieJar.store.findCookies(host, null);
-            if (cookiesFromDomainRemoved?.length) {
-                debug("COOKIE NOT REMOVED");
-                debug(JSON.stringify(cookiesFromDomainRemoved));
-            } else {
-                debug("COOKIE REMOVED");
-            }
-
-        } else {
-            debug("NO COOKIES FOUND FROM ", host);
+        await removeCookiesFromJar(cookieJar, host);
+        pendingCookieDeletions.add(host);
+        if (cookieJarUnreadable) {
+            throw new Error(`Cookie jar is unreadable; cannot persist cookie removal for ${host}`);
         }
-
-        if (!cookieJarUnreadable) {
-            const str = JSON.stringify(cookieJar.serializeSync());
-            await writePersistFile(cookiejarFilePath, CONFIGREPOSITORY_COOKIEJAR, str, { removeLegacy: true });
-        }
+        const str = JSON.stringify(cookieJar.serializeSync());
+        await writePersistFile(cookiejarFilePath, CONFIGREPOSITORY_COOKIEJAR, str, { removeLegacy: true });
+        pendingCookieDeletions.delete(host);
     }
 };
 
@@ -109,6 +116,7 @@ export const cleanCookieJar = async () => {
     if (cookieJar) {
         await cookieJar.removeAllCookies();
     }
+    pendingCookieDeletions.clear();
     cookieJarUnreadable = false;
     await removePersistFile(cookiejarFilePath);
 };
@@ -124,6 +132,11 @@ export const fetchCookieJarPersistence = async () => {
     }
 
     const str = JSON.stringify(cookieJar.serializeSync());
+    if (pendingCookieDeletions.size > 0) {
+        await writePersistFile(cookiejarFilePath, CONFIGREPOSITORY_COOKIEJAR, str, { removeLegacy: true });
+        pendingCookieDeletions.clear();
+        return;
+    }
     return await writePersistFile(cookiejarFilePath, CONFIGREPOSITORY_COOKIEJAR, str);
 };
 
@@ -152,6 +165,7 @@ const importCookies = async (
 const fetchFactoryUnsafe = async (generation: number): Promise<typeof nodeFetch> => {
 
     const result = await readPersistFile(cookiejarFilePath, CONFIGREPOSITORY_COOKIEJAR, isValidCookieJar);
+    let loadedFromDisk = false;
     if (generation !== cookieJarGeneration) {
         debug("fetchFactory: cookie jar cleaned while loading");
     } else if (result.status === "unreadable") {
@@ -186,6 +200,7 @@ const fetchFactoryUnsafe = async (generation: number): Promise<typeof nodeFetch>
             }
             if (generation === cookieJarGeneration) {
                 cookieJarUnreadable = false;
+                loadedFromDisk = true;
             }
         }
     }
@@ -193,6 +208,23 @@ const fetchFactoryUnsafe = async (generation: number): Promise<typeof nodeFetch>
     // lazy global var init
     if (!cookieJar) {
         cookieJar = new CookieJar();
+    }
+
+    if (generation === cookieJarGeneration && !cookieJarUnreadable && pendingCookieDeletions.size > 0) {
+        for (const host of pendingCookieDeletions) {
+            await removeCookiesFromJar(cookieJar, host);
+        }
+        if (loadedFromDisk) {
+            try {
+                const str = JSON.stringify(cookieJar.serializeSync());
+                await writePersistFile(cookiejarFilePath, CONFIGREPOSITORY_COOKIEJAR, str, { removeLegacy: true });
+                pendingCookieDeletions.clear();
+            } catch (e) {
+                debug("fetchFactory: failed to persist pending cookie deletions", e);
+            }
+        } else {
+            pendingCookieDeletions.clear();
+        }
     }
 
     // ignoreError===true because https://github.com/edrlab/thorium-reader/issues/1424

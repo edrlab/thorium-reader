@@ -481,6 +481,90 @@ describe("startup persistence absorb", () => {
         });
     });
 
+    it("records pending OPDS token deletion while unreadable and applies it on recovery", async () => {
+        const legacyFilePath = path.join(tempDir, "opds_auth.json");
+        const safeStorageFilePath = path.join(tempDir, "opds_auth.safe.json");
+        const { encryptPersistLegacy, readPersistFile } = await import("readium-desktop/main/fs/persistCrypto");
+        const keyA = `CONFIGREPOSITORY_OPDS_AUTHENTICATION_TOKEN.${Buffer.from("a.example.org").toString("base64")}`;
+        const keyB = `CONFIGREPOSITORY_OPDS_AUTHENTICATION_TOKEN.${Buffer.from("b.example.org").toString("base64")}`;
+        const storageData = JSON.stringify({
+            [keyA]: { accessToken: "token-a", opdsAuthenticationUrl: "https://a.example.org/auth" },
+            [keyB]: { accessToken: "token-b", opdsAuthenticationUrl: "https://b.example.org/auth" },
+        });
+        fs.writeFileSync(
+            legacyFilePath,
+            encryptPersistLegacy(storageData, "CONFIGREPOSITORY_OPDS_AUTHENTICATION_TOKEN", legacyFilePath),
+        );
+        fs.writeFileSync(safeStorageFilePath, `safe:${storageData}`);
+
+        jest.resetModules();
+        const diMock = mockPath(legacyFilePath);
+        jest.doMock("../../../src/main/di", () => diMock);
+        jest.doMock("readium-desktop/main/di", () => diMock);
+        jest.doMock("readium-desktop/main/network/fetch", () => ({
+            fetchWithCookie: jest.fn(),
+        }));
+        const {
+            absorbDBToJson,
+            deleteAuthenticationToken,
+            getAuthenticationToken,
+        } = await import("readium-desktop/main/network/http");
+
+        mockDecryptUnavailable = true;
+        await expect(deleteAuthenticationToken("a.example.org")).rejects.toThrow("unreadable");
+        await expect(getAuthenticationToken(new URL("https://a.example.org/"))).resolves.toBeUndefined();
+
+        mockDecryptUnavailable = false;
+        await absorbDBToJson();
+
+        expect(fs.existsSync(legacyFilePath)).toBe(false);
+        const persisted = await readPersistFile(legacyFilePath, "CONFIGREPOSITORY_OPDS_AUTHENTICATION_TOKEN");
+        expect(persisted.status).toBe("ok");
+        expect(JSON.parse(persisted.status === "ok" ? persisted.data : "{}")).toEqual({
+            [keyB]: { accessToken: "token-b", opdsAuthenticationUrl: "https://b.example.org/auth" },
+        });
+        await expect(getAuthenticationToken(new URL("https://b.example.org/"))).resolves.toMatchObject({
+            accessToken: "token-b",
+        });
+    });
+
+    it("records pending cookie deletion while unreadable and applies it on recovery", async () => {
+        const legacyFilePath = path.join(tempDir, "cookie_jar.json");
+        const safeStorageFilePath = path.join(tempDir, "cookie_jar.safe.json");
+        const { encryptPersistLegacy, readPersistFile } = await import("readium-desktop/main/fs/persistCrypto");
+        const jar = new CookieJar();
+        await jar.setCookie("session=secret-a; Path=/", "https://a.example.org/");
+        await jar.setCookie("session=secret-b; Path=/", "https://b.example.org/");
+        const storageData = JSON.stringify(jar.serializeSync());
+        fs.writeFileSync(
+            legacyFilePath,
+            encryptPersistLegacy(storageData, "CONFIGREPOSITORY_COOKIEJAR", legacyFilePath),
+        );
+        fs.writeFileSync(safeStorageFilePath, `safe:${storageData}`);
+
+        jest.resetModules();
+        jest.dontMock("readium-desktop/main/network/fetch");
+        jest.dontMock("../../../src/main/network/fetch");
+        const diMock = mockPath(legacyFilePath);
+        jest.doMock("../../../src/main/di", () => diMock);
+        jest.doMock("readium-desktop/main/di", () => diMock);
+        const { absorbDBToJson, removeCookiesFromHost } = await import("readium-desktop/main/network/fetch");
+
+        mockDecryptUnavailable = true;
+        await absorbDBToJson();
+        await expect(removeCookiesFromHost("a.example.org")).rejects.toThrow("unreadable");
+
+        mockDecryptUnavailable = false;
+        await absorbDBToJson();
+
+        expect(fs.existsSync(legacyFilePath)).toBe(false);
+        const persisted = await readPersistFile(legacyFilePath, "CONFIGREPOSITORY_COOKIEJAR");
+        expect(persisted.status).toBe("ok");
+        const restoredJar = CookieJar.deserializeSync(persisted.status === "ok" ? persisted.data : "{}");
+        await expect(restoredJar.getCookies("https://a.example.org/")).resolves.toHaveLength(0);
+        await expect(restoredJar.getCookies("https://b.example.org/")).resolves.toHaveLength(1);
+    });
+
     it("retries transient cookie jar read failures and persists once readable", async () => {
         const legacyFilePath = path.join(tempDir, "cookie_jar.json");
         const safeStorageFilePath = path.join(tempDir, "cookie_jar.safe.json");
