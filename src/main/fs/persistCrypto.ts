@@ -25,6 +25,9 @@ const PERSIST_FILE_MODE = 0o600;
 const DELETE_OLD_ENCRYPTED_PERSISTED_DATA = false;
 // Interactive OS keychain prompts can require more than a few seconds to complete.
 const SAFE_STORAGE_TIMEOUT_MS = 60_000;
+// Keep encryption within the 60s shutdown force-quit budget so the legacy
+// fallback write still has time to complete before the app exits.
+const SAFE_STORAGE_WRITE_TIMEOUT_MS = 45_000;
 const SAFE_STORAGE_RETRY_COOLDOWN_MS = 5_000;
 const FILE_OPERATION_RETRY_DELAYS_MS = [100, 300, 900];
 const TRANSIENT_FILE_ERROR_CODES = new Set(["EACCES", "EBUSY", "EPERM"]);
@@ -329,15 +332,24 @@ const getLinuxProviderTag = (encrypted: Buffer): string | undefined => {
 };
 
 const encryptPersistSafe = async (plainText: string): Promise<Buffer | undefined> => {
-
+    const deadline = Date.now() + SAFE_STORAGE_WRITE_TIMEOUT_MS;
     try {
-        if (!await isSafeStorageAvailable()) {
+        const available = await withTimeout(
+            isSafeStorageAvailable(),
+            Math.max(1, deadline - Date.now()),
+        );
+        if (!available) {
             debug("encryptPersistSafe: encryption unavailable");
+            return undefined;
+        }
+        const remainingMs = deadline - Date.now();
+        if (remainingMs <= 0) {
+            debug("encryptPersistSafe: encryption timed out");
             return undefined;
         }
         const encrypted = await withTimeout(
             safeStorage.encryptStringAsync(plainText),
-            SAFE_STORAGE_TIMEOUT_MS,
+            remainingMs,
         );
         if (!encrypted || encrypted.length === 0) {
             debug("encryptPersistSafe: encryption timed out or returned an empty buffer");
@@ -782,6 +794,24 @@ export const writePersistFile = (
 const removeQuarantinedPersistFiles = async (filePaths: string[]): Promise<void> => {
     await removeOrphanedPersistFiles(filePaths, [".corrupt", ".tmp"]);
 };
+
+const cleanupPersistFileRemnantsUnsafe = async (legacyFilePath: string): Promise<void> => {
+    await retryTransientFileOperation(
+        "cleanupPersistFileRemnants: remove legacy",
+        legacyFilePath,
+        () => fs.promises.rm(legacyFilePath, { force: true }),
+    );
+    const legacyBackupFilePath = getLegacyBackupFilePath(legacyFilePath);
+    await retryTransientFileOperation(
+        "cleanupPersistFileRemnants: remove legacy backup",
+        legacyBackupFilePath,
+        () => fs.promises.rm(legacyBackupFilePath, { force: true }),
+    );
+    await removeQuarantinedPersistFiles([legacyFilePath, getSafeStorageFilePath(legacyFilePath)]);
+};
+
+export const cleanupPersistFileRemnants = (legacyFilePath: string): Promise<void> =>
+    serializePersistOperation(legacyFilePath, () => cleanupPersistFileRemnantsUnsafe(legacyFilePath));
 
 const removePersistFileUnsafe = async (legacyFilePath: string): Promise<void> => {
     // Remove the legacy copy first so a partial failure never leaves the safe

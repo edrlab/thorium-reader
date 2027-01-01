@@ -591,7 +591,7 @@ describe("startup persistence absorb", () => {
         });
     });
 
-    it("does not overwrite live credentials when a concurrent refresh completes with a stale revision", async () => {
+    it("shares a single refresh between concurrent requests", async () => {
         const legacyFilePath = path.join(tempDir, "opds_auth.json");
         const safeStorageFilePath = path.join(tempDir, "opds_auth.safe.json");
         const keyA = `CONFIGREPOSITORY_OPDS_AUTHENTICATION_TOKEN.${Buffer.from("a.example.org").toString("base64")}`;
@@ -610,40 +610,25 @@ describe("startup persistence absorb", () => {
         jest.doMock("../../../src/main/di", () => diMock);
         jest.doMock("readium-desktop/main/di", () => diMock);
 
-        let releaseFirstRefresh!: () => void;
-        const firstRefreshGate = new Promise<void>((resolve) => {
-            releaseFirstRefresh = resolve;
+        let releaseRefresh!: () => void;
+        const refreshGate = new Promise<void>((resolve) => {
+            releaseRefresh = resolve;
         });
-        let releaseSecondRefresh!: () => void;
-        const secondRefreshGate = new Promise<void>((resolve) => {
-            releaseSecondRefresh = resolve;
-        });
-        let firstRefreshStarted!: () => void;
-        const firstRefreshStartedPromise = new Promise<void>((resolve) => {
-            firstRefreshStarted = resolve;
-        });
-        let secondRefreshStarted!: () => void;
-        const secondRefreshStartedPromise = new Promise<void>((resolve) => {
-            secondRefreshStarted = resolve;
+        let refreshStarted!: () => void;
+        const refreshStartedPromise = new Promise<void>((resolve) => {
+            refreshStarted = resolve;
         });
         let refreshCount = 0;
         const requestCounts: Record<string, number> = {};
         jest.doMock("readium-desktop/main/network/fetch", () => ({
             fetchWithCookie: jest.fn(async (url: string) => {
                 if (url === "https://a.example.org/token") {
-                    if (refreshCount++ === 0) {
-                        firstRefreshStarted();
-                        await firstRefreshGate;
-                        return makeHttpResponse(200, url, {
-                            access_token: "refreshed-token-1",
-                            refresh_token: "refreshed-refresh-token-1",
-                        });
-                    }
-                    secondRefreshStarted();
-                    await secondRefreshGate;
+                    refreshCount++;
+                    refreshStarted();
+                    await refreshGate;
                     return makeHttpResponse(200, url, {
-                        access_token: "refreshed-token-2",
-                        refresh_token: "refreshed-refresh-token-2",
+                        access_token: "refreshed-token",
+                        refresh_token: "refreshed-refresh-token",
                     });
                 }
                 requestCounts[url] = (requestCounts[url] || 0) + 1;
@@ -658,23 +643,76 @@ describe("startup persistence absorb", () => {
 
         await absorbDBToJson();
         const firstRequest = httpGet("https://a.example.org/first");
+        await refreshStartedPromise;
         const secondRequest = httpGet("https://a.example.org/second");
-        await Promise.all([firstRefreshStartedPromise, secondRefreshStartedPromise]);
-
-        releaseFirstRefresh();
+        // Let the second request reach the shared refresh before releasing it.
+        await new Promise((resolve) => setTimeout(resolve, 10));
+        releaseRefresh();
         await expect(firstRequest).resolves.toMatchObject({ statusCode: 200 });
-        releaseSecondRefresh();
         await expect(secondRequest).resolves.toMatchObject({ statusCode: 200 });
 
+        expect(refreshCount).toBe(1);
         await expect(getAuthenticationToken(new URL("https://a.example.org/"))).resolves.toMatchObject({
-            accessToken: "refreshed-token-1",
-            refreshToken: "refreshed-refresh-token-1",
+            accessToken: "refreshed-token",
+            refreshToken: "refreshed-refresh-token",
         });
         const persisted = fs.readFileSync(safeStorageFilePath, "utf8");
         expect(JSON.parse(persisted.replace(/^safe:/, ""))).toEqual({
             [keyA]: {
-                accessToken: "refreshed-token-1",
-                refreshToken: "refreshed-refresh-token-1",
+                accessToken: "refreshed-token",
+                refreshToken: "refreshed-refresh-token",
+                refreshUrl: "https://a.example.org/token",
+                opdsAuthenticationUrl: "https://a.example.org/auth",
+            },
+        });
+    });
+
+    it("does not overwrite recovered OPDS credentials with a tokenless login placeholder", async () => {
+        const legacyFilePath = path.join(tempDir, "opds_auth.json");
+        const safeStorageFilePath = path.join(tempDir, "opds_auth.safe.json");
+        const keyA = `CONFIGREPOSITORY_OPDS_AUTHENTICATION_TOKEN.${Buffer.from("a.example.org").toString("base64")}`;
+        const storageData = JSON.stringify({
+            [keyA]: {
+                accessToken: "stored-token",
+                refreshToken: "stored-refresh-token",
+                refreshUrl: "https://a.example.org/token",
+                opdsAuthenticationUrl: "https://a.example.org/auth",
+            },
+        });
+        fs.writeFileSync(safeStorageFilePath, `safe:${storageData}`);
+
+        jest.resetModules();
+        const diMock = mockPath(legacyFilePath);
+        jest.doMock("../../../src/main/di", () => diMock);
+        jest.doMock("readium-desktop/main/di", () => diMock);
+        jest.doMock("readium-desktop/main/network/fetch", () => ({
+            fetchWithCookie: jest.fn(),
+        }));
+        const {
+            absorbDBToJson,
+            getAuthenticationToken,
+            httpSetAuthenticationToken,
+        } = await import("readium-desktop/main/network/http");
+
+        mockDecryptUnavailable = true;
+        await httpSetAuthenticationToken({
+            id: "a.example.org",
+            opdsAuthenticationUrl: "https://a.example.org/auth",
+            tokenType: "Bearer",
+            refreshUrl: "https://a.example.org/token",
+        });
+
+        mockDecryptUnavailable = false;
+        await absorbDBToJson();
+
+        await expect(getAuthenticationToken(new URL("https://a.example.org/"))).resolves.toMatchObject({
+            accessToken: "stored-token",
+            refreshToken: "stored-refresh-token",
+        });
+        expect(JSON.parse(fs.readFileSync(safeStorageFilePath, "utf8").replace(/^safe:/, ""))).toEqual({
+            [keyA]: {
+                accessToken: "stored-token",
+                refreshToken: "stored-refresh-token",
                 refreshUrl: "https://a.example.org/token",
                 opdsAuthenticationUrl: "https://a.example.org/auth",
             },
@@ -737,8 +775,9 @@ describe("startup persistence absorb", () => {
         await refreshStartedPromise;
         await wipeAuthenticationTokenStorage();
         releaseRefresh();
-        await requestPromise;
+        await expect(requestPromise).resolves.toMatchObject({ statusCode: 401 });
 
+        expect(requestCount).toBe(1);
         expect(fs.existsSync(safeStorageFilePath)).toBe(false);
         expect(fs.existsSync(legacyFilePath)).toBe(false);
         await expect(getAuthenticationToken(new URL("https://a.example.org/"))).resolves.toBeUndefined();
@@ -1726,6 +1765,54 @@ describe("startup persistence absorb", () => {
 
         await flushPendingAuthenticationTokens();
 
+        const persisted = fs.readFileSync(safeStorageFilePath, "utf8");
+        expect(JSON.parse(persisted.replace(/^safe:/, ""))).toEqual({
+            [keyA]: { accessToken: "new-token", opdsAuthenticationUrl: "https://example.org/auth" },
+        });
+    });
+
+    it("cleans up remnants from a failed OPDS wipe after new credentials are saved", async () => {
+        const legacyFilePath = path.join(tempDir, "opds_auth.json");
+        const safeStorageFilePath = path.join(tempDir, "opds_auth.safe.json");
+        const backupFilePath = `${legacyFilePath}.backup`;
+        const corruptFilePath = `${safeStorageFilePath}.123.corrupt`;
+        const keyA = `CONFIGREPOSITORY_OPDS_AUTHENTICATION_TOKEN.${Buffer.from("example.org").toString("base64")}`;
+        fs.writeFileSync(legacyFilePath, "legacy");
+        fs.writeFileSync(backupFilePath, "backup");
+        fs.writeFileSync(corruptFilePath, "corrupt");
+        fs.writeFileSync(safeStorageFilePath, `safe:${JSON.stringify({
+            [keyA]: { accessToken: "old-token", opdsAuthenticationUrl: "https://example.org/auth" },
+        })}`);
+
+        jest.resetModules();
+        const diMock = mockPath(legacyFilePath);
+        jest.doMock("../../../src/main/di", () => diMock);
+        jest.doMock("readium-desktop/main/di", () => diMock);
+        jest.doMock("readium-desktop/main/network/fetch", () => ({
+            fetchWithCookie: jest.fn(),
+        }));
+        const {
+            absorbDBToJson,
+            flushPendingAuthenticationTokens,
+            httpSetAuthenticationToken,
+            wipeAuthenticationTokenStorage,
+        } = await import("readium-desktop/main/network/http");
+
+        await absorbDBToJson();
+        const rmSpy = jest.spyOn(fs.promises, "rm").mockRejectedValueOnce(new Error("remove failed"));
+        try {
+            await expect(wipeAuthenticationTokenStorage()).rejects.toThrow("remove failed");
+        } finally {
+            rmSpy.mockRestore();
+        }
+        await httpSetAuthenticationToken({
+            accessToken: "new-token",
+            opdsAuthenticationUrl: "https://example.org/auth",
+        });
+        await flushPendingAuthenticationTokens();
+
+        expect(fs.existsSync(backupFilePath)).toBe(false);
+        expect(fs.existsSync(corruptFilePath)).toBe(false);
         const persisted = fs.readFileSync(safeStorageFilePath, "utf8");
         expect(JSON.parse(persisted.replace(/^safe:/, ""))).toEqual({
             [keyA]: { accessToken: "new-token", opdsAuthenticationUrl: "https://example.org/auth" },

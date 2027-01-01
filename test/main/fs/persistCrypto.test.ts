@@ -889,6 +889,22 @@ describe("Safe Storage persistence", () => {
         }
     });
 
+    it("falls back to legacy encryption before the shutdown budget expires", async () => {
+        jest.useFakeTimers();
+        try {
+            mockEncryptPending = true;
+            const legacyData = jsonValue("plain-text");
+            const writePromise = writePersistFile(legacyFilePath, prefix, legacyData);
+            await jest.advanceTimersByTimeAsync(45_000);
+            await expect(writePromise).resolves.toBeUndefined();
+
+            expect(fs.existsSync(getSafeStorageFilePath(legacyFilePath))).toBe(false);
+            expect(fs.readFileSync(legacyFilePath)).not.toEqual(Buffer.from(legacyData));
+        } finally {
+            jest.useRealTimers();
+        }
+    });
+
     it("waits past the availability timeout for interactive encryption prompts", async () => {
         jest.useFakeTimers();
         try {

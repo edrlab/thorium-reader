@@ -20,6 +20,7 @@ import debug_ from "debug";
 import nodeFetch from "node-fetch";
 
 import {
+    cleanupPersistFileRemnants,
     readPersistFile,
     removePersistFile,
     writePersistFile,
@@ -38,6 +39,7 @@ let cookieJar: CookieJar;
 let cookieJarUnreadable = false;
 let cookieJarGeneration = 0;
 let pendingCookieJarWipe = false;
+let pendingCookieJarCleanup = false;
 let cookieJarWipePromise: Promise<void> | undefined;
 let fetchFactoryPromise: Promise<typeof nodeFetch> | undefined;
 const pendingCookieDeletions = new Set<string>();
@@ -160,11 +162,17 @@ export const cleanCookieJar = async () => {
         await removePersistFile(cookiejarFilePath);
         if (generation === cookieJarGeneration) {
             pendingCookieJarWipe = false;
+            pendingCookieJarCleanup = false;
         }
     })();
     cookieJarWipePromise = wipe;
     try {
         await wipe;
+    } catch (e) {
+        if (generation === cookieJarGeneration) {
+            pendingCookieJarCleanup = true;
+        }
+        throw e;
     } finally {
         if (cookieJarWipePromise === wipe) {
             cookieJarWipePromise = undefined;
@@ -185,6 +193,13 @@ export const fetchCookieJarPersistence = async () => {
             return;
         }
         pendingCookieJarWipe = false;
+        pendingCookieJarCleanup = false;
+    } else if (pendingCookieJarCleanup) {
+        await cleanupPersistFileRemnants(cookiejarFilePath);
+        if (generation !== cookieJarGeneration) {
+            return;
+        }
+        pendingCookieJarCleanup = false;
     }
     if (cookieJarUnreadable) {
         const factoryFetch = await fetchFactory();
@@ -244,6 +259,7 @@ const fetchFactoryUnsafe = async (generation: number): Promise<typeof nodeFetch>
                 await removePersistFile(cookiejarFilePath);
                 if (generation === cookieJarGeneration) {
                     pendingCookieJarWipe = false;
+                    pendingCookieJarCleanup = false;
                 }
             } catch (e) {
                 debug("fetchFactory: failed to retry pending cookie jar wipe", e);

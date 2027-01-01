@@ -36,6 +36,7 @@ import {
     IHttpGetResult, THttpGetCallback, THttpOptions, THttpResponse,
 } from "readium-desktop/common/utils/http";
 import {
+    cleanupPersistFileRemnants,
     readPersistFile,
     removePersistFile,
     writePersistFile,
@@ -131,6 +132,9 @@ const isValidAuthenticationTokenStorage = (data: string): boolean => {
     }
 };
 
+const hasStoredAuthenticationToken = (token: IOpdsAuthenticationToken): boolean =>
+    !!token.accessToken || !!token.refreshToken;
+
 let authenticationTokenInitialized = false;
 let authenticationTokenUnreadable = false;
 let authenticationTokenInitPromise: Promise<boolean> | undefined;
@@ -140,8 +144,10 @@ let authenticationTokenRevision = 0;
 let persistedAuthenticationTokenRevision = 0;
 let pendingAuthenticationTokenWipe = false;
 let pendingAuthenticationTokenWipeRevision = 0;
+let pendingAuthenticationTokenCleanup = false;
 let authenticationTokenWipePromise: Promise<void> | undefined;
 const tokenRevisions = new Map<string, number>();
+const pendingAuthenticationTokenRefreshes = new Map<string, Promise<IOpdsAuthenticationToken | undefined>>();
 
 const getTokenRevision = (id: string): number => tokenRevisions.get(id) || 0;
 
@@ -173,7 +179,8 @@ const persistAuthenticationTokenSnapshot = async (clearPendingWipe = pendingToke
 const hasPendingAuthenticationTokenPersistence = (): boolean =>
     authenticationTokenRevision > persistedAuthenticationTokenRevision
     || pendingTokenDeletions.size > 0
-    || pendingAuthenticationTokenWipe;
+    || pendingAuthenticationTokenWipe
+    || pendingAuthenticationTokenCleanup;
 
 const authenticationTokenInitInternal = async (generation: number): Promise<boolean> => {
 
@@ -197,7 +204,13 @@ const authenticationTokenInitInternal = async (generation: number): Promise<bool
         docs = parseAuthenticationTokenStorage(result.data);
     }
 
-    const pendingTokens = wasUnreadable ? authenticationToken : undefined;
+    // Tokenless login placeholders created while storage was unreadable must not
+    // overwrite credentials recovered from disk.
+    const pendingTokens = wasUnreadable
+        ? Object.fromEntries(
+            Object.entries(authenticationToken).filter(([, token]) => hasStoredAuthenticationToken(token)),
+        )
+        : undefined;
     const mergedTokens: Record<string, IOpdsAuthenticationToken> = {
         ...docs,
         ...(pendingTokens || {}),
@@ -320,14 +333,20 @@ export const flushPendingAuthenticationTokens = async (): Promise<void> => {
         }
     }
     while (hasPendingAuthenticationTokenPersistence()) {
+        const generation = authenticationTokenGeneration;
         if (pendingAuthenticationTokenWipe) {
-            const generation = authenticationTokenGeneration;
             const revision = pendingAuthenticationTokenWipeRevision;
             await removePersistFile(opdsAuthFilePath);
             if (generation === authenticationTokenGeneration) {
                 pendingAuthenticationTokenWipe = false;
                 pendingAuthenticationTokenWipeRevision = 0;
+                pendingAuthenticationTokenCleanup = false;
                 persistedAuthenticationTokenRevision = Math.max(persistedAuthenticationTokenRevision, revision);
+            }
+        } else if (pendingAuthenticationTokenCleanup) {
+            await cleanupPersistFileRemnants(opdsAuthFilePath);
+            if (generation === authenticationTokenGeneration) {
+                pendingAuthenticationTokenCleanup = false;
             }
         } else {
             await persistAuthenticationTokenSnapshot();
@@ -412,17 +431,98 @@ export const wipeAuthenticationTokenStorage = async () => {
         if (generation === authenticationTokenGeneration) {
             pendingAuthenticationTokenWipe = false;
             pendingAuthenticationTokenWipeRevision = 0;
+            pendingAuthenticationTokenCleanup = false;
             persistedAuthenticationTokenRevision = Math.max(persistedAuthenticationTokenRevision, revision);
         }
     });
     authenticationTokenWipePromise = wipe;
     try {
         return await wipe;
+    } catch (e) {
+        if (generation === authenticationTokenGeneration) {
+            pendingAuthenticationTokenCleanup = true;
+        }
+        throw e;
     } finally {
         if (authenticationTokenWipePromise === wipe) {
             authenticationTokenWipePromise = undefined;
         }
     }
+};
+
+const isAuthenticationTokenContextCurrent = (epoch: number, tokenRevision: number | undefined, host: string): boolean => {
+    if (epoch !== authenticationTokenGeneration) {
+        return false;
+    }
+    if (tokenRevision !== undefined && tokenRevision !== getTokenRevision(CONFIGREPOSITORY_OPDS_AUTHENTICATION_TOKEN_fn(host))) {
+        return false;
+    }
+    return true;
+};
+
+const refreshAuthenticationToken = (
+    auth: IOpdsAuthenticationToken,
+    epoch: number,
+    tokenRevision: number | undefined,
+    host: string,
+): Promise<IOpdsAuthenticationToken | undefined> => {
+    const key = `${epoch}:${tokenRevision ?? ""}:${host}`;
+    const existing = pendingAuthenticationTokenRefreshes.get(key);
+    if (existing !== undefined) {
+        return existing;
+    }
+    const { refreshToken, refreshUrl } = auth;
+    if (!refreshToken || !refreshUrl) {
+        return Promise.resolve(undefined);
+    }
+    let refreshUrlObject: URL;
+    try {
+        refreshUrlObject = new URL(refreshUrl);
+    } catch {
+        return Promise.resolve(undefined);
+    }
+    const refreshPromise = (async () => {
+        if (!isAuthenticationTokenContextCurrent(epoch, tokenRevision, host)) {
+            debug("refreshAuthenticationToken: authentication token wiped or replaced before refresh", host);
+            return undefined;
+        }
+        const options: RequestInit = {};
+        const headers = new Headers();
+        options.headers = headers;
+        options.redirect = "manual";
+        if (auth.pkce) {
+            headers.set("Content-Type", "application/x-www-form-urlencoded");
+            options.body = createOpdsPkceRefreshTokenRequest(refreshToken);
+        } else {
+            headers.set("Content-Type", "application/json");
+            options.body = JSON.stringify({
+                refresh_token: refreshToken,
+                grant_type: "refresh_token",
+            });
+        }
+        const httpPostResponse = await httpPost(refreshUrlObject, options);
+        if (!httpPostResponse.isSuccess || !httpPostResponse.response) {
+            return undefined;
+        }
+        const jsonDataResponse: any = await httpPostResponse.response.json?.();
+        const newRefreshToken = typeof jsonDataResponse?.refresh_token === "string"
+            ? jsonDataResponse.refresh_token
+            : undefined;
+        const newAccessToken = typeof jsonDataResponse?.access_token === "string"
+            ? jsonDataResponse.access_token
+            : undefined;
+        return {
+            ...auth,
+            refreshToken: newRefreshToken || auth.refreshToken,
+            accessToken: newAccessToken || auth.accessToken,
+        };
+    })().finally(() => {
+        if (pendingAuthenticationTokenRefreshes.get(key) === refreshPromise) {
+            pendingAuthenticationTokenRefreshes.delete(key);
+        }
+    });
+    pendingAuthenticationTokenRefreshes.set(key, refreshPromise);
+    return refreshPromise;
 };
 
 const _proxyAgentCache = new LRUCache<string, ProxyAgent>({
@@ -913,6 +1013,10 @@ const httpGetUnauthorized =
                             return responseAfterRefresh;
                         }
                     }
+                    if (!isAuthenticationTokenContextCurrent(epoch, tokenRevision, url.host)) {
+                        debug("httpGetUnauthorized: authentication token wiped or replaced while handling 401", url.host);
+                        return handleCallback(response, _callback);
+                    }
                     // Most likely because of a wrong access token, rovoked/invalid token
                     // In some cases the returned content won't launch a new authentication process
                     // It's safer to just delete the access token and start afresh now.
@@ -934,53 +1038,25 @@ const httpGetUnauthorized =
 const httpGetUnauthorizedRefresh =
     (auth: IOpdsAuthenticationToken, epoch: number, tokenRevision?: number): typeof httpFetchFormattedResponse | undefined =>
         async (...arg) => {
-
-            const { refreshToken, refreshUrl } = auth;
-            const options: RequestInit = {};
-            options.headers = options.headers instanceof Headers
-                ? options.headers
-                : new Headers(options.headers || {});
-            if (auth.pkce) {
-                (options.headers as Headers).set("Content-Type", "application/x-www-form-urlencoded");
-                options.body = createOpdsPkceRefreshTokenRequest(refreshToken);
-            } else {
-                (options.headers as Headers).set("Content-Type", "application/json");
-                options.body = JSON.stringify({
-                    refresh_token: refreshToken,
-                    grant_type: "refresh_token",
-                });
+            const url = arg[0] instanceof URL ? arg[0] : new URL(arg[0]);
+            const refreshedAuth = await refreshAuthenticationToken(auth, epoch, tokenRevision, url.host);
+            if (!refreshedAuth) {
+                return undefined;
+            }
+            if (!isAuthenticationTokenContextCurrent(epoch, tokenRevision, url.host)) {
+                debug("httpGetUnauthorizedRefresh: authentication token wiped or replaced while refreshing", url.host);
+                return undefined;
             }
 
-            const httpPostResponse = await httpPost(refreshUrl, options);
-            if (httpPostResponse.isSuccess) {
-                const jsonDataResponse: any = await httpPostResponse.response.json();
+            const httpGetResponse = await httpGetUnauthorized(refreshedAuth, epoch, false)(...arg);
 
-                const newRefreshToken = typeof jsonDataResponse?.refresh_token === "string"
-                    ? jsonDataResponse.refresh_token
-                    : undefined;
+            if (httpGetResponse.statusCode !== 401) {
 
-                const newAccessToken = typeof jsonDataResponse?.access_token === "string"
-                    ? jsonDataResponse.access_token
-                    : undefined;
-
-                const refreshedAuth: IOpdsAuthenticationToken = {
-                    ...auth,
-                    refreshToken: newRefreshToken || auth.refreshToken,
-                    accessToken: newAccessToken || auth.accessToken,
-                };
-
-                const httpGetResponse = await httpGetUnauthorized(refreshedAuth, epoch, false)(...arg);
-
-                if (httpGetResponse.statusCode !== 401) {
-
-                    debug("authenticate with the new access_token");
-                    debug("saved it into db");
-                    await httpSetAuthenticationToken(refreshedAuth, epoch, tokenRevision);
-                }
-                return httpGetResponse;
+                debug("authenticate with the new access_token");
+                debug("saved it into db");
+                await httpSetAuthenticationToken(refreshedAuth, epoch, tokenRevision);
             }
-
-            return undefined;
+            return httpGetResponse;
         };
 
 export const httpPost: typeof httpFetchFormattedResponse =
@@ -1081,6 +1157,10 @@ const httpWriteUnauthorized =
                             return responseAfterRefresh;
                         }
                     }
+                    if (!isAuthenticationTokenContextCurrent(epoch, tokenRevision, url.host)) {
+                        debug("httpWriteUnauthorized: authentication token wiped or replaced while handling 401", url.host);
+                        return handleCallback(response, _callback);
+                    }
 
                     await tryCatch(
                         () => deleteAuthenticationToken(url.host, epoch, tokenRevision),
@@ -1107,48 +1187,15 @@ const httpWriteUnauthorizedRefresh =
         tokenRevision?: number,
     ): typeof httpFetchFormattedResponse | undefined =>
         async (...arg) => {
-
-            const { refreshToken, refreshUrl } = auth;
-            let refreshUrlObject: URL;
-            try {
-                refreshUrlObject = new URL(refreshUrl || "");
-            } catch {
+            const url = arg[0] instanceof URL ? arg[0] : new URL(arg[0]);
+            const refreshedAuth = await refreshAuthenticationToken(auth, epoch, tokenRevision, url.host);
+            if (!refreshedAuth) {
                 return undefined;
             }
-            const options: RequestInit = {};
-            const headers = new Headers();
-            options.headers = headers;
-            options.redirect = "manual";
-            if (auth.pkce) {
-                headers.set("Content-Type", "application/x-www-form-urlencoded");
-                options.body = createOpdsPkceRefreshTokenRequest(refreshToken);
-            } else {
-                headers.set("Content-Type", "application/json");
-                options.body = JSON.stringify({
-                    refresh_token: refreshToken,
-                    grant_type: "refresh_token",
-                });
-            }
-
-            const httpPostResponse = await httpPost(refreshUrlObject, options);
-            if (!httpPostResponse.isSuccess || !httpPostResponse.response) {
+            if (!isAuthenticationTokenContextCurrent(epoch, tokenRevision, url.host)) {
+                debug("httpWriteUnauthorizedRefresh: authentication token wiped or replaced while refreshing", url.host);
                 return undefined;
             }
-
-            const jsonDataResponse: any = await httpPostResponse.response.json?.();
-            const newRefreshToken = typeof jsonDataResponse?.refresh_token === "string"
-                ? jsonDataResponse.refresh_token
-                : undefined;
-
-            const newAccessToken = typeof jsonDataResponse?.access_token === "string"
-                ? jsonDataResponse.access_token
-                : undefined;
-
-            const refreshedAuth: IOpdsAuthenticationToken = {
-                ...auth,
-                refreshToken: newRefreshToken || auth.refreshToken,
-                accessToken: newAccessToken || auth.accessToken,
-            };
 
             const httpPutResponse = await httpWriteUnauthorized(
                 refreshedAuth,
