@@ -3,6 +3,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { writeSelectionPublication } from "../accessibility/selectionPublications";
 import { test } from "./fixtures";
+import { box, expectBox, expectPx } from "./layout";
 
 // Chromium must supply file-backed objects so Electron can resolve paths via webUtils.getPathForFile.
 async function dropFiles(library: Page, files: string[]) {
@@ -19,6 +20,43 @@ async function dropFiles(library: Page, files: string[]) {
         await session.detach();
     }
 }
+
+test("import notifications stack above the lower left corner and close the gap on dismissal", { tag: "@layout" }, async ({ desktop }, info) => {
+    const { library } = desktop;
+    await desktop.resize(library, 940, 700);
+    const files = [info.outputPath("First.xyz"), info.outputPath("Second.abc")];
+    for (const file of files) await writeFile(file, "Unsupported extension");
+    const notices = library.getByRole("alertdialog");
+    const first = notices.filter({ hasText: "[.xyz]" });
+    const second = notices.filter({ hasText: "[.abc]" });
+    await dropFiles(library, [files[0]]);
+    // Focus keeps the toast queue paused while the second notification slides in.
+    const message = first.getByRole("button", { name: "Copy notification" });
+    const close = first.getByRole("button", { name: "Close notification" });
+    await message.focus();
+    await dropFiles(library, [files[1]]);
+    await expect(message).toBeFocused();
+    await expect(async () => {
+        const [bottom, top, text, dismiss] = await Promise.all([box(first), box(second), box(message), box(close)]);
+        expectPx("Notification left inset", bottom.x, 16);
+        expectPx("Notification bottom inset", 700 - bottom.bottom, 48);
+        expectPx("Stack left alignment", top.x, bottom.x);
+        expectPx("Gap between notifications", bottom.y - top.bottom, 16);
+        // Focus adds a 4px border around the 16px padding.
+        expectPx("Focused message left inset", text.x - bottom.x, 20);
+        expectPx("Focused message top inset", text.y - bottom.y, 20);
+        expectBox("Dismiss control", dismiss, { x: bottom.right - 39, y: bottom.y + 4, width: 35, height: 35 });
+    }).toPass({ timeout: 10_000 });
+
+    await close.click();
+    await expect(first).toHaveCount(0);
+    await desktop.resize(library, 760, 640);
+    await expect(async () => {
+        const remaining = await box(second);
+        expectPx("Remaining notification left inset", remaining.x, 16);
+        expectPx("Remaining notification bottom inset", 640 - remaining.bottom, 48);
+    }).toPass({ timeout: 10_000 });
+});
 
 test("reject unsupported drops and confirm only supported titles from a mixed batch", async ({ desktop }, info) => {
     const { library } = desktop;

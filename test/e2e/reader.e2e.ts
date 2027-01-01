@@ -67,6 +67,61 @@ test("EPUB pages and controls follow both docks and recover after undocking", { 
     await checkPage(800, 640);
 });
 
+test("reader settings align tabs, content and controls across sections", { tag: "@layout" }, async ({ desktop }) => {
+    await desktop.importBook(sample);
+    const reader = await desktop.openBook("Accessible EPUB 3");
+    await openPreface(reader, desktop.app);
+    await desktop.resize(reader, 1100, 700);
+    await reader.getByRole("button", { name: "Reader settings", exact: true }).click();
+    const dialog = reader.getByRole("dialog", { name: "Reader settings", exact: true });
+    const controls = ["Dock panel to the left", "Dock panel to the right", "Show panel as a modal popup", "Close"];
+    const button = (name: string) => dialog.getByRole("button", { name, exact: true });
+    const sections = [
+        { name: "Text", first: "Font", role: "heading", x: 20, y: 10 },
+        { name: "Display", first: "Theme", role: "heading", x: 0, y: 0 },
+        { name: "Advanced", first: "Enable MathJax", role: "checkbox", x: 5, y: 0 },
+    ] as const;
+    for (const [index, { name, first, role, x, y }] of sections.entries()) {
+        await dialog.getByRole("tab", { name, exact: true }).click();
+        const tab = dialog.getByRole("tab", { name, exact: true, selected: true });
+        const panel = dialog.getByRole("tabpanel", { name, exact: true });
+        await expect(panel).toBeVisible();
+        await expect(async () => {
+            const [frame, list, selected, title, content, item, ...buttons] = await Promise.all([
+                box(dialog), box(dialog.getByRole("tablist")), box(tab),
+                box(dialog.getByRole("heading", { name, exact: true, level: 2 })),
+                box(panel), box(panel.getByRole(role, { name: first, exact: true })),
+                ...controls.map(label => box(button(label))),
+            ]);
+            expectPx("Tab list left", list.x, frame.x);
+            expectPx("Tab list top", list.y, frame.y + 20);
+            expectPx("Tab list width", list.width, (frame.width - 2) / 3);
+            expectBox(name + " tab", selected, {
+                x: list.x + list.width * 0.1, y: list.y + index * (32 + 5), width: list.width * 0.8, height: 32,
+            });
+            expectPx(name + " title left", title.x, frame.x + frame.width * 0.33 + 25);
+            expectPx(name + " title top", title.y, frame.y + 10);
+            expectPx(name + " panel left", content.x, list.right + 2 + 25);
+            expectPx(name + " panel top", content.y, frame.y + 50 + 30);
+            expectPx(first + " left", item.x, content.x + x);
+            if (role === "checkbox") {
+                const label = await box(panel.getByText(first, { exact: true }));
+                expectPx(first + " label top", label.y, content.y + y);
+                expectPx(first + " checkbox alignment", item.centerY, label.centerY + 0.5);
+            } else {
+                expectPx(first + " top", item.y, content.y + y);
+            }
+            buttons.forEach((rect, i) => {
+                expectBox(controls[i], rect, {
+                    x: frame.right - (controls.length - i) * (30 + 5), y: frame.y + 5, width: 30, height: 30,
+                });
+            });
+        }, name + " settings geometry").toPass({ timeout: 10_000 });
+    }
+    await button("Close").click();
+    await expect(dialog).toBeHidden();
+});
+
 test("a shortcut changed in the library takes effect in the open reader", async ({ desktop }) => {
     const { library } = desktop;
     await desktop.importBook(sample);

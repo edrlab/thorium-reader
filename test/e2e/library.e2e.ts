@@ -83,6 +83,73 @@ test("edit tags, find the tagged book and cancel then confirm deletion", async (
     await expect(main.getByText("Accessible EPUB 3", { exact: true })).toHaveCount(0);
 });
 
+test("publication details, enlarged cover and delete confirmation align at both window sizes", { tag: "@layout" }, async ({ desktop }) => {
+    const { library } = desktop;
+    await desktop.importBook(accessible);
+    const details = await showDetails(library);
+    const zoom = details.getByRole("button", { name: "Enlarge cover image" });
+    const enlarged = library.getByRole("dialog", { name: "cover image" });
+    const image = enlarged.getByRole("img", { name: "cover image" });
+    const remove = details.getByRole("button", { name: "Delete", exact: true });
+    const confirm = library.getByRole("alertdialog", { name: "Delete publication?" });
+    const cancel = confirm.getByRole("button", { name: "Cancel" });
+
+    for (const [width, height, dialogWidth] of [[1160, 680, 776], [760, 640, 700]]) {
+        await desktop.resize(library, width, height);
+        const bounds = { x: (width - dialogWidth) / 2, y: 30, width: dialogWidth, height: height - 60 };
+        await expect(async () => {
+            const [dialog, heading, close, cover, title, read] = await Promise.all([
+                box(details), box(details.getByRole("heading", { name: "About publication", level: 1 })),
+                box(details.getByRole("button", { name: "Close", exact: true })), box(zoom),
+                box(details.getByRole("heading", { name: "Accessible EPUB 3", exact: true })),
+                box(details.getByRole("button", { name: "Read", exact: true })),
+            ]);
+            expectBox("Publication details", dialog, bounds);
+            expectBox("Close", close, { x: dialog.right - 51, y: dialog.y + 11, width: 30, height: 30 });
+            expectPx("Header left", heading.x, dialog.x + 31);
+            expectPx("Header vertical alignment", heading.centerY, close.centerY);
+            // The cover has a 1px frame, with 20px between the frame and the metadata column.
+            expectPx("Cover left", cover.x, dialog.x + 22);
+            expectPx("Cover top", cover.y, dialog.y + 63);
+            expectPx("Book title left", title.x, cover.right + 21);
+            expectPx("Book title top", title.y, dialog.y + 72);
+            expectBox("Read below cover", read, { x: cover.x - 1, y: cover.bottom + 26, width: cover.width + 2, height: 26 });
+        }).toPass({ timeout: 10_000 });
+
+        await zoom.click();
+        await expect.poll(() => image.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+        await expect(async () => {
+            const dialog = await box(enlarged);
+            expectBox("Enlarged cover dialog", dialog, bounds);
+            expectBox("Cover image below header", await box(image), {
+                x: dialog.x + 1, y: dialog.y + 62, width: dialog.width - 2, height: dialog.height - 63,
+            });
+        }).toPass({ timeout: 10_000 });
+        await library.keyboard.press("Escape");
+        await expect(enlarged).toBeHidden();
+
+        await remove.click();
+        await expect(confirm).toHaveAccessibleDescription("Accessible EPUB 3");
+        await expect(async () => {
+            const [dialog, heading, description, abort, yes] = await Promise.all([
+                box(confirm), box(confirm.getByRole("heading", { name: "Delete publication?" })),
+                box(confirm.getByText("Accessible EPUB 3", { exact: true })),
+                box(cancel), box(confirm.getByRole("button", { name: "Yes" })),
+            ]);
+            expectPx("Confirmation width", dialog.width, 552);
+            expectPx("Confirmation center X", dialog.centerX, width / 2);
+            expectPx("Confirmation center Y", dialog.centerY, height / 2);
+            expectPx("Confirmation heading left", heading.x, dialog.x + 26);
+            expectPx("Confirmation heading top", heading.y, dialog.y + 26);
+            expectPx("Description to actions", abort.y - description.bottom, 20);
+            expectBox("Yes", yes, { x: dialog.right - 126, y: dialog.bottom - 56, width: 100, height: 30 });
+            expectBox("Cancel", abort, { x: yes.x - 110, y: yes.y, width: 100, height: 30 });
+        }).toPass({ timeout: 10_000 });
+        await cancel.click();
+        await expect(remove).toBeFocused();
+    }
+});
+
 test("library cards reflow and table columns stay aligned after scrolling", { tag: "@layout" }, async ({ desktop }, info) => {
     const { library } = desktop;
     const main = library.getByRole("main");
@@ -151,6 +218,60 @@ test("library cards reflow and table columns stay aligned after scrolling", { ta
                 });
             }
         }).toPass({ timeout: 10_000 });
+    }
+});
+
+test("sorting, filters and format suggestions open against their triggers", { tag: "@layout" }, async ({ desktop }, info) => {
+    const { library } = desktop;
+    const main = library.getByRole("main");
+    const pdf = info.outputPath("Reference pages.pdf");
+    await writeSelectionPublication(pdf, "pdf");
+    await desktop.importBook(accessible, pdf);
+    await expect(main.getByRole("button", { name: /^Menu/ })).toHaveCount(2);
+    await library.getByRole("button", { name: "All publications", exact: true }).click();
+    await main.getByRole("button", { name: "Grid", exact: true }).click();
+    await desktop.resize(library, 940, 700);
+
+    const popover = library.locator('[data-trigger="DialogTrigger"]');
+    const dialog = popover.getByRole("dialog");
+    for (const name of ["Add sorting", "Add filters"]) {
+        const trigger = main.getByRole("button", { name });
+        await expect(trigger).toBeVisible();
+        const anchor = await box(trigger);
+        await trigger.click();
+        await expect(popover).toHaveAttribute("data-placement", "bottom");
+        const sorting = name === "Add sorting";
+        const rows = sorting ? dialog.getByRole("listitem").getByRole("button") : dialog.getByRole("combobox");
+        await expect(rows).toHaveCount(4);
+        const controls = await rows.all();
+        await expect(async () => {
+            const [outer, content, ...items] = await Promise.all([box(popover), box(dialog), ...controls.map(box)]);
+            expectPx(name + " gap below trigger", outer.y - anchor.bottom, 5);
+            expectPx(name + " right edge", outer.right, anchor.right - 10);
+            expectPx(name + " content left inset", content.x - outer.x, 11);
+            expectPx(name + " content right inset", outer.right - content.right, 11);
+            expectPx(name + " content top inset", content.y - outer.y, sorting ? 6 : 21);
+            items.forEach((item, index) => {
+                const row = `${name} row ${index + 1}`;
+                expectPx(row + " left", item.x, content.x + (sorting ? 10 : 3));
+                expectPx(row + " height", item.height, sorting ? 30 : 24);
+                expectPx(row + " spacing", item.y - items[0].y, index * (sorting ? 40 : 56));
+            });
+        }).toPass({ timeout: 10_000 });
+        if (!sorting) {
+            const format = dialog.getByRole("combobox", { name: "Filter by Format" });
+            await format.fill("PDF");
+            const option = library.getByRole("option", { name: "PDF", exact: true });
+            await expect(async () => {
+                const [field, suggestion] = await Promise.all([box(format), box(option)]);
+                expectPx("Format suggestion left", suggestion.x, field.x - 2);
+                expectPx("Format suggestion top", suggestion.y, field.bottom + 15);
+                expectPx("Format suggestion width", suggestion.width, 266);
+            }).toPass({ timeout: 10_000 });
+            await option.click();
+        }
+        await library.keyboard.press("Escape");
+        await expect(dialog).toBeHidden();
     }
 });
 

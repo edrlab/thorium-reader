@@ -5,7 +5,7 @@ import { createServer } from "node:http";
 import { json, text } from "node:stream/consumers";
 import { writeSelectionPublication } from "../accessibility/selectionPublications";
 import { captureBrowserLinks, test as base } from "./fixtures";
-import { box, expectPx } from "./layout";
+import { box, expectBox, expectPx } from "./layout";
 
 const atomType = "application/atom+xml;profile=opds-catalog;kind=acquisition";
 const feedType = "application/opds+json";
@@ -201,27 +201,71 @@ test("OPDS feed dialog and login fields stay aligned as the window narrows", { t
     const dialog = library.getByRole("dialog");
     const name = dialog.getByLabel("Name:");
     const link = dialog.getByLabel("Link:");
+    const palette = dialog.getByRole("radiogroup", { name: "Catalog color" });
+    const help = dialog.getByRole("button", { name: "What Is OPDS?" });
     const add = dialog.getByRole("button", { name: "Add", exact: true });
     await name.fill("Local library");
     await link.fill(service.origin + "/members");
     for (const [width, height] of [[1220, 780], [760, 700]]) {
         await desktop.resize(library, width, height);
         await expect(async () => {
-            const [modal, title, url, cancel, submit] = await Promise.all([
-                box(dialog), box(name), box(link), box(dialog.getByRole("button", { name: "Cancel" })), box(add),
+            const [modal, title, url, colors, toggle, cancel, submit] = await Promise.all([
+                box(dialog), box(name), box(link), box(palette), box(help),
+                box(dialog.getByRole("button", { name: "Cancel" })), box(add),
             ]);
             expectPx("Feed dialog center X", modal.centerX, width / 2);
             expectPx("Feed dialog center Y", modal.centerY, height / 2);
             expectPx("Feed dialog width", modal.width, Math.min(776, width - 60));
-            expect(modal.y).toBeGreaterThanOrEqual(29);
+            expectPx("Collapsed dialog height", modal.height, 401);
+            expectPx("Name inset after the leading icon", title.x - modal.x, 54);
+            expectPx("Name below header", title.y - modal.y, 96.5);
             expectPx("Link left edge", url.x, title.x);
             expectPx("Link right edge", url.right, title.right);
-            expect(url.y).toBeGreaterThan(title.bottom);
+            expectPx("Feed field spacing", url.y - title.y, 66);
+            expectPx("Color picker left inset", colors.x - modal.x, 21);
+            expectPx("Help left edge", toggle.x, colors.x);
+            expectPx("Gap below color picker", toggle.y - colors.bottom, 10);
             expectPx("Footer button centers", submit.centerY, cancel.centerY);
             expectPx("Footer button gap", submit.x - cancel.right, 10);
-            expect(submit.bottom).toBeLessThan(modal.bottom);
+            expectPx("Add right inset", modal.right - submit.right, 41);
+            expectPx("Add bottom inset", modal.bottom - submit.bottom, 21);
         }).toPass({ timeout: 10_000 });
     }
+
+    const radio = palette.getByRole("radio", { name: "Blue" });
+    await radio.press("Space");
+    await expect(radio).toBeChecked();
+    const blue = palette.locator('label[data-color="blue"]');
+    const colors = await box(palette);
+    // Three 27px swatches and their 1px gaps precede Blue.
+    const swatch = await box(blue);
+    expectBox("Blue swatch", swatch, { x: colors.x + 3 + 3 * 28, y: colors.y + 3, width: 27, height: 27 });
+    const check = await box(blue.locator("svg"));
+    expectPx("Color check center X", check.centerX, swatch.centerX);
+    expectPx("Color check center Y", check.centerY, swatch.centerY);
+
+    await desktop.resize(library, 760, 600);
+    await help.click();
+    const docs = dialog.getByRole("link", { name: "OPDS official website" });
+    await expect(docs).toBeVisible();
+    await expect(async () => {
+        const [modal, submit] = await Promise.all([box(dialog), box(add)]);
+        expectPx("Expanded dialog top inset", modal.y, 30);
+        expectPx("Expanded dialog bottom inset", 600 - modal.bottom, 30);
+        expect(modal.bottom - submit.bottom, "Sticky Add button before scrolling").toBeGreaterThanOrEqual(10);
+        expect(modal.bottom - submit.bottom, "Sticky Add button before scrolling").toBeLessThanOrEqual(22);
+    }).toPass({ timeout: 10_000 });
+    const scrolled = await dialog.locator("form").evaluate(el => {
+        el.scrollTop = el.scrollHeight;
+        return el.scrollTop;
+    });
+    expect(scrolled, "Expanded help must overflow the compact dialog").toBeGreaterThan(0);
+    await expect(async () => {
+        const [modal, website, submit] = await Promise.all([box(dialog), box(docs), box(add)]);
+        expectPx("Documentation left inset", website.x - modal.x, 21);
+        expectPx("Space between help link and Add", submit.y - website.bottom, 41);
+        expectPx("Add bottom inset after scrolling", modal.bottom - submit.bottom, 21);
+    }).toPass({ timeout: 10_000 });
     await add.click();
     await library.getByRole("link", { name: "Local library", exact: true }).click();
     const results = library.locator("#opds_browserResults");
