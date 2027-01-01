@@ -827,6 +827,28 @@ describe("Safe Storage persistence", () => {
         }
     });
 
+    it("retries the availability check after a timeout cooldown", async () => {
+        jest.useFakeTimers();
+        try {
+            mockEncryptionPending = true;
+            const firstWrite = writePersistFile(legacyFilePath, prefix, jsonValue("first-value"));
+            await jest.advanceTimersByTimeAsync(5_000);
+            await expect(firstWrite).resolves.toBeUndefined();
+            expect(mockEncryptionAvailableCalls).toBe(1);
+
+            mockEncryptionPending = false;
+            await jest.advanceTimersByTimeAsync(5_000);
+            await writePersistFile(legacyFilePath, prefix, jsonValue("second-value"));
+
+            expect(mockEncryptionAvailableCalls).toBe(2);
+            expect(fs.readFileSync(getSafeStorageFilePath(legacyFilePath), "utf8")).toBe(
+                `safe:${jsonValue("second-value")}`,
+            );
+        } finally {
+            jest.useRealTimers();
+        }
+    });
+
     it("falls back to legacy encryption when encryptStringAsync stays pending", async () => {
         jest.useFakeTimers();
         try {

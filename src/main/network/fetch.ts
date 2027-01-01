@@ -32,7 +32,7 @@ import { cookiejarFilePath } from "../di";
 const filename_ = "readium-desktop:main/network/fetch";
 const debug = debug_(filename_);
 
-let fetchLocal: typeof nodeFetch;
+let fetchLocal: typeof nodeFetch | undefined;
 let cookieJar: CookieJar;
 let cookieJarUnreadable = false;
 let cookieJarGeneration = 0;
@@ -102,7 +102,10 @@ export const removeCookiesFromHost = async (host: string) => {
     await waitForCookieJarWipe();
     const generation = cookieJarGeneration;
     if (!cookieJar || cookieJarUnreadable) {
-        fetchLocal = await fetchFactory();
+        const factoryFetch = await fetchFactory();
+        if (generation === cookieJarGeneration) {
+            fetchLocal = factoryFetch;
+        }
     }
     if (generation !== cookieJarGeneration) {
         return;
@@ -128,9 +131,12 @@ export const removeCookiesFromHost = async (host: string) => {
 export const cleanCookieJar = async () => {
 
     cookieJarGeneration++;
+    const previousCookieJar = cookieJar;
+    cookieJar = new CookieJar();
+    fetchLocal = undefined;
     const wipe = (async () => {
-        if (cookieJar) {
-            await cookieJar.removeAllCookies();
+        if (previousCookieJar) {
+            await previousCookieJar.removeAllCookies();
         }
         pendingCookieDeletions.clear();
         cookieJarUnreadable = false;
@@ -280,7 +286,12 @@ const fetchFactory = async (): Promise<typeof nodeFetch> => {
 export const absorbDBToJson = async () => {
     console.log("+++++ CookieJar absorbDBToJson ... ");
     try {
-        fetchLocal = await fetchFactory();
+        await waitForCookieJarWipe();
+        const generation = cookieJarGeneration;
+        const factoryFetch = await fetchFactory();
+        if (generation === cookieJarGeneration) {
+            fetchLocal = factoryFetch;
+        }
     } catch (e) {
         debug("absorbDBToJson: failed to initialize cookie jar", e);
     }
@@ -288,8 +299,20 @@ export const absorbDBToJson = async () => {
 
 export const fetchWithCookie =
     async (...arg: Parameters<typeof nodeFetch>) => {
-        if (!fetchLocal || cookieJarUnreadable) {
-            fetchLocal = await fetchFactory();
+        while (true) {
+            await waitForCookieJarWipe();
+            const generation = cookieJarGeneration;
+            if (!fetchLocal || cookieJarUnreadable) {
+                const factoryFetch = await fetchFactory();
+                if (generation !== cookieJarGeneration) {
+                    continue;
+                }
+                fetchLocal = factoryFetch;
+            }
+            const fetchImpl = fetchLocal;
+            if (!fetchImpl) {
+                continue;
+            }
+            return fetchImpl(...arg);
         }
-        return fetchLocal(...arg);
     };

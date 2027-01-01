@@ -138,9 +138,17 @@ const pendingTokenDeletions = new Set<string>();
 let authenticationTokenRevision = 0;
 let persistedAuthenticationTokenRevision = 0;
 let pendingTokenLegacyRemoval = false;
+let pendingAuthenticationTokenWipe = false;
 let authenticationTokenWipePromise: Promise<void> | undefined;
+const tokenRevisions = new Map<string, number>();
 
-const persistAuthenticationTokenSnapshot = async (removeLegacy = pendingTokenLegacyRemoval || pendingTokenDeletions.size > 0): Promise<void> => {
+const getTokenRevision = (id: string): number => tokenRevisions.get(id) || 0;
+
+const bumpTokenRevision = (id: string): void => {
+    tokenRevisions.set(id, getTokenRevision(id) + 1);
+};
+
+const persistAuthenticationTokenSnapshot = async (removeLegacy = pendingTokenLegacyRemoval || pendingTokenDeletions.size > 0 || pendingAuthenticationTokenWipe): Promise<void> => {
     const generation = authenticationTokenGeneration;
     const revision = authenticationTokenRevision;
     const deletions = [...pendingTokenDeletions];
@@ -153,6 +161,9 @@ const persistAuthenticationTokenSnapshot = async (removeLegacy = pendingTokenLeg
     if (generation === authenticationTokenGeneration && revision === authenticationTokenRevision) {
         persistedAuthenticationTokenRevision = revision;
         pendingTokenLegacyRemoval = false;
+        if (removeLegacy) {
+            pendingAuthenticationTokenWipe = false;
+        }
         for (const id of deletions) {
             pendingTokenDeletions.delete(id);
         }
@@ -162,7 +173,8 @@ const persistAuthenticationTokenSnapshot = async (removeLegacy = pendingTokenLeg
 const hasPendingAuthenticationTokenPersistence = (): boolean =>
     authenticationTokenRevision > persistedAuthenticationTokenRevision
     || pendingTokenLegacyRemoval
-    || pendingTokenDeletions.size > 0;
+    || pendingTokenDeletions.size > 0
+    || pendingAuthenticationTokenWipe;
 
 const authenticationTokenInitInternal = async (generation: number): Promise<boolean> => {
 
@@ -234,7 +246,7 @@ const authenticationTokenInit = (): Promise<boolean> => {
 };
 
 export const httpSetAuthenticationToken =
-    async (data: IOpdsAuthenticationToken, epoch = authenticationTokenGeneration) => {
+    async (data: IOpdsAuthenticationToken, epoch = authenticationTokenGeneration, tokenRevision?: number) => {
         if (!data.opdsAuthenticationUrl) {
             throw new Error("no opdsAutenticationUrl !!");
         }
@@ -247,12 +259,17 @@ export const httpSetAuthenticationToken =
 
         const url = new URL(data.opdsAuthenticationUrl);
         const { host } = url;
+        const id = CONFIGREPOSITORY_OPDS_AUTHENTICATION_TOKEN_fn(host);
+        if (tokenRevision !== undefined && tokenRevision !== getTokenRevision(id)) {
+            debug("httpSetAuthenticationToken: ignoring credentials replaced or deleted while refreshing", host);
+            return undefined;
+        }
         // do not risk showing plaintext access/refresh tokens in console / command line shell
         debug("SET opds authentication credentials for", host); // data
 
-        const id = CONFIGREPOSITORY_OPDS_AUTHENTICATION_TOKEN_fn(host);
         pendingTokenDeletions.delete(id);
         const res = authenticationToken[id] = data;
+        bumpTokenRevision(id);
         authenticationTokenRevision++;
 
         await persistJson();
@@ -284,8 +301,25 @@ export const flushPendingAuthenticationTokens = async (): Promise<void> => {
     if (!initialized) {
         return;
     }
+    if (authenticationTokenWipePromise !== undefined) {
+        try {
+            await authenticationTokenWipePromise;
+        } catch (e) {
+            debug("flushPendingAuthenticationTokens: in-flight wipe failed", e);
+        }
+    }
     while (hasPendingAuthenticationTokenPersistence()) {
-        await persistAuthenticationTokenSnapshot();
+        if (pendingAuthenticationTokenWipe) {
+            const generation = authenticationTokenGeneration;
+            const revision = authenticationTokenRevision;
+            await removePersistFile(opdsAuthFilePath);
+            if (generation === authenticationTokenGeneration) {
+                pendingAuthenticationTokenWipe = false;
+                persistedAuthenticationTokenRevision = Math.max(persistedAuthenticationTokenRevision, revision);
+            }
+        } else {
+            await persistAuthenticationTokenSnapshot();
+        }
     }
 };
 
@@ -316,7 +350,7 @@ const getAuthenticationTokenContext =
                 method: method.toUpperCase(),
             });
         }
-        return { auth, epoch };
+        return { auth, epoch, tokenRevision: getTokenRevision(id) };
     };
 
 export const getAuthenticationToken =
@@ -335,6 +369,7 @@ export const deleteAuthenticationToken = async (host: string, epoch = authentica
 
     const id = CONFIGREPOSITORY_OPDS_AUTHENTICATION_TOKEN_fn(host);
     delete authenticationToken[id];
+    bumpTokenRevision(id);
     authenticationTokenRevision++;
     pendingTokenLegacyRemoval = true;
     pendingTokenDeletions.add(id);
@@ -348,14 +383,22 @@ export const deleteAuthenticationToken = async (host: string, epoch = authentica
 
 export const wipeAuthenticationTokenStorage = async () => {
     authenticationTokenGeneration++;
+    const generation = authenticationTokenGeneration;
     authenticationToken = {};
     pendingTokenDeletions.clear();
     pendingTokenLegacyRemoval = false;
+    tokenRevisions.clear();
     authenticationTokenRevision++;
-    persistedAuthenticationTokenRevision = authenticationTokenRevision;
+    const revision = authenticationTokenRevision;
+    pendingAuthenticationTokenWipe = true;
     authenticationTokenInitialized = true;
     authenticationTokenUnreadable = false;
-    const wipe = removePersistFile(opdsAuthFilePath);
+    const wipe = removePersistFile(opdsAuthFilePath).then(() => {
+        if (generation === authenticationTokenGeneration) {
+            pendingAuthenticationTokenWipe = false;
+            persistedAuthenticationTokenRevision = Math.max(persistedAuthenticationTokenRevision, revision);
+        }
+    });
     authenticationTokenWipePromise = wipe;
     try {
         return await wipe;
@@ -779,7 +822,7 @@ export const httpGetWithAuth =
                     // We have an authentication token for this host.
                     // We should use it by default
                     // Because we won't always get a 401 response that will ask us to use it.
-                    return httpGetUnauthorized(context.auth, context.epoch)(_url, options, _callback, ..._arg);
+                    return httpGetUnauthorized(context.auth, context.epoch, true, context.tokenRevision)(_url, options, _callback, ..._arg);
                 }
 
                 // return await handleCallback(response, _callback);
@@ -798,7 +841,7 @@ export const httpGetWithAuth =
 export const httpGet = httpGetWithAuth(true);
 
 const httpGetUnauthorized =
-    (auth: IOpdsAuthenticationToken, epoch: number, enableRefresh = true): typeof httpFetchFormattedResponse =>
+    (auth: IOpdsAuthenticationToken, epoch: number, enableRefresh = true, tokenRevision?: number): typeof httpFetchFormattedResponse =>
         async (...arg) => {
 
             const [_url, _options, _callback, ..._arg] = arg;
@@ -848,6 +891,7 @@ const httpGetUnauthorized =
                         const responseAfterRefresh = await httpGetUnauthorizedRefresh(
                             auth,
                             epoch,
+                            tokenRevision,
                         )(url, options, _callback, ..._arg);
                         if (responseAfterRefresh) {
                             return responseAfterRefresh;
@@ -872,7 +916,7 @@ const httpGetUnauthorized =
         };
 
 const httpGetUnauthorizedRefresh =
-    (auth: IOpdsAuthenticationToken, epoch: number): typeof httpFetchFormattedResponse | undefined =>
+    (auth: IOpdsAuthenticationToken, epoch: number, tokenRevision?: number): typeof httpFetchFormattedResponse | undefined =>
         async (...arg) => {
 
             const { refreshToken, refreshUrl } = auth;
@@ -911,7 +955,7 @@ const httpGetUnauthorizedRefresh =
 
                     debug("authenticate with the new access_token");
                     debug("saved it into db");
-                    await httpSetAuthenticationToken(auth, epoch);
+                    await httpSetAuthenticationToken(auth, epoch, tokenRevision);
                 }
                 return httpGetResponse;
             }
@@ -946,7 +990,7 @@ const httpWriteWithAuthInternal =
             if (enableAuth) {
                 const context = await getAuthenticationTokenContext(url, options.method.toUpperCase());
                 if (context?.auth.accessToken) {
-                    return httpWriteUnauthorized(context.auth, context.epoch, true)(url, options, _callback, ..._arg);
+                    return httpWriteUnauthorized(context.auth, context.epoch, true, context.tokenRevision)(url, options, _callback, ..._arg);
                 }
             }
 
@@ -972,6 +1016,7 @@ const httpWriteUnauthorized =
         auth: IOpdsAuthenticationToken,
         epoch: number,
         enableRefresh: boolean,
+        tokenRevision?: number,
     ): typeof httpFetchFormattedResponse =>
         async (...arg) => {
 
@@ -1010,6 +1055,7 @@ const httpWriteUnauthorized =
                         const responseAfterRefresh = await httpWriteUnauthorizedRefresh(
                             auth,
                             epoch,
+                            tokenRevision,
                         )(response.url, options, _callback, ..._arg);
                         if (responseAfterRefresh) {
                             return responseAfterRefresh;
@@ -1038,6 +1084,7 @@ const httpWriteUnauthorizedRefresh =
     (
         auth: IOpdsAuthenticationToken,
         epoch: number,
+        tokenRevision?: number,
     ): typeof httpFetchFormattedResponse | undefined =>
         async (...arg) => {
 
@@ -1085,7 +1132,7 @@ const httpWriteUnauthorizedRefresh =
                 false,
             )(...arg);
             if (httpPutResponse.statusCode !== 401) {
-                await httpSetAuthenticationToken(auth, epoch);
+                await httpSetAuthenticationToken(auth, epoch, tokenRevision);
             }
             return httpPutResponse;
         };

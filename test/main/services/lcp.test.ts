@@ -128,6 +128,7 @@ type TLcpManagerForSecrets = {
         doc: { identifier: string; lcp?: { provider?: string } },
         lcpHashedPassphrase: string,
     ) => Promise<void>;
+    flushPendingSecrets: () => Promise<void>;
 };
 
 type TLcpManagerForUnlock = TLcpManagerForSecrets & {
@@ -343,6 +344,29 @@ describe("LcpManager secrets", () => {
         expect(persistSecrets).not.toHaveBeenCalled();
         await expect(manager.getSecrets({ identifier: "publication-1" })).resolves.toContain("publication-passphrase-hash");
         await expect(manager.getSecrets({ identifier: "publication-other" })).resolves.toContain("catalog-passphrase-hash");
+    });
+
+    it("reports pending persistence failures when flushing while keeping the memory fallback", async () => {
+        const manager = Object.create(LcpManager.prototype) as TLcpManagerForSecrets;
+        manager.readAllSecrets = jest.fn(async () => ({}));
+        manager.persistSecrets = jest.fn(async () => {
+            throw new Error("disk full");
+        });
+
+        await expect(manager.saveSecret({ identifier: "publication-1" }, "passphrase-hash")).resolves.toBeUndefined();
+        await expect(manager.flushPendingSecrets()).rejects.toThrow("disk full");
+        await expect(manager.getSecrets({ identifier: "publication-1" })).resolves.toContain("passphrase-hash");
+    });
+
+    it("reports an unreadable vault when flushing pending secrets", async () => {
+        const manager = Object.create(LcpManager.prototype) as TLcpManagerForSecrets;
+        manager.readAllSecrets = jest.fn(async () => undefined);
+        const persistSecrets = jest.fn(async (_allSecrets: TLcpSecrets) => undefined);
+        manager.persistSecrets = persistSecrets;
+
+        await expect(manager.saveSecret({ identifier: "publication-1" }, "passphrase-hash")).resolves.toBeUndefined();
+        await expect(manager.flushPendingSecrets()).rejects.toThrow("unreadable");
+        expect(persistSecrets).not.toHaveBeenCalled();
     });
 
     it("quarantines a corrupt safe vault and persists a fresh one", async () => {

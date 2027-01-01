@@ -18,6 +18,7 @@ const AES_BLOCK_SIZE = 16;
 const SAFE_STORAGE_SUFFIX = ".safe";
 const PERSIST_FILE_MODE = 0o600;
 const SAFE_STORAGE_TIMEOUT_MS = 5_000;
+const SAFE_STORAGE_RETRY_COOLDOWN_MS = 5_000;
 const FILE_OPERATION_RETRY_DELAYS_MS = [100, 300, 900];
 const TRANSIENT_FILE_ERROR_CODES = new Set(["EACCES", "EBUSY", "EPERM"]);
 
@@ -239,7 +240,9 @@ const withTimeout = async <T>(promise: Promise<T>, timeoutMs: number): Promise<T
 };
 
 let availabilityCheck: Promise<boolean> | undefined;
+let timedOutAvailabilityCheck: Promise<boolean> | undefined;
 let availabilityDeadline = 0;
+let availabilityRetryAfter = 0;
 
 const startAvailabilityCheck = (): Promise<boolean> => {
     const check = (async () => {
@@ -258,6 +261,11 @@ const startAvailabilityCheck = (): Promise<boolean> => {
     const tracked = check.finally(() => {
         if (availabilityCheck === tracked) {
             availabilityCheck = undefined;
+            availabilityRetryAfter = 0;
+        }
+        if (timedOutAvailabilityCheck === tracked) {
+            timedOutAvailabilityCheck = undefined;
+            availabilityRetryAfter = 0;
         }
     });
     return tracked;
@@ -265,17 +273,36 @@ const startAvailabilityCheck = (): Promise<boolean> => {
 
 const isSafeStorageAvailable = async (): Promise<boolean> => {
     if (availabilityCheck === undefined) {
+        if (Date.now() < availabilityRetryAfter) {
+            debug("isSafeStorageAvailable: cooling down after timed out availability check");
+            return false;
+        }
         availabilityDeadline = Date.now() + SAFE_STORAGE_TIMEOUT_MS;
+        availabilityRetryAfter = 0;
         availabilityCheck = startAvailabilityCheck();
     }
     const remainingMs = availabilityDeadline - Date.now();
     if (remainingMs <= 0) {
-        debug("isSafeStorageAvailable: availability check timed out");
+        if (availabilityCheck !== undefined) {
+            debug("isSafeStorageAvailable: availability check timed out");
+            timedOutAvailabilityCheck = availabilityCheck;
+            availabilityCheck = undefined;
+            availabilityRetryAfter = Date.now() + SAFE_STORAGE_RETRY_COOLDOWN_MS;
+        }
         return false;
     }
     const available = await withTimeout(availabilityCheck, remainingMs);
+    if (available === undefined) {
+        if (availabilityCheck !== undefined) {
+            debug("isSafeStorageAvailable: availability check timed out");
+            timedOutAvailabilityCheck = availabilityCheck;
+            availabilityCheck = undefined;
+            availabilityRetryAfter = Date.now() + SAFE_STORAGE_RETRY_COOLDOWN_MS;
+        }
+        return false;
+    }
     if (!available) {
-        debug("isSafeStorageAvailable: encryption unavailable or availability check timed out");
+        debug("isSafeStorageAvailable: encryption unavailable");
         return false;
     }
     return true;

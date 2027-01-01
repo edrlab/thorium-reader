@@ -198,12 +198,8 @@ export class LcpManager {
         const revision = this.secretsRevision || 0;
         const mergedSecrets = mergeLcpSecrets(allSecrets, this.getMemorySecrets());
         debug(`${logContext}: `, mergedSecrets);
-        try {
-            await this.persistSecrets(mergedSecrets);
-            this.persistedSecretsRevision = Math.max(this.persistedSecretsRevision || 0, revision);
-        } catch (e) {
-            debug(`${logContext}: failed to persist vault`, e);
-        }
+        await this.persistSecrets(mergedSecrets);
+        this.persistedSecretsRevision = Math.max(this.persistedSecretsRevision || 0, revision);
     }
 
     public async absorbDBToJson() {
@@ -236,21 +232,24 @@ export class LcpManager {
             return;
         }
         await this.enqueueSecretsWrite(async () => {
-            if (!this.hasPendingSecretsPersistence()) {
-                return;
+            while (this.hasPendingSecretsPersistence()) {
+                const allSecrets = await this.readAllSecrets();
+                if (!allSecrets) {
+                    throw new Error("LCP secrets vault is unreadable; cannot persist pending secrets");
+                }
+                await this.persistMergedSecrets(allSecrets, "LCP flushPendingSecrets");
             }
-            const allSecrets = await this.readAllSecrets();
-            if (!allSecrets) {
-                return;
-            }
-            await this.persistMergedSecrets(allSecrets, "LCP flushPendingSecrets");
         });
     }
 
     public async getAllSecrets(): Promise<TLCPSecrets> {
         const persistedSecrets = await this.readAllSecrets();
         if (persistedSecrets && this.hasPendingSecretsPersistence()) {
-            await this.flushPendingSecrets();
+            try {
+                await this.flushPendingSecrets();
+            } catch (e) {
+                debug("LCP getAllSecrets: failed to persist pending secrets", e);
+            }
         }
         return mergeLcpSecrets(persistedSecrets || {}, this.getMemorySecrets());
     }
@@ -318,7 +317,11 @@ export class LcpManager {
                 debug("LCP saveGenericSecret: unreadable vault, keeping secret in memory only");
                 return;
             }
-            await this.persistMergedSecrets(allSecrets, "LCP saveGenericSecret");
+            try {
+                await this.persistMergedSecrets(allSecrets, "LCP saveGenericSecret");
+            } catch (e) {
+                debug("LCP saveGenericSecret: failed to persist vault", e);
+            }
         });
     }
 
@@ -372,7 +375,11 @@ export class LcpManager {
                 ...allSecrets[doc.identifier],
                 ...memorySecrets[doc.identifier],
             };
-            await this.persistMergedSecrets(allSecrets, "LCP saveSecret");
+            try {
+                await this.persistMergedSecrets(allSecrets, "LCP saveSecret");
+            } catch (e) {
+                debug("LCP saveSecret: failed to persist vault", e);
+            }
         });
     }
 
