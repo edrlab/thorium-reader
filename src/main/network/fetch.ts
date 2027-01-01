@@ -238,7 +238,7 @@ const fetchFactoryUnsafe = async (generation: number): Promise<typeof nodeFetch>
                 } catch (e) {
                     debug("fetchFactory: failed to persist pending cookie changes", e);
                 }
-            } else if (pendingDeletions.length > 0) {
+            } else {
                 for (const host of pendingDeletions) {
                     pendingCookieDeletions.delete(host);
                 }
