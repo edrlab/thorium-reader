@@ -165,8 +165,19 @@ export const decryptPersistLegacy = (encrypted_: Buffer, prefix: string, k: stri
             decrypteds.push(buff2);
         }
         const decrypted = Buffer.concat(decrypteds);
+        if (decrypted.length === 0) {
+            return null;
+        }
         const nPaddingBytes = decrypted[decrypted.length - 1];
-        const size = encrypted.length - nPaddingBytes;
+        if (nPaddingBytes < 1 || nPaddingBytes > AES_BLOCK_SIZE || nPaddingBytes > decrypted.length) {
+            return null;
+        }
+        for (let i = decrypted.length - nPaddingBytes; i < decrypted.length; i++) {
+            if (decrypted[i] !== nPaddingBytes) {
+                return null;
+            }
+        }
+        const size = decrypted.length - nPaddingBytes;
         const decryptedStr = decrypted.slice(0, size).toString("utf8");
         if (decryptedStr.startsWith(prefix)) {
             return decryptedStr.substr(prefix.length);
@@ -286,8 +297,8 @@ const encryptPersistSafe = async (plainText: string): Promise<Buffer | undefined
             safeStorage.encryptStringAsync(plainText),
             SAFE_STORAGE_TIMEOUT_MS,
         );
-        if (!encrypted) {
-            debug("encryptPersistSafe: encryption timed out");
+        if (!encrypted || encrypted.length === 0) {
+            debug("encryptPersistSafe: encryption timed out or returned an empty buffer");
             return undefined;
         }
         // On Linux, the hardcoded-key backend produces a "v10" ciphertext,
@@ -436,7 +447,7 @@ export type TPersistDataValidator = (data: string) => boolean;
 const readPersistFileUnsafe = async (
     legacyFilePath: string,
     prefix: string,
-    validateLegacyData: TPersistDataValidator = isValidJson,
+    validateData: TPersistDataValidator = isValidJson,
 ): Promise<TPersistReadResult> => {
 
     const safeStorageFilePath = getSafeStorageFilePath(legacyFilePath);
@@ -448,6 +459,14 @@ const readPersistFileUnsafe = async (
             return { status: "unreadable" };
         }
         return { status: "missing" };
+    };
+    const isValidData = (data: string): boolean => {
+        try {
+            return validateData(data);
+        } catch (e) {
+            debug("readPersistFile: validation failed", e);
+            return false;
+        }
     };
 
     let safeEncrypted: Buffer | undefined;
@@ -468,6 +487,10 @@ const readPersistFileUnsafe = async (
         if (decrypted.status === "corrupt") {
             debug("readPersistFile: failed to decrypt", safeStorageFilePath);
             // Never quarantine the legacy file because the safe file could not be decrypted.
+            return await discardCorruptFile(safeStorageFilePath);
+        }
+        if (!isValidData(decrypted.data)) {
+            debug("readPersistFile: safe storage data failed validation", safeStorageFilePath);
             return await discardCorruptFile(safeStorageFilePath);
         }
         if (decrypted.shouldReEncrypt) {
@@ -496,15 +519,7 @@ const readPersistFileUnsafe = async (
     }
 
     const legacyDecrypted = decryptPersistLegacy(legacyEncrypted, prefix, legacyFilePath);
-    let legacyDataIsValid = false;
-    if (legacyDecrypted) {
-        try {
-            legacyDataIsValid = validateLegacyData(legacyDecrypted);
-        } catch (e) {
-            debug("readPersistFile: validation failed", e);
-        }
-    }
-    if (!legacyDecrypted || !legacyDataIsValid) {
+    if (!legacyDecrypted || !isValidData(legacyDecrypted)) {
         debug("readPersistFile: failed to decrypt or validate", legacyFilePath);
         return await discardCorruptFile(legacyFilePath);
     }
@@ -524,11 +539,11 @@ const readPersistFileUnsafe = async (
 export const readPersistFile = (
     legacyFilePath: string,
     prefix: string,
-    validateLegacyData?: TPersistDataValidator,
+    validateData?: TPersistDataValidator,
 ): Promise<TPersistReadResult> =>
     serializePersistOperation(
         legacyFilePath,
-        () => readPersistFileUnsafe(legacyFilePath, prefix, validateLegacyData),
+        () => readPersistFileUnsafe(legacyFilePath, prefix, validateData),
     );
 
 const writePersistFileUnsafe = async (

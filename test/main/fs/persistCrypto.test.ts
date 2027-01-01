@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
+import * as crypto from "node:crypto";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
@@ -10,6 +11,7 @@ let mockEncryptionPendingResolvers: Array<() => void> = [];
 let mockEncryptionAvailableCalls = 0;
 let mockStorageBackend: "gnome_libsecret" | "basic_text" = "gnome_libsecret";
 let mockEncryptReject = false;
+let mockEncryptEmpty = false;
 let mockEncryptPending = false;
 let mockDecryptError: Error | undefined;
 let mockDecryptPending = false;
@@ -42,6 +44,9 @@ jest.mock("electron", () => ({
             }
             if (mockEncryptReject) {
                 throw new Error("Error while encrypting the text provided to safeStorage.encryptStringAsync.");
+            }
+            if (mockEncryptEmpty) {
+                return Buffer.alloc(0);
             }
             return Buffer.from(`${mockEncryptPrefix}${plainText}`, "utf8");
         },
@@ -80,6 +85,18 @@ describe("Safe Storage persistence", () => {
 
     const jsonValue = (value: string) => JSON.stringify({ value });
 
+    const encryptLegacyWithPadding = (plainText: string, paddingLength: number, uniformPadding: boolean): Buffer => {
+        const keyHash = crypto.createHash("sha256").update(legacyFilePath).digest("hex").toUpperCase();
+        const key = Buffer.from(keyHash, "hex");
+        const iv = Buffer.alloc(16, 7);
+        const content = Buffer.from(prefix + plainText, "utf8");
+        const padding = Buffer.alloc(paddingLength, uniformPadding ? paddingLength : 0);
+        padding[padding.length - 1] = paddingLength;
+        const cipher = crypto.createCipheriv("aes-256-cbc", key, iv);
+        cipher.setAutoPadding(false);
+        return Buffer.concat([iv, cipher.update(Buffer.concat([content, padding])), cipher.final()]);
+    };
+
     beforeEach(() => {
         mockEncryptionAvailable = true;
         mockEncryptionAvailableError = undefined;
@@ -88,6 +105,7 @@ describe("Safe Storage persistence", () => {
         mockEncryptionAvailableCalls = 0;
         mockStorageBackend = "gnome_libsecret";
         mockEncryptReject = false;
+        mockEncryptEmpty = false;
         mockEncryptPending = false;
         mockDecryptError = undefined;
         mockDecryptPending = false;
@@ -115,12 +133,13 @@ describe("Safe Storage persistence", () => {
     });
 
     it("writes encrypted data to the safe storage file without touching the legacy file", async () => {
-        await writePersistFile(legacyFilePath, prefix, "plain-text");
+        const data = jsonValue("plain-text");
+        await writePersistFile(legacyFilePath, prefix, data);
 
         const safeStorageFilePath = getSafeStorageFilePath(legacyFilePath);
         expect(fs.existsSync(legacyFilePath)).toBe(false);
-        expect(fs.readFileSync(safeStorageFilePath, "utf8")).toBe("safe:plain-text");
-        await expect(readPersistFile(legacyFilePath, prefix)).resolves.toEqual({ status: "ok", data: "plain-text" });
+        expect(fs.readFileSync(safeStorageFilePath, "utf8")).toBe(`safe:${data}`);
+        await expect(readPersistFile(legacyFilePath, prefix)).resolves.toEqual({ status: "ok", data });
     });
 
     it("writes files atomically with owner-only permissions", async () => {
@@ -134,17 +153,18 @@ describe("Safe Storage persistence", () => {
     });
 
     it("keeps the previous safe storage file intact when atomic replacement fails", async () => {
-        await writePersistFile(legacyFilePath, prefix, "old-value");
+        const oldData = jsonValue("old-value");
+        await writePersistFile(legacyFilePath, prefix, oldData);
         const safeStorageFilePath = getSafeStorageFilePath(legacyFilePath);
         const renameSpy = jest.spyOn(fs.promises, "rename").mockRejectedValueOnce(new Error("rename failed"));
         try {
-            await expect(writePersistFile(legacyFilePath, prefix, "new-value")).rejects.toThrow("rename failed");
+            await expect(writePersistFile(legacyFilePath, prefix, jsonValue("new-value"))).rejects.toThrow("rename failed");
         } finally {
             renameSpy.mockRestore();
         }
 
-        expect(fs.readFileSync(safeStorageFilePath, "utf8")).toBe("safe:old-value");
-        await expect(readPersistFile(legacyFilePath, prefix)).resolves.toEqual({ status: "ok", data: "old-value" });
+        expect(fs.readFileSync(safeStorageFilePath, "utf8")).toBe(`safe:${oldData}`);
+        await expect(readPersistFile(legacyFilePath, prefix)).resolves.toEqual({ status: "ok", data: oldData });
         expect(fs.readdirSync(tempDir)).toEqual(["secrets.safe.json"]);
     });
 
@@ -266,17 +286,19 @@ describe("Safe Storage persistence", () => {
     });
 
     it("re-encrypts the safe storage file when the key has been rotated", async () => {
-        await writePersistFile(legacyFilePath, prefix, "rotated-value");
+        const data = jsonValue("rotated-value");
+        await writePersistFile(legacyFilePath, prefix, data);
         mockShouldReEncrypt = true;
         mockEncryptCount = 0;
 
-        await expect(readPersistFile(legacyFilePath, prefix)).resolves.toEqual({ status: "ok", data: "rotated-value" });
+        await expect(readPersistFile(legacyFilePath, prefix)).resolves.toEqual({ status: "ok", data });
         expect(mockEncryptCount).toBe(1);
-        expect(fs.readFileSync(getSafeStorageFilePath(legacyFilePath), "utf8")).toBe("safe:rotated-value");
+        expect(fs.readFileSync(getSafeStorageFilePath(legacyFilePath), "utf8")).toBe(`safe:${data}`);
     });
 
     it("keeps the previous safe storage file when the re-encryption write fails", async () => {
-        await writePersistFile(legacyFilePath, prefix, "rotated-value");
+        const data = jsonValue("rotated-value");
+        await writePersistFile(legacyFilePath, prefix, data);
         const safeStorageFilePath = getSafeStorageFilePath(legacyFilePath);
         mockShouldReEncrypt = true;
         mockEncryptCount = 0;
@@ -286,33 +308,59 @@ describe("Safe Storage persistence", () => {
         try {
             await expect(readPersistFile(legacyFilePath, prefix)).resolves.toEqual({
                 status: "ok",
-                data: "rotated-value",
+                data,
             });
         } finally {
             renameSpy.mockRestore();
         }
 
         expect(mockEncryptCount).toBe(1);
-        expect(fs.readFileSync(safeStorageFilePath, "utf8")).toBe("safe:rotated-value");
+        expect(fs.readFileSync(safeStorageFilePath, "utf8")).toBe(`safe:${data}`);
         expect(fs.readdirSync(tempDir)).toEqual(["secrets.safe.json"]);
 
-        await expect(readPersistFile(legacyFilePath, prefix)).resolves.toEqual({ status: "ok", data: "rotated-value" });
+        await expect(readPersistFile(legacyFilePath, prefix)).resolves.toEqual({ status: "ok", data });
         expect(mockEncryptCount).toBe(2);
-        expect(fs.readFileSync(safeStorageFilePath, "utf8")).toBe("safe:rotated-value");
+        expect(fs.readFileSync(safeStorageFilePath, "utf8")).toBe(`safe:${data}`);
     });
 
     it("keeps the previous safe storage file when re-encryption encryption fails", async () => {
-        await writePersistFile(legacyFilePath, prefix, "rotated-value");
+        const data = jsonValue("rotated-value");
+        await writePersistFile(legacyFilePath, prefix, data);
         const safeStorageFilePath = getSafeStorageFilePath(legacyFilePath);
         mockShouldReEncrypt = true;
         mockEncryptReject = true;
 
         await expect(readPersistFile(legacyFilePath, prefix)).resolves.toEqual({
             status: "ok",
-            data: "rotated-value",
+            data,
         });
-        expect(fs.readFileSync(safeStorageFilePath, "utf8")).toBe("safe:rotated-value");
+        expect(fs.readFileSync(safeStorageFilePath, "utf8")).toBe(`safe:${data}`);
         expect(fs.readdirSync(tempDir)).toEqual(["secrets.safe.json"]);
+    });
+
+    it("quarantines an invalid safe storage payload without re-encrypting it", async () => {
+        const safeStorageFilePath = getSafeStorageFilePath(legacyFilePath);
+        fs.writeFileSync(safeStorageFilePath, "safe:not-json");
+        mockShouldReEncrypt = true;
+        mockEncryptCount = 0;
+
+        await expect(readPersistFile(legacyFilePath, prefix)).resolves.toEqual({ status: "missing" });
+        expect(mockEncryptCount).toBe(0);
+        expect(fs.existsSync(safeStorageFilePath)).toBe(false);
+        expect(fs.readdirSync(tempDir).some((name) => name.endsWith(".corrupt"))).toBe(true);
+    });
+
+    it("rejects an empty encrypted buffer from Safe Storage", async () => {
+        mockEncryptEmpty = true;
+        const legacyData = jsonValue("plain-text");
+
+        await writePersistFile(legacyFilePath, prefix, legacyData);
+
+        expect(fs.existsSync(getSafeStorageFilePath(legacyFilePath))).toBe(false);
+        expect(fs.readFileSync(legacyFilePath)).not.toEqual(Buffer.from(legacyData));
+
+        mockEncryptEmpty = false;
+        await expect(readPersistFile(legacyFilePath, prefix)).resolves.toEqual({ status: "ok", data: legacyData });
     });
 
     it("keeps legacy data available when the migration write fails", async () => {
@@ -343,9 +391,10 @@ describe("Safe Storage persistence", () => {
     it("prefers the safe storage file over the legacy file", async () => {
         const legacyEncrypted = encryptPersistLegacy("legacy-value", prefix, legacyFilePath);
         fs.writeFileSync(legacyFilePath, legacyEncrypted);
-        await writePersistFile(legacyFilePath, prefix, "current-value");
+        const currentData = jsonValue("current-value");
+        await writePersistFile(legacyFilePath, prefix, currentData);
 
-        await expect(readPersistFile(legacyFilePath, prefix)).resolves.toEqual({ status: "ok", data: "current-value" });
+        await expect(readPersistFile(legacyFilePath, prefix)).resolves.toEqual({ status: "ok", data: currentData });
         expect(fs.readFileSync(legacyFilePath)).toEqual(legacyEncrypted);
     });
 
@@ -364,8 +413,9 @@ describe("Safe Storage persistence", () => {
         expect(safeQuarantine).toBeDefined();
         expect(fs.readFileSync(path.join(tempDir, safeQuarantine), "utf8")).toBe("corrupted");
 
-        await writePersistFile(legacyFilePath, prefix, "fresh-value");
-        await expect(readPersistFile(legacyFilePath, prefix)).resolves.toEqual({ status: "ok", data: "fresh-value" });
+        const freshData = jsonValue("fresh-value");
+        await writePersistFile(legacyFilePath, prefix, freshData);
+        await expect(readPersistFile(legacyFilePath, prefix)).resolves.toEqual({ status: "ok", data: freshData });
     });
 
     it("quarantines a corrupt safe storage file without legacy data and allows a fresh write", async () => {
@@ -376,8 +426,9 @@ describe("Safe Storage persistence", () => {
         expect(fs.existsSync(safeStorageFilePath)).toBe(false);
         expect(fs.readdirSync(tempDir).some((name) => name.endsWith(".corrupt"))).toBe(true);
 
-        await writePersistFile(legacyFilePath, prefix, "fresh-value");
-        await expect(readPersistFile(legacyFilePath, prefix)).resolves.toEqual({ status: "ok", data: "fresh-value" });
+        const freshData = jsonValue("fresh-value");
+        await writePersistFile(legacyFilePath, prefix, freshData);
+        await expect(readPersistFile(legacyFilePath, prefix)).resolves.toEqual({ status: "ok", data: freshData });
     });
 
     it("quarantines a corrupt legacy file and allows a fresh write", async () => {
@@ -389,8 +440,9 @@ describe("Safe Storage persistence", () => {
         expect(quarantined).toHaveLength(1);
         expect(fs.readFileSync(path.join(tempDir, quarantined[0]), "utf8")).toBe("corrupted");
 
-        await writePersistFile(legacyFilePath, prefix, "fresh-value");
-        await expect(readPersistFile(legacyFilePath, prefix)).resolves.toEqual({ status: "ok", data: "fresh-value" });
+        const freshData = jsonValue("fresh-value");
+        await writePersistFile(legacyFilePath, prefix, freshData);
+        await expect(readPersistFile(legacyFilePath, prefix)).resolves.toEqual({ status: "ok", data: freshData });
     });
 
     it("quarantines a legacy file truncated at a block boundary and does not migrate it", async () => {
@@ -411,6 +463,28 @@ describe("Safe Storage persistence", () => {
             status: "ok",
             data: jsonValue("fresh-value"),
         });
+    });
+
+    it("quarantines a legacy file with malformed PKCS#7 padding instead of migrating it", async () => {
+        const legacyData = jsonValue("legacy-plain-text");
+        const contentLength = Buffer.byteLength(prefix + legacyData);
+        const basePaddingLength = (16 - (contentLength % 16)) % 16 || 16;
+        const malformedPadding = [
+            { paddingLength: basePaddingLength + 16, uniformPadding: true },
+            { paddingLength: basePaddingLength, uniformPadding: false },
+        ];
+        for (const { paddingLength, uniformPadding } of malformedPadding) {
+            const legacyEncrypted = encryptLegacyWithPadding(legacyData, paddingLength, uniformPadding);
+            fs.writeFileSync(legacyFilePath, legacyEncrypted);
+
+            await expect(readPersistFile(legacyFilePath, prefix)).resolves.toEqual({ status: "missing" });
+            expect(fs.existsSync(getSafeStorageFilePath(legacyFilePath))).toBe(false);
+            expect(fs.existsSync(legacyFilePath)).toBe(false);
+            const quarantined = fs.readdirSync(tempDir).filter((name) => name.endsWith(".corrupt"));
+            expect(quarantined).toHaveLength(1);
+            expect(fs.readFileSync(path.join(tempDir, quarantined[0]))).toEqual(legacyEncrypted);
+            fs.rmSync(path.join(tempDir, quarantined[0]), { force: true });
+        }
     });
 
     it("does not quarantine a safe storage file when decryption fails with a temporary error code", async () => {
@@ -606,8 +680,9 @@ describe("Safe Storage persistence", () => {
 
         await expect(readPersistFile(legacyFilePath, prefix)).resolves.toEqual({ status: "missing" });
 
-        await writePersistFile(legacyFilePath, prefix, "fresh-value");
-        await expect(readPersistFile(legacyFilePath, prefix)).resolves.toEqual({ status: "ok", data: "fresh-value" });
+        const freshData = jsonValue("fresh-value");
+        await writePersistFile(legacyFilePath, prefix, freshData);
+        await expect(readPersistFile(legacyFilePath, prefix)).resolves.toEqual({ status: "ok", data: freshData });
     });
 
     it("treats an empty legacy file as missing and allows a fresh write", async () => {
@@ -615,8 +690,9 @@ describe("Safe Storage persistence", () => {
 
         await expect(readPersistFile(legacyFilePath, prefix)).resolves.toEqual({ status: "missing" });
 
-        await writePersistFile(legacyFilePath, prefix, "fresh-value");
-        await expect(readPersistFile(legacyFilePath, prefix)).resolves.toEqual({ status: "ok", data: "fresh-value" });
+        const freshData = jsonValue("fresh-value");
+        await writePersistFile(legacyFilePath, prefix, freshData);
+        await expect(readPersistFile(legacyFilePath, prefix)).resolves.toEqual({ status: "ok", data: freshData });
     });
 
     it("migrates legacy data when the safe storage file is empty", async () => {
@@ -830,17 +906,18 @@ describe("Safe Storage persistence", () => {
     it("does not fall back to legacy encryption while a safe storage file exists", async () => {
         const legacyEncrypted = encryptPersistLegacy("legacy-value", prefix, legacyFilePath);
         fs.writeFileSync(legacyFilePath, legacyEncrypted);
-        await writePersistFile(legacyFilePath, prefix, "current-value");
+        const currentData = jsonValue("current-value");
+        await writePersistFile(legacyFilePath, prefix, currentData);
         const safeStorageFilePath = getSafeStorageFilePath(legacyFilePath);
         mockEncryptReject = true;
 
         await expect(
-            writePersistFile(legacyFilePath, prefix, "updated-value", { removeLegacy: true }),
+            writePersistFile(legacyFilePath, prefix, jsonValue("updated-value"), { removeLegacy: true }),
         ).rejects.toThrow("encryptPersistSafe failed for existing");
 
         expect(fs.readFileSync(legacyFilePath)).toEqual(legacyEncrypted);
-        expect(fs.readFileSync(safeStorageFilePath, "utf8")).toBe("safe:current-value");
-        await expect(readPersistFile(legacyFilePath, prefix)).resolves.toEqual({ status: "ok", data: "current-value" });
+        expect(fs.readFileSync(safeStorageFilePath, "utf8")).toBe(`safe:${currentData}`);
+        await expect(readPersistFile(legacyFilePath, prefix)).resolves.toEqual({ status: "ok", data: currentData });
     });
 
     it("removes the legacy file when writePersistFile is called with removeLegacy", async () => {
