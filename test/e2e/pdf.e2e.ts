@@ -19,7 +19,7 @@ function pdfLayout(reader: Page) {
         })()`));
 }
 
-test("PDF adapts to window width and restores the selected page and zoom after restart", async ({ desktop }, info) => {
+test("PDF adapts to window width and restores the selected page and zoom after restart", { tag: "@smoke" }, async ({ desktop }, info) => {
     const title = "Three pages";
     const file = info.outputPath(title + ".pdf");
     await writeSelectionPublication(file, "pdf");
@@ -48,9 +48,12 @@ test("PDF adapts to window width and restores the selected page and zoom after r
     await goToPage.click();
     const pageNumber = reader.getByRole("combobox", { name: "Enter page number" });
     const go = reader.getByRole("button", { name: "Go to", exact: true });
-    await pageNumber.fill("4");
-    await go.click();
-    await expect(reader.getByRole("alert").filter({ hasText: "Page break does not exist" })).toBeVisible();
+    for (const invalid of ["4", "2x", "2.5"]) {
+        await pageNumber.fill(invalid);
+        await go.click();
+        await expect(reader.getByRole("alert").filter({ hasText: "Page break does not exist" })).toBeVisible();
+        await expect(go).toBeVisible();
+    }
     await pageNumber.fill("2");
     await reader.getByRole("option", { name: "2", exact: true }).click();
     await go.click();
@@ -62,6 +65,15 @@ test("PDF adapts to window width and restores the selected page and zoom after r
     await expect(reader.getByText("Current page: 2/3", { exact: true })).toBeVisible();
     await reader.keyboard.press("Escape");
     await expect(goToPage).toBeHidden();
+    await reader.keyboard.press("Control+Shift+k");
+    await expect(reader.locator("[aria-live]").filter({ hasText: "Progression =" }))
+        .toContainText("Current page: 2/3 -- Progression = 67%");
+    await reader.keyboard.press("Control+Shift+i");
+    const infoDialog = reader.getByRole("dialog");
+    await expect(infoDialog).toContainText("Current page: 2/3");
+    await expect(infoDialog).toContainText("67%");
+    await reader.keyboard.press("Escape");
+    await expect(infoDialog).toBeHidden();
     await desktop.closeReader(reader);
     await desktop.restart();
     const reopened = await desktop.openBook(title);

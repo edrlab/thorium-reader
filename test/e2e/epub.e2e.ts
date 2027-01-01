@@ -3,7 +3,7 @@ import * as path from "node:path";
 import { selectPreface } from "../accessibility/fixtures";
 import { test } from "./fixtures";
 
-test("import an EPUB, annotate the Preface and resume there after restarting", async ({ desktop }) => {
+test("import an EPUB, annotate the Preface and resume there after restarting", { tag: "@smoke" }, async ({ desktop }) => {
     const title = "Accessible EPUB 3";
     const note = "Review this quotation after resizing";
     await desktop.importBook(path.resolve(__dirname, "../../projects/opds-progression/fixtures/accessible_epub_3.epub"));

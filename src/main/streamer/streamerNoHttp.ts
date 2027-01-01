@@ -752,9 +752,9 @@ const streamProtocolHandler = async (
         // const fileName = path.basename(pathBase64Str);
         // const ext = path.extname(fileName).toLowerCase();
 
-        let publication: R2Publication;
+        let loaded: R2Publication;
         try {
-            publication = await streamerLoadOrGetCachedPublication(publicationPath);
+            loaded = await streamerLoadOrGetCachedPublication(publicationPath);
         } catch (err) {
             debug(err);
             const buff = Buffer.from("<html><body><p>Internal Server Error</p><p>" + err + "</p></body></html>");
@@ -769,6 +769,8 @@ const streamProtocolHandler = async (
             return;
         }
 
+        using request = publicationCache.retain(publicationPath, loaded);
+        const { publication } = request;
         if (isMediaOverlays) {
             let objToSerialize: any = null;
 

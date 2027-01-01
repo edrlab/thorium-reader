@@ -548,8 +548,6 @@ export const ReaderMenu: React.FC<IBaseProps> = (props) => {
     // // currentLocation.docInfo.isFixedLayout
 
     const isFixedLayoutPublication = r2Publication.Metadata?.Rendition?.Layout === "fixed";
-    // const isFixedLayoutWithPageList = isFixedLayoutPublication && r2Publication.PageList;
-    const isFixedLayoutNoPageList = isFixedLayoutPublication && !!r2Publication.PageList;
 
     const TabItem = [
         {
@@ -580,7 +578,7 @@ export const ReaderMenu: React.FC<IBaseProps> = (props) => {
             id: 3,
             value: "tab-gotopage",
             name: __("reader.marks.goTo"),
-            disabled: !(isFixedLayoutNoPageList || r2Publication.PageList || isDivina || isPdf),
+            disabled: !((isFixedLayoutPublication && r2Publication.Spine?.length) || r2Publication.PageList?.length || isDivina || isPdf),
             svg: TargetIcon,
             show: isPdf || isEpub,
         },

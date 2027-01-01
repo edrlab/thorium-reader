@@ -2,6 +2,7 @@ import { _electron, expect, test as base, type ElectronApplication, type Page } 
 import { existsSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import * as path from "node:path";
+import { closeTestApp, collectCoverage } from "../e2e/coverage";
 
 const root = path.resolve(__dirname, "../..");
 
@@ -25,8 +26,9 @@ export const test = base.extend<{ app: ElectronApplication; library: Page; reade
         });
         try {
             await use(app);
+            await collectCoverage(app);
         } finally {
-            await app.close();
+            await closeTestApp(app, info.outputPath("profile"));
         }
     },
     library: async ({ app }, use) => {

@@ -1,19 +1,24 @@
-# Frontend smoke suite
+# Frontend journeys and coverage
 
 Run from the repository root with the locked dependencies and Electron binary installed.
-Use a desktop session, or a virtual display on Linux as in the pull request workflow.
+Use a desktop session with space for a 1280 × 800 window plus decorations.
+The Linux pull request workflow uses a 1440 × 900 virtual display.
 
 ```sh
 npm run build
 npm run test:e2e:smoke
 npm run test:e2e:smoke -- --repeat-each=3
 npm run test:e2e:smoke -- pdf.e2e.ts
+npm run test:e2e:frontend
+npm run test:e2e:frontend -- --grep "bookmarks"
 ```
 
 The Playwright `frontend` project uses one worker and no retries. Each journey starts
 an isolated Electron profile with an empty library. A restart reuses only that
 test's profile. The native file chooser returns the fixture path once. The import
 button, catalog authentication, downloads and reading all run inside Thorium.
+
+The pull request checks select three journeys tagged `@smoke`.
 
 - EPUB imports [Accessible EPUB 3](../../projects/opds-progression/fixtures/NOTICE.md),
   selects a quotation using the keyboard and checks the annotation and chapter after restart.
@@ -23,7 +28,30 @@ button, catalog authentication, downloads and reading all run inside Thorium.
 - PDF generates three pages, checks fit and width zoom against the visible canvas,
   validates page navigation and reopens the saved position.
 
+The full frontend suite also exercises the following workflows.
+
+| Area | Checks |
+| --- | --- |
+| Library | File drops, bulk import, grid and table layout, filtering, sorting, tags, deletion, preferences, shortcuts and external storage |
+| Catalogs | Local OPDS 1 and 2 feeds, account sign-in, directory lookup, search, pagination, acquisition, account errors and remote reading positions |
+| Reading | Keyboard focus, Japanese ruby search, history, landmarks, page labels, fixed-layout spreads, image zoom, docking, Zen mode, fullscreen and progress announcements |
+| Notes | Import conflicts, export, filtering, pagination, save recovery, bookmarks and direct editing |
+| PDF | Text selection, highlights, search, outlines, print range validation and page layout |
+| Media | Synchronized narration, audiobook playback, speech options and Divina reading modes |
+
+Generated books are written under the test output directory. External browser
+launches and native speech output are intercepted in the relevant tests.
+The loan display test supplies synthetic rights metadata for unprotected books
+in an offline renderer. It refreshes the metadata while the renewal prompt is
+open, then cancels renewal and return at confirmation. The
+passphrase dialog tests use synthetic requests. These checks cover UI behavior
+and do not exercise a live loan service or the LCP engine.
+The screen reader tests simulate detection inside Electron and inspect the
+accessibility tree and live regions. They do not operate a hardware screen reader.
+
 For failures, inspect the screenshots and launch traces under `dist/frontend-e2e/`.
+Uncaught Electron errors are recorded in `profile/main-process-error.txt` and
+fail the test even if they occur during shutdown.
 Open a trace with the installed Playwright CLI (`node node_modules/playwright/cli.js show-trace <trace.zip>`).
 Profiles can contain test credentials and publication data. Do not upload the profile directories.
 
@@ -33,8 +61,14 @@ Profiles can contain test credentials and publication data. Do not upload the pr
 npm run test:e2e:coverage
 ```
 
-This builds the instrumented app, runs all three journeys and generates
+This builds the instrumented app, runs the frontend, accessibility and
+customization projects, and generates
 `coverage/e2e/index.html`, `coverage-final.json` and `coverage-summary.json`.
+The coverage run skips the customization retry test tagged `@slow`, which
+waits ten minutes. The ordinary `npm run test:e2e` includes it.
+Run `node scripts/e2e-coverage-report.cjs --check` after the coverage run
+to enforce the 90% line target. It exits unsuccessfully below the target
+and prints how many additional executable lines need to be covered.
 Run `npm run build` again before testing or distributing a regular build.
 
 Coverage is separate from Jest. It includes executable TypeScript and TSX in
@@ -46,6 +80,33 @@ content and layout are still required regardless of line coverage.
 The Webpack loader instruments transpiled modules and saves the source maps
 and zeroed counters in `dist/e2e-coverage`. The test launcher writes snapshots
 per process and webContents to the isolated profile. Later snapshots replace
-earlier ones from the same window. The report merges counters by source path
-before mapping to TypeScript. It fails if the library, reader or PDF entry
-points are missing. Run the entire project for a comparable report.
+earlier ones from the same window. Customization tests collect before each
+restart and copy their counters
+to the test output before removing their temporary profiles. The report
+merges counters by source path before mapping to TypeScript. It fails if a
+project has no snapshots or if the library, reader or PDF entry points are
+missing. A targeted Playwright run replaces its project's output. The check
+command reads the saved report from the last successful coverage run.
+
+## Combined frontend line coverage
+
+Use `npm run test:frontend:coverage` for the Electron projects followed by
+Jest and a combined 90% line check. The Jest stage runs the full suite, including
+integration tests for annotation archives and profile hydration. Only hits in
+`src/renderer` contribute to the frontend report. Jest exercises additional
+paths such as restoring legacy settings, interrupted focus changes and dialog
+error recovery. This includes the standalone catalog header without an options
+menu and the development-only registry. To run just the Jest stage, use
+`npm run test:renderer:coverage`.
+
+The combined report is written to `coverage/frontend-lines.json`. It counts each
+executable source line in the E2E report once, recording how many are exercised
+by Electron, how many more are exercised by Jest and which lines remain uncovered.
+The two toolchains emit different JavaScript, so the summary matches original
+TypeScript paths and line numbers. Statement, branch and function counts remain
+separate. Run both suites in the same checkout without editing the sources
+between runs. `node scripts/frontend-coverage-report.cjs --check` rechecks those
+two saved reports without changing the E2E results. Each stage clears its prior
+report and the combined result when it starts. The checks reject incomplete
+reports, changed report data and changes to renderer TypeScript since collection.
+Rerun the affected suites after test changes and rerun both after editing the renderer.

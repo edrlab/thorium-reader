@@ -1,4 +1,5 @@
 const { app } = require("electron");
+const fs = require("node:fs");
 const path = require("node:path");
 
 // Keep test launches separate from the desktop installation and its protocol handlers.
@@ -8,8 +9,14 @@ if (!path.isAbsolute(data) || path.resolve(app.getPath("userData")) !== path.res
 }
 app.setAsDefaultProtocolClient = () => false;
 app.getPreferredSystemLanguages = () => ["en"];
+// Electron's native exception dialog blocks unattended tests, even during shutdown.
+process.on("uncaughtException", error => {
+    const message = error.stack || String(error);
+    console.error(message);
+    fs.writeFileSync(path.join(data, "main-process-error.txt"), message);
+    app.exit(1);
+});
 if (process.env.THORIUM_E2E_COVERAGE === "1") {
-    const fs = require("node:fs");
     const { ipcMain } = require("electron");
     const snapshot = ({ sender, senderFrame }, counters) => {
         if (!senderFrame || senderFrame !== sender.mainFrame ||

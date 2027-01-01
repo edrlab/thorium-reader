@@ -1,0 +1,132 @@
+import { expect, type Page } from "@playwright/test";
+import { readFile, writeFile } from "node:fs/promises";
+import { resolve } from "node:path";
+import { writeSelectionPublication } from "../accessibility/selectionPublications";
+import { test } from "./fixtures";
+
+// Chromium must supply file-backed objects so Electron can resolve paths via webUtils.getPathForFile.
+async function dropFiles(library: Page, files: string[]) {
+    const session = await library.context().newCDPSession(library);
+    try {
+        const { x, y } = await library.getByRole("main").evaluate(el => {
+            const rect = el.getBoundingClientRect();
+            return { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
+        });
+        for (const type of ["dragEnter", "dragOver", "drop"] as const) {
+            await session.send("Input.dispatchDragEvent", { type, x, y, data: { files, items: [], dragOperationsMask: 1 } });
+        }
+    } finally {
+        await session.detach();
+    }
+}
+
+test("reject unsupported drops and confirm only supported titles from a mixed batch", async ({ desktop }, info) => {
+    const { library } = desktop;
+    const unknown = info.outputPath("Invalid.xyz");
+    await writeFile(unknown, "Unsupported extension");
+    // Keep diagnostic copies inside this test. Simulate a clipboard denial followed by a successful retry.
+    const copies = await library.evaluateHandle(() => {
+        const messages: string[] = [];
+        Object.defineProperty(navigator, "clipboard", { value: {
+            writeText: async (message: string) => {
+                messages.push(message);
+                if (messages.length === 1) throw new DOMException("Denied", "NotAllowedError");
+            },
+        } });
+        return messages;
+    });
+    await dropFiles(library, [unknown]);
+    const notice = library.getByRole("alertdialog").filter({ hasText: /verify the file extension.*\.xyz/ });
+    const copy = notice.getByRole("button", { name: "Copy notification" });
+    await copy.press("Enter");
+    await expect(notice.getByRole("status")).toContainText("Could not copy notification");
+    await dropFiles(library, [unknown]);
+    await expect(notice).toHaveCount(1);
+    await copy.press("Enter");
+    await expect(notice.getByRole("status")).toContainText("Copied into the clipboard");
+    expect(await copies.jsonValue()).toEqual([expect.stringMatching(/\.xyz/), expect.stringMatching(/\.xyz/)]);
+    await copies.dispose();
+    await notice.getByRole("button", { name: "Close notification" }).click();
+    await expect(notice).toHaveCount(0);
+
+    const books = [resolve(__dirname, "../../projects/opds-progression/fixtures/accessible_epub_3.epub"),
+        resolve(__dirname, "../customization/profile/thorium_university_press/publications/moby.epub")];
+    await dropFiles(library, books);
+    const main = library.getByRole("main");
+    await expect(main.getByText("Accessible EPUB 3", { exact: true }).first()).toBeVisible();
+    await expect(main.getByText("Moby-Dick", { exact: true }).first()).toBeVisible();
+
+    const files = [];
+    for (const kind of ["columns", "rtl", "vertical", "spread", "overlay", "pdf"] as const) {
+        const file = info.outputPath(kind + (kind === "pdf" ? ".pdf" : ".epub"));
+        await writeSelectionPublication(file, kind);
+        files.push(file);
+    }
+    const confirm = library.getByRole("alertdialog", { name: "Confirm import:" });
+    await dropFiles(library, [...files, unknown]);
+    await expect(confirm.getByRole("listitem")).toHaveCount(files.length);
+    await expect(confirm).not.toContainText("Invalid.xyz");
+    await confirm.getByRole("button", { name: "Cancel" }).click();
+    await expect(confirm).toBeHidden();
+    await expect(main.getByText("pdf", { exact: true })).toHaveCount(0);
+    await dropFiles(library, files);
+    await confirm.getByRole("button", { name: "Import" }).click();
+    await desktop.resize(library, 940, 700);
+    await expect(main.getByRole("button", { name: /^Menu/ })).toHaveCount(files.length + books.length);
+    const previous = main.getByRole("button", { name: "Slide to the left" });
+    const next = main.getByRole("button", { name: "Slide to the right" });
+    await expect(previous).toBeDisabled();
+    await expect(next).toBeEnabled();
+    const first = main.getByRole("listitem").first();
+    await expect(first).toBeInViewport({ ratio: 0.9 });
+    await next.press("Enter");
+    await expect(first).not.toBeInViewport();
+    await expect(previous).toBeEnabled();
+    await previous.click();
+    await expect(previous).toBeDisabled();
+    await expect(first).toBeInViewport({ ratio: 0.9 });
+    await library.getByRole("button", { name: "All publications", exact: true }).click();
+    await expect(main.locator("tbody tr")).toHaveCount(files.length + books.length);
+});
+
+test("navigate publication pages with keyboard shortcuts, buttons and the page selector", async ({ desktop }, info) => {
+    const { library } = desktop;
+    const sample = info.outputPath("sample.pdf");
+    await writeSelectionPublication(sample, "pdf");
+    const pdf = await readFile(sample, "utf8");
+    // Unique five-byte page labels keep the PDF stream lengths and cross-reference offsets intact.
+    const files = await Promise.all(Array.from({ length: 51 }, async (_, index) => {
+        const label = String(index + 1).padStart(5, "0");
+        const file = info.outputPath("Document " + label + ".pdf");
+        await writeFile(file, pdf.replace("Alpha", label));
+        return file;
+    }));
+    await dropFiles(library, files);
+    await library.getByRole("alertdialog").getByRole("button", { name: "Import" }).click();
+    await library.getByRole("button", { name: "All publications", exact: true }).click();
+    const main = library.getByRole("main");
+    await main.getByRole("button", { name: "Table", exact: true }).click();
+    const page = main.locator("#pageSelect");
+    await expect(page).toHaveAccessibleName("Current page: 1/2", { timeout: 45_000 });
+    await expect(main.locator("tbody tr")).toHaveCount(50);
+    await main.getByRole("button", { name: /^Title \(/ }).click();
+    await main.getByRole("button", { name: "Next", exact: true }).click();
+    await expect(main.locator("tbody tr")).toHaveCount(1);
+    await expect(main.locator("tbody tr")).toContainText("Document 00051");
+    await main.getByRole("button", { name: "Previous", exact: true }).click();
+    await expect(page).toHaveValue("0");
+    await main.getByRole("button", { name: "Last", exact: true }).click();
+    await expect(page).toHaveValue("1");
+    await main.getByRole("button", { name: "First", exact: true }).click();
+    await expect(page).toHaveValue("0");
+    await page.selectOption("1");
+    await expect(main.getByRole("button", { name: "Next", exact: true })).toBeDisabled();
+    await page.press("Control+t");
+    await expect(library.getByRole("heading", { name: "toolbar" })).toBeFocused();
+    await library.keyboard.press("Control+F10");
+    await expect(main.getByRole("heading", { name: "main content" })).toBeFocused();
+    for (const [key, index] of [["ArrowLeft", "0"], ["ArrowRight", "1"], ["Comma", "0"], ["Period", "1"]]) {
+        await library.keyboard.press("Control+Shift+" + key);
+        await expect(page).toHaveValue(index);
+    }
+});

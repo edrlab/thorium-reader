@@ -6,9 +6,10 @@ const { createContext } = require("istanbul-lib-report");
 const { createSourceMapStore } = require("istanbul-lib-source-maps");
 const reports = require("istanbul-reports");
 const ts = require("typescript");
+const { coverageFiles, rendererFiles } = require("./coverage-source.cjs");
 
 const root = path.resolve(__dirname, "..");
-const results = path.join(root, "dist", "frontend-e2e");
+const results = ["frontend-e2e", "accessibility-e2e", "profile-e2e"];
 const src = path.join(root, "src", "renderer");
 const compilerOptions = ts.getParsedCommandLineOfConfigFile(path.join(root, "tsconfig_renderer.json"), {}, ts.sys).options;
 
@@ -23,22 +24,37 @@ function unbundled(file) {
     return instrumenter.lastFileCoverage();
 }
 
-async function report() {
+async function collect() {
     const map = createCoverageMap({});
-    for (const relative of fs.readdirSync(src, { recursive: true })) {
-        if (!/\.tsx?$/.test(relative) || relative.endsWith(".d.ts")) continue;
+    for (const relative of rendererFiles(src)) {
         const file = "src/renderer/" + relative.replaceAll("\\", "/");
         const metadata = path.join(root, "dist", "e2e-coverage", file + ".json");
         map.addFileCoverage(fs.existsSync(metadata) ? JSON.parse(fs.readFileSync(metadata, "utf8")) : unbundled(file));
     }
 
-    for (const relative of fs.readdirSync(results, { recursive: true })) {
-        if (!/^e2e-coverage-\d+-\d+\.json$/.test(path.basename(relative))) continue;
-        const counters = JSON.parse(fs.readFileSync(path.join(results, relative), "utf8"));
-        for (const [file, { s, f, b }] of Object.entries(counters)) {
-            const coverage = map.fileCoverageFor(file);
-            map.addFileCoverage({ ...coverage.data, s, f, b });
+    for (const project of results) {
+        const directory = path.join(root, "dist", project);
+        let snapshots = 0;
+        for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
+            if (!entry.isDirectory()) continue;
+            const folder = path.join(directory, entry.name, project === "profile-e2e" ? "" : "profile");
+            if (!fs.existsSync(folder)) continue;
+            for (const name of fs.readdirSync(folder)) {
+                if (!/^e2e-coverage-\d+-\d+\.json$/.test(name)) continue;
+                const counters = JSON.parse(fs.readFileSync(path.join(folder, name), "utf8"));
+                for (const [file, { s, f, b }] of Object.entries(counters)) {
+                    const coverage = map.fileCoverageFor(file);
+                    if (Object.keys(s).length !== Object.keys(coverage.s).length ||
+                        Object.keys(f).length !== Object.keys(coverage.f).length ||
+                        Object.keys(b).length !== Object.keys(coverage.b).length) {
+                        throw new Error(`Stale counters for ${file} in ${entry.name}. Rebuild and rerun the suite.`);
+                    }
+                    map.addFileCoverage({ ...coverage.data, s, f, b });
+                }
+                snapshots++;
+            }
         }
+        if (!snapshots) throw new Error(`Missing coverage snapshots for ${project}`);
     }
 
     const coverageMap = await createSourceMapStore().transformCoverage(map);
@@ -52,9 +68,27 @@ async function report() {
             throw new Error(`Missing E2E coverage for ${entry}`);
         }
     }
+    return coverageMap;
+}
+
+async function report() {
+    const files = coverageFiles("e2e");
+    const collecting = process.argv.includes("--collect");
+    if (collecting) files.checkPending();
+    const coverageMap = collecting ? await collect() : createCoverageMap(files.read());
     const context = createContext({ dir: path.join(root, "coverage", "e2e"), coverageMap });
-    for (const format of ["html", "json", "json-summary", "text-summary"]) {
-        reports.create(format).execute(context);
+    if (collecting) {
+        for (const format of ["html", "json", "json-summary"]) {
+            reports.create(format).execute(context);
+        }
+        files.finish();
+    }
+    reports.create("text-summary").execute(context);
+    const { covered, total } = coverageMap.getCoverageSummary().lines;
+    const remaining = Math.ceil(0.9 * total) - covered;
+    if (remaining > 0) {
+        console.log(`Another ${remaining} renderer lines are needed to reach 90% E2E line coverage.`);
+        if (process.argv.includes("--check")) process.exitCode = 1;
     }
 }
 

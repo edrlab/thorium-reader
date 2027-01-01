@@ -19,26 +19,21 @@ export function apiSubscribeFactory(storeCb: () => Store<any>) {
 
     return (pathArrayToRefresh: TApiMethodName[], cb: () => void | Promise<void>): Unsubscribe => {
         const store = storeCb();
-        const lastApiSuccess = store.getState().api[LAST_API_SUCCESS_ID];
-        let lastSuccessTime = lastApiSuccess?.lastTime || 0;
+        let lastSuccess = store.getState().api[LAST_API_SUCCESS_ID]?.data;
 
         // void cb();
         Promise.resolve(cb()).then((_v) => { /* noop */ }).catch((_err) => { /* debug(err); */ });
 
         return store.subscribe(() => {
-            const state = store.getState();
-            const lastApiSuccessInSubscribe = state.api[LAST_API_SUCCESS_ID];
-
-            if (lastApiSuccessInSubscribe?.lastTime > lastSuccessTime) {
-                lastSuccessTime = lastApiSuccessInSubscribe.lastTime;
-                const data = state.api[LAST_API_SUCCESS_ID].data;
-                if (!data.error) {
-                    const path = `${data.moduleId}/${data.methodId}` as TApiMethodName;
-                    if (pathArrayToRefresh.includes(path)) {
-                        // void cb();
-                        Promise.resolve(cb()).then((_v) => { /* noop */ }).catch((_err) => { /* debug(err); */ });
-                    }
-                }
+            const data = store.getState().api[LAST_API_SUCCESS_ID]?.data;
+            // Each successful result has its own object, even when timestamps coincide.
+            if (!data || data === lastSuccess) {
+                return;
+            }
+            lastSuccess = data;
+            const path = `${data.moduleId}/${data.methodId}` as TApiMethodName;
+            if (!data.error && pathArrayToRefresh.includes(path)) {
+                Promise.resolve(cb()).then((_v) => { /* noop */ }).catch((_err) => { /* debug(err); */ });
             }
         });
     };

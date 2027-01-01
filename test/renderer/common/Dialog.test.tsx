@@ -116,7 +116,10 @@ afterAll(() => {
     }
 });
 
-const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 50));
+// React Aria restores focus in an animation frame after the scope unmounts.
+const settle = () => new Promise<void>((resolve) => {
+    requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+});
 
 async function click(element: Element) {
     await React.act(async () => {

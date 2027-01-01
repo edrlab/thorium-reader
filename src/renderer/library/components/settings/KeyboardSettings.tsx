@@ -190,7 +190,7 @@ class KeyboardSettings extends React.Component<IProps, IState> {
     }
 
     public componentWillUnmount() {
-        document.removeEventListener("keyup", this.onKeyUp);
+        document.removeEventListener("keyup", this.onKeyUp, true);
     }
 
     public render(): React.ReactElement<{}> {

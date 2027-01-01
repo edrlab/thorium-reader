@@ -1,9 +1,45 @@
 import { _electron, expect, test as base, type ElectronApplication, type Page, type TestInfo } from "@playwright/test";
 import * as path from "node:path";
 import { thoriumWindow } from "../accessibility/fixtures";
-import { collectCoverage } from "./coverage";
+import { closeTestApp, collectCoverage } from "./coverage";
 
 const root = path.resolve(__dirname, "../..");
+
+export async function saveDownload(app: ElectronApplication, page: Page, file: string, start: () => Promise<void>) {
+    const win = await app.browserWindow(page);
+    const download = await win.evaluateHandle((window, target) => {
+        const status = { state: "pending" };
+        window.webContents.session.once("will-download", (_event: Electron.Event, item: Electron.DownloadItem) => {
+            item.setSavePath(target);
+            item.once("done", (_e, state) => { status.state = state; });
+        });
+        return status;
+    }, file);
+    try {
+        await start();
+        await expect.poll(() => download.jsonValue()).toEqual({ state: "completed" });
+    } finally {
+        await download.dispose();
+    }
+}
+
+export function captureBrowserLinks(library: Page) {
+    return library.evaluateHandle(() => {
+        const { shell } = require("electron") as typeof import("electron");
+        const opened: string[] = [];
+        shell.openExternal = async url => { opened.push(url); };
+        return opened;
+    });
+}
+
+export async function expectPositionAnnouncement(reader: Page, expected: RegExp | string) {
+    // The guest reports its location asynchronously after a chapter or page change.
+    const announcement = reader.locator("[aria-live]").filter({ hasText: "Progression =" });
+    await expect(async () => {
+        await reader.keyboard.press("Control+Shift+k");
+        await expect(announcement).toContainText(expected, { timeout: 1000 });
+    }).toPass({ timeout: 10_000 });
+}
 
 class Desktop {
     public app: ElectronApplication;
@@ -28,16 +64,25 @@ class Desktop {
         await expect(this.library.getByRole("button", { name: "Application Settings" })).toBeVisible();
     }
 
-    public async importBook(file: string) {
+    public async importBook(file: string, ...others: string[]) {
         // Only replace the native file chooser. Thorium handles the actual import.
         await this.app.evaluate(({ dialog }, selected) => {
             const original = dialog.showOpenDialog;
             dialog.showOpenDialog = async () => {
                 dialog.showOpenDialog = original;
-                return { canceled: false, filePaths: [selected] };
+                return { canceled: false, filePaths: selected };
             };
-        }, file);
+        }, [file, ...others]);
         await this.library.getByRole("main").getByRole("button", { name: "Import publication" }).click();
+    }
+
+    public async enableScreenReader() {
+        // Simulate the OS reporting a screen reader only to this test's Electron instance.
+        await this.app.evaluate(({ app }) => {
+            if (typeof app.setAccessibilitySupportEnabled === "function") app.setAccessibilitySupportEnabled(true);
+            if (!app.accessibilitySupportEnabled) Object.defineProperty(app, "accessibilitySupportEnabled", { value: true });
+            app.getAccessibilitySupportFeatures = () => ["screenReader"];
+        });
     }
 
     public async openBook(title: string) {
@@ -45,10 +90,17 @@ class Desktop {
         return thoriumWindow(this.app, "reader");
     }
 
+    public async waitForChapter(href: string) {
+        // The host updates the webview src before the new chapter can handle keyboard input.
+        await expect.poll(() => this.app.evaluate(({ webContents }, file) =>
+            webContents.getAllWebContents().some(wc => wc.getType() === "webview" && !wc.isLoading() &&
+                wc.getURL().includes("/" + file)), href), { message: "Loading " + href }).toBe(true);
+    }
+
     public async resize(page: Page, width: number, height: number) {
         // Thorium sets or removes the native menu after load, changing the content height.
         await page.waitForLoadState("load");
-        await expect(page.locator("webview").first()).toBeVisible();
+        if (page !== this.library) await expect(page.getByRole("button", { name: /Close this reading window/ })).toBeVisible();
         const win = await this.app.browserWindow(page);
         await win.evaluate((window, size) => {
             if (window.isMaximized()) window.unmaximize();
@@ -81,7 +133,7 @@ class Desktop {
             await this.app.context().tracing.stop({ path: this.info.outputPath("trace-" + this.launches + ".zip") });
             await collectCoverage(this.app);
         } finally {
-            await this.app.close();
+            await closeTestApp(this.app, this.info.outputPath("profile"));
             this.app = undefined;
         }
     }
