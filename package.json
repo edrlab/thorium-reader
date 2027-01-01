@@ -37,6 +37,7 @@
     "test:changed": "npm run test:dev -- --onlyChanged",
     "test:e2e": "npm run build:customization-profile-cli && playwright test --config=test/playwright.config.ts",
     "test:e2e:frontend": "playwright test --config=test/playwright.config.ts --project=frontend --forbid-only",
+    "test:e2e:layout": "npm run test:e2e:frontend -- --grep @layout",
     "test:e2e:smoke": "npm run test:e2e:frontend -- --grep @smoke",
     "test:e2e:coverage": "node scripts/e2e-coverage-report.cjs --run",
     "test:renderer:coverage": "node scripts/coverage-source.cjs start renderer-jest && npm run testFile -- --coverage --collectCoverageFrom=\"src/renderer/**/*.{ts,tsx}\" --coverageDirectory=coverage/renderer-jest --coverageReporters=json --coverageReporters=text-summary && node scripts/coverage-source.cjs finish renderer-jest",

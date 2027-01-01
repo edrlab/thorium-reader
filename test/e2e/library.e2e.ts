@@ -4,6 +4,7 @@ import { resolve } from "node:path";
 import { openPreface, thoriumWindow } from "../accessibility/fixtures";
 import { writeSelectionPublication } from "../accessibility/selectionPublications";
 import { saveDownload, test } from "./fixtures";
+import { box, expectBox, expectPx } from "./layout";
 
 const accessible = resolve(__dirname, "../../projects/opds-progression/fixtures/accessible_epub_3.epub");
 const novel = resolve(__dirname, "../customization/profile/thorium_university_press/publications/moby.epub");
@@ -80,6 +81,77 @@ test("edit tags, find the tagged book and cancel then confirm deletion", async (
     await confirm.getByRole("button", { name: "Yes" }).click();
     await expect(moby).toBeFocused();
     await expect(main.getByText("Accessible EPUB 3", { exact: true })).toHaveCount(0);
+});
+
+test("library cards reflow and table columns stay aligned after scrolling", { tag: "@layout" }, async ({ desktop }, info) => {
+    const { library } = desktop;
+    const main = library.getByRole("main");
+    const pdf = info.outputPath("Reference pages.pdf");
+    const epub = info.outputPath("ruby.epub");
+    await writeSelectionPublication(pdf, "pdf");
+    await writeSelectionPublication(epub, "ruby");
+    await desktop.importBook(accessible, novel);
+    await expect(main.getByRole("button", { name: /^Menu/ })).toHaveCount(2);
+    await desktop.importBook(epub, pdf);
+    await expect(main.getByRole("button", { name: /^Menu/ })).toHaveCount(4);
+    await library.getByRole("button", { name: "All publications", exact: true }).click();
+    await main.getByRole("button", { name: "Grid", exact: true }).click();
+    const cards = main.locator("#publicationsTableBody > tr > td > div:first-child");
+    await expect(cards).toHaveCount(4);
+
+    for (const [width, height, columns] of [[1280, 800, 4], [940, 700, 3]]) {
+        await desktop.resize(library, width, height);
+        await expect(async () => {
+            const sidebar = await box(library.getByRole("navigation", { name: "Bookshelf menu" }));
+            const area = await box(main);
+            expectBox("Bookshelf menu", sidebar, { x: 0, y: 0, width: 207, height });
+            expectBox("Library", area, { x: sidebar.right, y: 0, width: width - sidebar.right, height });
+            const rects = await cards.evaluateAll(items => items.map(item => item.getBoundingClientRect().toJSON()));
+            expect(rects).toHaveLength(4);
+            // 26/230px list insets + 4px table padding + 2px card margin.
+            rects.forEach((rect, index) => expectBox(`Card ${index + 1} at ${width}px`, rect, {
+                x: area.x + 32 + (index % columns) * 210,
+                y: area.y + 236 + Math.floor(index / columns) * 434,
+                width: 200, height: 400,
+            }));
+        }).toPass({ timeout: 10_000 });
+    }
+
+    await main.getByRole("button", { name: "Table", exact: true }).click();
+    const table = main.getByRole("table");
+    await expect(table.locator("tbody tr")).toHaveCount(4);
+    for (const end of [false, true]) {
+        await table.evaluate((el, right) => {
+            const scroller = el.parentElement;
+            scroller.scrollLeft = right ? scroller.scrollWidth : 0;
+        }, end);
+        await expect(async () => {
+            const { rows, left, right, scroll } = await table.evaluate((el: HTMLTableElement) => {
+                const scroller = el.parentElement;
+                const left = scroller.getBoundingClientRect().left + scroller.clientLeft;
+                return {
+                    left, right: left + scroller.clientWidth, scroll: scroller.scrollLeft,
+                    rows: Array.from(el.rows, row => Array.from(row.cells, cell => cell.getBoundingClientRect().toJSON())),
+                };
+            });
+            const [headers, ...body] = rows;
+            expect(headers.length).toBeGreaterThan(1);
+            if (end) {
+                expect(scroll).toBeGreaterThan(0);
+                expectPx("Last column right edge", headers.at(-1).right, right - 4);
+            } else {
+                expectPx("First column left edge", headers[0].left, left + 4);
+            }
+            for (const [i, row] of body.entries()) {
+                expect(row).toHaveLength(headers.length);
+                expectPx(`Row ${i + 1} top`, row[0].top, rows[i][0].bottom);
+                row.forEach((cell, j) => {
+                    expectPx(`Row ${i + 1} column ${j + 1} left`, cell.left, headers[j].left);
+                    expectPx(`Row ${i + 1} column ${j + 1} right`, cell.right, headers[j].right);
+                });
+            }
+        }).toPass({ timeout: 10_000 });
+    }
 });
 
 test("search, filter and sort mixed publications in grid and table views", async ({ desktop }, info) => {

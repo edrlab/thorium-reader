@@ -9,6 +9,7 @@ npm run build
 npm run test:e2e:smoke
 npm run test:e2e:smoke -- --repeat-each=3
 npm run test:e2e:smoke -- pdf.e2e.ts
+npm run test:e2e:layout
 npm run test:e2e:frontend
 npm run test:e2e:frontend -- --grep "bookmarks"
 ```
@@ -56,6 +57,26 @@ Uncaught Electron errors are recorded in `profile/main-process-error.txt` and
 fail the test even if they occur during shutdown.
 Open a trace with the installed Playwright CLI (`node node_modules/playwright/cli.js show-trace <trace.zip>`).
 Profiles can contain test credentials and publication data. Do not upload the profile directories.
+
+## Pixel positions
+
+Run `npm run test:e2e:layout` after building to select the four `@layout` journeys.
+They also run with the full frontend and coverage suites. The checks use CSS pixels
+relative to the Electron content area, so native window decorations are excluded.
+Assertions retry while the layout settles and allow one CSS pixel of rounding.
+PDF.js rounds canvas dimensions to its display scale and can vary the top inset
+by up to two pixels.
+
+| Screen | Content sizes | Checks |
+| --- | --- | --- |
+| Library | 1280 × 800, 940 × 700 | Card positions and wrapping, sidebar and table alignment at both horizontal scroll limits |
+| OPDS | 1220 × 780, 760 × 700 | Centered feed dialog, aligned fields, button gaps and login form placement |
+| EPUB | 1100 × 700, 960 × 680, 800 × 640 | Toolbar, footer controls, page arrows, guest viewport, docks and settings modal |
+| PDF | 1100 × 720, 840 × 700 | Canvas position, page fit, page width, overflow and text alignment |
+
+Use `npm run test:e2e:layout -- reader.e2e.ts` to isolate the EPUB case.
+For intentional layout changes, review the affected coordinates against the new
+design and update the corresponding expectations.
 
 ## Renderer coverage
 

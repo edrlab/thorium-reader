@@ -3,6 +3,7 @@ import { copyFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { writeSelectionPublication } from "../accessibility/selectionPublications";
 import { test as base } from "./fixtures";
+import { box, expectBox, expectPx } from "./layout";
 
 const test = base.extend<{ pdf: Page }>({
     pdf: async ({ desktop }, use, info) => {
@@ -24,6 +25,52 @@ function guest(reader: Page, script: string) {
 function currentPage(reader: Page) {
     return guest(reader, "document.elementFromPoint(innerWidth/2, innerHeight/2)?.closest('.page')?.dataset.pageNumber");
 }
+
+test("PDF canvas and selectable text keep their positions through fit, width and resize", { tag: "@layout" }, async ({ pdf, desktop }) => {
+    const zoom = pdf.getByRole("checkbox", { name: "Page fit or width" });
+    const view = pdf.locator("webview[src*='/web/viewer.html']");
+    async function checkPage(width: number, height: number, mode: "fit" | "width") {
+        await expect(async () => {
+            const host = await box(view);
+            expectBox("PDF webview", host, { x: 0, y: 70, width, height: height - 70 - 44 });
+            const page = await guest(pdf, `(() => {
+                const port = document.getElementById("viewerContainer");
+                const sheet = document.querySelector('.page[data-page-number="1"]');
+                const canvas = sheet?.querySelector(".canvasWrapper canvas:not(.detailView)");
+                const word = sheet?.querySelector(".textLayer span");
+                if (!canvas || word?.textContent !== "Alpha") return;
+                const style = getComputedStyle(sheet);
+                const rect = canvas.getBoundingClientRect();
+                return {
+                    canvas: rect.toJSON(), wordX: word.getBoundingClientRect().left,
+                    port: port.getBoundingClientRect().toJSON(), scrollTop: port.scrollTop,
+                    width: port.clientWidth, height: port.clientHeight, overflow: port.scrollWidth - port.clientWidth,
+                    roundX: parseFloat(style.getPropertyValue("--scale-round-x")),
+                    roundY: parseFloat(style.getPropertyValue("--scale-round-y")),
+                };
+            })()`);
+            expect(page, "First page canvas and text layer").toBeTruthy();
+            expectBox("PDF.js viewport", page.port, { x: 0, y: 0, width: host.width, height: host.height });
+            // PDF.js reserves 40px horizontally and 5px vertically. The fixture is 300 × 420 points.
+            const scale = mode === "width" ? (page.width - 40) / 300 : (page.height - 5) / 420;
+            const canvas = page.canvas;
+            expectPx("Canvas width", canvas.width, 300 * scale, page.roundX);
+            expectPx("Canvas height", canvas.height, 420 * scale, page.roundY);
+            expectPx("Canvas center", canvas.x + canvas.width / 2, page.width / 2);
+            expectPx("First page top inset", canvas.y + page.scrollTop, 10, 2);
+            expectPx("Horizontal overflow", page.overflow, 0);
+            expectPx("Alpha text origin", page.wordX - canvas.x, 20 * scale);
+        }, `PDF page ${mode} at ${width}×${height}`).toPass({ timeout: 10_000 });
+    }
+
+    await checkPage(1100, 720, "fit");
+    await zoom.press("Space");
+    await checkPage(1100, 720, "width");
+    await desktop.resize(pdf, 840, 700);
+    await checkPage(840, 700, "width");
+    await zoom.press("Space");
+    await checkPage(840, 700, "fit");
+});
 
 async function openAnnotations(reader: Page) {
     await reader.getByRole("button", { name: "Navigation", exact: true }).click();

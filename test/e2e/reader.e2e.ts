@@ -2,8 +2,70 @@ import { expect } from "@playwright/test";
 import { resolve } from "node:path";
 import { openPreface } from "../accessibility/fixtures";
 import { expectPositionAnnouncement, test } from "./fixtures";
+import { box, expectBox, expectPx } from "./layout";
 
 const sample = resolve(__dirname, "../../projects/opds-progression/fixtures/accessible_epub_3.epub");
+
+test("EPUB pages and controls follow both docks and recover after undocking", { tag: "@layout" }, async ({ desktop }) => {
+    await desktop.importBook(sample);
+    const reader = await desktop.openBook("Accessible EPUB 3");
+    await openPreface(reader, desktop.app);
+    const button = (name: string) => reader.getByRole("button", { name, exact: true });
+    const panel = reader.getByRole("region", { name: "Reader settings", exact: true });
+    const chapter = reader.locator("webview[src*='/pr01.xhtml']");
+
+    async function checkPage(width: number, height: number, dock?: "left" | "right") {
+        await expect(async () => {
+            const [toolbar, main, viewport, guest, previous, next, history] = await Promise.all([
+                box(reader.getByRole("navigation", { name: "toolbar" })), box(reader.locator("#main")),
+                box(reader.locator("#publication_viewport")), box(chapter),
+                box(button("Go backward")), box(button("Go forward")), box(button("Jump back in navigation history")),
+            ]);
+            expectBox("Toolbar", toolbar, { x: 0, y: 0, width, height: 70 });
+            expectBox("Reading area", main, { x: 0, y: toolbar.bottom, width, height: height - 70 - 44 });
+            expectBox("Footer history", history, { x: 20, y: height - 37, width: 30, height: 30 });
+            const dockWidth = 370;
+            if (dock) {
+                expectBox(`${dock} dock`, await box(panel), {
+                    x: dock === "left" ? 0 : width - dockWidth, y: main.y, width: dockWidth, height: main.height,
+                });
+            }
+            const arrow = { y: height / 2 - 150, width: 50, height: 300 };
+            expectBox("Previous page", previous, { ...arrow, x: dock === "left" ? dockWidth + 2 : 2 });
+            const rightInset = dock === "right" ? dockWidth + 3 : 4;
+            expectBox("Next page", next, { ...arrow, x: width - rightInset - arrow.width });
+            const start = dock === "left" ? previous.right : 50;
+            const end = dock === "right" ? next.x : width - 50;
+            expectBox("Paged viewport", viewport, {
+                x: start, y: main.y + 75, width: end - start, height: main.height - 150,
+            });
+            expectBox("EPUB webview", guest, viewport);
+        }, `Paged EPUB at ${width}×${height}, ${dock ?? "no"} dock`).toPass({ timeout: 10_000 });
+    }
+
+    await desktop.resize(reader, 1100, 700);
+    await checkPage(1100, 700);
+    await button("Reader settings").click();
+    await button("Dock panel to the right").click();
+    await checkPage(1100, 700, "right");
+    await desktop.resize(reader, 960, 680);
+    await checkPage(960, 680, "right");
+    await button("Dock panel to the left").click();
+    await checkPage(960, 680, "left");
+    await desktop.resize(reader, 800, 640);
+    await button("Show panel as a modal popup").click();
+    const modal = reader.getByRole("dialog", { name: "Reader settings", exact: true });
+    await expect(modal).toBeVisible();
+    await expect(async () => {
+        const settings = await box(modal);
+        expectPx("Settings left inset", settings.x, 16);
+        expectPx("Settings right inset", 800 - settings.right, 16);
+        expectPx("Settings center Y", settings.centerY, 320);
+    }).toPass({ timeout: 10_000 });
+    await reader.keyboard.press("Escape");
+    await expect(modal).toBeHidden();
+    await checkPage(800, 640);
+});
 
 test("a shortcut changed in the library takes effect in the open reader", async ({ desktop }) => {
     const { library } = desktop;

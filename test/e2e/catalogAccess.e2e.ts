@@ -5,6 +5,7 @@ import { createServer } from "node:http";
 import { json, text } from "node:stream/consumers";
 import { writeSelectionPublication } from "../accessibility/selectionPublications";
 import { captureBrowserLinks, test as base } from "./fixtures";
+import { box, expectPx } from "./layout";
 
 const atomType = "application/atom+xml;profile=opds-catalog;kind=acquisition";
 const feedType = "application/opds+json";
@@ -192,6 +193,69 @@ async function openFeed(library: Page, url: string, title: string) {
     await dialog.getByRole("button", { name: "Add", exact: true }).click();
     await library.getByRole("link", { name: title, exact: true }).click();
 }
+
+test("OPDS feed dialog and login fields stay aligned as the window narrows", { tag: "@layout" }, async ({ desktop, service }) => {
+    const { library } = desktop;
+    await library.getByRole("button", { name: "Catalogs", exact: true }).click();
+    await library.getByRole("button", { name: "Add OPDS feed" }).click();
+    const dialog = library.getByRole("dialog");
+    const name = dialog.getByLabel("Name:");
+    const link = dialog.getByLabel("Link:");
+    const add = dialog.getByRole("button", { name: "Add", exact: true });
+    await name.fill("Local library");
+    await link.fill(service.origin + "/members");
+    for (const [width, height] of [[1220, 780], [760, 700]]) {
+        await desktop.resize(library, width, height);
+        await expect(async () => {
+            const [modal, title, url, cancel, submit] = await Promise.all([
+                box(dialog), box(name), box(link), box(dialog.getByRole("button", { name: "Cancel" })), box(add),
+            ]);
+            expectPx("Feed dialog center X", modal.centerX, width / 2);
+            expectPx("Feed dialog center Y", modal.centerY, height / 2);
+            expectPx("Feed dialog width", modal.width, Math.min(776, width - 60));
+            expect(modal.y).toBeGreaterThanOrEqual(29);
+            expectPx("Link left edge", url.x, title.x);
+            expectPx("Link right edge", url.right, title.right);
+            expect(url.y).toBeGreaterThan(title.bottom);
+            expectPx("Footer button centers", submit.centerY, cancel.centerY);
+            expectPx("Footer button gap", submit.x - cancel.right, 10);
+            expect(submit.bottom).toBeLessThan(modal.bottom);
+        }).toPass({ timeout: 10_000 });
+    }
+    await add.click();
+    await library.getByRole("link", { name: "Local library", exact: true }).click();
+    const results = library.locator("#opds_browserResults");
+    const form = results.locator("form");
+    const card = form.getByLabel("Card number");
+    const pin = form.getByLabel("PIN", { exact: true });
+    const login = form.getByRole("button", { name: "Login", exact: true });
+    await expect(card).toBeVisible();
+    for (const [width, height] of [[760, 700], [1220, 780]]) {
+        await desktop.resize(library, width, height);
+        await expect(async () => {
+            const [panel, user, password, submit] = await Promise.all([box(form), box(card), box(pin), box(login)]);
+            // The results pane reserves a 25px end gutter in addition to the native scrollbar.
+            const pane = await results.evaluate(el => {
+                const rect = el.getBoundingClientRect();
+                return { center: rect.left + (el.clientWidth - 25) / 2, inlineSize: rect.width - 25 };
+            });
+            const inset = 1 + Math.min(40, Math.max(24, pane.inlineSize * 0.05));
+            expectPx("Login panel width", panel.width, 440);
+            expectPx("Login panel center", panel.centerX, pane.center);
+            for (const [label, field] of [["Card number", user], ["PIN", password], ["Login", submit]] as const) {
+                expectPx(`${label} left inset`, field.x - panel.x, inset);
+                expectPx(`${label} right inset`, panel.right - field.right, inset);
+                expectPx(`${label} height`, field.height, 44);
+            }
+            expect(password.y).toBeGreaterThan(user.bottom);
+            expectPx("Gap before Login", submit.y - password.bottom, 24);
+        }).toPass({ timeout: 10_000 });
+    }
+    await card.fill("loan-reader");
+    await pin.fill("local pin");
+    await login.click();
+    await expect(library.getByRole("link", { name: "Member shelf" })).toBeVisible();
+});
 
 test("the launcher blocks external requests and redirects from a local catalog", async ({ desktop, service }) => {
     const errors = await desktop.app.evaluate(async ({ session }, origin) => {
