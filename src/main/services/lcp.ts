@@ -82,12 +82,34 @@ const LCP_GENERIC_SECRET_ID_PREFIX = "__THORIUM_LCP_GENERIC_SECRET__:";
 // (as in practice passphrases are sometimes shared between different publications from the same provider)
 type TLCPSecrets = Record<string, { passphrase?: string, provider?: string }>;
 
+const isLcpSecretValue = (value: unknown): value is { passphrase?: string, provider?: string } => {
+    if (typeof value !== "object" || value === null || Array.isArray(value)) {
+        return false;
+    }
+    const record = value as Record<string, unknown>;
+    return (typeof record.passphrase === "undefined" || typeof record.passphrase === "string")
+        && (typeof record.provider === "undefined" || typeof record.provider === "string");
+};
+
+const mergeLcpSecrets = (base: TLCPSecrets, overlay: TLCPSecrets): TLCPSecrets => {
+    const merged: TLCPSecrets = { ...base };
+    for (const [id, secret] of Object.entries(overlay)) {
+        merged[id] = { ...base[id], ...secret };
+    }
+    return merged;
+};
+
 const parseLcpSecrets = (data: string): TLCPSecrets => {
     const json = JSON.parse(data);
     if (typeof json !== "object" || json === null || Array.isArray(json)) {
         throw new Error("invalid LCP vault contents");
     }
-    return json;
+    for (const value of Object.values(json)) {
+        if (!isLcpSecretValue(value)) {
+            throw new Error("invalid LCP vault entry");
+        }
+    }
+    return json as TLCPSecrets;
 };
 
 const isValidLcpSecrets = (data: string): boolean => {
@@ -176,10 +198,7 @@ export class LcpManager {
 
     private async persistMergedSecrets(allSecrets: TLCPSecrets, logContext: string): Promise<void> {
         const revision = this.secretsRevision || 0;
-        const mergedSecrets = {
-            ...allSecrets,
-            ...this.getMemorySecrets(),
-        };
+        const mergedSecrets = mergeLcpSecrets(allSecrets, this.getMemorySecrets());
         debug(`${logContext}: `, mergedSecrets);
         try {
             await this.persistSecrets(mergedSecrets);
@@ -225,21 +244,28 @@ export class LcpManager {
         }
     }
 
+    public async flushPendingSecrets(): Promise<void> {
+        if (!this.hasPendingSecretsPersistence()) {
+            return;
+        }
+        await this.enqueueSecretsWrite(async () => {
+            if (!this.hasPendingSecretsPersistence()) {
+                return;
+            }
+            const allSecrets = await this.readAllSecrets();
+            if (!allSecrets) {
+                return;
+            }
+            await this.persistMergedSecrets(allSecrets, "LCP flushPendingSecrets");
+        });
+    }
+
     public async getAllSecrets(): Promise<TLCPSecrets> {
         const persistedSecrets = await this.readAllSecrets();
         if (persistedSecrets && this.hasPendingSecretsPersistence()) {
-            await this.enqueueSecretsWrite(async () => {
-                const allSecrets = await this.readAllSecrets();
-                if (!allSecrets) {
-                    return;
-                }
-                await this.persistMergedSecrets(allSecrets, "LCP getAllSecrets");
-            });
+            await this.flushPendingSecrets();
         }
-        return {
-            ...(persistedSecrets || {}),
-            ...this.getMemorySecrets(),
-        };
+        return mergeLcpSecrets(persistedSecrets || {}, this.getMemorySecrets());
     }
 
     private async getSecrets(doc: PublicationDocument): Promise<string[]> {

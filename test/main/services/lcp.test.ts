@@ -282,6 +282,54 @@ describe("LcpManager secrets", () => {
         expect(genericEntries[0][1]).toEqual({ passphrase: "catalog-passphrase-hash" });
     });
 
+    it("quarantines a vault with an invalid entry instead of crashing secret lookup", async () => {
+        const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "thorium-lcp-vault-"));
+        mockLcpHashesFilePath = path.join(tempDir, "lcp_hashes.json");
+        const safeFilePath = getSafeStorageFilePath(mockLcpHashesFilePath);
+        fs.writeFileSync(safeFilePath, JSON.stringify({ "publication-1": null }));
+
+        try {
+            const manager = Object.create(LcpManager.prototype) as TLcpManagerForSecrets;
+            await expect(manager.getSecrets({
+                identifier: "publication-2",
+                lcp: { provider: "provider-a" },
+            })).resolves.toEqual([]);
+            expect(fs.existsSync(safeFilePath)).toBe(false);
+            const quarantined = fs.readdirSync(tempDir).filter((name) => name.endsWith(".corrupt"));
+            expect(quarantined).toHaveLength(1);
+        } finally {
+            mockLcpHashesFilePath = "";
+            fs.rmSync(tempDir, { recursive: true, force: true });
+        }
+    });
+
+    it("preserves persisted provider metadata when merging recovered in-memory secrets", async () => {
+        let persistedSecrets: TLcpSecrets = {
+            "publication-1": { passphrase: "old-passphrase", provider: "provider-a" },
+        };
+        let unreadable = true;
+        const manager = Object.create(LcpManager.prototype) as TLcpManagerForSecrets;
+        manager.readAllSecrets = jest.fn(async () => unreadable ? undefined : persistedSecrets);
+        manager.persistSecrets = jest.fn(async (allSecrets: TLcpSecrets) => {
+            persistedSecrets = allSecrets;
+        });
+
+        await expect(manager.saveSecret({ identifier: "publication-1" }, "new-passphrase")).resolves.toBeUndefined();
+        expect(persistedSecrets["publication-1"]).toEqual({
+            passphrase: "old-passphrase",
+            provider: "provider-a",
+        });
+
+        unreadable = false;
+        await expect(manager.getAllSecrets()).resolves.toEqual({
+            "publication-1": { passphrase: "new-passphrase", provider: "provider-a" },
+        });
+        expect(persistedSecrets["publication-1"]).toEqual({
+            passphrase: "new-passphrase",
+            provider: "provider-a",
+        });
+    });
+
     it("does not overwrite an unreadable vault when saving secrets", async () => {
         const manager = Object.create(LcpManager.prototype) as TLcpManagerForSecrets;
         manager.readAllSecrets = jest.fn(async () => undefined);

@@ -308,6 +308,16 @@ function* closeProcess(shouldExit: boolean) {
                 call(function*() {
 
                     try {
+                        const lcpManager = diMainGet("lcp-manager");
+                        yield call(() => lcpManager.flushPendingSecrets());
+                        debug("Success to persist LCP secrets");
+                    } catch (e) {
+                        debug("ERROR to persist LCP secrets", e);
+                    }
+                }),
+                call(function*() {
+
+                    try {
                         const [flushResult] = yield* raceTyped([
                             callTyped(async () => {
                                 await flushActiveWindowFocus();
