@@ -6,6 +6,7 @@
 // ==LICENSE-END==
 
 import debug_ from "debug";
+import type { Readable } from "node:stream";
 
 import StreamZip from "node-stream-zip";
 
@@ -16,6 +17,15 @@ import { IStreamAndLength, IZip, IZipEntryMetadata, Zip } from "./zip";
 // import { bufferToStream } from "../stream/BufferUtils";
 
 const debug = debug_("r2:utils#zip/zip1");
+
+// node-stream-zip pipes a ZIP reader through optional inflate and CRC streams.
+// On cancellation, closing the destination alone leaves its private source reading.
+function stopEntrySource(source: Readable) {
+    if (source.readableEnded || source.destroyed) return;
+    source.once("unpipe", stopEntrySource);
+    source.once("error", (err) => debug("Cancelled ZIP entry read", err));
+    source.destroy();
+}
 
 export class Zip1 extends Zip {
 
@@ -144,6 +154,7 @@ export class Zip1 extends Zip {
                 }
 
                 const entry = this.zip.entries()[entryPath];
+                stream.once("unpipe", stopEntrySource);
 
                 // const passtream = new PassThrough({
                 //   readableHighWaterMark: 65536,

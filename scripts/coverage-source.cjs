@@ -61,7 +61,8 @@ module.exports = { coverageFiles, rendererFiles };
 
 if (require.main === module) {
     const [, , operation, name] = process.argv;
+    if (name !== "renderer-jest") throw new Error("Use npm run test:e2e:coverage for a complete Electron run.");
     if (operation === "start") coverageFiles(name).start();
     else if (operation === "finish") coverageFiles(name).finish();
-    else throw new Error("Expected start or finish followed by e2e or renderer-jest");
+    else throw new Error("Expected start or finish followed by renderer-jest");
 }

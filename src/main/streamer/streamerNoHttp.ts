@@ -6,6 +6,7 @@
 // ==LICENSE-END==
 
 import { Readable } from "node:stream";
+import { finished } from "node:stream/promises";
 import { ReadableStream } from "node:stream/web";
 
 import debug_ from "debug";
@@ -1192,6 +1193,7 @@ const streamProtocolHandler = async (
             return;
         }
 
+        const source = zipStream_.stream as Readable;
         // The HTML transforms are chained here too, so cannot check server.disableDecryption at this level!
         const doTransform = true; // !isEncrypted || (isObfuscatedFont || !server.disableDecryption);
 
@@ -1216,6 +1218,7 @@ const streamProtocolHandler = async (
                     sessionInfo,
                 );
             } catch (err) {
+                source.destroy();
                 debug(err);
                 const buff = Buffer.from("<html><body><p>Internal Server Error</p><p>" + err + "</p></body></html>");
                 headers["Content-Length"] = buff.length.toString();
@@ -1234,6 +1237,7 @@ const streamProtocolHandler = async (
                 }
                 zipStream_ = transformedStream; // can be unchanged
             } else {
+                source.destroy();
                 const err = "Transform fail (encryption scheme not supported?)";
                 debug(err);
                 const buff = Buffer.from("<html><body><p>Internal Server Error</p><p>" + err + "</p></body></html>");
@@ -1286,28 +1290,27 @@ const streamProtocolHandler = async (
             statusCode = 200;
         }
 
-        if (isHead) {
-            debug("streamProtocolHandler HEAD RESPONSE HEADERS: ", headers);
-            const obj = {
-                // NodeJS.ReadableStream
-                // data: null,
-                headers,
-                statusCode,
-            } satisfies Electron.ProtocolResponse;
-            callback(obj);
-            return;
-        } else {
+        const body = zipStream_.stream as Readable;
+        try {
+            if (isHead) {
+                debug("streamProtocolHandler HEAD RESPONSE HEADERS: ", headers);
+                callback({ headers, statusCode });
+                return;
+            }
             debug("streamProtocolHandler GET RESPONSE HEADERS: ", headers);
-
-            const obj = {
-                // NodeJS.ReadableStream
-                data: zipStream_.stream,
-                headers,
-                statusCode,
-            } satisfies Electron.ProtocolResponse;
-            callback(obj);
-            return;
+            // Electron receives the response immediately. Keep the publication retained
+            // until the body ends or is cancelled, including when a reader closes mid-read.
+            const completed = finished(body, { writable: false }).catch((err) => {
+                // The consumer receives stream errors directly. Never send a second response.
+                debug("Publication response stream closed", err);
+            });
+            callback({ data: body, headers, statusCode });
+            await completed;
+        } finally {
+            body.destroy();
+            if (source !== body) source.destroy();
         }
+        return;
     } else if (isMathJax || isReadiumCSS) {
 
         const rootPathConstraint = path.normalize(isReadiumCSS ? READIUMCSS_FILE_PATH : MATHJAX_FILE_PATH);

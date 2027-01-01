@@ -2,13 +2,15 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, jest } from "@j
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
+import { PassThrough } from "node:stream";
 import { pipeline } from "node:stream/promises";
+import { setImmediate } from "node:timers/promises";
 import { TaJsonDeserialize } from "@r2-lcp-js/serializable";
 import { Publication } from "@r2-shared-js/models/publication";
 import { IZip } from "@r2-utils-js/_utils/zip/zip";
 import { URL_HOST_COMMON, URL_PATH_PREFIX_PUB, URL_PROTOCOL_THORIUMHTTPS } from "readium-desktop/common/streamerProtocol";
 import { findDeclaredLink } from "readium-desktop/main/streamer/publicationZipEntry";
-import { initSessions, streamerUncachePublication } from "readium-desktop/main/streamer/streamerNoHttp";
+import { initSessions, streamerLoadOrGetCachedPublication, streamerUncachePublication } from "readium-desktop/main/streamer/streamerNoHttp";
 import { ZipFile } from "yazl";
 
 type THandler = (req: Request) => Promise<Response>;
@@ -66,14 +68,73 @@ async function writeBook(entries: string[], hrefs: string[]) {
     await pipeline(zip.outputStream, fs.createWriteStream(book));
 }
 
-async function request(name: string) {
+function openResource(name: string, method = "GET", headers = new Headers(), signal = new AbortController().signal) {
     const id = encodeURIComponent(Buffer.from(book).toString("base64"));
     const url = `${URL_PROTOCOL_THORIUMHTTPS}://${URL_HOST_COMMON}/${URL_PATH_PREFIX_PUB}/${id}/OPS/${encodeURIComponent(name)}`;
-    const response = await mockHandlers.get(URL_PROTOCOL_THORIUMHTTPS)({
-        headers: new Headers(), method: "GET", referrer: "", signal: new AbortController().signal, url,
-    } as Request);
+    return mockHandlers.get(URL_PROTOCOL_THORIUMHTTPS)({ headers, method, referrer: "", signal, url } as Request);
+}
+
+async function request(name: string) {
+    const response = await openResource(name);
     return { status: response.status, body: await response.text() };
 }
+
+describe("publication eviction during protocol responses", () => {
+    it.each(["complete", "abort", "error"])("retains the ZIP until a handed-off range ends (%s)", async (outcome) => {
+        await writeBook([NFC], [NFC]);
+        const publication = await streamerLoadOrGetCachedPublication(book);
+        const zip = publication.findFromInternal("zip").Value as IZip;
+        const release = jest.spyOn(zip, "freeDestroy");
+        const source = new PassThrough();
+        jest.spyOn(zip, "entryStreamPromise").mockResolvedValueOnce({
+            length: 64, stream: source, reset: async () => { throw new Error("Unexpected reset"); },
+        });
+        const controller = new AbortController();
+        const response = await openResource(NFC, "GET", new Headers({ Range: "bytes=2-5" }), controller.signal);
+        expect(response.status).toBe(206);
+        expect(response.headers.get("Content-Range")).toBe("bytes 2-5/64");
+        streamerUncachePublication(book);
+        expect(release).not.toHaveBeenCalled();
+
+        if (outcome === "complete") {
+            // A range finishes without consuming the whole entry.
+            source.write("abcdefgh");
+            expect(await response.text()).toBe("cdef");
+        } else if (outcome === "abort") {
+            controller.abort();
+        } else {
+            const body = response.text();
+            source.destroy(new Error("Entry read failed"));
+            await expect(body).rejects.toThrow("Entry read failed");
+        }
+        await setImmediate();
+        expect(source.destroyed).toBe(true);
+        expect(release).toHaveBeenCalledTimes(1);
+    });
+
+    it("closes an unread HEAD stream without releasing a concurrent GET", async () => {
+        await writeBook([NFC], [NFC]);
+        const publication = await streamerLoadOrGetCachedPublication(book);
+        const zip = publication.findFromInternal("zip").Value as IZip;
+        const release = jest.spyOn(zip, "freeDestroy");
+        const get = new PassThrough();
+        const head = new PassThrough();
+        const reset = async (): Promise<never> => { throw new Error("Unexpected reset"); };
+        jest.spyOn(zip, "entryStreamPromise")
+            .mockResolvedValueOnce({ length: 4, stream: get, reset })
+            .mockResolvedValueOnce({ length: 4, stream: head, reset });
+        const response = await openResource(NFC);
+        const headResponse = await openResource(NFC, "HEAD");
+        expect(headResponse.headers.get("Content-Length")).toBe("4");
+        expect(head.destroyed).toBe(true);
+        streamerUncachePublication(book);
+        expect(release).not.toHaveBeenCalled();
+        get.end("body");
+        expect(await response.text()).toBe("body");
+        await setImmediate();
+        expect(release).toHaveBeenCalledTimes(1);
+    });
+});
 
 describe("publication resources with composed and decomposed names", () => {
     it.each([

@@ -164,6 +164,7 @@ import { URL_HOST_COMMON, URL_PATH_PREFIX_PUB, URL_PROTOCOL_FILEX, URL_PROTOCOL_
 import { logEvent } from "readium-desktop/renderer/common/analytics";
 import { apiDispatch } from "readium-desktop/renderer/common/redux/api/api";
 import { selectPublicationManifestUrl } from "readium-desktop/renderer/reader/redux/selectPublicationManifestUrl";
+import { canGoToPage } from "../canGoToPage";
 import { getStore } from "../createStore";
 import { OpdsProgressionDialog } from "./OpdsProgressionDialog";
 
@@ -3158,7 +3159,10 @@ class Reader extends React.Component<IProps, IState> {
             return;
         }
 
-        // this.handleMenuButtonClick(true, "tab-gotopage", true);
+        const { r2Publication, isPdf, isDivina, isAudioBook } = this.props;
+        if (!canGoToPage(r2Publication, { isPdf, isDivina, isAudiobook: isAudioBook })) {
+            return;
+        }
         this.props.toggleMenu({ open: true, section: "tab-gotopage", id: "reader-menu-tab-gotopage-input", focus: true });
     }
 

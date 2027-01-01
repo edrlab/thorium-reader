@@ -30,6 +30,9 @@ const test = base.extend<{ service: { origin: string; requests: string[] } }>({
                 navigation: [{ title: "Member shelf", href: "/shelf", type: feedType }],
             });
             switch (url.pathname) {
+                case "/redirect":
+                    response.writeHead(302, { Location: "http://127.0.0.1.invalid/" }).end();
+                    return;
                 case "/public":
                     return send(feedType, {
                         metadata: { title: "Public catalog" },
@@ -190,6 +193,30 @@ async function openFeed(library: Page, url: string, title: string) {
     await library.getByRole("link", { name: title, exact: true }).click();
 }
 
+test("the launcher blocks external requests and redirects from a local catalog", async ({ desktop, service }) => {
+    const errors = await desktop.app.evaluate(async ({ session }, origin) => {
+        const http = process.getBuiltinModule("node:http");
+        const https = process.getBuiltinModule("node:https");
+        const lookup = () => { throw new Error("Unexpected DNS lookup"); };
+        const results = await Promise.allSettled([
+            Promise.resolve().then(() => http.request(new URL("http://crl.edrlab.telesec.de/"), { lookup })),
+            Promise.resolve().then(() => https.get({ hostname: "raw.githubusercontent.com", lookup })),
+            fetch(origin + "/redirect"),
+            session.defaultSession.fetch(origin + "/redirect"),
+            session.fromPartition("catalog-test").fetch(origin + "/redirect"),
+        ]);
+        return results.map(result => result.status === "rejected" && String(result.reason.cause ?? result.reason));
+    }, service.origin);
+    expect(errors).toEqual([
+        expect.stringContaining("E2E blocked external host crl.edrlab.telesec.de"),
+        expect.stringContaining("E2E blocked external host raw.githubusercontent.com"),
+        expect.stringContaining("E2E blocked external host 127.0.0.1.invalid"),
+        expect.stringContaining("ERR_BLOCKED_BY_CLIENT"),
+        expect.stringContaining("ERR_BLOCKED_BY_CLIENT"),
+    ]);
+    expect(service.requests).toEqual(["/redirect", "/redirect", "/redirect"]);
+});
+
 test("the saved catalog shelf discovers its login URL without fetching personal books in advance", async ({ desktop, service }) => {
     const { library } = desktop;
     await openFeed(library, service.origin + "/public", "City catalog");
@@ -288,20 +315,15 @@ test("About and HTML feeds open once in the system browser and leave the library
 });
 
 async function routePnbRegistry(app: ElectronApplication, serviceOrigin: string) {
-    // PNB's registry has a fixed origin. Reject unexpected main-process requests in this test profile.
+    // Rewrite the two fixed PNB endpoints before the launcher's loopback check.
     await app.evaluate((_, origin) => {
         const https = process.getBuiltinModule("node:https");
         const http = process.getBuiltinModule("node:http");
-        http.request = new Proxy(http.request, {
-            apply(target, receiver, args) {
-                if (new URL(args[0]).origin !== origin) throw new Error("Non-local PNB request");
-                return Reflect.apply(target, receiver, args);
-            },
-        });
         https.request = new Proxy(https.request, {
-            apply(_target, _receiver, args) {
+            apply(target, receiver, args) {
+                if (typeof args[0] !== "string" && !(args[0] instanceof URL)) return Reflect.apply(target, receiver, args);
                 const url = new URL(args[0]);
-                if (url.hostname !== "pnb-app.centprod.com") throw new Error("Unrecognized PNB registry host");
+                if (url.hostname !== "pnb-app.centprod.com") return Reflect.apply(target, receiver, args);
                 if (url.pathname.endsWith("/librarySearch")) return http.request(origin + "/directory" + url.search);
                 if (url.pathname.endsWith("/getInitialisationToken")) return http.request(origin + "/initialize" + url.search);
                 throw new Error("Unrecognized PNB registry route");

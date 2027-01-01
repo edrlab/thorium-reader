@@ -98,6 +98,21 @@ test("Japanese search skips pronunciation guides and embedded CSS and cycles acr
     }
 });
 
+test("Go to page leaves navigation closed for a reflowable EPUB without a page list", async ({ desktop }, info) => {
+    const file = info.outputPath("ruby.epub");
+    await writeSelectionPublication(file, "ruby");
+    await desktop.importBook(file);
+    const reader = await desktop.openBook("ruby");
+    await desktop.waitForChapter("page0.xhtml");
+    const navigation = reader.getByRole("button", { name: "Navigation", exact: true });
+    await navigation.press("Control+Shift+p");
+    await expect(navigation).toHaveAttribute("aria-pressed", "false");
+    await expect(navigation).toBeFocused();
+    await navigation.click();
+    await expect(reader.getByRole("tab", { name: "Go to page" })).toBeDisabled();
+    await expect(reader.getByRole("tab", { name: "Table of Contents" })).toHaveAttribute("aria-selected", "true");
+});
+
 for (const [kind, page] of [["spread", "3"], ["pageList", "13"], ["fixedLabels", "13"]] as const) {
     test(`Go to page uses ${kind === "spread" ? "fixed-layout spine numbers" : kind === "pageList" ? "EPUB page labels" : "fixed-layout labels"}`, async ({ desktop }, info) => {
         const path = info.outputPath(kind + ".epub");

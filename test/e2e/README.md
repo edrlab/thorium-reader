@@ -17,6 +17,8 @@ The Playwright `frontend` project uses one worker and no retries. Each journey s
 an isolated Electron profile with an empty library. A restart reuses only that
 test's profile. The native file chooser returns the fixture path once. The import
 button, catalog authentication, downloads and reading all run inside Thorium.
+The test launcher limits Node and Chromium web requests to loopback, including
+redirects. The PNB tests route the registry endpoints to the local catalog.
 
 The pull request checks select three journeys tagged `@smoke`.
 
@@ -81,12 +83,15 @@ The Webpack loader instruments transpiled modules and saves the source maps
 and zeroed counters in `dist/e2e-coverage`. The test launcher writes snapshots
 per process and webContents to the isolated profile. Later snapshots replace
 earlier ones from the same window. Customization tests collect before each
-restart and copy their counters
-to the test output before removing their temporary profiles. The report
-merges counters by source path before mapping to TypeScript. It fails if a
-project has no snapshots or if the library, reader or PDF entry points are
-missing. A targeted Playwright run replaces its project's output. The check
-command reads the saved report from the last successful coverage run.
+restart and copy their counters to the test output before removing their
+temporary profiles.
+
+The coverage command assigns a unique ID to the run and collects snapshots
+only after both the build and Playwright succeed. It rejects snapshots from
+another run, projects with no snapshots and missing library, reader or PDF
+entry points. It merges counters by source path before mapping to TypeScript.
+A targeted or interrupted Playwright run cannot be turned into a report with
+`--collect`. The `--check` command reads the saved report from a completed run.
 
 ## Combined frontend line coverage
 

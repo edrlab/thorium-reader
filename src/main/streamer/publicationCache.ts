@@ -28,7 +28,7 @@ export class PublicationCache<T extends { freeDestroy(): void }> {
     }
 
     // Eviction must stop new requests immediately, but the ZIP descriptor is shared
-    // with any chapter transformations still reading from the old publication.
+    // with transformations and response streams still reading from the old publication.
     public retain(path: string, publication: T) {
         if (this.cached.get(path) !== publication) {
             throw new Error("Publication load invalidated");

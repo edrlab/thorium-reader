@@ -1,4 +1,5 @@
 const assert = require("node:assert/strict");
+const { spawnSync } = require("node:child_process");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
@@ -45,4 +46,36 @@ test("a replacement report or interrupted rerun cannot reuse the previous succes
     assert.equal(fs.existsSync(result), false);
     fs.writeFileSync(result, "{}");
     assert.throws(() => suite.read(), /incomplete/);
+});
+
+test("failed Playwright runs and snapshots from a different run cannot complete Electron coverage", t => {
+    const { root } = fixture(t);
+    const scripts = path.join(root, "scripts");
+    fs.mkdirSync(scripts);
+    for (const script of ["coverage-source.cjs", "e2e-coverage-report.cjs"]) {
+        fs.copyFileSync(path.join(__dirname, "../../scripts", script), path.join(scripts, script));
+    }
+    fs.writeFileSync(path.join(root, "tsconfig_renderer.json"), JSON.stringify({ compilerOptions: { sourceMap: true } }));
+    const npm = path.join(root, "stub-npm.cjs");
+    const invoke = (script, ...args) => {
+        const result = spawnSync(process.execPath, [path.join(scripts, script), ...args], {
+            cwd: root, encoding: "utf8",
+            env: { ...process.env, npm_execpath: npm, NODE_PATH: path.resolve(__dirname, "../../node_modules") },
+        });
+        assert.equal(result.status, 1, result.stderr);
+        assert.throws(() => coverageFiles("e2e", root).read(), /incomplete/);
+        return result.stderr;
+    };
+
+    fs.writeFileSync(npm, 'if (process.argv[3] === "test:e2e") throw new Error("Playwright failed");');
+    assert.match(invoke("e2e-coverage-report.cjs", "--run"), /Playwright failed/);
+    fs.writeFileSync(path.join(root, "coverage", "e2e", "coverage-final.json"), "{}");
+    assert.match(invoke("e2e-coverage-report.cjs", "--collect"), /Cannot certify/);
+    assert.match(invoke("coverage-source.cjs", "finish", "e2e"), /complete Electron run/);
+
+    fs.writeFileSync(npm, "");
+    const profile = path.join(root, "dist", "frontend-e2e", "book", "profile");
+    fs.mkdirSync(profile, { recursive: true });
+    fs.writeFileSync(path.join(profile, "e2e-coverage-1-2.json"), JSON.stringify({ runId: "old", counters: {} }));
+    assert.match(invoke("e2e-coverage-report.cjs", "--run"), /Coverage from another run/);
 });

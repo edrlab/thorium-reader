@@ -25,6 +25,7 @@ import { IReaderRootState } from "readium-desktop/common/redux/states/renderer/r
 import { trimNormaliseWhitespaceAndCollapse } from "readium-desktop/common/string";
 import { IReaderMenuProps } from "../options-values";
 import { MiniLocatorExtended } from "readium-desktop/common/redux/states/locatorInitialState";
+import { canGoToPage } from "../../canGoToPage";
 
 
 // eslint-disable-next-line @typescript-eslint/no-empty-interface
@@ -135,8 +136,7 @@ export const GoToPageSection: React.FC<IBaseProps & { totalPages?: number }> = (
         }
     };
 
-    // TODO enable Divina??
-    if (!r2Publication || isDivina) {
+    if (!canGoToPage(r2Publication, props)) {
         return <></>;
     }
 
@@ -324,9 +324,6 @@ export const GoToPageSection: React.FC<IBaseProps & { totalPages?: number }> = (
                 //             }
                 //         }
                 //     }
-                disabled={
-                    !(isFixedLayoutNoPageList || r2Publication.PageList || isDivina || isPdf)
-                }
             >
                 <SVG ariaHidden svg={TargetIcon} />
                 {__("reader.navigation.goTo")}

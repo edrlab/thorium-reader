@@ -1,3 +1,5 @@
+const { execFileSync } = require("node:child_process");
+const { randomUUID } = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
 const { createCoverageMap } = require("istanbul-lib-coverage");
@@ -24,7 +26,7 @@ function unbundled(file) {
     return instrumenter.lastFileCoverage();
 }
 
-async function collect() {
+async function collect(runId) {
     const map = createCoverageMap({});
     for (const relative of rendererFiles(src)) {
         const file = "src/renderer/" + relative.replaceAll("\\", "/");
@@ -41,7 +43,11 @@ async function collect() {
             if (!fs.existsSync(folder)) continue;
             for (const name of fs.readdirSync(folder)) {
                 if (!/^e2e-coverage-\d+-\d+\.json$/.test(name)) continue;
-                const counters = JSON.parse(fs.readFileSync(path.join(folder, name), "utf8"));
+                const snapshot = JSON.parse(fs.readFileSync(path.join(folder, name), "utf8"));
+                if (snapshot.runId !== runId) {
+                    throw new Error(`Coverage from another run in ${entry.name}. Run npm run test:e2e:coverage again.`);
+                }
+                const { counters } = snapshot;
                 for (const [file, { s, f, b }] of Object.entries(counters)) {
                     const coverage = map.fileCoverageFor(file);
                     if (Object.keys(s).length !== Object.keys(coverage.s).length ||
@@ -73,9 +79,29 @@ async function collect() {
 
 async function report() {
     const files = coverageFiles("e2e");
-    const collecting = process.argv.includes("--collect");
-    if (collecting) files.checkPending();
-    const coverageMap = collecting ? await collect() : createCoverageMap(files.read());
+    if (process.argv.includes("--collect")) {
+        throw new Error("Cannot certify existing Playwright output. Use npm run test:e2e:coverage.");
+    }
+    const collecting = process.argv.includes("--run");
+    let coverageMap;
+    if (collecting) {
+        // Only this process can collect its snapshots, after both commands exit successfully.
+        const npm = process.env.npm_execpath;
+        if (!npm) throw new Error("Start coverage with npm run test:e2e:coverage.");
+        const runId = randomUUID();
+        const options = {
+            cwd: root,
+            stdio: "inherit",
+            env: { ...process.env, THORIUM_E2E_COVERAGE: "1", THORIUM_E2E_RUN_ID: runId },
+        };
+        files.start();
+        execFileSync(process.execPath, [npm, "run", "build"], options);
+        execFileSync(process.execPath, [npm, "run", "test:e2e", "--", "--forbid-only", "--grep-invert", "@slow"], options);
+        files.checkPending();
+        coverageMap = await collect(runId);
+    } else {
+        coverageMap = createCoverageMap(files.read());
+    }
     const context = createContext({ dir: path.join(root, "coverage", "e2e"), coverageMap });
     if (collecting) {
         for (const format of ["html", "json", "json-summary"]) {
