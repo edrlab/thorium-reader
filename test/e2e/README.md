@@ -60,7 +60,7 @@ Profiles can contain test credentials and publication data. Do not upload the pr
 
 ## Pixel positions
 
-Run `npm run test:e2e:layout` after building to select the 37 `@layout` journeys.
+Run `npm run test:e2e:layout` after building to select the 40 `@layout` journeys.
 They also run with the full frontend and coverage suites. The checks use CSS pixels
 relative to the Electron content area, so native window decorations are excluded.
 Assertions retry while the layout settles and allow one CSS pixel of rounding.
@@ -89,10 +89,15 @@ cannot detect a visual change shared by both renderings.
 | Bookmarks and annotations | 960 × 720, 1100 × 720, 840 × 700 | Editor placement, saved cards, quote, color and style controls, margin markers during reflow |
 | Fixed layout and RTL | 1100 × 700, 900 × 780, 1100 × 620 | Spread alignment, fit and 200% zoom, image viewer controls and right-to-left column offsets |
 | Media | 1100 × 700, 800 × 640, 760 × 640 | Readaloud transport and options, audiobook controls, Divina canvas and mute toggle |
+| Reader TTS | 1100 × 700, 1100 × 740, 900 × 740, 1100 × 780 | Playback rate, sentence transport, language and voice lists, sentence and word colors, highlight preview |
 | PDF | 1100 × 720, 840 × 700 | Canvas and text alignment, fit and width zoom, strikethrough, spread parity and print thumbnails |
 
 Use `npm run test:e2e:layout -- tooltips.e2e.ts` to isolate tooltip placement
 or `npm run test:e2e:layout -- notes.e2e.ts pdfTools.e2e.ts` for notes and PDF geometry.
+Use `npm run test:e2e:layout -- speech.e2e.ts` for the three TTS journeys.
+They provide three local test voices and inspect utterances in the EPUB webview
+with speech output silenced. No installed system voices are required.
+
 For intentional layout changes, review the affected coordinates against the new
 design and update the corresponding expectations.
 

@@ -186,6 +186,7 @@ test("OPDS navigation cards reflow below the collapsible search field", { tag: "
     await (await addCatalog(library, catalog.url)).click();
     const results = library.locator("#opds_browserResults");
     const cards = results.getByRole("listitem");
+    const sidebar = library.getByRole("navigation", { name: "Bookshelf menu" });
     const nav = library.getByRole("navigation", { name: "Catalogs", exact: true });
     const form = library.locator("#opdsSearchForm");
     const input = form.getByRole("searchbox", { name: "Search" });
@@ -196,9 +197,12 @@ test("OPDS navigation cards reflow below the collapsible search field", { tag: "
     for (const [width, height, columns] of [[1220, 780, 3], [760, 700, 2]]) {
         await desktop.resize(library, width, height);
         await expect(async () => {
-            const [pane, breadcrumb, search, ...items] = await Promise.all([
-                box(results), box(nav), box(columns === 3 ? form : toggle), ...entries.map(box),
+            const [menu, pane, breadcrumb, search, ...items] = await Promise.all([
+                box(sidebar), box(results), box(nav), box(columns === 3 ? form : toggle), ...entries.map(box),
             ]);
+            // Card offsets can already be correct while the sidebar is still collapsing.
+            expectPx("Bookshelf menu width", menu.width, columns === 3 ? 207 : 73);
+            expectPx("Results left inset", pane.x - menu.right, 32);
             expectPx("Breadcrumb to search gap", search.x - breadcrumb.right, 24);
             expectPx("Search alignment", search.centerY, breadcrumb.centerY);
             expectPx("Search width", search.width, columns === 3 ? 340 : 36);

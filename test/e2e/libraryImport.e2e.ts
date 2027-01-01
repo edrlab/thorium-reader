@@ -82,8 +82,11 @@ test("bulk import wraps long file names above the confirmation actions", { tag: 
             ]);
             expectPx("Confirmation center X", frame.centerX, width / 2);
             expectPx("Confirmation center Y", frame.centerY, height / 2);
+            expectPx("Confirmation width", frame.width, 552);
+            // The forced vertical scrollbar consumes space only on non-overlay platforms.
+            const scrollbar = await dialog.evaluate((el: HTMLElement) => el.offsetWidth - el.clientWidth - 2 * el.clientLeft);
             expectPx("File list inset", list.x - frame.x, 26);
-            expectPx("File list width", list.width, 500);
+            expectPx("File list width", list.width, 500 - scrollbar);
             expect(items[1].height).toBeGreaterThan(items[0].height);
             items.forEach((row, i) => {
                 expectPx("File name left inset", row.x - list.x, 20);
@@ -91,7 +94,7 @@ test("bulk import wraps long file names above the confirmation actions", { tag: 
             });
             expectPx("File list to actions", accept.y - list.bottom, 20);
             expectPx("Action spacing", accept.x - abort.right, 10);
-            expectPx("Import right inset", frame.right - accept.right, 26);
+            expectPx("Import right inset", frame.right - accept.right, 26 + scrollbar);
             expectPx("Import bottom inset", frame.bottom - accept.bottom, 26);
         }).toPass({ timeout: 10_000 });
     }

@@ -8,6 +8,7 @@ test("chapter markers divide the reading track and place their previews above th
     await writeSelectionPublication(path, "pageList");
     await desktop.importBook(path);
     const reader = await desktop.openBook("pageList");
+    await desktop.waitForChapter("page0.xhtml");
     const track = reader.locator("#track_reading");
     const markers = track.locator("span[role=button][data-index]");
     const preview = reader.getByRole("tooltip");
@@ -26,10 +27,13 @@ test("chapter markers divide the reading track and place their previews above th
             }
         }).toPass({ timeout: 10_000 });
         const marker = markers.nth(index);
+        // Enter from the footer padding so React Aria sees a pointer move before the marker's pointerenter.
+        await reader.mouse.move(width / 2, height - 8);
         // Avoid the centered preview arrow, which overlaps the track.
         const position = { x: 24, y: 6 };
         await marker.hover({ position });
         await expect(preview).toContainText(`[${index + 1} / 3]`);
+        await expect(marker).toHaveAttribute("aria-describedby", await preview.getAttribute("id"));
         await expect(preview).toHaveAttribute("data-placement", "top");
         await expect(async () => {
             const [tip, target, arrow] = await Promise.all([
@@ -41,6 +45,7 @@ test("chapter markers divide the reading track and place their previews above th
         }).toPass({ timeout: 10_000 });
         await marker.click({ position });
         await desktop.waitForChapter(`page${index}.xhtml`);
+        await expect(marker).toContainClass("currentSpineItem");
         await reader.mouse.move(0, 0);
         await expect(preview).toBeHidden();
     }
