@@ -430,12 +430,40 @@ const decryptPersistSafe = async (encrypted: Buffer): Promise<TSafeDecryptResult
     }
 };
 
-// New files use the same prefix as legacy files, with a different suffix,
-// so that legacy files remain intact (and usable by older Thorium versions).
 export const getSafeStorageFilePath = (legacyFilePath: string): string => {
     const ext = path.extname(legacyFilePath);
     const base = legacyFilePath.slice(0, legacyFilePath.length - ext.length);
     return `${base}${SAFE_STORAGE_SUFFIX}${ext}`;
+};
+
+const removeLegacyPersistFile = async (legacyFilePath: string, label: string): Promise<void> => {
+    await retryTransientFileOperation(
+        label,
+        legacyFilePath,
+        () => fs.promises.rm(legacyFilePath, { force: true }),
+    );
+};
+
+const removeLegacyPersistFileBestEffort = async (legacyFilePath: string, label: string): Promise<void> => {
+    try {
+        await removeLegacyPersistFile(legacyFilePath, label);
+    } catch (e) {
+        debug(label, "failed", legacyFilePath, e);
+    }
+};
+
+const restrictLegacyFilePermissions = async (legacyFilePath: string): Promise<void> => {
+    if (process.platform === "win32") {
+        return;
+    }
+    try {
+        const stat = await fs.promises.stat(legacyFilePath);
+        if ((stat.mode & 0o777) !== PERSIST_FILE_MODE) {
+            await fs.promises.chmod(legacyFilePath, PERSIST_FILE_MODE);
+        }
+    } catch (e) {
+        debug("restrictLegacyFilePermissions", legacyFilePath, e);
+    }
 };
 
 export type TPersistReadResult =
@@ -489,16 +517,13 @@ const readPersistFileUnsafe = async (
 ): Promise<TPersistReadResult> => {
 
     const safeStorageFilePath = getSafeStorageFilePath(legacyFilePath);
-    const discardCorruptFile = async (filePath: string, relatedFilePath?: string): Promise<TPersistReadResult> => {
-        if (relatedFilePath) {
+    const discardCorruptFile = async (filePath: string, legacyToRemove?: string): Promise<TPersistReadResult> => {
+        if (legacyToRemove) {
             try {
-                await fs.promises.lstat(relatedFilePath);
-                await quarantinePersistFileUnsafe(relatedFilePath);
+                await removeLegacyPersistFile(legacyToRemove, "readPersistFile: remove stale legacy");
             } catch (e) {
-                if ((e as NodeJS.ErrnoException).code !== "ENOENT") {
-                    debug("readPersistFile: failed to quarantine related file", relatedFilePath, e);
-                    return { status: "unreadable" };
-                }
+                debug("readPersistFile: failed to remove stale legacy file", legacyToRemove, e);
+                return { status: "unreadable" };
             }
         }
         try {
@@ -558,6 +583,8 @@ const readPersistFileUnsafe = async (
                 }
             }
         }
+        // The safe file is authoritative, so any leftover legacy file is stale.
+        await removeLegacyPersistFileBestEffort(legacyFilePath, "readPersistFile: remove stale legacy");
         return { status: "ok", data: decrypted.data };
     }
 
@@ -572,11 +599,19 @@ const readPersistFileUnsafe = async (
     if (legacyEncrypted === undefined || legacyEncrypted.length === 0) {
         return { status: "missing" };
     }
+    await restrictLegacyFilePermissions(legacyFilePath);
 
     const legacyDecrypted = decryptPersistLegacy(legacyEncrypted, prefix, legacyFilePath);
     if (!legacyDecrypted || !isValidData(legacyDecrypted)) {
         debug("readPersistFile: failed to decrypt or validate", legacyFilePath);
-        return await discardCorruptFile(legacyFilePath);
+        // Legacy ciphertext is weak, so discard unreadable files instead of quarantining them.
+        try {
+            await removeLegacyPersistFile(legacyFilePath, "readPersistFile: remove corrupt legacy");
+        } catch (e) {
+            debug("readPersistFile: failed to remove corrupt legacy file", legacyFilePath, e);
+            return { status: "unreadable" };
+        }
+        return { status: "missing" };
     }
 
     const migrated = await encryptPersistSafe(legacyDecrypted);
@@ -584,6 +619,7 @@ const readPersistFileUnsafe = async (
         try {
             await writeFileAtomic(safeStorageFilePath, migrated);
             debug("readPersistFile: migrated", legacyFilePath, "to", safeStorageFilePath);
+            await removeLegacyPersistFileBestEffort(legacyFilePath, "readPersistFile: remove migrated legacy");
         } catch (e) {
             debug("readPersistFile: migration write failed", safeStorageFilePath, e);
         }
@@ -605,20 +641,13 @@ const writePersistFileUnsafe = async (
     legacyFilePath: string,
     prefix: string,
     plainText: string,
-    options?: { removeLegacy?: boolean },
 ): Promise<void> => {
 
     const safeStorageFilePath = getSafeStorageFilePath(legacyFilePath);
     const encrypted = await encryptPersistSafe(plainText);
     if (encrypted) {
         await writeFileAtomic(safeStorageFilePath, encrypted);
-        if (options?.removeLegacy) {
-            await retryTransientFileOperation(
-                "writePersistFile: remove legacy",
-                legacyFilePath,
-                () => fs.promises.rm(legacyFilePath, { force: true }),
-            );
-        }
+        await removeLegacyPersistFileBestEffort(legacyFilePath, "writePersistFile: remove legacy");
         return;
     }
     // The safe storage file is authoritative: only fall back to legacy
@@ -634,8 +663,13 @@ const writePersistFileUnsafe = async (
         safeStorageFileExists = false;
     }
     if (safeStorageFileExists) {
+        await removeLegacyPersistFileBestEffort(legacyFilePath, "writePersistFile: remove stale legacy");
         throw new Error(`encryptPersistSafe failed for existing ${safeStorageFilePath}`);
     }
+    // When Safe Storage is temporarily unavailable and no safe file exists yet,
+    // keep writing the legacy format with owner-only permissions so credentials
+    // are not lost. The file is migrated and removed on the next successful read
+    // or write that uses Safe Storage.
     const legacyEncrypted = encryptPersistLegacy(plainText, prefix, legacyFilePath);
     if (!legacyEncrypted) {
         throw new Error(`encryptPersistLegacy???! ${prefix}`);
@@ -647,11 +681,10 @@ export const writePersistFile = (
     legacyFilePath: string,
     prefix: string,
     plainText: string,
-    options?: { removeLegacy?: boolean },
 ): Promise<void> =>
     serializePersistOperation(
         legacyFilePath,
-        () => writePersistFileUnsafe(legacyFilePath, prefix, plainText, options),
+        () => writePersistFileUnsafe(legacyFilePath, prefix, plainText),
     );
 
 const removeQuarantinedPersistFiles = async (filePaths: string[]): Promise<void> => {

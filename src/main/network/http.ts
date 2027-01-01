@@ -137,7 +137,6 @@ let authenticationTokenGeneration = 0;
 const pendingTokenDeletions = new Set<string>();
 let authenticationTokenRevision = 0;
 let persistedAuthenticationTokenRevision = 0;
-let pendingTokenLegacyRemoval = false;
 let pendingAuthenticationTokenWipe = false;
 let pendingAuthenticationTokenWipeRevision = 0;
 let authenticationTokenWipePromise: Promise<void> | undefined;
@@ -149,7 +148,7 @@ const bumpTokenRevision = (id: string): void => {
     tokenRevisions.set(id, getTokenRevision(id) + 1);
 };
 
-const persistAuthenticationTokenSnapshot = async (removeLegacy = pendingTokenLegacyRemoval || pendingTokenDeletions.size > 0 || pendingAuthenticationTokenWipe): Promise<void> => {
+const persistAuthenticationTokenSnapshot = async (clearPendingWipe = pendingTokenDeletions.size > 0 || pendingAuthenticationTokenWipe): Promise<void> => {
     const generation = authenticationTokenGeneration;
     const revision = authenticationTokenRevision;
     const deletions = [...pendingTokenDeletions];
@@ -157,12 +156,10 @@ const persistAuthenticationTokenSnapshot = async (removeLegacy = pendingTokenLeg
         opdsAuthFilePath,
         CONFIGREPOSITORY_OPDS_AUTHENTICATION_TOKEN,
         JSON.stringify(authenticationToken),
-        { removeLegacy },
     );
     if (generation === authenticationTokenGeneration && revision === authenticationTokenRevision) {
         persistedAuthenticationTokenRevision = revision;
-        pendingTokenLegacyRemoval = false;
-        if (removeLegacy) {
+        if (clearPendingWipe) {
             pendingAuthenticationTokenWipe = false;
             pendingAuthenticationTokenWipeRevision = 0;
         }
@@ -174,7 +171,6 @@ const persistAuthenticationTokenSnapshot = async (removeLegacy = pendingTokenLeg
 
 const hasPendingAuthenticationTokenPersistence = (): boolean =>
     authenticationTokenRevision > persistedAuthenticationTokenRevision
-    || pendingTokenLegacyRemoval
     || pendingTokenDeletions.size > 0
     || pendingAuthenticationTokenWipe;
 
@@ -211,11 +207,9 @@ const authenticationTokenInitInternal = async (generation: number): Promise<bool
     authenticationToken = mergedTokens;
     const hasPendingTokens = Object.keys(pendingTokens || {}).length > 0;
     const hasPendingDeletions = pendingTokenDeletions.size > 0;
-    if (hasPendingTokens || hasPendingDeletions || pendingTokenLegacyRemoval) {
+    if (hasPendingTokens || hasPendingDeletions) {
         try {
-            await persistAuthenticationTokenSnapshot(
-                hasPendingDeletions || pendingTokenLegacyRemoval,
-            );
+            await persistAuthenticationTokenSnapshot(hasPendingDeletions);
         } catch (err) {
             debug("authenticationTokenInit: failed to persist pending token changes", err);
             if (generation === authenticationTokenGeneration) {
@@ -385,7 +379,6 @@ export const deleteAuthenticationToken = async (host: string, epoch = authentica
     delete authenticationToken[id];
     bumpTokenRevision(id);
     authenticationTokenRevision++;
-    pendingTokenLegacyRemoval = true;
     pendingTokenDeletions.add(id);
 
     if (!initialized) {
@@ -400,7 +393,6 @@ export const wipeAuthenticationTokenStorage = async () => {
     const generation = authenticationTokenGeneration;
     authenticationToken = {};
     pendingTokenDeletions.clear();
-    pendingTokenLegacyRemoval = false;
     tokenRevisions.clear();
     authenticationTokenRevision++;
     const revision = authenticationTokenRevision;

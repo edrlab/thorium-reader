@@ -223,6 +223,12 @@ export class LcpManager {
             return undefined;
         }
         const json = parseLcpSecrets(result.data);
+        // Seed memory with persisted entries so a later keychain outage can still
+        // serve secrets that were already loaded successfully.
+        const memorySecrets = this.getMemorySecrets();
+        for (const [id, secret] of Object.entries(json)) {
+            memorySecrets[id] = { ...secret, ...memorySecrets[id] };
+        }
         debug("LCP getAllSecrets: ", json);
         return json;
     }

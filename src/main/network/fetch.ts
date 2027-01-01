@@ -134,7 +134,7 @@ export const removeCookiesFromHost = async (host: string) => {
             throw new Error(`Cookie jar is unreadable; cannot persist cookie removal for ${host}`);
         }
         const str = JSON.stringify(cookieJar.serializeSync());
-        await writePersistFile(cookiejarFilePath, CONFIGREPOSITORY_COOKIEJAR, str, { removeLegacy: true });
+        await writePersistFile(cookiejarFilePath, CONFIGREPOSITORY_COOKIEJAR, str);
         if (generation === cookieJarGeneration) {
             pendingCookieDeletions.delete(host);
             pendingCookieJarWipe = false;
@@ -203,7 +203,7 @@ export const fetchCookieJarPersistence = async () => {
     const str = JSON.stringify(cookieJar.serializeSync());
     const pendingDeletions = [...pendingCookieDeletions];
     if (pendingDeletions.length > 0) {
-        await writePersistFile(cookiejarFilePath, CONFIGREPOSITORY_COOKIEJAR, str, { removeLegacy: true });
+        await writePersistFile(cookiejarFilePath, CONFIGREPOSITORY_COOKIEJAR, str);
         if (generation === cookieJarGeneration) {
             for (const host of pendingDeletions) {
                 pendingCookieDeletions.delete(host);
@@ -219,19 +219,17 @@ const importCookies = async (
     loadedCookieJar: CookieJar,
     generation: number,
 ): Promise<void> => {
-    const targetCookies = await targetCookieJar.store.getAllCookies();
-    const existingKeys = new Set(
-        targetCookies.map((cookie) => `${cookie.domain}|${cookie.path}|${cookie.key}`),
-    );
     const loadedCookies = await loadedCookieJar.store.getAllCookies();
     for (const cookie of loadedCookies) {
         if (generation !== cookieJarGeneration) {
             return;
         }
-        const key = `${cookie.domain}|${cookie.path}|${cookie.key}`;
-        if (!existingKeys.has(key)) {
+        const existingCookie = await targetCookieJar.store.findCookie(cookie.domain, cookie.path, cookie.key);
+        if (generation !== cookieJarGeneration) {
+            return;
+        }
+        if (!existingCookie) {
             await targetCookieJar.store.putCookie(cookie);
-            existingKeys.add(key);
         }
     }
 };
@@ -302,7 +300,6 @@ const fetchFactoryUnsafe = async (generation: number): Promise<typeof nodeFetch>
                     cookiejarFilePath,
                     CONFIGREPOSITORY_COOKIEJAR,
                     str,
-                    pendingDeletions.length > 0 ? { removeLegacy: true } : undefined,
                 );
                 if (generation === cookieJarGeneration) {
                     for (const host of pendingDeletions) {
