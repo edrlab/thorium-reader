@@ -6,9 +6,14 @@ import * as path from "node:path";
 let mockEncryptionAvailable = true;
 let mockEncryptionAvailableError: Error | undefined;
 let mockEncryptionPending = false;
+let mockEncryptionPendingResolvers: Array<() => void> = [];
+let mockEncryptionAvailableCalls = 0;
 let mockStorageBackend: "gnome_libsecret" | "basic_text" = "gnome_libsecret";
 let mockEncryptReject = false;
+let mockEncryptPending = false;
 let mockDecryptError: Error | undefined;
+let mockDecryptPending = false;
+let mockDecryptPendingStarted: (() => void) | undefined;
 let mockEncryptPrefix = "safe:";
 let mockDecryptPrefix = "safe:";
 let mockDecryptFailValue: string | undefined;
@@ -18,23 +23,33 @@ let mockEncryptCount = 0;
 jest.mock("electron", () => ({
     safeStorage: {
         isAsyncEncryptionAvailable: async () => {
+            mockEncryptionAvailableCalls++;
             if (mockEncryptionAvailableError) {
                 throw mockEncryptionAvailableError;
             }
             if (mockEncryptionPending) {
-                return new Promise<boolean>(() => undefined);
+                return new Promise<boolean>((resolve) => {
+                    mockEncryptionPendingResolvers.push(() => resolve(mockEncryptionAvailable));
+                });
             }
             return mockEncryptionAvailable;
         },
         getSelectedStorageBackend: () => mockStorageBackend,
         encryptStringAsync: async (plainText: string) => {
             mockEncryptCount++;
+            if (mockEncryptPending) {
+                return new Promise<Buffer>(() => undefined);
+            }
             if (mockEncryptReject) {
                 throw new Error("Error while encrypting the text provided to safeStorage.encryptStringAsync.");
             }
             return Buffer.from(`${mockEncryptPrefix}${plainText}`, "utf8");
         },
         decryptStringAsync: async (encrypted: Buffer) => {
+            if (mockDecryptPending) {
+                mockDecryptPendingStarted?.();
+                return new Promise<{ result: string; shouldReEncrypt: boolean }>(() => undefined);
+            }
             if (mockDecryptError) {
                 throw mockDecryptError;
             }
@@ -69,9 +84,14 @@ describe("Safe Storage persistence", () => {
         mockEncryptionAvailable = true;
         mockEncryptionAvailableError = undefined;
         mockEncryptionPending = false;
+        mockEncryptionPendingResolvers = [];
+        mockEncryptionAvailableCalls = 0;
         mockStorageBackend = "gnome_libsecret";
         mockEncryptReject = false;
+        mockEncryptPending = false;
         mockDecryptError = undefined;
+        mockDecryptPending = false;
+        mockDecryptPendingStarted = undefined;
         mockEncryptPrefix = "safe:";
         mockDecryptPrefix = "safe:";
         mockDecryptFailValue = undefined;
@@ -81,7 +101,12 @@ describe("Safe Storage persistence", () => {
         legacyFilePath = path.join(tempDir, "secrets.json");
     });
 
-    afterEach(() => {
+    afterEach(async () => {
+        for (const resolvePending of mockEncryptionPendingResolvers) {
+            resolvePending();
+        }
+        mockEncryptionPendingResolvers = [];
+        await Promise.resolve();
         fs.rmSync(tempDir, { recursive: true, force: true });
     });
 
@@ -671,6 +696,68 @@ describe("Safe Storage persistence", () => {
 
             expect(fs.existsSync(getSafeStorageFilePath(legacyFilePath))).toBe(false);
             expect(fs.readFileSync(legacyFilePath)).not.toEqual(Buffer.from(legacyData));
+        } finally {
+            jest.useRealTimers();
+        }
+    });
+
+    it("shares one availability deadline across sequential calls", async () => {
+        jest.useFakeTimers();
+        try {
+            mockEncryptionPending = true;
+            const firstWrite = writePersistFile(legacyFilePath, prefix, jsonValue("first-value"));
+            await jest.advanceTimersByTimeAsync(5_000);
+            await expect(firstWrite).resolves.toBeUndefined();
+
+            await expect(
+                writePersistFile(legacyFilePath, prefix, jsonValue("second-value")),
+            ).resolves.toBeUndefined();
+
+            expect(mockEncryptionAvailableCalls).toBe(1);
+            expect(fs.existsSync(getSafeStorageFilePath(legacyFilePath))).toBe(false);
+            await expect(readPersistFile(legacyFilePath, prefix)).resolves.toEqual({
+                status: "ok",
+                data: jsonValue("second-value"),
+            });
+        } finally {
+            jest.useRealTimers();
+        }
+    });
+
+    it("falls back to legacy encryption when encryptStringAsync stays pending", async () => {
+        jest.useFakeTimers();
+        try {
+            mockEncryptPending = true;
+            const legacyData = jsonValue("plain-text");
+            const writePromise = writePersistFile(legacyFilePath, prefix, legacyData);
+            await jest.advanceTimersByTimeAsync(5_000);
+            await expect(writePromise).resolves.toBeUndefined();
+
+            expect(fs.existsSync(getSafeStorageFilePath(legacyFilePath))).toBe(false);
+            expect(fs.readFileSync(legacyFilePath)).not.toEqual(Buffer.from(legacyData));
+        } finally {
+            jest.useRealTimers();
+        }
+    });
+
+    it("returns unreadable without quarantining when decryptStringAsync stays pending", async () => {
+        jest.useFakeTimers();
+        try {
+            const safeStorageFilePath = getSafeStorageFilePath(legacyFilePath);
+            fs.writeFileSync(safeStorageFilePath, "safe:value");
+            let decryptStarted!: () => void;
+            const decryptStartedPromise = new Promise<void>((resolve) => {
+                decryptStarted = resolve;
+            });
+            mockDecryptPending = true;
+            mockDecryptPendingStarted = decryptStarted;
+            const readPromise = readPersistFile(legacyFilePath, prefix);
+            await decryptStartedPromise;
+            await jest.advanceTimersByTimeAsync(5_000);
+            await expect(readPromise).resolves.toEqual({ status: "unreadable" });
+
+            expect(fs.readFileSync(safeStorageFilePath, "utf8")).toBe("safe:value");
+            expect(fs.readdirSync(tempDir).filter((name) => name.endsWith(".corrupt"))).toHaveLength(0);
         } finally {
             jest.useRealTimers();
         }

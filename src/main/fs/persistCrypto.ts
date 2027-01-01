@@ -17,8 +17,7 @@ const debug = debug_("readium-desktop:persistCrypto");
 const AES_BLOCK_SIZE = 16;
 const SAFE_STORAGE_SUFFIX = ".safe";
 const PERSIST_FILE_MODE = 0o600;
-const SAFE_STORAGE_AVAILABILITY_TIMEOUT_MS = 5_000;
-const SAFE_STORAGE_PROBE_TIMEOUT_MS = 5_000;
+const SAFE_STORAGE_TIMEOUT_MS = 5_000;
 const FILE_OPERATION_RETRY_DELAYS_MS = [100, 300, 900];
 const TRANSIENT_FILE_ERROR_CODES = new Set(["EACCES", "EBUSY", "EPERM"]);
 
@@ -225,26 +224,52 @@ const withTimeout = async <T>(promise: Promise<T>, timeoutMs: number): Promise<T
     }
 };
 
+let availabilityCheck: Promise<boolean> | undefined;
+let availabilityDeadline = 0;
+
+const startAvailabilityCheck = (): Promise<boolean> => {
+    const check = (async () => {
+        try {
+            const available = await safeStorage.isAsyncEncryptionAvailable();
+            if (!available) {
+                debug("isSafeStorageAvailable: encryption unavailable");
+                return false;
+            }
+            // The Linux basic_text backend encrypts with a hardcoded password.
+            if (process.platform === "linux" && safeStorage.getSelectedStorageBackend?.() === "basic_text") {
+                debug("isSafeStorageAvailable: basic_text backend is not secure");
+                return false;
+            }
+            return true;
+        } catch (e) {
+            debug("isSafeStorageAvailable", e);
+            return false;
+        }
+    })();
+    const tracked = check.finally(() => {
+        if (availabilityCheck === tracked) {
+            availabilityCheck = undefined;
+        }
+    });
+    return tracked;
+};
+
 const isSafeStorageAvailable = async (): Promise<boolean> => {
-    try {
-        const available = await withTimeout(
-            safeStorage.isAsyncEncryptionAvailable(),
-            SAFE_STORAGE_AVAILABILITY_TIMEOUT_MS,
-        );
-        if (!available) {
-            debug("isSafeStorageAvailable: encryption unavailable or availability check timed out");
-            return false;
-        }
-        // The Linux basic_text backend encrypts with a hardcoded password.
-        if (process.platform === "linux" && safeStorage.getSelectedStorageBackend?.() === "basic_text") {
-            debug("isSafeStorageAvailable: basic_text backend is not secure");
-            return false;
-        }
-        return true;
-    } catch (e) {
-        debug("isSafeStorageAvailable", e);
+    if (availabilityCheck === undefined) {
+        availabilityDeadline = Date.now() + SAFE_STORAGE_TIMEOUT_MS;
+        availabilityCheck = startAvailabilityCheck();
     }
-    return false;
+    const remainingMs = availabilityDeadline - Date.now();
+    if (remainingMs <= 0) {
+        debug("isSafeStorageAvailable: availability check timed out");
+        return false;
+    }
+    const available = await withTimeout(availabilityCheck, remainingMs);
+    if (!available) {
+        debug("isSafeStorageAvailable: encryption unavailable or availability check timed out");
+        return false;
+    }
+    return true;
 };
 
 const encryptPersistSafe = async (plainText: string): Promise<Buffer | undefined> => {
@@ -254,7 +279,15 @@ const encryptPersistSafe = async (plainText: string): Promise<Buffer | undefined
             debug("encryptPersistSafe: encryption unavailable");
             return undefined;
         }
-        return await safeStorage.encryptStringAsync(plainText);
+        const encrypted = await withTimeout(
+            safeStorage.encryptStringAsync(plainText),
+            SAFE_STORAGE_TIMEOUT_MS,
+        );
+        if (!encrypted) {
+            debug("encryptPersistSafe: encryption timed out");
+            return undefined;
+        }
+        return encrypted;
     } catch (e) {
         debug("encryptPersistSafe", e);
     }
@@ -274,7 +307,7 @@ const probeSafeStorage = async (): Promise<{ keyAvailable: boolean; providerTag?
     try {
         const encryptedProbe = await withTimeout(
             safeStorage.encryptStringAsync(probePlainText),
-            SAFE_STORAGE_PROBE_TIMEOUT_MS,
+            SAFE_STORAGE_TIMEOUT_MS,
         );
         if (!encryptedProbe) {
             return { keyAvailable: false };
@@ -282,7 +315,7 @@ const probeSafeStorage = async (): Promise<{ keyAvailable: boolean; providerTag?
         const providerTag = process.platform === "linux" ? getLinuxProviderTag(encryptedProbe) : undefined;
         const decryptedProbe = await withTimeout(
             safeStorage.decryptStringAsync(encryptedProbe),
-            SAFE_STORAGE_PROBE_TIMEOUT_MS,
+            SAFE_STORAGE_TIMEOUT_MS,
         );
         return {
             keyAvailable: decryptedProbe?.result === probePlainText,
@@ -306,7 +339,14 @@ const decryptPersistSafe = async (encrypted: Buffer): Promise<TSafeDecryptResult
             debug("decryptPersistSafe: encryption unavailable");
             return { status: "unavailable" };
         }
-        const decrypted = await safeStorage.decryptStringAsync(encrypted);
+        const decrypted = await withTimeout(
+            safeStorage.decryptStringAsync(encrypted),
+            SAFE_STORAGE_TIMEOUT_MS,
+        );
+        if (!decrypted) {
+            debug("decryptPersistSafe: decryption timed out");
+            return { status: "unavailable" };
+        }
         if (!decrypted.result) {
             return { status: "corrupt" };
         }

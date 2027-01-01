@@ -283,13 +283,6 @@ function* closeProcess(shouldExit: boolean) {
                 call(function*() {
 
                     try {
-                        yield call(fetchCookieJarPersistence);
-                        debug("Success to persist fetch cookieJar");
-                    } catch (e) {
-                        debug("ERROR to persist fetch cookieJar", e);
-                    }
-
-                    try {
                         yield call(needToPersistFinalState, reduxState as Partial<PersistRootState>);
                         debug("Success to persistState");
                     } catch (e) {
@@ -301,6 +294,15 @@ function* closeProcess(shouldExit: boolean) {
                         debug("Success to destroy publication-data");
                     } catch (e) {
                         debug("ERROR to destroy publication-data", e);
+                    }
+                }),
+                call(function*() {
+
+                    try {
+                        yield call(fetchCookieJarPersistence);
+                        debug("Success to persist fetch cookieJar");
+                    } catch (e) {
+                        debug("ERROR to persist fetch cookieJar", e);
                     }
                 }),
                 call(function*() {
