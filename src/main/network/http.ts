@@ -254,7 +254,14 @@ export const httpSetAuthenticationToken =
         }
 
         await authenticationTokenInit();
-        if (epoch !== authenticationTokenGeneration || authenticationTokenWipePromise !== undefined) {
+        if (epoch === authenticationTokenGeneration && authenticationTokenWipePromise !== undefined) {
+            try {
+                await authenticationTokenWipePromise;
+            } catch (e) {
+                debug("httpSetAuthenticationToken: in-flight wipe failed", e);
+            }
+        }
+        if (epoch !== authenticationTokenGeneration) {
             debug("httpSetAuthenticationToken: ignoring stale credentials", data.opdsAuthenticationUrl);
             return undefined;
         }

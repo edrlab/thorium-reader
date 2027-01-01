@@ -48,7 +48,15 @@ const createCookieFetch = (jar: CookieJar): typeof nodeFetch =>
 
 const waitForCookieJarWipe = async () => {
     while (cookieJarWipePromise !== undefined) {
-        await cookieJarWipePromise;
+        const wipe = cookieJarWipePromise;
+        try {
+            await wipe;
+        } catch (e) {
+            debug("waitForCookieJarWipe: in-flight wipe failed", e);
+        }
+        if (cookieJarWipePromise === wipe) {
+            return;
+        }
     }
 };
 

@@ -1742,4 +1742,125 @@ describe("startup persistence absorb", () => {
         const cookies = await restoredJar.getCookies("https://a.example.org/");
         expect(cookies.map((cookie) => cookie.key)).toEqual(["fresh"]);
     });
+
+    it("applies OPDS credentials saved while a wipe is in flight", async () => {
+        const legacyFilePath = path.join(tempDir, "opds_auth.json");
+        const safeStorageFilePath = path.join(tempDir, "opds_auth.safe.json");
+        const keyA = `CONFIGREPOSITORY_OPDS_AUTHENTICATION_TOKEN.${Buffer.from("example.org").toString("base64")}`;
+        fs.writeFileSync(safeStorageFilePath, `safe:${JSON.stringify({
+            [keyA]: { accessToken: "old-token", opdsAuthenticationUrl: "https://example.org/auth" },
+        })}`);
+
+        jest.resetModules();
+        const diMock = mockPath(legacyFilePath);
+        jest.doMock("../../../src/main/di", () => diMock);
+        jest.doMock("readium-desktop/main/di", () => diMock);
+        jest.doMock("readium-desktop/main/network/fetch", () => ({
+            fetchWithCookie: jest.fn(),
+        }));
+        const {
+            absorbDBToJson,
+            getAuthenticationToken,
+            httpSetAuthenticationToken,
+            wipeAuthenticationTokenStorage,
+        } = await import("readium-desktop/main/network/http");
+
+        await absorbDBToJson();
+
+        const originalRm = fs.promises.rm.bind(fs.promises);
+        let releaseRemove!: () => void;
+        const removeGate = new Promise<void>((resolve) => {
+            releaseRemove = resolve;
+        });
+        let removeStarted!: () => void;
+        const removeStartedPromise = new Promise<void>((resolve) => {
+            removeStarted = resolve;
+        });
+        const removeSpy = jest.spyOn(fs.promises, "rm").mockImplementation(async (filePath, options) => {
+            if (filePath === legacyFilePath) {
+                removeStarted();
+                await removeGate;
+            }
+            return originalRm(filePath, options);
+        });
+        try {
+            const wipePromise = wipeAuthenticationTokenStorage();
+            await removeStartedPromise;
+            const setPromise = httpSetAuthenticationToken({
+                accessToken: "new-token",
+                opdsAuthenticationUrl: "https://example.org/auth",
+            });
+            releaseRemove();
+            await wipePromise;
+            await setPromise;
+        } finally {
+            releaseRemove();
+            removeSpy.mockRestore();
+        }
+
+        await expect(getAuthenticationToken(new URL("https://example.org/"))).resolves.toMatchObject({
+            accessToken: "new-token",
+        });
+        const persisted = fs.readFileSync(safeStorageFilePath, "utf8");
+        expect(JSON.parse(persisted.replace(/^safe:/, ""))).toEqual({
+            [keyA]: { accessToken: "new-token", opdsAuthenticationUrl: "https://example.org/auth" },
+        });
+    });
+
+    it("does not reject non-wipe callers when a cookie jar wipe fails", async () => {
+        const legacyFilePath = path.join(tempDir, "cookie_jar.json");
+        const safeStorageFilePath = path.join(tempDir, "cookie_jar.safe.json");
+        const jar = new CookieJar();
+        await jar.setCookie("session=secret; Path=/", "https://a.example.org/");
+        fs.writeFileSync(safeStorageFilePath, `safe:${JSON.stringify(jar.serializeSync())}`);
+
+        jest.resetModules();
+        jest.dontMock("readium-desktop/main/network/fetch");
+        jest.dontMock("../../../src/main/network/fetch");
+        const diMock = mockPath(legacyFilePath);
+        jest.doMock("../../../src/main/di", () => diMock);
+        jest.doMock("readium-desktop/main/di", () => diMock);
+        const { absorbDBToJson, cleanCookieJar, fetchWithCookie } =
+            await import("readium-desktop/main/network/fetch");
+        mockNodeFetchResponse = {
+            status: 200,
+            url: "https://a.example.org/",
+            headers: {
+                raw: (): Record<string, never> => ({}),
+            },
+        };
+
+        await absorbDBToJson();
+
+        const originalRm = fs.promises.rm.bind(fs.promises);
+        let releaseRemove!: () => void;
+        const removeGate = new Promise<void>((resolve) => {
+            releaseRemove = resolve;
+        });
+        let removeStarted!: () => void;
+        const removeStartedPromise = new Promise<void>((resolve) => {
+            removeStarted = resolve;
+        });
+        let failRemove = true;
+        const removeSpy = jest.spyOn(fs.promises, "rm").mockImplementation(async (filePath, options) => {
+            if (failRemove && filePath === legacyFilePath) {
+                removeStarted();
+                await removeGate;
+                failRemove = false;
+                throw new Error("remove failed");
+            }
+            return originalRm(filePath, options);
+        });
+        try {
+            const cleanPromise = cleanCookieJar();
+            await removeStartedPromise;
+            const fetchPromise = fetchWithCookie("https://a.example.org/");
+            releaseRemove();
+            await expect(cleanPromise).rejects.toThrow("remove failed");
+            await expect(fetchPromise).resolves.toBeDefined();
+        } finally {
+            releaseRemove();
+            removeSpy.mockRestore();
+        }
+    });
 });

@@ -17,7 +17,8 @@ const debug = debug_("readium-desktop:persistCrypto");
 const AES_BLOCK_SIZE = 16;
 const SAFE_STORAGE_SUFFIX = ".safe";
 const PERSIST_FILE_MODE = 0o600;
-const SAFE_STORAGE_TIMEOUT_MS = 5_000;
+// Interactive OS keychain prompts can require more than a few seconds to complete.
+const SAFE_STORAGE_TIMEOUT_MS = 60_000;
 const SAFE_STORAGE_RETRY_COOLDOWN_MS = 5_000;
 const FILE_OPERATION_RETRY_DELAYS_MS = [100, 300, 900];
 const TRANSIENT_FILE_ERROR_CODES = new Set(["EACCES", "EBUSY", "EPERM"]);
