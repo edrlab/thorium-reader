@@ -461,9 +461,7 @@ const quarantinePersistFileUnsafe = async (filePath: string): Promise<void> => {
 
 const readFileIfExists = async (filePath: string): Promise<Buffer | undefined> => {
     try {
-        const data = await fs.promises.readFile(filePath);
-        // Empty files are left behind by non-atomic writes or interrupted writes.
-        return data.length > 0 ? data : undefined;
+        return await fs.promises.readFile(filePath);
     } catch (e) {
         if ((e as NodeJS.ErrnoException).code === "ENOENT") {
             return undefined;
@@ -529,6 +527,10 @@ const readPersistFileUnsafe = async (
     if (safeEncrypted !== undefined) {
         // Once present, the safe storage file is authoritative:
         // never fall back to stale legacy data if it cannot be read.
+        if (safeEncrypted.length === 0) {
+            debug("readPersistFile: empty safe storage file", safeStorageFilePath);
+            return await discardCorruptFile(safeStorageFilePath, legacyFilePath);
+        }
         const decrypted = await decryptPersistSafe(safeEncrypted);
         if (decrypted.status === "unavailable") {
             debug("readPersistFile: safe storage unavailable", safeStorageFilePath);
@@ -565,7 +567,8 @@ const readPersistFileUnsafe = async (
         debug("readPersistFile: failed to read", legacyFilePath, e);
         return { status: "unreadable" };
     }
-    if (legacyEncrypted === undefined) {
+    // Empty legacy files are left behind by non-atomic writes or interrupted writes.
+    if (legacyEncrypted === undefined || legacyEncrypted.length === 0) {
         return { status: "missing" };
     }
 
@@ -619,10 +622,10 @@ const writePersistFileUnsafe = async (
     }
     // The safe storage file is authoritative: only fall back to legacy
     // encryption when no safe file exists, otherwise the write would be ignored.
-    let safeStorageFileExists = true;
+    let safeStorageFileExists: boolean;
     try {
-        const safeStorageStat = await fs.promises.stat(safeStorageFilePath);
-        safeStorageFileExists = safeStorageStat.size > 0;
+        await fs.promises.stat(safeStorageFilePath);
+        safeStorageFileExists = true;
     } catch (e) {
         if ((e as NodeJS.ErrnoException).code !== "ENOENT") {
             throw e;
