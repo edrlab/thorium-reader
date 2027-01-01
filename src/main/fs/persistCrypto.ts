@@ -253,10 +253,19 @@ let availabilityCheck: Promise<boolean> | undefined;
 let timedOutAvailabilityCheck: Promise<boolean> | undefined;
 let availabilityDeadline = 0;
 let availabilityRetryAfter = 0;
-const decryptRetryAfterByPath = new Map<string, number>();
+let decryptCooldown = false;
+let decryptCooldownTimer: NodeJS.Timeout | undefined;
 
-const markDecryptTimeout = (filePath: string): void => {
-    decryptRetryAfterByPath.set(filePath, Date.now() + SAFE_STORAGE_RETRY_COOLDOWN_MS);
+const markDecryptTimeout = (): void => {
+    decryptCooldown = true;
+    if (decryptCooldownTimer) {
+        clearTimeout(decryptCooldownTimer);
+    }
+    decryptCooldownTimer = setTimeout(() => {
+        decryptCooldown = false;
+        decryptCooldownTimer = undefined;
+    }, SAFE_STORAGE_RETRY_COOLDOWN_MS);
+    decryptCooldownTimer.unref?.();
 };
 
 const startAvailabilityCheck = (): Promise<boolean> => {
@@ -368,7 +377,7 @@ const encryptPersistSafe = async (plainText: string): Promise<Buffer | undefined
     return undefined;
 };
 
-const probeSafeStorage = async (filePath: string): Promise<{ keyAvailable: boolean; providerTag?: string }> => {
+const probeSafeStorage = async (): Promise<{ keyAvailable: boolean; providerTag?: string }> => {
     const probePlainText = `thorium-safe-storage-probe-${crypto.randomBytes(16).toString("hex")}`;
     try {
         const encryptedProbe = await withTimeout(
@@ -376,7 +385,7 @@ const probeSafeStorage = async (filePath: string): Promise<{ keyAvailable: boole
             SAFE_STORAGE_TIMEOUT_MS,
         );
         if (!encryptedProbe) {
-            markDecryptTimeout(filePath);
+            markDecryptTimeout();
             return { keyAvailable: false };
         }
         const providerTag = process.platform === "linux" ? getLinuxProviderTag(encryptedProbe) : undefined;
@@ -389,7 +398,7 @@ const probeSafeStorage = async (filePath: string): Promise<{ keyAvailable: boole
             SAFE_STORAGE_TIMEOUT_MS,
         );
         if (!decryptedProbe) {
-            markDecryptTimeout(filePath);
+            markDecryptTimeout();
         }
         return {
             keyAvailable: decryptedProbe?.result === probePlainText,
@@ -406,7 +415,7 @@ type TSafeDecryptResult =
     | { status: "unavailable" }
     | { status: "corrupt" };
 
-const decryptPersistSafe = async (encrypted: Buffer, filePath: string): Promise<TSafeDecryptResult> => {
+const decryptPersistSafe = async (encrypted: Buffer): Promise<TSafeDecryptResult> => {
     const decryptOnce = async (): Promise<TSafeDecryptResult> => {
         const decrypted = await withTimeout(
             safeStorage.decryptStringAsync(encrypted),
@@ -414,7 +423,7 @@ const decryptPersistSafe = async (encrypted: Buffer, filePath: string): Promise<
         );
         if (!decrypted) {
             debug("decryptPersistSafe: decryption timed out");
-            markDecryptTimeout(filePath);
+            markDecryptTimeout();
             return { status: "unavailable" };
         }
         if (!decrypted.result) {
@@ -423,7 +432,7 @@ const decryptPersistSafe = async (encrypted: Buffer, filePath: string): Promise<
         return { status: "ok", data: decrypted.result, shouldReEncrypt: decrypted.shouldReEncrypt };
     };
 
-    if (Date.now() < (decryptRetryAfterByPath.get(filePath) || 0)) {
+    if (decryptCooldown) {
         debug("decryptPersistSafe: cooling down after decrypt timeout");
         return { status: "unavailable" };
     }
@@ -442,7 +451,7 @@ const decryptPersistSafe = async (encrypted: Buffer, filePath: string): Promise<
         if (isTemporaryError(e)) {
             return { status: "unavailable" };
         }
-        const probe = await probeSafeStorage(filePath);
+        const probe = await probeSafeStorage();
         if (!probe.keyAvailable) {
             return { status: "unavailable" };
         }
@@ -720,7 +729,7 @@ const readPersistFileUnsafe = async (
     if (safeEncrypted !== undefined) {
         // Once present, the safe storage file is authoritative unless superseded by
         // a newer legacy file: never fall back to stale legacy data if it cannot be read.
-        const decrypted = await decryptPersistSafe(safeEncrypted, safeStorageFilePath);
+        const decrypted = await decryptPersistSafe(safeEncrypted);
         if (decrypted.status === "unavailable") {
             debug("readPersistFile: safe storage unavailable", safeStorageFilePath);
             return { status: "unreadable" };
@@ -800,18 +809,20 @@ export const readPersistFile = (
         () => readPersistFileUnsafe(legacyFilePath, prefix, validateData),
     );
 
+export type TPersistWriteResult = "safe" | "legacy";
+
 const writePersistFileUnsafe = async (
     legacyFilePath: string,
     prefix: string,
     plainText: string,
-): Promise<void> => {
+): Promise<TPersistWriteResult> => {
 
     const safeStorageFilePath = getSafeStorageFilePath(legacyFilePath);
     const encrypted = await encryptPersistSafe(plainText);
     if (encrypted) {
         await writeFileAtomic(safeStorageFilePath, encrypted);
         await removeLegacyPersistFileBestEffort(legacyFilePath, "writePersistFile: remove legacy");
-        return;
+        return "safe";
     }
     // When Safe Storage is unavailable, keep writing the legacy format with
     // owner-only permissions so credentials are not lost. A newer legacy file
@@ -823,13 +834,14 @@ const writePersistFileUnsafe = async (
         throw new Error(`encryptPersistLegacy???! ${prefix}`);
     }
     await writeFileAtomic(legacyFilePath, legacyEncrypted);
+    return "legacy";
 };
 
 export const writePersistFile = (
     legacyFilePath: string,
     prefix: string,
     plainText: string,
-): Promise<void> =>
+): Promise<TPersistWriteResult> =>
     serializePersistOperation(
         legacyFilePath,
         () => writePersistFileUnsafe(legacyFilePath, prefix, plainText),
@@ -839,12 +851,14 @@ const removeQuarantinedPersistFiles = async (filePaths: string[]): Promise<void>
     await removeOrphanedPersistFiles(filePaths, [".corrupt", ".tmp"]);
 };
 
-const cleanupPersistFileRemnantsUnsafe = async (legacyFilePath: string): Promise<void> => {
-    await retryTransientFileOperation(
-        "cleanupPersistFileRemnants: remove legacy",
-        legacyFilePath,
-        () => fs.promises.rm(legacyFilePath, { force: true }),
-    );
+const cleanupPersistFileRemnantsUnsafe = async (legacyFilePath: string, preserveLegacyFilePath: boolean): Promise<void> => {
+    if (!preserveLegacyFilePath) {
+        await retryTransientFileOperation(
+            "cleanupPersistFileRemnants: remove legacy",
+            legacyFilePath,
+            () => fs.promises.rm(legacyFilePath, { force: true }),
+        );
+    }
     const legacyBackupFilePath = getLegacyBackupFilePath(legacyFilePath);
     await retryTransientFileOperation(
         "cleanupPersistFileRemnants: remove legacy backup",
@@ -854,8 +868,8 @@ const cleanupPersistFileRemnantsUnsafe = async (legacyFilePath: string): Promise
     await removeQuarantinedPersistFiles([legacyFilePath, getSafeStorageFilePath(legacyFilePath)]);
 };
 
-export const cleanupPersistFileRemnants = (legacyFilePath: string): Promise<void> =>
-    serializePersistOperation(legacyFilePath, () => cleanupPersistFileRemnantsUnsafe(legacyFilePath));
+export const cleanupPersistFileRemnants = (legacyFilePath: string, preserveLegacyFilePath = false): Promise<void> =>
+    serializePersistOperation(legacyFilePath, () => cleanupPersistFileRemnantsUnsafe(legacyFilePath, preserveLegacyFilePath));
 
 const removePersistFileUnsafe = async (legacyFilePath: string): Promise<void> => {
     // Remove the legacy copy first so a partial failure never leaves the safe

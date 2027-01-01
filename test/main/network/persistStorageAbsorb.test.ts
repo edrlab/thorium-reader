@@ -5,6 +5,7 @@ import * as path from "node:path";
 import { CookieJar } from "tough-cookie";
 
 let mockDecryptUnavailable = false;
+let mockEncryptionUnavailable = false;
 let mockDecryptGate: Promise<void> | undefined;
 let mockDecryptStarted: (() => void) | undefined;
 let mockNodeFetchResponse: unknown;
@@ -14,10 +15,15 @@ let mockFetchCookieOnCreate: (() => void) | undefined;
 
 jest.mock("electron", () => ({
     safeStorage: {
-        isAsyncEncryptionAvailable: async () => true,
-        encryptStringAsync: async (plainText: string) => Buffer.from(`safe:${plainText}`, "utf8"),
+        isAsyncEncryptionAvailable: async () => !mockEncryptionUnavailable,
+        encryptStringAsync: async (plainText: string) => {
+            if (mockEncryptionUnavailable) {
+                throw new Error("encryption unavailable");
+            }
+            return Buffer.from(`safe:${plainText}`, "utf8");
+        },
         decryptStringAsync: async (encrypted: Buffer) => {
-            if (mockDecryptUnavailable) {
+            if (mockEncryptionUnavailable || mockDecryptUnavailable) {
                 throw Object.assign(new Error("resource busy"), { code: "EBUSY" });
             }
             if (mockDecryptGate) {
@@ -132,6 +138,7 @@ describe("startup persistence absorb", () => {
 
     afterEach(() => {
         mockDecryptUnavailable = false;
+        mockEncryptionUnavailable = false;
         mockDecryptGate = undefined;
         mockDecryptStarted = undefined;
         mockNodeFetchResponse = undefined;
@@ -969,6 +976,83 @@ describe("startup persistence absorb", () => {
         expect(fs.existsSync(legacyFilePath)).toBe(false);
         expect(fs.existsSync(`${legacyFilePath}.backup`)).toBe(false);
         expect(fs.existsSync(safeStorageFilePath)).toBe(true);
+        const persisted = await readPersistFile(legacyFilePath, "CONFIGREPOSITORY_OPDS_AUTHENTICATION_TOKEN");
+        expect(persisted.status).toBe("ok");
+        expect(JSON.parse(persisted.status === "ok" ? persisted.data : "{}")).toEqual({
+            [keyB]: { accessToken: "token-b", opdsAuthenticationUrl: "https://b.example.org/auth" },
+        });
+    });
+
+    it("preserves the live legacy OPDS auth file on logout when Safe Storage is unavailable", async () => {
+        const legacyFilePath = path.join(tempDir, "opds_auth.json");
+        const { encryptPersistLegacy, readPersistFile } = await import("readium-desktop/main/fs/persistCrypto");
+        const keyA = `CONFIGREPOSITORY_OPDS_AUTHENTICATION_TOKEN.${Buffer.from("a.example.org").toString("base64")}`;
+        const keyB = `CONFIGREPOSITORY_OPDS_AUTHENTICATION_TOKEN.${Buffer.from("b.example.org").toString("base64")}`;
+        const legacyData = JSON.stringify({
+            [keyA]: { accessToken: "token-a", opdsAuthenticationUrl: "https://a.example.org/auth" },
+            [keyB]: { accessToken: "token-b", opdsAuthenticationUrl: "https://b.example.org/auth" },
+        });
+        fs.writeFileSync(
+            legacyFilePath,
+            encryptPersistLegacy(legacyData, "CONFIGREPOSITORY_OPDS_AUTHENTICATION_TOKEN", legacyFilePath),
+        );
+
+        jest.resetModules();
+        const diMock = mockPath(legacyFilePath);
+        jest.doMock("../../../src/main/di", () => diMock);
+        jest.doMock("readium-desktop/main/di", () => diMock);
+        jest.doMock("readium-desktop/main/network/fetch", () => ({
+            fetchWithCookie: jest.fn(),
+        }));
+        const { absorbDBToJson, deleteAuthenticationToken } = await import("readium-desktop/main/network/http");
+
+        mockEncryptionUnavailable = true;
+        await absorbDBToJson();
+        await deleteAuthenticationToken("a.example.org");
+
+        expect(fs.existsSync(legacyFilePath)).toBe(true);
+        expect(fs.existsSync(`${legacyFilePath}.backup`)).toBe(false);
+        const persisted = await readPersistFile(legacyFilePath, "CONFIGREPOSITORY_OPDS_AUTHENTICATION_TOKEN");
+        expect(persisted.status).toBe("ok");
+        expect(JSON.parse(persisted.status === "ok" ? persisted.data : "{}")).toEqual({
+            [keyB]: { accessToken: "token-b", opdsAuthenticationUrl: "https://b.example.org/auth" },
+        });
+    });
+
+    it("preserves other legacy OPDS tokens on 401 token deletion when Safe Storage is unavailable", async () => {
+        const legacyFilePath = path.join(tempDir, "opds_auth.json");
+        const { encryptPersistLegacy, readPersistFile } = await import("readium-desktop/main/fs/persistCrypto");
+        const keyA = `CONFIGREPOSITORY_OPDS_AUTHENTICATION_TOKEN.${Buffer.from("a.example.org").toString("base64")}`;
+        const keyB = `CONFIGREPOSITORY_OPDS_AUTHENTICATION_TOKEN.${Buffer.from("b.example.org").toString("base64")}`;
+        const legacyData = JSON.stringify({
+            [keyA]: { accessToken: "token-a", opdsAuthenticationUrl: "https://a.example.org/auth" },
+            [keyB]: { accessToken: "token-b", opdsAuthenticationUrl: "https://b.example.org/auth" },
+        });
+        fs.writeFileSync(
+            legacyFilePath,
+            encryptPersistLegacy(legacyData, "CONFIGREPOSITORY_OPDS_AUTHENTICATION_TOKEN", legacyFilePath),
+        );
+
+        jest.resetModules();
+        const diMock = mockPath(legacyFilePath);
+        jest.doMock("../../../src/main/di", () => diMock);
+        jest.doMock("readium-desktop/main/di", () => diMock);
+        jest.doMock("readium-desktop/main/network/fetch", () => ({
+            fetchWithCookie: jest.fn(async (url: string) => makeHttpResponse(401, url)),
+        }));
+        const {
+            absorbDBToJson,
+            getAuthenticationToken,
+            httpGet,
+        } = await import("readium-desktop/main/network/http");
+
+        mockEncryptionUnavailable = true;
+        await absorbDBToJson();
+        await expect(httpGet("https://a.example.org/resource")).resolves.toMatchObject({ statusCode: 401 });
+
+        await expect(getAuthenticationToken(new URL("https://a.example.org/"))).resolves.toBeUndefined();
+        expect(fs.existsSync(legacyFilePath)).toBe(true);
+        expect(fs.existsSync(`${legacyFilePath}.backup`)).toBe(false);
         const persisted = await readPersistFile(legacyFilePath, "CONFIGREPOSITORY_OPDS_AUTHENTICATION_TOKEN");
         expect(persisted.status).toBe("ok");
         expect(JSON.parse(persisted.status === "ok" ? persisted.data : "{}")).toEqual({

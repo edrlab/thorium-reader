@@ -159,14 +159,14 @@ const persistAuthenticationTokenSnapshot = async (clearPendingWipe = pendingToke
     const generation = authenticationTokenGeneration;
     const revision = authenticationTokenRevision;
     const deletions = [...pendingTokenDeletions];
-    await writePersistFile(
+    const writeResult = await writePersistFile(
         opdsAuthFilePath,
         CONFIGREPOSITORY_OPDS_AUTHENTICATION_TOKEN,
         JSON.stringify(authenticationToken),
     );
     if (deletions.length > 0) {
         // Explicit credential removal must not remain recoverable in legacy backups.
-        await cleanupPersistFileRemnants(opdsAuthFilePath);
+        await cleanupPersistFileRemnants(opdsAuthFilePath, writeResult === "legacy");
     }
     if (generation === authenticationTokenGeneration && revision === authenticationTokenRevision) {
         persistedAuthenticationTokenRevision = revision;

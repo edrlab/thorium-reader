@@ -136,9 +136,9 @@ export const removeCookiesFromHost = async (host: string) => {
             throw new Error(`Cookie jar is unreadable; cannot persist cookie removal for ${host}`);
         }
         const str = JSON.stringify(cookieJar.serializeSync());
-        await writePersistFile(cookiejarFilePath, CONFIGREPOSITORY_COOKIEJAR, str);
+        const writeResult = await writePersistFile(cookiejarFilePath, CONFIGREPOSITORY_COOKIEJAR, str);
         // Explicit cookie removal must not remain recoverable in legacy backups.
-        await cleanupPersistFileRemnants(cookiejarFilePath);
+        await cleanupPersistFileRemnants(cookiejarFilePath, writeResult === "legacy");
         if (generation === cookieJarGeneration) {
             pendingCookieDeletions.delete(host);
             pendingCookieJarWipe = false;
@@ -220,8 +220,8 @@ export const fetchCookieJarPersistence = async () => {
     const str = JSON.stringify(cookieJar.serializeSync());
     const pendingDeletions = [...pendingCookieDeletions];
     if (pendingDeletions.length > 0) {
-        await writePersistFile(cookiejarFilePath, CONFIGREPOSITORY_COOKIEJAR, str);
-        await cleanupPersistFileRemnants(cookiejarFilePath);
+        const writeResult = await writePersistFile(cookiejarFilePath, CONFIGREPOSITORY_COOKIEJAR, str);
+        await cleanupPersistFileRemnants(cookiejarFilePath, writeResult === "legacy");
         if (generation === cookieJarGeneration) {
             for (const host of pendingDeletions) {
                 pendingCookieDeletions.delete(host);
@@ -229,7 +229,7 @@ export const fetchCookieJarPersistence = async () => {
         }
         return;
     }
-    return await writePersistFile(cookiejarFilePath, CONFIGREPOSITORY_COOKIEJAR, str);
+    await writePersistFile(cookiejarFilePath, CONFIGREPOSITORY_COOKIEJAR, str);
 };
 
 const importCookies = async (
@@ -315,13 +315,13 @@ const fetchFactoryUnsafe = async (generation: number): Promise<typeof nodeFetch>
         if (shouldPersist) {
             try {
                 const str = JSON.stringify(cookieJar.serializeSync());
-                await writePersistFile(
+                const writeResult = await writePersistFile(
                     cookiejarFilePath,
                     CONFIGREPOSITORY_COOKIEJAR,
                     str,
                 );
                 if (pendingDeletions.length > 0) {
-                    await cleanupPersistFileRemnants(cookiejarFilePath);
+                    await cleanupPersistFileRemnants(cookiejarFilePath, writeResult === "legacy");
                 }
                 if (generation === cookieJarGeneration) {
                     for (const host of pendingDeletions) {
