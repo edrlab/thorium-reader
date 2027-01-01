@@ -139,6 +139,7 @@ let authenticationTokenRevision = 0;
 let persistedAuthenticationTokenRevision = 0;
 let pendingTokenLegacyRemoval = false;
 let pendingAuthenticationTokenWipe = false;
+let pendingAuthenticationTokenWipeRevision = 0;
 let authenticationTokenWipePromise: Promise<void> | undefined;
 const tokenRevisions = new Map<string, number>();
 
@@ -163,6 +164,7 @@ const persistAuthenticationTokenSnapshot = async (removeLegacy = pendingTokenLeg
         pendingTokenLegacyRemoval = false;
         if (removeLegacy) {
             pendingAuthenticationTokenWipe = false;
+            pendingAuthenticationTokenWipeRevision = 0;
         }
         for (const id of deletions) {
             pendingTokenDeletions.delete(id);
@@ -311,10 +313,11 @@ export const flushPendingAuthenticationTokens = async (): Promise<void> => {
     while (hasPendingAuthenticationTokenPersistence()) {
         if (pendingAuthenticationTokenWipe) {
             const generation = authenticationTokenGeneration;
-            const revision = authenticationTokenRevision;
+            const revision = pendingAuthenticationTokenWipeRevision;
             await removePersistFile(opdsAuthFilePath);
             if (generation === authenticationTokenGeneration) {
                 pendingAuthenticationTokenWipe = false;
+                pendingAuthenticationTokenWipeRevision = 0;
                 persistedAuthenticationTokenRevision = Math.max(persistedAuthenticationTokenRevision, revision);
             }
         } else {
@@ -395,11 +398,13 @@ export const wipeAuthenticationTokenStorage = async () => {
     authenticationTokenRevision++;
     const revision = authenticationTokenRevision;
     pendingAuthenticationTokenWipe = true;
+    pendingAuthenticationTokenWipeRevision = revision;
     authenticationTokenInitialized = true;
     authenticationTokenUnreadable = false;
     const wipe = removePersistFile(opdsAuthFilePath).then(() => {
         if (generation === authenticationTokenGeneration) {
             pendingAuthenticationTokenWipe = false;
+            pendingAuthenticationTokenWipeRevision = 0;
             persistedAuthenticationTokenRevision = Math.max(persistedAuthenticationTokenRevision, revision);
         }
     });

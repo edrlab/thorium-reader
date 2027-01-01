@@ -24,6 +24,7 @@ import {
     removePersistFile,
     writePersistFile,
 } from "readium-desktop/main/fs/persistCrypto";
+import type { TPersistReadResult } from "readium-desktop/main/fs/persistCrypto";
 import { CookieJar } from "tough-cookie";
 
 import { cookiejarFilePath } from "../di";
@@ -36,9 +37,14 @@ let fetchLocal: typeof nodeFetch | undefined;
 let cookieJar: CookieJar;
 let cookieJarUnreadable = false;
 let cookieJarGeneration = 0;
+let pendingCookieJarWipe = false;
 let cookieJarWipePromise: Promise<void> | undefined;
 let fetchFactoryPromise: Promise<typeof nodeFetch> | undefined;
 const pendingCookieDeletions = new Set<string>();
+
+const createCookieFetch = (jar: CookieJar): typeof nodeFetch =>
+    // ignoreError===true because https://github.com/edrlab/thorium-reader/issues/1424
+    fetchCookie(nodeFetch as unknown as typeof fetch, jar, true) as unknown as typeof nodeFetch;
 
 const waitForCookieJarWipe = async () => {
     while (cookieJarWipePromise !== undefined) {
@@ -123,6 +129,7 @@ export const removeCookiesFromHost = async (host: string) => {
         await writePersistFile(cookiejarFilePath, CONFIGREPOSITORY_COOKIEJAR, str, { removeLegacy: true });
         if (generation === cookieJarGeneration) {
             pendingCookieDeletions.delete(host);
+            pendingCookieJarWipe = false;
         }
     }
 };
@@ -131,9 +138,11 @@ export const removeCookiesFromHost = async (host: string) => {
 export const cleanCookieJar = async () => {
 
     cookieJarGeneration++;
+    const generation = cookieJarGeneration;
     const previousCookieJar = cookieJar;
     cookieJar = new CookieJar();
     fetchLocal = undefined;
+    pendingCookieJarWipe = true;
     const wipe = (async () => {
         if (previousCookieJar) {
             await previousCookieJar.removeAllCookies();
@@ -141,6 +150,9 @@ export const cleanCookieJar = async () => {
         pendingCookieDeletions.clear();
         cookieJarUnreadable = false;
         await removePersistFile(cookiejarFilePath);
+        if (generation === cookieJarGeneration) {
+            pendingCookieJarWipe = false;
+        }
     })();
     cookieJarWipePromise = wipe;
     try {
@@ -149,6 +161,9 @@ export const cleanCookieJar = async () => {
         if (cookieJarWipePromise === wipe) {
             cookieJarWipePromise = undefined;
         }
+        if (generation === cookieJarGeneration && !cookieJarUnreadable) {
+            fetchLocal = createCookieFetch(cookieJar);
+        }
     }
 };
 
@@ -156,8 +171,19 @@ export const cleanCookieJar = async () => {
 export const fetchCookieJarPersistence = async () => {
     await waitForCookieJarWipe();
     const generation = cookieJarGeneration;
+    if (pendingCookieJarWipe) {
+        await removePersistFile(cookiejarFilePath);
+        if (generation !== cookieJarGeneration) {
+            return;
+        }
+        pendingCookieJarWipe = false;
+    }
     if (cookieJarUnreadable) {
-        fetchLocal = await fetchFactory();
+        const factoryFetch = await fetchFactory();
+        if (generation !== cookieJarGeneration) {
+            return;
+        }
+        fetchLocal = factoryFetch;
     }
     if (generation !== cookieJarGeneration) {
         return;
@@ -205,7 +231,22 @@ const importCookies = async (
 const fetchFactoryUnsafe = async (generation: number): Promise<typeof nodeFetch> => {
 
     const wasUnreadable = cookieJarUnreadable;
-    const result = await readPersistFile(cookiejarFilePath, CONFIGREPOSITORY_COOKIEJAR, isValidCookieJar);
+    let result: TPersistReadResult;
+    if (pendingCookieJarWipe) {
+        if (generation === cookieJarGeneration) {
+            try {
+                await removePersistFile(cookiejarFilePath);
+                if (generation === cookieJarGeneration) {
+                    pendingCookieJarWipe = false;
+                }
+            } catch (e) {
+                debug("fetchFactory: failed to retry pending cookie jar wipe", e);
+            }
+        }
+        result = { status: "missing" };
+    } else {
+        result = await readPersistFile(cookiejarFilePath, CONFIGREPOSITORY_COOKIEJAR, isValidCookieJar);
+    }
     if (generation !== cookieJarGeneration) {
         debug("fetchFactory: cookie jar cleaned while loading");
     } else if (result.status === "unreadable") {
@@ -243,7 +284,7 @@ const fetchFactoryUnsafe = async (generation: number): Promise<typeof nodeFetch>
         cookieJar = new CookieJar();
     }
 
-    if (generation === cookieJarGeneration && !cookieJarUnreadable) {
+    if (generation === cookieJarGeneration && !cookieJarUnreadable && !pendingCookieJarWipe) {
         const pendingDeletions = [...pendingCookieDeletions];
         const shouldPersist = wasUnreadable || pendingDeletions.length > 0;
         if (shouldPersist) {
@@ -266,9 +307,7 @@ const fetchFactoryUnsafe = async (generation: number): Promise<typeof nodeFetch>
         }
     }
 
-    // ignoreError===true because https://github.com/edrlab/thorium-reader/issues/1424
-    const _fetch = fetchCookie(nodeFetch as unknown as typeof fetch, cookieJar, true) as unknown as typeof nodeFetch;
-    return _fetch;
+    return createCookieFetch(cookieJar);
 };
 
 const fetchFactory = async (): Promise<typeof nodeFetch> => {

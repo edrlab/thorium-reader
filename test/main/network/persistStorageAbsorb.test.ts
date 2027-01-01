@@ -10,6 +10,7 @@ let mockDecryptStarted: (() => void) | undefined;
 let mockNodeFetchResponse: unknown;
 let mockNodeFetchGate: Promise<void> | undefined;
 let mockNodeFetchStarted: (() => void) | undefined;
+let mockFetchCookieOnCreate: (() => void) | undefined;
 
 jest.mock("electron", () => ({
     safeStorage: {
@@ -136,6 +137,7 @@ describe("startup persistence absorb", () => {
         mockNodeFetchResponse = undefined;
         mockNodeFetchGate = undefined;
         mockNodeFetchStarted = undefined;
+        mockFetchCookieOnCreate = undefined;
         jest.resetModules();
         fs.rmSync(tempDir, { recursive: true, force: true });
     });
@@ -1577,5 +1579,167 @@ describe("startup persistence absorb", () => {
         expect(persisted.status).toBe("ok");
         const restoredJar = CookieJar.deserializeSync(persisted.status === "ok" ? persisted.data : "{}");
         await expect(restoredJar.getCookies("https://a.example.org/")).resolves.toHaveLength(0);
+    });
+
+    it("retries a failed cookie jar wipe on shutdown without reloading wiped cookies", async () => {
+        const legacyFilePath = path.join(tempDir, "cookie_jar.json");
+        const safeStorageFilePath = path.join(tempDir, "cookie_jar.safe.json");
+        const jar = new CookieJar();
+        await jar.setCookie("session=secret; Path=/", "https://a.example.org/");
+        const storageData = JSON.stringify(jar.serializeSync());
+        const { encryptPersistLegacy } = await import("readium-desktop/main/fs/persistCrypto");
+        fs.writeFileSync(
+            legacyFilePath,
+            encryptPersistLegacy(storageData, "CONFIGREPOSITORY_COOKIEJAR", legacyFilePath),
+        );
+        fs.writeFileSync(safeStorageFilePath, `safe:${storageData}`);
+
+        jest.resetModules();
+        jest.dontMock("readium-desktop/main/network/fetch");
+        jest.dontMock("../../../src/main/network/fetch");
+        const diMock = mockPath(legacyFilePath);
+        jest.doMock("../../../src/main/di", () => diMock);
+        jest.doMock("readium-desktop/main/di", () => diMock);
+        const { absorbDBToJson, cleanCookieJar, fetchCookieJarPersistence, fetchWithCookie } =
+            await import("readium-desktop/main/network/fetch");
+        mockNodeFetchResponse = {
+            status: 200,
+            url: "https://a.example.org/",
+            headers: {
+                raw: () => ({ "set-cookie": ["fresh=1; Path=/"] }),
+            },
+        };
+
+        await absorbDBToJson();
+        const removeSpy = jest.spyOn(fs.promises, "rm").mockRejectedValueOnce(new Error("remove failed"));
+        try {
+            await expect(cleanCookieJar()).rejects.toThrow("remove failed");
+        } finally {
+            removeSpy.mockRestore();
+        }
+        expect(fs.existsSync(safeStorageFilePath)).toBe(true);
+        expect(fs.existsSync(legacyFilePath)).toBe(true);
+
+        await fetchWithCookie("https://a.example.org/");
+        await fetchCookieJarPersistence();
+
+        expect(fs.existsSync(legacyFilePath)).toBe(false);
+        const { readPersistFile } = await import("readium-desktop/main/fs/persistCrypto");
+        const persisted = await readPersistFile(legacyFilePath, "CONFIGREPOSITORY_COOKIEJAR");
+        expect(persisted.status).toBe("ok");
+        const restoredJar = CookieJar.deserializeSync(persisted.status === "ok" ? persisted.data : "{}");
+        const cookies = await restoredJar.getCookies("https://a.example.org/");
+        expect(cookies.map((cookie) => cookie.key)).toEqual(["fresh"]);
+    });
+
+    it("persists OPDS credentials saved after a failed wipe during shutdown flush", async () => {
+        const legacyFilePath = path.join(tempDir, "opds_auth.json");
+        const safeStorageFilePath = path.join(tempDir, "opds_auth.safe.json");
+        const keyA = `CONFIGREPOSITORY_OPDS_AUTHENTICATION_TOKEN.${Buffer.from("example.org").toString("base64")}`;
+        fs.writeFileSync(safeStorageFilePath, `safe:${JSON.stringify({
+            [keyA]: { accessToken: "old-token", opdsAuthenticationUrl: "https://example.org/auth" },
+        })}`);
+
+        jest.resetModules();
+        const diMock = mockPath(legacyFilePath);
+        jest.doMock("../../../src/main/di", () => diMock);
+        jest.doMock("readium-desktop/main/di", () => diMock);
+        jest.doMock("readium-desktop/main/network/fetch", () => ({
+            fetchWithCookie: jest.fn(),
+        }));
+        const {
+            absorbDBToJson,
+            flushPendingAuthenticationTokens,
+            httpSetAuthenticationToken,
+            wipeAuthenticationTokenStorage,
+        } = await import("readium-desktop/main/network/http");
+
+        await absorbDBToJson();
+        const removeSpy = jest.spyOn(fs.promises, "rm").mockRejectedValueOnce(new Error("remove failed"));
+        try {
+            await expect(wipeAuthenticationTokenStorage()).rejects.toThrow("remove failed");
+        } finally {
+            removeSpy.mockRestore();
+        }
+        const renameSpy = jest.spyOn(fs.promises, "rename").mockRejectedValueOnce(new Error("rename failed"));
+        try {
+            await httpSetAuthenticationToken({
+                accessToken: "new-token",
+                opdsAuthenticationUrl: "https://example.org/auth",
+            });
+        } finally {
+            renameSpy.mockRestore();
+        }
+        expect(fs.existsSync(safeStorageFilePath)).toBe(true);
+
+        await flushPendingAuthenticationTokens();
+
+        const persisted = fs.readFileSync(safeStorageFilePath, "utf8");
+        expect(JSON.parse(persisted.replace(/^safe:/, ""))).toEqual({
+            [keyA]: { accessToken: "new-token", opdsAuthenticationUrl: "https://example.org/auth" },
+        });
+    });
+
+    it("does not capture a pre-wipe fetchLocal when cookie jar persistence recovers during cleanCookieJar", async () => {
+        const legacyFilePath = path.join(tempDir, "cookie_jar.json");
+        const safeStorageFilePath = path.join(tempDir, "cookie_jar.safe.json");
+        const jar = new CookieJar();
+        await jar.setCookie("session=secret; Path=/", "https://a.example.org/");
+        fs.writeFileSync(safeStorageFilePath, `safe:${JSON.stringify(jar.serializeSync())}`);
+
+        jest.resetModules();
+        jest.dontMock("readium-desktop/main/network/fetch");
+        jest.dontMock("../../../src/main/network/fetch");
+        mockFetchCookieOnCreate = undefined;
+        jest.doMock("fetch-cookie", () => {
+            const actualModule = jest.requireActual("fetch-cookie") as {
+                default?: (fetchImpl: unknown, jar: CookieJar, ignoreError?: boolean) => unknown;
+            };
+            const actualFetchCookie = (actualModule.default ?? actualModule) as
+                (fetchImpl: unknown, jar: CookieJar, ignoreError?: boolean) => unknown;
+            return {
+                __esModule: true,
+                default: (fetchImpl: unknown, jar: CookieJar, ignoreError?: boolean) => {
+                    const wrapped = actualFetchCookie(fetchImpl, jar, ignoreError);
+                    const callback = mockFetchCookieOnCreate;
+                    mockFetchCookieOnCreate = undefined;
+                    callback?.();
+                    return wrapped;
+                },
+            };
+        });
+        const diMock = mockPath(legacyFilePath);
+        jest.doMock("../../../src/main/di", () => diMock);
+        jest.doMock("readium-desktop/main/di", () => diMock);
+        const { absorbDBToJson, cleanCookieJar, fetchCookieJarPersistence, fetchWithCookie } =
+            await import("readium-desktop/main/network/fetch");
+        mockNodeFetchResponse = {
+            status: 200,
+            url: "https://a.example.org/",
+            headers: {
+                raw: () => ({ "set-cookie": ["fresh=1; Path=/"] }),
+            },
+        };
+
+        mockDecryptUnavailable = true;
+        await absorbDBToJson();
+        mockDecryptUnavailable = false;
+
+        let cleanPromise: Promise<void> | undefined;
+        mockFetchCookieOnCreate = () => {
+            cleanPromise = cleanCookieJar();
+        };
+        await fetchCookieJarPersistence();
+        await cleanPromise;
+
+        await fetchWithCookie("https://a.example.org/");
+        await fetchCookieJarPersistence();
+
+        const { readPersistFile } = await import("readium-desktop/main/fs/persistCrypto");
+        const persisted = await readPersistFile(legacyFilePath, "CONFIGREPOSITORY_COOKIEJAR");
+        expect(persisted.status).toBe("ok");
+        const restoredJar = CookieJar.deserializeSync(persisted.status === "ok" ? persisted.data : "{}");
+        const cookies = await restoredJar.getCookies("https://a.example.org/");
+        expect(cookies.map((cookie) => cookie.key)).toEqual(["fresh"]);
     });
 });
