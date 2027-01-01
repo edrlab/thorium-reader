@@ -37,7 +37,7 @@ export const test = base.extend<{ app: ElectronApplication; library: Page; reade
     },
 });
 
-async function thoriumWindow(app: ElectronApplication, kind: "library" | "reader") {
+export async function thoriumWindow(app: ElectronApplication, kind: "library" | "reader") {
     const find = () => app.windows().find((win) => win.url().split(/[?#]/, 1)[0].endsWith("/index_" + kind + ".html"));
     await expect.poll(() => !!find(), { timeout: 25_000, message: "Waiting for " + kind }).toBe(true);
     return find()!;

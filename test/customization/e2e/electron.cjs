@@ -8,4 +8,19 @@ if (!path.isAbsolute(data) || path.resolve(app.getPath("userData")) !== path.res
 }
 app.setAsDefaultProtocolClient = () => false;
 app.getPreferredSystemLanguages = () => ["en"];
+if (process.env.THORIUM_E2E_COVERAGE === "1") {
+    const fs = require("node:fs");
+    const { ipcMain } = require("electron");
+    const snapshot = ({ sender, senderFrame }, counters) => {
+        if (!senderFrame || senderFrame !== sender.mainFrame ||
+            !/^(?:filex:\/\/0\.0\.0\.0\/.*\/index_(?:library|reader)\.html|thoriumhttps:\/\/0\.0\.0\.0\/pdfjs\/web\/viewer\.html)(?:[?#]|$)/.test(senderFrame.url)) {
+            return false;
+        }
+        // Overwrite earlier checkpoints from this window, keeping separate launches and guests.
+        fs.writeFileSync(path.join(data, `e2e-coverage-${process.pid}-${sender.id}.json`), JSON.stringify(counters));
+        return true;
+    };
+    ipcMain.on("thorium:e2e-coverage", snapshot);
+    ipcMain.handle("thorium:e2e-coverage", snapshot);
+}
 require("../../../dist/main.js");

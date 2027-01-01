@@ -31,14 +31,19 @@ function silence() {
 
 export async function writeSelectionPublication(file: string, kind: SelectionPublication) {
     if (kind === "pdf") {
-        const stream = "BT /F1 16 Tf 20 100 Td (Sample page) Tj ET";
+        const pages = ["Alpha", "Bravo", "Charlie"];
         const objects = [
             "<< /Type /Catalog /Pages 2 0 R >>",
-            "<< /Type /Pages /Count 1 /Kids [3 0 R] >>",
-            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 200] /Contents 4 0 R " +
-                "/Resources << /Font << /F1 << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> >> >> >> >>",
-            `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`,
+            `<< /Type /Pages /Count ${pages.length} /Kids [${pages.map((_, i) => `${3 + 2 * i} 0 R`).join(" ")}] >>`,
         ];
+        for (const title of pages) {
+            const stream = `BT /F1 16 Tf 20 360 Td (${title}) Tj ET`;
+            objects.push(
+                `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 420] /Contents ${objects.length + 2} 0 R ` +
+                    "/Resources << /Font << /F1 << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> >> >> >>",
+                `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`,
+            );
+        }
         let pdf = "%PDF-1.4\n";
         let xref = `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
         objects.forEach((object, i) => {

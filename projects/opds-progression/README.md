@@ -24,6 +24,18 @@ node projects/opds-progression/server.mjs 5000
 
 The server binds only to `127.0.0.1`. Stop it with `Ctrl+C`.
 
+### Test a protected catalog
+
+```sh
+npm run start:opds-progression-server -- --basic-auth
+```
+
+In Thorium, add and open the catalog. Try a wrong password, then sign in with
+username `reader` and password `local-only`. These are dummy credentials for
+loopback tests. The catalog, EPUB, progression endpoint and test controls all
+require HTTP Basic authentication in this mode. Add `-u reader:local-only` to
+the curl commands below.
+
 ## Manual end-to-end flow
 
 1. Start the server.

@@ -17,6 +17,26 @@ const INVALID_PAYLOAD_PROBLEM_TYPE = "https://registry.opds.io/error#progression
 const LOCKED_PROBLEM_TYPE = "https://registry.opds.io/error#progression-locked";
 const STALE_PROBLEM_TYPE = "https://registry.opds.io/error#progression-date";
 
+test("Basic auth protects the catalog, acquisition and reading position on the same origin", async (context) => {
+    const basicAuth = { username: "reader", password: "local-only" };
+    const server = await startOpdsProgressionServer(0, { basicAuth, log: () => {} });
+    context.after(() => closeOpdsProgressionServer(server));
+    const catalogUrl = `http://127.0.0.1:${server.address().port}/opds/v2/catalog.json`;
+    const headers = { Authorization: "Basic " + Buffer.from("reader:local-only").toString("base64") };
+    const challenge = await fetch(catalogUrl);
+    assert.equal(challenge.status, 401);
+    assert.match(challenge.headers.get("www-authenticate"), /^Basic realm=/);
+    const invalid = { Authorization: "Basic " + Buffer.from("reader:wrong").toString("base64") };
+    assert.equal((await fetch(catalogUrl, { headers: invalid })).status, 401);
+    const feed = await (await fetch(catalogUrl, { headers })).json();
+    const [book, progression] = feed.publications[0].links.map(link => new URL(link.href, catalogUrl));
+    assert.equal((await fetch(book, { method: "HEAD" })).status, 401);
+    assert.equal((await fetch(book, { method: "HEAD", headers })).status, 200);
+    assert.equal((await fetch(progression, { method: "PUT", headers: invalid, body: "{}" })).status, 401);
+    const state = await (await fetch(new URL("/__test/state", catalogUrl), { headers })).json();
+    assert.equal(state.requests.progressionPutCount, 0);
+});
+
 test("logs incoming requests and completed responses without sensitive request data", async (context) => {
     const logs = [];
     const server = await startOpdsProgressionServer(0, { log: (event, details) => logs.push({ event, details }) });
