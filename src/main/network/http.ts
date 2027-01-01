@@ -140,7 +140,7 @@ const pendingTokenDeletions = new Set<string>();
 
 const authenticationTokenInitInternal = async (generation: number): Promise<boolean> => {
 
-    const pendingTokens = authenticationTokenUnreadable ? authenticationToken : undefined;
+    const wasUnreadable = authenticationTokenUnreadable;
     const result = await readPersistFile(
         opdsAuthFilePath,
         CONFIGREPOSITORY_OPDS_AUTHENTICATION_TOKEN,
@@ -178,6 +178,7 @@ const authenticationTokenInitInternal = async (generation: number): Promise<bool
         }
     }
 
+    const pendingTokens = wasUnreadable ? authenticationToken : undefined;
     const mergedTokens: Record<string, IOpdsAuthenticationToken> = {
         ...docs,
         ...(pendingTokens || {}),
@@ -186,17 +187,19 @@ const authenticationTokenInitInternal = async (generation: number): Promise<bool
         delete mergedTokens[id];
     }
     authenticationToken = mergedTokens;
-    if (pendingTokenDeletions.size > 0) {
-        if (loadedFromDisk) {
+    const hasPendingTokens = Object.keys(pendingTokens || {}).length > 0;
+    const hasPendingDeletions = pendingTokenDeletions.size > 0;
+    if (hasPendingTokens || hasPendingDeletions) {
+        if (loadedFromDisk || Object.keys(mergedTokens).length > 0) {
             try {
                 await writePersistFile(
                     opdsAuthFilePath,
                     CONFIGREPOSITORY_OPDS_AUTHENTICATION_TOKEN,
                     JSON.stringify(authenticationToken),
-                    { removeLegacy: true },
+                    { removeLegacy: hasPendingDeletions },
                 );
             } catch (err) {
-                debug("authenticationTokenInit: failed to persist pending token deletions", err);
+                debug("authenticationTokenInit: failed to persist pending token changes", err);
                 if (generation === authenticationTokenGeneration) {
                     authenticationTokenUnreadable = true;
                 }

@@ -164,6 +164,7 @@ const importCookies = async (
 
 const fetchFactoryUnsafe = async (generation: number): Promise<typeof nodeFetch> => {
 
+    const wasUnreadable = cookieJarUnreadable;
     const result = await readPersistFile(cookiejarFilePath, CONFIGREPOSITORY_COOKIEJAR, isValidCookieJar);
     let loadedFromDisk = false;
     if (generation !== cookieJarGeneration) {
@@ -210,20 +211,38 @@ const fetchFactoryUnsafe = async (generation: number): Promise<typeof nodeFetch>
         cookieJar = new CookieJar();
     }
 
-    if (generation === cookieJarGeneration && !cookieJarUnreadable && pendingCookieDeletions.size > 0) {
-        for (const host of pendingCookieDeletions) {
+    if (generation === cookieJarGeneration && !cookieJarUnreadable) {
+        const pendingDeletions = [...pendingCookieDeletions];
+        for (const host of pendingDeletions) {
+            if (generation !== cookieJarGeneration) {
+                break;
+            }
             await removeCookiesFromJar(cookieJar, host);
         }
-        if (loadedFromDisk) {
-            try {
-                const str = JSON.stringify(cookieJar.serializeSync());
-                await writePersistFile(cookiejarFilePath, CONFIGREPOSITORY_COOKIEJAR, str, { removeLegacy: true });
-                pendingCookieDeletions.clear();
-            } catch (e) {
-                debug("fetchFactory: failed to persist pending cookie deletions", e);
+        if (generation === cookieJarGeneration) {
+            const shouldPersist = wasUnreadable || (pendingDeletions.length > 0 && loadedFromDisk);
+            if (shouldPersist) {
+                try {
+                    const str = JSON.stringify(cookieJar.serializeSync());
+                    await writePersistFile(
+                        cookiejarFilePath,
+                        CONFIGREPOSITORY_COOKIEJAR,
+                        str,
+                        pendingDeletions.length > 0 ? { removeLegacy: true } : undefined,
+                    );
+                    if (generation === cookieJarGeneration) {
+                        for (const host of pendingDeletions) {
+                            pendingCookieDeletions.delete(host);
+                        }
+                    }
+                } catch (e) {
+                    debug("fetchFactory: failed to persist pending cookie changes", e);
+                }
+            } else if (pendingDeletions.length > 0) {
+                for (const host of pendingDeletions) {
+                    pendingCookieDeletions.delete(host);
+                }
             }
-        } else {
-            pendingCookieDeletions.clear();
         }
     }
 

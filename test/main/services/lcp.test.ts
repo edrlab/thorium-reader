@@ -528,7 +528,9 @@ describe("LcpManager unlock persistence", () => {
             tryUserKeys.mockClear();
             await expect(manager.unlockPublication(publicationDocument, undefined)).resolves.toBeUndefined();
             expect(tryUserKeys).toHaveBeenCalledWith([passphraseHash]);
-            expect(fs.readFileSync(safeFilePath, "utf8")).toBe("{}");
+            expect(JSON.parse(fs.readFileSync(safeFilePath, "utf8"))["publication-1"]).toEqual({
+                passphrase: passphraseHash,
+            });
         } finally {
             streamerCachedPublicationMock.mockReset();
             mockLcpHashesFilePath = "";
@@ -559,7 +561,9 @@ describe("LcpManager unlock persistence", () => {
             tryUserKeys.mockClear();
             await expect(manager.unlockPublication(publicationDocument, undefined)).resolves.toBeUndefined();
             expect(tryUserKeys).toHaveBeenCalledWith([passphraseHash]);
-            expect(fs.readFileSync(safeFilePath, "utf8")).toBe("{}");
+            expect(JSON.parse(fs.readFileSync(safeFilePath, "utf8"))["publication-1"]).toEqual({
+                passphrase: passphraseHash,
+            });
         } finally {
             streamerCachedPublicationMock.mockReset();
             mockLcpHashesFilePath = "";
@@ -594,7 +598,9 @@ describe("LcpManager unlock persistence", () => {
             tryUserKeys.mockClear();
             await expect(manager.unlockPublication(publicationDocument, undefined)).resolves.toBeUndefined();
             expect(tryUserKeys).toHaveBeenCalledWith([passphraseHash]);
-            expect(fs.readFileSync(safeFilePath, "utf8")).toBe("{}");
+            expect(JSON.parse(fs.readFileSync(safeFilePath, "utf8"))["publication-1"]).toEqual({
+                passphrase: passphraseHash,
+            });
         } finally {
             streamerCachedPublicationMock.mockReset();
             mockLcpHashesFilePath = "";
