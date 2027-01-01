@@ -208,8 +208,11 @@ test("fixed-layout pages meet at the spine when fit changes from height to width
             expectPx("Spread seam", first.right, second.x);
         }).toPass({ timeout: 12_000 });
     }
-    await reader.getByRole("button", { name: "Fit Zoom" }).click();
+    await Promise.all([desktop.waitForChapter("page0.xhtml"), desktop.waitForChapter("page1.xhtml")]);
+    const fit = reader.getByRole("button", { name: "Fit Zoom" });
+    await fit.click();
     await reader.getByRole("option", { name: "200%" }).click();
+    await expect(reader.getByRole("button", { name: /200%.*Zoom/ })).toBeVisible();
     await expect(async () => {
         const [first, second] = await Promise.all([box(left), box(right)]);
         expectPx("Zoomed page width", first.width, 800);
@@ -224,6 +227,7 @@ test("fixed-layout pages meet at the spine when fit changes from height to width
         expectPx("Zoomed spread seam", seam, shift);
     }).toPass({ timeout: 12_000 });
     await reader.keyboard.press("Control+0");
+    await expect(fit).toBeVisible();
     await expect(async () => {
         expectBox("Refitted left page", await box(left), { x: 50, y: 103, width: 400, height: 600 });
         expectBox("Refitted right page", await box(right), { x: 450, y: 103, width: 400, height: 600 });
