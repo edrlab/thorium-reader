@@ -137,6 +137,93 @@ describe("Safe Storage persistence", () => {
         expect(fs.readdirSync(tempDir)).toEqual(["secrets.safe.json"]);
     });
 
+    it("keeps removal queued behind a write retrying a transient rename", async () => {
+        let renameAttempts = 0;
+        const originalRename = fs.promises.rename.bind(fs.promises);
+        const renameSpy = jest.spyOn(fs.promises, "rename").mockImplementation(async (oldPath, newPath) => {
+            if (newPath === getSafeStorageFilePath(legacyFilePath) && renameAttempts++ === 0) {
+                throw Object.assign(new Error("resource busy"), { code: "EBUSY" });
+            }
+            return originalRename(oldPath, newPath);
+        });
+        try {
+            const writePromise = writePersistFile(legacyFilePath, prefix, "retried-value");
+            const removePromise = removePersistFile(legacyFilePath);
+            await writePromise;
+            await removePromise;
+        } finally {
+            renameSpy.mockRestore();
+        }
+
+        expect(fs.existsSync(getSafeStorageFilePath(legacyFilePath))).toBe(false);
+    });
+
+    it("does not let an in-flight migration overwrite a queued save", async () => {
+        const legacyData = jsonValue("legacy-plain-text");
+        const legacyEncrypted = encryptPersistLegacy(legacyData, prefix, legacyFilePath);
+        fs.writeFileSync(legacyFilePath, legacyEncrypted);
+        const originalReadFile = fs.promises.readFile.bind(fs.promises);
+        let releaseRead!: () => void;
+        const readGate = new Promise<void>((resolve) => {
+            releaseRead = resolve;
+        });
+        let legacyReadStarted!: () => void;
+        const legacyReadStartedPromise = new Promise<void>((resolve) => {
+            legacyReadStarted = resolve;
+        });
+        const readFileSpy = jest.spyOn(fs.promises, "readFile").mockImplementation(async (filePath, ...args) => {
+            if (filePath === legacyFilePath) {
+                legacyReadStarted();
+                await readGate;
+            }
+            return originalReadFile(filePath, ...args);
+        });
+        try {
+            const readPromise = readPersistFile(legacyFilePath, prefix);
+            await legacyReadStartedPromise;
+            const writePromise = writePersistFile(legacyFilePath, prefix, jsonValue("new-value"));
+            releaseRead();
+            await expect(readPromise).resolves.toEqual({ status: "ok", data: legacyData });
+            await writePromise;
+        } finally {
+            readFileSpy.mockRestore();
+        }
+
+        expect(fs.readFileSync(getSafeStorageFilePath(legacyFilePath), "utf8")).toBe(`safe:${jsonValue("new-value")}`);
+    });
+
+    it("does not recreate the safe file when removal races an in-flight write", async () => {
+        const originalWriteFile = fs.promises.writeFile.bind(fs.promises);
+        let releaseWrite!: () => void;
+        const writeGate = new Promise<void>((resolve) => {
+            releaseWrite = resolve;
+        });
+        let writeStarted!: () => void;
+        const writeStartedPromise = new Promise<void>((resolve) => {
+            writeStarted = resolve;
+        });
+        const writeFileSpy = jest.spyOn(fs.promises, "writeFile").mockImplementation(async (filePath, ...args) => {
+            if (typeof filePath === "string" && filePath.endsWith(".tmp")) {
+                writeStarted();
+                await writeGate;
+            }
+            return originalWriteFile(filePath, ...args);
+        });
+        try {
+            const writePromise = writePersistFile(legacyFilePath, prefix, "new-value");
+            await writeStartedPromise;
+            const removePromise = removePersistFile(legacyFilePath);
+            releaseWrite();
+            await writePromise;
+            await removePromise;
+        } finally {
+            writeFileSpy.mockRestore();
+        }
+
+        expect(fs.existsSync(getSafeStorageFilePath(legacyFilePath))).toBe(false);
+        expect(fs.existsSync(legacyFilePath)).toBe(false);
+    });
+
     it("reports a missing vault when no persistence file exists", async () => {
         await expect(readPersistFile(legacyFilePath, prefix)).resolves.toEqual({ status: "missing" });
     });

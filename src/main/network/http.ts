@@ -134,11 +134,10 @@ const isValidAuthenticationTokenStorage = (data: string): boolean => {
 
 let authenticationTokenInitialized = false;
 let authenticationTokenUnreadable = false;
-const authenticationTokenInit = async (): Promise<boolean> => {
+let authenticationTokenInitPromise: Promise<boolean> | undefined;
+let authenticationTokenGeneration = 0;
 
-    if (authenticationTokenInitialized) {
-        return true;
-    }
+const authenticationTokenInitInternal = async (generation: number): Promise<boolean> => {
 
     const pendingTokens = authenticationTokenUnreadable ? authenticationToken : undefined;
     const result = await readPersistFile(
@@ -146,6 +145,9 @@ const authenticationTokenInit = async (): Promise<boolean> => {
         CONFIGREPOSITORY_OPDS_AUTHENTICATION_TOKEN,
         isValidAuthenticationTokenStorage,
     );
+    if (generation !== authenticationTokenGeneration) {
+        return false;
+    }
     if (result.status === "unreadable") {
         authenticationTokenUnreadable = true;
         debug("authenticationTokenInit: unreadable OPDS authentication token storage");
@@ -162,7 +164,12 @@ const authenticationTokenInit = async (): Promise<boolean> => {
                 await quarantinePersistFile(getSafeStorageFilePath(opdsAuthFilePath));
             } catch (quarantineError) {
                 debug("authenticationTokenInit: failed to quarantine corrupt OPDS authentication token storage", quarantineError);
-                authenticationTokenUnreadable = true;
+                if (generation === authenticationTokenGeneration) {
+                    authenticationTokenUnreadable = true;
+                }
+                return false;
+            }
+            if (generation !== authenticationTokenGeneration) {
                 return false;
             }
         }
@@ -176,6 +183,20 @@ const authenticationTokenInit = async (): Promise<boolean> => {
     authenticationTokenUnreadable = false;
     return true;
 
+};
+
+const authenticationTokenInit = (): Promise<boolean> => {
+    if (authenticationTokenInitialized) {
+        return Promise.resolve(true);
+    }
+    if (authenticationTokenInitPromise === undefined) {
+        const generation = authenticationTokenGeneration;
+        authenticationTokenInitPromise = authenticationTokenInitInternal(generation)
+            .finally(() => {
+                authenticationTokenInitPromise = undefined;
+            });
+    }
+    return authenticationTokenInitPromise;
 };
 
 export const httpSetAuthenticationToken =
@@ -263,6 +284,7 @@ export const deleteAuthenticationToken = async (host: string) => {
 };
 
 export const wipeAuthenticationTokenStorage = async () => {
+    authenticationTokenGeneration++;
     authenticationToken = {};
     authenticationTokenInitialized = true;
     authenticationTokenUnreadable = false;

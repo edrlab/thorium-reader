@@ -43,6 +43,41 @@ const retryTransientFileOperation = async (
     }
 };
 
+const persistOperationQueues = new Map<string, Promise<void>>();
+
+const getLogicalPersistFilePath = (filePath: string): string => {
+    const ext = path.extname(filePath);
+    const base = filePath.slice(0, filePath.length - ext.length);
+    if (base.endsWith(SAFE_STORAGE_SUFFIX)) {
+        return `${base.slice(0, -SAFE_STORAGE_SUFFIX.length)}${ext}`;
+    }
+    return filePath;
+};
+
+const serializePersistOperation = async <T>(
+    filePath: string,
+    operation: () => Promise<T>,
+): Promise<T> => {
+    const key = path.resolve(getLogicalPersistFilePath(filePath));
+    const existing = persistOperationQueues.get(key);
+    const previous = existing !== undefined ? existing : Promise.resolve();
+    let release!: () => void;
+    const current = new Promise<void>((resolve) => {
+        release = resolve;
+    });
+    const tail = previous.then(() => current);
+    persistOperationQueues.set(key, tail);
+    await previous;
+    try {
+        return await operation();
+    } finally {
+        release();
+        if (persistOperationQueues.get(key) === tail) {
+            persistOperationQueues.delete(key);
+        }
+    }
+};
+
 const writeFileAtomic = async (filePath: string, data: Buffer): Promise<void> => {
     const tempFilePath = `${filePath}.${process.pid}.${crypto.randomBytes(6).toString("hex")}.tmp`;
     try {
@@ -309,7 +344,7 @@ export type TPersistReadResult =
     | { status: "ok"; data: string }
     | { status: "unreadable" };
 
-export const quarantinePersistFile = async (filePath: string): Promise<void> => {
+const quarantinePersistFileUnsafe = async (filePath: string): Promise<void> => {
     const quarantineFilePath = `${filePath}.${Date.now()}.${crypto.randomBytes(4).toString("hex")}.corrupt`;
     try {
         await retryTransientFileOperation(
@@ -325,6 +360,9 @@ export const quarantinePersistFile = async (filePath: string): Promise<void> => 
         throw e;
     }
 };
+
+export const quarantinePersistFile = (filePath: string): Promise<void> =>
+    serializePersistOperation(filePath, () => quarantinePersistFileUnsafe(filePath));
 
 const readFileIfExists = async (filePath: string): Promise<Buffer | undefined> => {
     try {
@@ -350,7 +388,7 @@ const isValidJson = (data: string): boolean => {
 
 export type TPersistDataValidator = (data: string) => boolean;
 
-export const readPersistFile = async (
+const readPersistFileUnsafe = async (
     legacyFilePath: string,
     prefix: string,
     validateLegacyData: TPersistDataValidator = isValidJson,
@@ -359,7 +397,7 @@ export const readPersistFile = async (
     const safeStorageFilePath = getSafeStorageFilePath(legacyFilePath);
     const discardCorruptFile = async (filePath: string): Promise<TPersistReadResult> => {
         try {
-            await quarantinePersistFile(filePath);
+            await quarantinePersistFileUnsafe(filePath);
         } catch (e) {
             debug("readPersistFile: failed to quarantine corrupt file", filePath, e);
             return { status: "unreadable" };
@@ -438,7 +476,17 @@ export const readPersistFile = async (
     return { status: "ok", data: legacyDecrypted };
 };
 
-export const writePersistFile = async (
+export const readPersistFile = (
+    legacyFilePath: string,
+    prefix: string,
+    validateLegacyData?: TPersistDataValidator,
+): Promise<TPersistReadResult> =>
+    serializePersistOperation(
+        legacyFilePath,
+        () => readPersistFileUnsafe(legacyFilePath, prefix, validateLegacyData),
+    );
+
+const writePersistFileUnsafe = async (
     legacyFilePath: string,
     prefix: string,
     plainText: string,
@@ -480,7 +528,18 @@ export const writePersistFile = async (
     await writeFileAtomic(legacyFilePath, legacyEncrypted);
 };
 
-export const removePersistFile = async (legacyFilePath: string): Promise<void> => {
+export const writePersistFile = (
+    legacyFilePath: string,
+    prefix: string,
+    plainText: string,
+    options?: { removeLegacy?: boolean },
+): Promise<void> =>
+    serializePersistOperation(
+        legacyFilePath,
+        () => writePersistFileUnsafe(legacyFilePath, prefix, plainText, options),
+    );
+
+const removePersistFileUnsafe = async (legacyFilePath: string): Promise<void> => {
     // Remove the legacy copy first so a partial failure never leaves the safe
     // file gone while stale legacy data can still be promoted on the next read.
     await retryTransientFileOperation(
@@ -495,3 +554,6 @@ export const removePersistFile = async (legacyFilePath: string): Promise<void> =
         () => fs.promises.rm(safeStorageFilePath, { force: true }),
     );
 };
+
+export const removePersistFile = (legacyFilePath: string): Promise<void> =>
+    serializePersistOperation(legacyFilePath, () => removePersistFileUnsafe(legacyFilePath));

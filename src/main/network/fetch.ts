@@ -37,6 +37,8 @@ const debug = debug_(filename_);
 let fetchLocal: typeof nodeFetch;
 let cookieJar: CookieJar;
 let cookieJarUnreadable = false;
+let cookieJarGeneration = 0;
+let fetchFactoryPromise: Promise<typeof nodeFetch> | undefined;
 
 const CONFIGREPOSITORY_COOKIEJAR = "CONFIGREPOSITORY_COOKIEJAR";
 
@@ -103,6 +105,7 @@ export const removeCookiesFromHost = async (host: string) => {
 
 export const cleanCookieJar = async () => {
 
+    cookieJarGeneration++;
     if (cookieJar) {
         await cookieJar.removeAllCookies();
     }
@@ -124,40 +127,65 @@ export const fetchCookieJarPersistence = async () => {
     return await writePersistFile(cookiejarFilePath, CONFIGREPOSITORY_COOKIEJAR, str);
 };
 
-const mergeCookieJars = (currentCookieJar: CookieJar, loadedCookieJar: CookieJar): CookieJar => {
-    const serialized = loadedCookieJar.serializeSync();
-    const cookies = new Map<string, (typeof serialized.cookies)[number]>();
-    for (const cookie of serialized.cookies) {
-        cookies.set(`${cookie.domain}|${cookie.path}|${cookie.key}`, cookie);
+const importCookies = async (
+    targetCookieJar: CookieJar,
+    loadedCookieJar: CookieJar,
+    generation: number,
+): Promise<void> => {
+    const targetCookies = await targetCookieJar.store.getAllCookies();
+    const existingKeys = new Set(
+        targetCookies.map((cookie) => `${cookie.domain}|${cookie.path}|${cookie.key}`),
+    );
+    const loadedCookies = await loadedCookieJar.store.getAllCookies();
+    for (const cookie of loadedCookies) {
+        if (generation !== cookieJarGeneration) {
+            return;
+        }
+        const key = `${cookie.domain}|${cookie.path}|${cookie.key}`;
+        if (!existingKeys.has(key)) {
+            await targetCookieJar.store.putCookie(cookie);
+            existingKeys.add(key);
+        }
     }
-    for (const cookie of currentCookieJar.serializeSync().cookies) {
-        cookies.set(`${cookie.domain}|${cookie.path}|${cookie.key}`, cookie);
-    }
-    serialized.cookies = [...cookies.values()];
-    return CookieJar.deserializeSync(serialized);
 };
 
-const fetchFactory = async () => {
+const fetchFactoryUnsafe = async (generation: number): Promise<typeof nodeFetch> => {
 
     const result = await readPersistFile(cookiejarFilePath, CONFIGREPOSITORY_COOKIEJAR, isValidCookieJar);
-    if (result.status === "unreadable") {
+    if (generation !== cookieJarGeneration) {
+        debug("fetchFactory: cookie jar cleaned while loading");
+    } else if (result.status === "unreadable") {
         debug("fetchFactory: unreadable cookie jar");
         cookieJarUnreadable = true;
     } else if (result.status === "missing") {
         cookieJarUnreadable = false;
     } else if (result.status === "ok") {
+        let loadedCookieJar: CookieJar | undefined;
         try {
-            const loadedCookieJar = CookieJar.deserializeSync(result.data);
-            cookieJar = cookieJar ? mergeCookieJars(cookieJar, loadedCookieJar) : loadedCookieJar;
-            cookieJarUnreadable = false;
+            loadedCookieJar = CookieJar.deserializeSync(result.data);
         } catch (e) {
             debug("fetchFactory: failed to deserialize cookie jar", e);
             try {
                 await quarantinePersistFile(getSafeStorageFilePath(cookiejarFilePath));
-                cookieJarUnreadable = false;
+                if (generation === cookieJarGeneration) {
+                    cookieJarUnreadable = false;
+                }
             } catch (quarantineError) {
                 debug("fetchFactory: failed to quarantine corrupt cookie jar", quarantineError);
-                cookieJarUnreadable = true;
+                if (generation === cookieJarGeneration) {
+                    cookieJarUnreadable = true;
+                }
+            }
+        }
+        if (loadedCookieJar && generation === cookieJarGeneration) {
+            if (cookieJar) {
+                // Mutate the existing jar so in-flight fetch-cookie wrappers see recovered cookies.
+                await importCookies(cookieJar, loadedCookieJar, generation);
+            } else {
+                cookieJar = loadedCookieJar;
+            }
+            if (generation === cookieJarGeneration) {
+                cookieJarUnreadable = false;
             }
         }
     }
@@ -170,6 +198,17 @@ const fetchFactory = async () => {
     // ignoreError===true because https://github.com/edrlab/thorium-reader/issues/1424
     const _fetch = fetchCookie(nodeFetch as unknown as typeof fetch, cookieJar, true) as unknown as typeof nodeFetch;
     return _fetch;
+};
+
+const fetchFactory = (): Promise<typeof nodeFetch> => {
+    if (fetchFactoryPromise === undefined) {
+        const generation = cookieJarGeneration;
+        fetchFactoryPromise = fetchFactoryUnsafe(generation)
+            .finally(() => {
+                fetchFactoryPromise = undefined;
+            });
+    }
+    return fetchFactoryPromise;
 };
 
 export const absorbDBToJson = async () => {
