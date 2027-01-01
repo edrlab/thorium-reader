@@ -1,7 +1,6 @@
 export class PublicationCache<T extends { freeDestroy(): void }> {
     private readonly cached = new Map<string, T>();
     private readonly pending = new Map<string, Promise<T>>();
-    private readonly activeRequests = new WeakMap<T, number>();
     private readonly parse: (path: string) => Promise<T>;
 
     constructor(parse: (path: string) => Promise<T>) {
@@ -22,30 +21,7 @@ export class PublicationCache<T extends { freeDestroy(): void }> {
         this.pending.delete(path);
         const publication = this.cached.get(path);
         this.cached.delete(path);
-        if (publication && !this.activeRequests.has(publication)) {
-            publication.freeDestroy();
-        }
-    }
-
-    // Eviction must stop new requests immediately, but the ZIP descriptor is shared
-    // with transformations and response streams still reading from the old publication.
-    public retain(path: string, publication: T) {
-        if (this.cached.get(path) !== publication) {
-            throw new Error("Publication load invalidated");
-        }
-        this.activeRequests.set(publication, (this.activeRequests.get(publication) || 0) + 1);
-        return {
-            publication,
-            [Symbol.dispose]: () => {
-                const remaining = this.activeRequests.get(publication) - 1;
-                if (remaining) {
-                    this.activeRequests.set(publication, remaining);
-                } else {
-                    this.activeRequests.delete(publication);
-                    if (this.cached.get(path) !== publication) publication.freeDestroy();
-                }
-            },
-        };
+        publication?.freeDestroy();
     }
 
     public async load(path: string): Promise<T> {

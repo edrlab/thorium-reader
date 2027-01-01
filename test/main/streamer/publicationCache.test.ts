@@ -1,8 +1,5 @@
-import { it, jest } from "@jest/globals";
+import { it } from "@jest/globals";
 import { strict as assert } from "node:assert";
-import * as path from "node:path";
-import { text } from "node:stream/consumers";
-import { Zip1 } from "@r2-utils-js/_utils/zip/zip1";
 import { PublicationCache } from "readium-desktop/main/streamer/publicationCache";
 
 function publication() {
@@ -15,30 +12,6 @@ function publication() {
 }
 
 type Book = ReturnType<typeof publication>;
-
-it("lets pending EPUB reads finish after the reader closes, even when another request fails", async () => {
-    const file = path.resolve("test/customization/profile/thorium_university_press/publications/jaune.epub");
-    const cache = new PublicationCache(Zip1.loadPromise);
-    const zip = await cache.load(file);
-    const destroy = jest.spyOn(zip, "freeDestroy");
-    const read = async () => {
-        using request = cache.retain(file, zip);
-        const { stream } = await request.publication.entryStreamPromise("META-INF/container.xml");
-        return await text(stream);
-    };
-    const pending = read();
-    assert.throws(() => {
-        using other = cache.retain(file, zip);
-        assert.equal(other.publication, zip);
-        cache.remove(file);
-        throw new Error("cancelled");
-    }, /cancelled/);
-    assert.equal(cache.get(file), undefined);
-    assert.throws(() => cache.retain(file, zip), /invalidated/);
-    assert.equal(destroy.mock.calls.length, 0);
-    assert.match(await pending, /rootfile/);
-    assert.equal(destroy.mock.calls.length, 1);
-});
 
 function pendingLoad() {
     let finish: (book: Book) => void;

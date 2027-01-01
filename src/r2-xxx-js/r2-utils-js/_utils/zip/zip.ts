@@ -5,26 +5,12 @@
 // that can be found in the LICENSE file exposed on Github (readium) in the project repository.
 // ==LICENSE-END==
 
-import type { Readable } from "node:stream";
 import { RangeStream } from "../stream/RangeStream";
 
 export interface IStreamAndLength {
     stream: NodeJS.ReadableStream;
     length: number;
     reset: () => Promise<IStreamAndLength>;
-}
-
-export function byteRange(entry: IStreamAndLength, begin: number, end: number): IStreamAndLength {
-    const source = entry.stream as Readable;
-    const range = new RangeStream(Math.max(0, begin), end < 0 ? entry.length - 1 : end, entry.length);
-    // A short range or a cancelled response can finish before the ZIP entry does.
-    source.on("error", (err) => range.destroy(err));
-    range.once("close", () => source.destroy());
-    return {
-        length: entry.length,
-        stream: source.pipe(range),
-        reset: async () => byteRange(await entry.reset(), begin, end),
-    };
 }
 
 export interface IZipEntryMetadata {
@@ -53,6 +39,40 @@ export abstract class Zip implements IZip {
     public abstract freeDestroy(): void;
 
     public async entryStreamRangePromise(entryPath: string, begin: number, end: number): Promise<IStreamAndLength> {
-        return byteRange(await this.entryStreamPromise(entryPath), begin, end);
+
+        let streamAndLength: IStreamAndLength;
+        try {
+            streamAndLength = await this.entryStreamPromise(entryPath);
+        } catch (err) {
+            console.log(err);
+            // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors
+            return Promise.reject(err);
+        }
+
+        const b = begin < 0 ? 0 : begin;
+        const e = end < 0 ? (streamAndLength.length - 1) : end;
+        // const length = e - b + 1;
+        // debug(`entryStreamRangePromise: ${b}-${e}/${streamAndLength.length}`);
+
+        const stream = new RangeStream(b, e, streamAndLength.length, () => {
+            // streamAndLength.stream.unpipe(stream);
+            // if (typeof (streamAndLength.stream as any).destroy === "function") {
+            //     streamAndLength.stream.once("error", (err) => {
+            //         console.log(err);
+            //     });
+            //     (streamAndLength.stream as any).destroy();
+            // }
+        });
+
+        streamAndLength.stream.pipe(stream);
+
+        const sal: IStreamAndLength = {
+            length: streamAndLength.length,
+            reset: async () => {
+                return this.entryStreamRangePromise(entryPath, begin, end);
+            },
+            stream,
+        };
+        return sal;
     }
 }
