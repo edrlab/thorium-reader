@@ -22,6 +22,7 @@ import {
 import { flushActiveWindowFocus } from "readium-desktop/main/analytics/windowFocus";
 import { error } from "readium-desktop/main/tools/error";
 import { _APP_NAME } from "readium-desktop/preprocessor-directives";
+import { tryCatch } from "readium-desktop/utils/tryCatch";
 // eslint-disable-next-line local-rules/typed-redux-saga-use-typed-effects
 import { all, call, race, spawn, take } from "redux-saga/effects";
 import { call as callTyped, delay as delayTyped, put as putTyped, race as raceTyped, select as selectTyped } from "typed-redux-saga/macro";
@@ -202,18 +203,14 @@ export function* init() {
         return deviceIdManager.absorbDBToJson();
     });
 
-    yield call(() => {
+    yield call(() => tryCatch(() => {
         const lcpManager = diMainGet("lcp-manager");
         return lcpManager.absorbDBToJson();
-    });
+    }, filename_, "LCP absorbDBToJson failed"));
 
-    yield call(() => {
-        return absorbDBToJsonCookieJar();
-    });
+    yield call(() => tryCatch(() => absorbDBToJsonCookieJar(), filename_, "Cookie jar absorbDBToJson failed"));
 
-    yield call(() => {
-        return absorbDBToJsonOpdsAuth();
-    });
+    yield call(() => tryCatch(() => absorbDBToJsonOpdsAuth(), filename_, "OPDS authentication absorbDBToJson failed"));
 
     const envName = "THORIUM_OPDS_CATALOGS_URL";
     debug("SEARCH FROM ENV=", envName);

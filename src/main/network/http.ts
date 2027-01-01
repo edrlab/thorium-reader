@@ -270,10 +270,8 @@ const persistJson = () => tryCatch(() => {
 
 export const absorbDBToJson = async () => {
     if (!await authenticationTokenInit()) {
-        debug("absorbDBToJson: skip persisting unreadable OPDS authentication token storage");
-        return;
+        debug("absorbDBToJson: unable to initialize OPDS authentication token storage");
     }
-    await persistJson();
 };
 
 export const getAuthenticationToken =

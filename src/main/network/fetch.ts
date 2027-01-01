@@ -264,8 +264,11 @@ const fetchFactory = (): Promise<typeof nodeFetch> => {
 
 export const absorbDBToJson = async () => {
     console.log("+++++ CookieJar absorbDBToJson ... ");
-    fetchLocal = await fetchFactory();
-    await fetchCookieJarPersistence();
+    try {
+        fetchLocal = await fetchFactory();
+    } catch (e) {
+        debug("absorbDBToJson: failed to initialize cookie jar", e);
+    }
 };
 
 export const fetchWithCookie =
