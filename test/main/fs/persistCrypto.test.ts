@@ -763,10 +763,11 @@ describe("Safe Storage persistence", () => {
         }
     });
 
-    it("falls back to legacy encryption when the Linux basic_text backend is selected", async () => {
+    it("falls back to legacy encryption when Linux safe storage produces a v10 hardcoded-key ciphertext", async () => {
         const platformDescriptor = Object.getOwnPropertyDescriptor(process, "platform");
         Object.defineProperty(process, "platform", { value: "linux" });
-        mockStorageBackend = "basic_text";
+        mockStorageBackend = "gnome_libsecret";
+        mockEncryptPrefix = "v10:";
         const legacyData = jsonValue("plain-text");
         try {
             await writePersistFile(legacyFilePath, prefix, legacyData);
@@ -776,6 +777,43 @@ describe("Safe Storage persistence", () => {
 
         expect(fs.existsSync(getSafeStorageFilePath(legacyFilePath))).toBe(false);
         await expect(readPersistFile(legacyFilePath, prefix)).resolves.toEqual({ status: "ok", data: legacyData });
+    });
+
+    it("uses safe storage on Linux when async encryption produces a keyring ciphertext", async () => {
+        const platformDescriptor = Object.getOwnPropertyDescriptor(process, "platform");
+        Object.defineProperty(process, "platform", { value: "linux" });
+        mockStorageBackend = "basic_text";
+        mockEncryptPrefix = "v11:";
+        mockDecryptPrefix = "v11:";
+        const legacyData = jsonValue("plain-text");
+        try {
+            await writePersistFile(legacyFilePath, prefix, legacyData);
+        } finally {
+            Object.defineProperty(process, "platform", platformDescriptor);
+        }
+
+        expect(fs.readFileSync(getSafeStorageFilePath(legacyFilePath), "utf8")).toBe(`v11:${legacyData}`);
+    });
+
+    it("treats a Linux v10 hardcoded-key safe storage file as unavailable without quarantining it", async () => {
+        const platformDescriptor = Object.getOwnPropertyDescriptor(process, "platform");
+        Object.defineProperty(process, "platform", { value: "linux" });
+        mockEncryptPrefix = "v11:";
+        mockDecryptPrefix = "v11:";
+        const legacyEncrypted = encryptPersistLegacy(jsonValue("legacy-value"), prefix, legacyFilePath);
+        fs.writeFileSync(legacyFilePath, legacyEncrypted);
+        const safeStorageFilePath = getSafeStorageFilePath(legacyFilePath);
+        const safeEncrypted = Buffer.from("v10:safe-value", "utf8");
+        fs.writeFileSync(safeStorageFilePath, safeEncrypted);
+        try {
+            await expect(readPersistFile(legacyFilePath, prefix)).resolves.toEqual({ status: "unreadable" });
+        } finally {
+            Object.defineProperty(process, "platform", platformDescriptor);
+        }
+
+        expect(fs.readFileSync(safeStorageFilePath)).toEqual(safeEncrypted);
+        expect(fs.readFileSync(legacyFilePath)).toEqual(legacyEncrypted);
+        expect(fs.readdirSync(tempDir).filter((name) => name.endsWith(".corrupt"))).toHaveLength(0);
     });
 
     it("reads and does not migrate legacy data when Safe Storage is unavailable", async () => {

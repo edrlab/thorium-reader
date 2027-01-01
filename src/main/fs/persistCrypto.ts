@@ -235,11 +235,6 @@ const startAvailabilityCheck = (): Promise<boolean> => {
                 debug("isSafeStorageAvailable: encryption unavailable");
                 return false;
             }
-            // The Linux basic_text backend encrypts with a hardcoded password.
-            if (process.platform === "linux" && safeStorage.getSelectedStorageBackend?.() === "basic_text") {
-                debug("isSafeStorageAvailable: basic_text backend is not secure");
-                return false;
-            }
             return true;
         } catch (e) {
             debug("isSafeStorageAvailable", e);
@@ -272,6 +267,14 @@ const isSafeStorageAvailable = async (): Promise<boolean> => {
     return true;
 };
 
+const getLinuxProviderTag = (encrypted: Buffer): string | undefined => {
+    if (encrypted.length < 3) {
+        return undefined;
+    }
+    const tag = encrypted.subarray(0, 3).toString("ascii");
+    return tag === "v10" || tag === "v11" || tag === "v12" ? tag : undefined;
+};
+
 const encryptPersistSafe = async (plainText: string): Promise<Buffer | undefined> => {
 
     try {
@@ -287,19 +290,17 @@ const encryptPersistSafe = async (plainText: string): Promise<Buffer | undefined
             debug("encryptPersistSafe: encryption timed out");
             return undefined;
         }
+        // On Linux, the hardcoded-key backend produces a "v10" ciphertext,
+        // unlike keyring/portal providers ("v11"/"v12").
+        if (process.platform === "linux" && getLinuxProviderTag(encrypted) === "v10") {
+            debug("encryptPersistSafe: hardcoded-key ciphertext is not secure");
+            return undefined;
+        }
         return encrypted;
     } catch (e) {
         debug("encryptPersistSafe", e);
     }
     return undefined;
-};
-
-const getLinuxProviderTag = (encrypted: Buffer): string | undefined => {
-    if (encrypted.length < 3) {
-        return undefined;
-    }
-    const tag = encrypted.subarray(0, 3).toString("ascii");
-    return tag === "v10" || tag === "v11" || tag === "v12" ? tag : undefined;
 };
 
 const probeSafeStorage = async (): Promise<{ keyAvailable: boolean; providerTag?: string }> => {
@@ -337,6 +338,10 @@ const decryptPersistSafe = async (encrypted: Buffer): Promise<TSafeDecryptResult
     try {
         if (!await isSafeStorageAvailable()) {
             debug("decryptPersistSafe: encryption unavailable");
+            return { status: "unavailable" };
+        }
+        if (process.platform === "linux" && getLinuxProviderTag(encrypted) === "v10") {
+            debug("decryptPersistSafe: hardcoded-key ciphertext is not secure");
             return { status: "unavailable" };
         }
         const decrypted = await withTimeout(
