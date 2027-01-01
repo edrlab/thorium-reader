@@ -19,27 +19,35 @@ const SAFE_STORAGE_SUFFIX = ".safe";
 const PERSIST_FILE_MODE = 0o600;
 const SAFE_STORAGE_AVAILABILITY_TIMEOUT_MS = 5_000;
 const SAFE_STORAGE_PROBE_TIMEOUT_MS = 5_000;
-const ATOMIC_RENAME_RETRY_DELAYS_MS = [100, 300, 900];
-const TRANSIENT_RENAME_ERROR_CODES = new Set(["EACCES", "EBUSY", "EPERM"]);
+const FILE_OPERATION_RETRY_DELAYS_MS = [100, 300, 900];
+const TRANSIENT_FILE_ERROR_CODES = new Set(["EACCES", "EBUSY", "EPERM"]);
+
+const retryTransientFileOperation = async (
+    label: string,
+    filePath: string,
+    operation: () => Promise<void>,
+): Promise<void> => {
+    for (let attempt = 0; ; attempt++) {
+        try {
+            await operation();
+            return;
+        } catch (e) {
+            const retryDelay = FILE_OPERATION_RETRY_DELAYS_MS[attempt];
+            const code = (e as NodeJS.ErrnoException)?.code;
+            if (!code || !TRANSIENT_FILE_ERROR_CODES.has(code) || retryDelay === undefined) {
+                throw e;
+            }
+            debug(label, "failed, retrying", filePath, code, retryDelay);
+            await new Promise((resolve) => setTimeout(resolve, retryDelay));
+        }
+    }
+};
 
 const writeFileAtomic = async (filePath: string, data: Buffer): Promise<void> => {
     const tempFilePath = `${filePath}.${process.pid}.${crypto.randomBytes(6).toString("hex")}.tmp`;
     try {
         await fs.promises.writeFile(tempFilePath, data, { mode: PERSIST_FILE_MODE, flush: true });
-        for (let attempt = 0; ; attempt++) {
-            try {
-                await fs.promises.rename(tempFilePath, filePath);
-                return;
-            } catch (e) {
-                const retryDelay = ATOMIC_RENAME_RETRY_DELAYS_MS[attempt];
-                const code = (e as NodeJS.ErrnoException)?.code;
-                if (!code || !TRANSIENT_RENAME_ERROR_CODES.has(code) || retryDelay === undefined) {
-                    throw e;
-                }
-                debug("writeFileAtomic: rename failed, retrying", filePath, code, retryDelay);
-                await new Promise((resolve) => setTimeout(resolve, retryDelay));
-            }
-        }
+        await retryTransientFileOperation("writeFileAtomic: rename", filePath, () => fs.promises.rename(tempFilePath, filePath));
     } catch (e) {
         try {
             await fs.promises.rm(tempFilePath, { force: true });
@@ -301,27 +309,20 @@ export type TPersistReadResult =
     | { status: "ok"; data: string }
     | { status: "unreadable" };
 
-const quarantineFile = async (filePath: string): Promise<void> => {
+export const quarantinePersistFile = async (filePath: string): Promise<void> => {
     const quarantineFilePath = `${filePath}.${Date.now()}.${crypto.randomBytes(4).toString("hex")}.corrupt`;
     try {
-        await fs.promises.rename(filePath, quarantineFilePath);
+        await retryTransientFileOperation(
+            "quarantinePersistFile: rename",
+            filePath,
+            () => fs.promises.rename(filePath, quarantineFilePath),
+        );
         debug("quarantinePersistFile: moved corrupt file", filePath, "to", quarantineFilePath);
     } catch (e) {
         if ((e as NodeJS.ErrnoException).code === "ENOENT") {
             return;
         }
         throw e;
-    }
-};
-
-export const quarantinePersistFile = async (legacyFilePath: string): Promise<void> => {
-    const results = await Promise.allSettled([
-        quarantineFile(getSafeStorageFilePath(legacyFilePath)),
-        quarantineFile(legacyFilePath),
-    ]);
-    const rejected = results.find((result): result is PromiseRejectedResult => result.status === "rejected");
-    if (rejected) {
-        throw rejected.reason;
     }
 };
 
@@ -358,7 +359,7 @@ export const readPersistFile = async (
     const safeStorageFilePath = getSafeStorageFilePath(legacyFilePath);
     const discardCorruptFile = async (filePath: string): Promise<TPersistReadResult> => {
         try {
-            await quarantinePersistFile(legacyFilePath);
+            await quarantinePersistFile(filePath);
         } catch (e) {
             debug("readPersistFile: failed to quarantine corrupt file", filePath, e);
             return { status: "unreadable" };
@@ -383,14 +384,8 @@ export const readPersistFile = async (
         }
         if (decrypted.status === "corrupt") {
             debug("readPersistFile: failed to decrypt", safeStorageFilePath);
-            try {
-                // Never quarantine the legacy file because the safe file could not be decrypted.
-                await quarantineFile(safeStorageFilePath);
-            } catch (e) {
-                debug("readPersistFile: failed to quarantine corrupt file", safeStorageFilePath, e);
-                return { status: "unreadable" };
-            }
-            return { status: "missing" };
+            // Never quarantine the legacy file because the safe file could not be decrypted.
+            return await discardCorruptFile(safeStorageFilePath);
         }
         if (decrypted.shouldReEncrypt) {
             const reEncrypted = await encryptPersistSafe(decrypted.data);
@@ -455,7 +450,11 @@ export const writePersistFile = async (
     if (encrypted) {
         await writeFileAtomic(safeStorageFilePath, encrypted);
         if (options?.removeLegacy) {
-            await fs.promises.rm(legacyFilePath, { force: true });
+            await retryTransientFileOperation(
+                "writePersistFile: remove legacy",
+                legacyFilePath,
+                () => fs.promises.rm(legacyFilePath, { force: true }),
+            );
         }
         return;
     }
@@ -482,12 +481,17 @@ export const writePersistFile = async (
 };
 
 export const removePersistFile = async (legacyFilePath: string): Promise<void> => {
-    const results = await Promise.allSettled([
-        fs.promises.rm(getSafeStorageFilePath(legacyFilePath), { force: true }),
-        fs.promises.rm(legacyFilePath, { force: true }),
-    ]);
-    const rejected = results.find((result): result is PromiseRejectedResult => result.status === "rejected");
-    if (rejected) {
-        throw rejected.reason;
-    }
+    // Remove the legacy copy first so a partial failure never leaves the safe
+    // file gone while stale legacy data can still be promoted on the next read.
+    await retryTransientFileOperation(
+        "removePersistFile: remove legacy",
+        legacyFilePath,
+        () => fs.promises.rm(legacyFilePath, { force: true }),
+    );
+    const safeStorageFilePath = getSafeStorageFilePath(legacyFilePath);
+    await retryTransientFileOperation(
+        "removePersistFile: remove safe",
+        safeStorageFilePath,
+        () => fs.promises.rm(safeStorageFilePath, { force: true }),
+    );
 };

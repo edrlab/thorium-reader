@@ -29,7 +29,12 @@ import {
 } from "readium-desktop/main/db/document/publication";
 import { PublicationRepository } from "readium-desktop/main/db/repository/publication";
 import { diSymbolTable } from "readium-desktop/main/diSymbolTable";
-import { quarantinePersistFile, readPersistFile, writePersistFile } from "readium-desktop/main/fs/persistCrypto";
+import {
+    getSafeStorageFilePath,
+    quarantinePersistFile,
+    readPersistFile,
+    writePersistFile,
+} from "readium-desktop/main/fs/persistCrypto";
 import { createTempDir } from "readium-desktop/main/fs/path";
 import { httpGet } from "readium-desktop/main/network/http";
 import { RootState } from "readium-desktop/main/redux/states";
@@ -178,7 +183,7 @@ export class LcpManager {
         } catch (e) {
             debug("LCP getAllSecrets: invalid vault contents", e);
             try {
-                await quarantinePersistFile(lcpHashesFilePath);
+                await quarantinePersistFile(getSafeStorageFilePath(lcpHashesFilePath));
             } catch (quarantineError) {
                 debug("LCP getAllSecrets: failed to quarantine corrupt vault", quarantineError);
                 return undefined;

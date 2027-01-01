@@ -19,7 +19,13 @@ import debug_ from "debug";
 // @__ts-ignore TS1479
 import nodeFetch from "node-fetch";
 
-import { quarantinePersistFile, readPersistFile, removePersistFile, writePersistFile } from "readium-desktop/main/fs/persistCrypto";
+import {
+    getSafeStorageFilePath,
+    quarantinePersistFile,
+    readPersistFile,
+    removePersistFile,
+    writePersistFile,
+} from "readium-desktop/main/fs/persistCrypto";
 import { CookieJar } from "tough-cookie";
 
 import { cookiejarFilePath } from "../di";
@@ -147,7 +153,7 @@ const fetchFactory = async () => {
         } catch (e) {
             debug("fetchFactory: failed to deserialize cookie jar", e);
             try {
-                await quarantinePersistFile(cookiejarFilePath);
+                await quarantinePersistFile(getSafeStorageFilePath(cookiejarFilePath));
                 cookieJarUnreadable = false;
             } catch (quarantineError) {
                 debug("fetchFactory: failed to quarantine corrupt cookie jar", quarantineError);

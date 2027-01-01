@@ -378,6 +378,24 @@ describe("Safe Storage persistence", () => {
         expect(fs.readdirSync(tempDir).filter((name) => name.endsWith(".corrupt"))).toHaveLength(0);
     });
 
+    it("retries transient rename failures when quarantining a corrupt safe storage file", async () => {
+        const safeStorageFilePath = getSafeStorageFilePath(legacyFilePath);
+        fs.writeFileSync(safeStorageFilePath, "corrupted");
+        const renameSpy = jest.spyOn(fs.promises, "rename").mockRejectedValueOnce(
+            Object.assign(new Error("resource busy"), { code: "EBUSY" }),
+        );
+        try {
+            await expect(readPersistFile(legacyFilePath, prefix)).resolves.toEqual({ status: "missing" });
+        } finally {
+            renameSpy.mockRestore();
+        }
+
+        expect(fs.existsSync(safeStorageFilePath)).toBe(false);
+        const quarantined = fs.readdirSync(tempDir).filter((name) => name.endsWith(".corrupt"));
+        expect(quarantined).toHaveLength(1);
+        expect(fs.readFileSync(path.join(tempDir, quarantined[0]), "utf8")).toBe("corrupted");
+    });
+
     it("does not allow a fresh write when a corrupt file cannot be quarantined", async () => {
         const safeStorageFilePath = getSafeStorageFilePath(legacyFilePath);
         fs.writeFileSync(safeStorageFilePath, "corrupted");
@@ -685,7 +703,24 @@ describe("Safe Storage persistence", () => {
         expect(fs.existsSync(legacyFilePath)).toBe(false);
     });
 
-    it("removes the safe file and reports the error when removing the legacy file fails", async () => {
+    it("retries transient removal failures with removePersistFile", async () => {
+        const legacyEncrypted = encryptPersistLegacy("legacy-value", prefix, legacyFilePath);
+        fs.writeFileSync(legacyFilePath, legacyEncrypted);
+        await writePersistFile(legacyFilePath, prefix, "current-value");
+        const rmSpy = jest.spyOn(fs.promises, "rm").mockRejectedValueOnce(
+            Object.assign(new Error("resource busy"), { code: "EBUSY" }),
+        );
+        try {
+            await expect(removePersistFile(legacyFilePath)).resolves.toBeUndefined();
+        } finally {
+            rmSpy.mockRestore();
+        }
+
+        expect(fs.existsSync(legacyFilePath)).toBe(false);
+        expect(fs.existsSync(getSafeStorageFilePath(legacyFilePath))).toBe(false);
+    });
+
+    it("keeps the safe file and reports the error when removing the legacy file fails", async () => {
         const legacyEncrypted = encryptPersistLegacy("legacy-value", prefix, legacyFilePath);
         fs.writeFileSync(legacyFilePath, legacyEncrypted);
         await writePersistFile(legacyFilePath, prefix, "current-value");
@@ -703,7 +738,7 @@ describe("Safe Storage persistence", () => {
             rmSpy.mockRestore();
         }
 
-        expect(fs.existsSync(safeStorageFilePath)).toBe(false);
+        expect(fs.existsSync(safeStorageFilePath)).toBe(true);
         expect(fs.existsSync(legacyFilePath)).toBe(true);
     });
 });

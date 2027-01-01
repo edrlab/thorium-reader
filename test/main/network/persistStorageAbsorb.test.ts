@@ -145,6 +145,43 @@ describe("startup persistence absorb", () => {
         expect(fs.readFileSync(path.join(tempDir, quarantined[0]), "utf8")).toBe("safe:not-json");
     });
 
+    it("quarantines only an invalid OPDS authentication token safe file while preserving valid legacy data", async () => {
+        const legacyFilePath = path.join(tempDir, "opds_auth.json");
+        const safeStorageFilePath = path.join(tempDir, "opds_auth.safe.json");
+        const { encryptPersistLegacy } = await import("readium-desktop/main/fs/persistCrypto");
+        const legacyData = JSON.stringify({
+            [`CONFIGREPOSITORY_OPDS_AUTHENTICATION_TOKEN.${Buffer.from("example.org").toString("base64")}`]: {
+                accessToken: "legacy-token",
+                opdsAuthenticationUrl: "https://example.org/auth",
+            },
+        });
+        const legacyEncrypted = encryptPersistLegacy(
+            legacyData,
+            "CONFIGREPOSITORY_OPDS_AUTHENTICATION_TOKEN",
+            legacyFilePath,
+        );
+        fs.writeFileSync(legacyFilePath, legacyEncrypted);
+        fs.writeFileSync(safeStorageFilePath, "safe:not-json");
+
+        jest.resetModules();
+        const diMock = mockPath(legacyFilePath);
+        jest.doMock("../../../src/main/di", () => diMock);
+        jest.doMock("readium-desktop/main/di", () => diMock);
+        jest.doMock("readium-desktop/main/network/fetch", () => ({
+            fetchWithCookie: jest.fn(),
+        }));
+        const { absorbDBToJson } = await import("readium-desktop/main/network/http");
+
+        await absorbDBToJson();
+
+        expect(fs.readFileSync(safeStorageFilePath, "utf8")).toBe("safe:{}");
+        expect(fs.readFileSync(legacyFilePath)).toEqual(legacyEncrypted);
+        const quarantined = quarantinedFiles();
+        expect(quarantined).toHaveLength(1);
+        expect(quarantined[0].startsWith("opds_auth.safe.json.")).toBe(true);
+        expect(fs.readFileSync(path.join(tempDir, quarantined[0]), "utf8")).toBe("safe:not-json");
+    });
+
     it("quarantines a corrupt OPDS authentication token safe file when updating tokens", async () => {
         const legacyFilePath = path.join(tempDir, "opds_auth.json");
         const safeStorageFilePath = path.join(tempDir, "opds_auth.safe.json");

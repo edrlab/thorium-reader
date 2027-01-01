@@ -35,7 +35,13 @@ import nodeFetch, { AbortError, Headers, RequestInit, Response } from "node-fetc
 import {
     IHttpGetResult, THttpGetCallback, THttpOptions, THttpResponse,
 } from "readium-desktop/common/utils/http";
-import { quarantinePersistFile, readPersistFile, removePersistFile, writePersistFile } from "readium-desktop/main/fs/persistCrypto";
+import {
+    getSafeStorageFilePath,
+    quarantinePersistFile,
+    readPersistFile,
+    removePersistFile,
+    writePersistFile,
+} from "readium-desktop/main/fs/persistCrypto";
 import { createOpdsPkceRefreshTokenRequest } from "readium-desktop/main/network/opdsPkce";
 import { tryCatch, tryCatchSync } from "readium-desktop/utils/tryCatch";
 import { contentTypeisApiProblem, parseContentType } from "readium-desktop/utils/contentType";
@@ -153,7 +159,7 @@ const authenticationTokenInit = async (): Promise<boolean> => {
         } catch (err) {
             debug("authenticationTokenInit: invalid OPDS authentication token storage", err);
             try {
-                await quarantinePersistFile(opdsAuthFilePath);
+                await quarantinePersistFile(getSafeStorageFilePath(opdsAuthFilePath));
             } catch (quarantineError) {
                 debug("authenticationTokenInit: failed to quarantine corrupt OPDS authentication token storage", quarantineError);
                 authenticationTokenUnreadable = true;
