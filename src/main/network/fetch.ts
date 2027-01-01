@@ -20,8 +20,6 @@ import debug_ from "debug";
 import nodeFetch from "node-fetch";
 
 import {
-    getSafeStorageFilePath,
-    quarantinePersistFile,
     readPersistFile,
     removePersistFile,
     writePersistFile,
@@ -94,18 +92,27 @@ const removeCookiesFromJar = async (jar: CookieJar, host: string) => {
 };
 
 export const removeCookiesFromHost = async (host: string) => {
+    const generation = cookieJarGeneration;
     if (!cookieJar || cookieJarUnreadable) {
         fetchLocal = await fetchFactory();
     }
+    if (generation !== cookieJarGeneration) {
+        return;
+    }
     if (cookieJar) {
         await removeCookiesFromJar(cookieJar, host);
+        if (generation !== cookieJarGeneration) {
+            return;
+        }
         pendingCookieDeletions.add(host);
         if (cookieJarUnreadable) {
             throw new Error(`Cookie jar is unreadable; cannot persist cookie removal for ${host}`);
         }
         const str = JSON.stringify(cookieJar.serializeSync());
         await writePersistFile(cookiejarFilePath, CONFIGREPOSITORY_COOKIEJAR, str, { removeLegacy: true });
-        pendingCookieDeletions.delete(host);
+        if (generation === cookieJarGeneration) {
+            pendingCookieDeletions.delete(host);
+        }
     }
 };
 
@@ -123,9 +130,12 @@ export const cleanCookieJar = async () => {
 
 // src/main/redux/sagas/app.ts
 export const fetchCookieJarPersistence = async () => {
-
+    const generation = cookieJarGeneration;
     if (cookieJarUnreadable) {
         fetchLocal = await fetchFactory();
+    }
+    if (generation !== cookieJarGeneration) {
+        return;
     }
     if (!cookieJar || cookieJarUnreadable) {
         return;
@@ -135,8 +145,10 @@ export const fetchCookieJarPersistence = async () => {
     const pendingDeletions = [...pendingCookieDeletions];
     if (pendingDeletions.length > 0) {
         await writePersistFile(cookiejarFilePath, CONFIGREPOSITORY_COOKIEJAR, str, { removeLegacy: true });
-        for (const host of pendingDeletions) {
-            pendingCookieDeletions.delete(host);
+        if (generation === cookieJarGeneration) {
+            for (const host of pendingDeletions) {
+                pendingCookieDeletions.delete(host);
+            }
         }
         return;
     }
@@ -177,24 +189,8 @@ const fetchFactoryUnsafe = async (generation: number): Promise<typeof nodeFetch>
     } else if (result.status === "missing") {
         cookieJarUnreadable = false;
     } else if (result.status === "ok") {
-        let loadedCookieJar: CookieJar | undefined;
-        try {
-            loadedCookieJar = CookieJar.deserializeSync(result.data);
-        } catch (e) {
-            debug("fetchFactory: failed to deserialize cookie jar", e);
-            try {
-                await quarantinePersistFile(getSafeStorageFilePath(cookiejarFilePath));
-                if (generation === cookieJarGeneration) {
-                    cookieJarUnreadable = false;
-                }
-            } catch (quarantineError) {
-                debug("fetchFactory: failed to quarantine corrupt cookie jar", quarantineError);
-                if (generation === cookieJarGeneration) {
-                    cookieJarUnreadable = true;
-                }
-            }
-        }
-        if (loadedCookieJar && generation === cookieJarGeneration) {
+        if (generation === cookieJarGeneration) {
+            const loadedCookieJar = CookieJar.deserializeSync(result.data);
             // Drop stale cookies for logged-out hosts from the loaded copy before
             // merging, so newer in-memory cookies survive recovery.
             for (const host of pendingCookieDeletions) {

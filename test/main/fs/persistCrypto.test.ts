@@ -14,6 +14,7 @@ let mockEncryptReject = false;
 let mockEncryptEmpty = false;
 let mockEncryptPending = false;
 let mockDecryptError: Error | undefined;
+let mockDecryptErrorOnce: Error | undefined;
 let mockDecryptPending = false;
 let mockDecryptPendingStarted: (() => void) | undefined;
 let mockEncryptPrefix = "safe:";
@@ -51,6 +52,11 @@ jest.mock("electron", () => ({
             return Buffer.from(`${mockEncryptPrefix}${plainText}`, "utf8");
         },
         decryptStringAsync: async (encrypted: Buffer) => {
+            if (mockDecryptErrorOnce) {
+                const error = mockDecryptErrorOnce;
+                mockDecryptErrorOnce = undefined;
+                throw error;
+            }
             if (mockDecryptPending) {
                 mockDecryptPendingStarted?.();
                 return new Promise<{ result: string; shouldReEncrypt: boolean }>(() => undefined);
@@ -73,7 +79,6 @@ jest.mock("electron", () => ({
 import {
     encryptPersistLegacy,
     getSafeStorageFilePath,
-    quarantinePersistFile,
     readPersistFile,
     removePersistFile,
     writePersistFile,
@@ -109,6 +114,7 @@ describe("Safe Storage persistence", () => {
         mockEncryptEmpty = false;
         mockEncryptPending = false;
         mockDecryptError = undefined;
+        mockDecryptErrorOnce = undefined;
         mockDecryptPending = false;
         mockDecryptPendingStarted = undefined;
         mockEncryptPrefix = "safe:";
@@ -499,6 +505,19 @@ describe("Safe Storage persistence", () => {
 
         await expect(readPersistFile(legacyFilePath, prefix)).resolves.toEqual({ status: "unreadable" });
         expect(fs.readFileSync(safeStorageFilePath, "utf8")).toBe("safe:value");
+        expect(fs.readdirSync(tempDir).filter((name) => name.endsWith(".corrupt"))).toHaveLength(0);
+    });
+
+    it("retries decryption after a successful Safe Storage probe", async () => {
+        const data = jsonValue("value");
+        await writePersistFile(legacyFilePath, prefix, data);
+        const safeStorageFilePath = getSafeStorageFilePath(legacyFilePath);
+        mockDecryptErrorOnce = new Error(
+            "Error while decrypting the ciphertext provided to safeStorage.decryptStringAsync.",
+        );
+
+        await expect(readPersistFile(legacyFilePath, prefix)).resolves.toEqual({ status: "ok", data });
+        expect(fs.existsSync(safeStorageFilePath)).toBe(true);
         expect(fs.readdirSync(tempDir).filter((name) => name.endsWith(".corrupt"))).toHaveLength(0);
     });
 
@@ -997,21 +1016,28 @@ describe("Safe Storage persistence", () => {
         const quarantineGate = new Promise<void>((resolve) => {
             releaseQuarantine = resolve;
         });
+        let quarantineStarted!: () => void;
+        const quarantineStartedPromise = new Promise<void>((resolve) => {
+            quarantineStarted = resolve;
+        });
         const originalRename = fs.promises.rename.bind(fs.promises);
         const renameSpy = jest.spyOn(fs.promises, "rename").mockImplementation(async (oldPath, newPath) => {
             if (oldPath === extensionlessSafeFilePath && String(newPath).endsWith(".corrupt")) {
+                quarantineStarted();
                 await quarantineGate;
             }
             return originalRename(oldPath, newPath);
         });
         const writeFileSpy = jest.spyOn(fs.promises, "writeFile");
         try {
-            const quarantinePromise = quarantinePersistFile(extensionlessSafeFilePath);
+            const readPromise = readPersistFile(extensionlessLegacyFilePath, prefix);
+            await quarantineStartedPromise;
             const writePromise = writePersistFile(extensionlessLegacyFilePath, prefix, jsonValue("fresh-value"));
             await new Promise((resolve) => setTimeout(resolve, 0));
             expect(writeFileSpy).not.toHaveBeenCalled();
             releaseQuarantine();
-            await Promise.all([quarantinePromise, writePromise]);
+            await expect(readPromise).resolves.toEqual({ status: "missing" });
+            await writePromise;
         } finally {
             releaseQuarantine();
             renameSpy.mockRestore();
@@ -1033,6 +1059,17 @@ describe("Safe Storage persistence", () => {
         expect(fs.existsSync(legacyFilePath)).toBe(false);
         expect(fs.existsSync(getSafeStorageFilePath(legacyFilePath))).toBe(false);
         await expect(readPersistFile(legacyFilePath, prefix)).resolves.toEqual({ status: "missing" });
+    });
+
+    it("removes quarantined files along with safe storage and legacy files", async () => {
+        const safeStorageFilePath = getSafeStorageFilePath(legacyFilePath);
+        fs.writeFileSync(safeStorageFilePath, "corrupted");
+        await expect(readPersistFile(legacyFilePath, prefix)).resolves.toEqual({ status: "missing" });
+        expect(fs.readdirSync(tempDir).filter((name) => name.endsWith(".corrupt"))).toHaveLength(1);
+
+        await removePersistFile(legacyFilePath);
+
+        expect(fs.readdirSync(tempDir)).toHaveLength(0);
     });
 
     it("removes the legacy file and reports the error when removing the safe file fails", async () => {

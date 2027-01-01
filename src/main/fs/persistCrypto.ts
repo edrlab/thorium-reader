@@ -352,16 +352,7 @@ type TSafeDecryptResult =
     | { status: "corrupt" };
 
 const decryptPersistSafe = async (encrypted: Buffer): Promise<TSafeDecryptResult> => {
-
-    try {
-        if (!await isSafeStorageAvailable()) {
-            debug("decryptPersistSafe: encryption unavailable");
-            return { status: "unavailable" };
-        }
-        if (process.platform === "linux" && getLinuxProviderTag(encrypted) === "v10") {
-            debug("decryptPersistSafe: hardcoded-key ciphertext is not secure");
-            return { status: "unavailable" };
-        }
+    const decryptOnce = async (): Promise<TSafeDecryptResult> => {
         const decrypted = await withTimeout(
             safeStorage.decryptStringAsync(encrypted),
             SAFE_STORAGE_TIMEOUT_MS,
@@ -374,6 +365,18 @@ const decryptPersistSafe = async (encrypted: Buffer): Promise<TSafeDecryptResult
             return { status: "corrupt" };
         }
         return { status: "ok", data: decrypted.result, shouldReEncrypt: decrypted.shouldReEncrypt };
+    };
+
+    if (!await isSafeStorageAvailable()) {
+        debug("decryptPersistSafe: encryption unavailable");
+        return { status: "unavailable" };
+    }
+    if (process.platform === "linux" && getLinuxProviderTag(encrypted) === "v10") {
+        debug("decryptPersistSafe: hardcoded-key ciphertext is not secure");
+        return { status: "unavailable" };
+    }
+    try {
+        return await decryptOnce();
     } catch (e) {
         debug("decryptPersistSafe", e);
         if (isTemporaryError(e)) {
@@ -390,7 +393,12 @@ const decryptPersistSafe = async (encrypted: Buffer): Promise<TSafeDecryptResult
                 return { status: "unavailable" };
             }
         }
-        return { status: "corrupt" };
+        try {
+            return await decryptOnce();
+        } catch (retryError) {
+            debug("decryptPersistSafe: retry failed", retryError);
+            return isTemporaryError(retryError) ? { status: "unavailable" } : { status: "corrupt" };
+        }
     }
 };
 
@@ -423,9 +431,6 @@ const quarantinePersistFileUnsafe = async (filePath: string): Promise<void> => {
         throw e;
     }
 };
-
-export const quarantinePersistFile = (filePath: string): Promise<void> =>
-    serializePersistOperation(filePath, () => quarantinePersistFileUnsafe(filePath));
 
 const readFileIfExists = async (filePath: string): Promise<Buffer | undefined> => {
     try {
@@ -618,6 +623,30 @@ export const writePersistFile = (
         () => writePersistFileUnsafe(legacyFilePath, prefix, plainText, options),
     );
 
+const removeQuarantinedPersistFiles = async (filePaths: string[]): Promise<void> => {
+    const dir = path.dirname(filePaths[0]);
+    const basenamePrefixes = filePaths.map((filePath) => `${path.basename(filePath)}.`);
+    let entries: string[];
+    try {
+        entries = await fs.promises.readdir(dir);
+    } catch (e) {
+        if ((e as NodeJS.ErrnoException).code === "ENOENT") {
+            return;
+        }
+        throw e;
+    }
+    const quarantinedPaths = entries
+        .filter((name) => name.endsWith(".corrupt") && basenamePrefixes.some((prefix) => name.startsWith(prefix)))
+        .map((name) => path.join(dir, name));
+    await Promise.all(quarantinedPaths.map((quarantinedPath) =>
+        retryTransientFileOperation(
+            "removePersistFile: remove quarantined",
+            quarantinedPath,
+            () => fs.promises.rm(quarantinedPath, { force: true }),
+        ),
+    ));
+};
+
 const removePersistFileUnsafe = async (legacyFilePath: string): Promise<void> => {
     // Remove the legacy copy first so a partial failure never leaves the safe
     // file gone while stale legacy data can still be promoted on the next read.
@@ -632,6 +661,7 @@ const removePersistFileUnsafe = async (legacyFilePath: string): Promise<void> =>
         safeStorageFilePath,
         () => fs.promises.rm(safeStorageFilePath, { force: true }),
     );
+    await removeQuarantinedPersistFiles([legacyFilePath, safeStorageFilePath]);
 };
 
 export const removePersistFile = (legacyFilePath: string): Promise<void> =>

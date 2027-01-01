@@ -36,8 +36,6 @@ import {
     IHttpGetResult, THttpGetCallback, THttpOptions, THttpResponse,
 } from "readium-desktop/common/utils/http";
 import {
-    getSafeStorageFilePath,
-    quarantinePersistFile,
     readPersistFile,
     removePersistFile,
     writePersistFile,
@@ -140,6 +138,7 @@ const pendingTokenDeletions = new Set<string>();
 let authenticationTokenRevision = 0;
 let persistedAuthenticationTokenRevision = 0;
 let pendingTokenLegacyRemoval = false;
+let authenticationTokenWipePromise: Promise<void> | undefined;
 
 const persistAuthenticationTokenSnapshot = async (removeLegacy = pendingTokenLegacyRemoval || pendingTokenDeletions.size > 0): Promise<void> => {
     const generation = authenticationTokenGeneration;
@@ -184,23 +183,7 @@ const authenticationTokenInitInternal = async (generation: number): Promise<bool
 
     let docs: Record<string, IOpdsAuthenticationToken> = {};
     if (result.status === "ok") {
-        try {
-            docs = parseAuthenticationTokenStorage(result.data);
-        } catch (err) {
-            debug("authenticationTokenInit: invalid OPDS authentication token storage", err);
-            try {
-                await quarantinePersistFile(getSafeStorageFilePath(opdsAuthFilePath));
-            } catch (quarantineError) {
-                debug("authenticationTokenInit: failed to quarantine corrupt OPDS authentication token storage", quarantineError);
-                if (generation === authenticationTokenGeneration) {
-                    authenticationTokenUnreadable = true;
-                }
-                return false;
-            }
-            if (generation !== authenticationTokenGeneration) {
-                return false;
-            }
-        }
+        docs = parseAuthenticationTokenStorage(result.data);
     }
 
     const pendingTokens = wasUnreadable ? authenticationToken : undefined;
@@ -329,7 +312,12 @@ export const getAuthenticationToken =
     };
 
 export const deleteAuthenticationToken = async (host: string) => {
+    const generation = authenticationTokenGeneration;
     const initialized = await authenticationTokenInit();
+    if (generation !== authenticationTokenGeneration || authenticationTokenWipePromise !== undefined) {
+        // Storage was wiped while initializing, so the token is already removed.
+        return;
+    }
 
     const id = CONFIGREPOSITORY_OPDS_AUTHENTICATION_TOKEN_fn(host);
     delete authenticationToken[id];
@@ -353,7 +341,15 @@ export const wipeAuthenticationTokenStorage = async () => {
     persistedAuthenticationTokenRevision = authenticationTokenRevision;
     authenticationTokenInitialized = true;
     authenticationTokenUnreadable = false;
-    return await removePersistFile(opdsAuthFilePath);
+    const wipe = removePersistFile(opdsAuthFilePath);
+    authenticationTokenWipePromise = wipe;
+    try {
+        return await wipe;
+    } finally {
+        if (authenticationTokenWipePromise === wipe) {
+            authenticationTokenWipePromise = undefined;
+        }
+    }
 };
 
 const _proxyAgentCache = new LRUCache<string, ProxyAgent>({

@@ -344,12 +344,62 @@ describe("startup persistence absorb", () => {
         await absorbDBToJson();
         expect(fs.existsSync(legacyFilePath)).toBe(true);
         expect(fs.existsSync(safeStorageFilePath)).toBe(true);
+        fs.writeFileSync(`${safeStorageFilePath}.123.abc.corrupt`, "quarantined");
 
         await wipeAuthenticationTokenStorage();
 
         expect(fs.existsSync(legacyFilePath)).toBe(false);
         expect(fs.existsSync(safeStorageFilePath)).toBe(false);
+        expect(quarantinedFiles()).toHaveLength(0);
         await expect(getAuthenticationToken(new URL("https://example.org/"))).resolves.toBeUndefined();
+    });
+
+    it("does not resurrect OPDS auth storage when token deletion races an explicit wipe", async () => {
+        const legacyFilePath = path.join(tempDir, "opds_auth.json");
+        const safeStorageFilePath = path.join(tempDir, "opds_auth.safe.json");
+        const keyA = `CONFIGREPOSITORY_OPDS_AUTHENTICATION_TOKEN.${Buffer.from("a.example.org").toString("base64")}`;
+        const storageData = JSON.stringify({
+            [keyA]: { accessToken: "token-a", opdsAuthenticationUrl: "https://a.example.org/auth" },
+        });
+        fs.writeFileSync(safeStorageFilePath, `safe:${storageData}`);
+
+        jest.resetModules();
+        const diMock = mockPath(legacyFilePath);
+        jest.doMock("../../../src/main/di", () => diMock);
+        jest.doMock("readium-desktop/main/di", () => diMock);
+        jest.doMock("readium-desktop/main/network/fetch", () => ({
+            fetchWithCookie: jest.fn(),
+        }));
+        const {
+            absorbDBToJson,
+            deleteAuthenticationToken,
+            flushPendingAuthenticationTokens,
+            wipeAuthenticationTokenStorage,
+        } = await import("readium-desktop/main/network/http");
+
+        let releaseDecrypt!: () => void;
+        mockDecryptGate = new Promise<void>((resolve) => {
+            releaseDecrypt = resolve;
+        });
+        let decryptStarted!: () => void;
+        const decryptStartedPromise = new Promise<void>((resolve) => {
+            decryptStarted = resolve;
+        });
+        mockDecryptStarted = decryptStarted;
+
+        const absorbPromise = absorbDBToJson();
+        await decryptStartedPromise;
+        const deletePromise = deleteAuthenticationToken("a.example.org");
+        const wipePromise = wipeAuthenticationTokenStorage();
+        releaseDecrypt();
+
+        await absorbPromise;
+        await expect(deletePromise).resolves.toBeUndefined();
+        await wipePromise;
+        await flushPendingAuthenticationTokens();
+
+        expect(fs.existsSync(safeStorageFilePath)).toBe(false);
+        expect(fs.existsSync(legacyFilePath)).toBe(false);
     });
 
     it("removes legacy OPDS auth file while keeping other hosts in safe storage on logout", async () => {
@@ -904,5 +954,89 @@ describe("startup persistence absorb", () => {
             renameSpy.mockRestore();
         }
         expect(fs.readFileSync(safeStorageFilePath, "utf8")).toBe(`safe:${storageData}`);
+    });
+
+    it("does not resurrect cookie jar storage when host removal races cleanCookieJar", async () => {
+        const legacyFilePath = path.join(tempDir, "cookie_jar.json");
+        const safeStorageFilePath = path.join(tempDir, "cookie_jar.safe.json");
+        const jar = new CookieJar();
+        await jar.setCookie("session=secret; Path=/", "https://a.example.org/");
+        fs.writeFileSync(safeStorageFilePath, `safe:${JSON.stringify(jar.serializeSync())}`);
+
+        jest.resetModules();
+        jest.dontMock("readium-desktop/main/network/fetch");
+        jest.dontMock("../../../src/main/network/fetch");
+        const diMock = mockPath(legacyFilePath);
+        jest.doMock("../../../src/main/di", () => diMock);
+        jest.doMock("readium-desktop/main/di", () => diMock);
+        const { absorbDBToJson, cleanCookieJar, removeCookiesFromHost } =
+            await import("readium-desktop/main/network/fetch");
+
+        mockDecryptUnavailable = true;
+        await absorbDBToJson();
+
+        let releaseDecrypt!: () => void;
+        mockDecryptGate = new Promise<void>((resolve) => {
+            releaseDecrypt = resolve;
+        });
+        let decryptStarted!: () => void;
+        const decryptStartedPromise = new Promise<void>((resolve) => {
+            decryptStarted = resolve;
+        });
+        mockDecryptStarted = decryptStarted;
+        mockDecryptUnavailable = false;
+
+        const removePromise = removeCookiesFromHost("a.example.org");
+        await decryptStartedPromise;
+        const cleanPromise = cleanCookieJar();
+        releaseDecrypt();
+
+        await removePromise;
+        await cleanPromise;
+
+        expect(fs.existsSync(safeStorageFilePath)).toBe(false);
+        expect(fs.existsSync(legacyFilePath)).toBe(false);
+    });
+
+    it("does not resurrect cookie jar storage when persistence races cleanCookieJar", async () => {
+        const legacyFilePath = path.join(tempDir, "cookie_jar.json");
+        const safeStorageFilePath = path.join(tempDir, "cookie_jar.safe.json");
+        const jar = new CookieJar();
+        await jar.setCookie("session=secret; Path=/", "https://a.example.org/");
+        fs.writeFileSync(safeStorageFilePath, `safe:${JSON.stringify(jar.serializeSync())}`);
+
+        jest.resetModules();
+        jest.dontMock("readium-desktop/main/network/fetch");
+        jest.dontMock("../../../src/main/network/fetch");
+        const diMock = mockPath(legacyFilePath);
+        jest.doMock("../../../src/main/di", () => diMock);
+        jest.doMock("readium-desktop/main/di", () => diMock);
+        const { absorbDBToJson, cleanCookieJar, fetchCookieJarPersistence } =
+            await import("readium-desktop/main/network/fetch");
+
+        mockDecryptUnavailable = true;
+        await absorbDBToJson();
+
+        let releaseDecrypt!: () => void;
+        mockDecryptGate = new Promise<void>((resolve) => {
+            releaseDecrypt = resolve;
+        });
+        let decryptStarted!: () => void;
+        const decryptStartedPromise = new Promise<void>((resolve) => {
+            decryptStarted = resolve;
+        });
+        mockDecryptStarted = decryptStarted;
+        mockDecryptUnavailable = false;
+
+        const persistPromise = fetchCookieJarPersistence();
+        await decryptStartedPromise;
+        const cleanPromise = cleanCookieJar();
+        releaseDecrypt();
+
+        await persistPromise;
+        await cleanPromise;
+
+        expect(fs.existsSync(safeStorageFilePath)).toBe(false);
+        expect(fs.existsSync(legacyFilePath)).toBe(false);
     });
 });

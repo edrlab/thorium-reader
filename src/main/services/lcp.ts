@@ -30,8 +30,6 @@ import {
 import { PublicationRepository } from "readium-desktop/main/db/repository/publication";
 import { diSymbolTable } from "readium-desktop/main/diSymbolTable";
 import {
-    getSafeStorageFilePath,
-    quarantinePersistFile,
     readPersistFile,
     writePersistFile,
 } from "readium-desktop/main/fs/persistCrypto";
@@ -228,20 +226,9 @@ export class LcpManager {
             debug("LCP getAllSecrets: unreadable vault");
             return undefined;
         }
-        try {
-            const json = parseLcpSecrets(result.data);
-            debug("LCP getAllSecrets: ", json);
-            return json;
-        } catch (e) {
-            debug("LCP getAllSecrets: invalid vault contents", e);
-            try {
-                await quarantinePersistFile(getSafeStorageFilePath(lcpHashesFilePath));
-            } catch (quarantineError) {
-                debug("LCP getAllSecrets: failed to quarantine corrupt vault", quarantineError);
-                return undefined;
-            }
-            return {};
-        }
+        const json = parseLcpSecrets(result.data);
+        debug("LCP getAllSecrets: ", json);
+        return json;
     }
 
     public async flushPendingSecrets(): Promise<void> {
