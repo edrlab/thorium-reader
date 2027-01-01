@@ -92,6 +92,22 @@ const mockPath = (filePath: string) => ({
     opdsAuthFilePath: filePath,
 });
 
+const makeHttpResponse = (status: number, url: string, body?: unknown) => {
+    const response = {
+        ok: status >= 200 && status < 300,
+        status,
+        statusText: "",
+        url,
+        headers: {
+            get: (): null => null,
+            raw: (): Record<string, never> => ({}),
+        },
+        json: async () => body,
+        clone: (): unknown => response,
+    };
+    return response;
+};
+
 describe("startup persistence absorb", () => {
     let tempDir: string;
 
@@ -400,6 +416,136 @@ describe("startup persistence absorb", () => {
 
         expect(fs.existsSync(safeStorageFilePath)).toBe(false);
         expect(fs.existsSync(legacyFilePath)).toBe(false);
+    });
+
+    it("does not apply a delayed 401 token deletion after an explicit wipe", async () => {
+        const legacyFilePath = path.join(tempDir, "opds_auth.json");
+        const safeStorageFilePath = path.join(tempDir, "opds_auth.safe.json");
+        const keyA = `CONFIGREPOSITORY_OPDS_AUTHENTICATION_TOKEN.${Buffer.from("a.example.org").toString("base64")}`;
+        const storageData = JSON.stringify({
+            [keyA]: {
+                accessToken: "old-token",
+                opdsAuthenticationUrl: "https://a.example.org/auth",
+            },
+        });
+        fs.writeFileSync(safeStorageFilePath, `safe:${storageData}`);
+
+        jest.resetModules();
+        const diMock = mockPath(legacyFilePath);
+        jest.doMock("../../../src/main/di", () => diMock);
+        jest.doMock("readium-desktop/main/di", () => diMock);
+
+        let releaseResponse!: () => void;
+        const responseGate = new Promise<void>((resolve) => {
+            releaseResponse = resolve;
+        });
+        let requestStarted!: () => void;
+        const requestStartedPromise = new Promise<void>((resolve) => {
+            requestStarted = resolve;
+        });
+        let requestCount = 0;
+        jest.doMock("readium-desktop/main/network/fetch", () => ({
+            fetchWithCookie: jest.fn(async (url: string) => {
+                if (requestCount++ === 0) {
+                    requestStarted();
+                    await responseGate;
+                    return makeHttpResponse(401, url);
+                }
+                return makeHttpResponse(200, url);
+            }),
+        }));
+        const {
+            absorbDBToJson,
+            getAuthenticationToken,
+            httpGet,
+            httpSetAuthenticationToken,
+            wipeAuthenticationTokenStorage,
+        } = await import("readium-desktop/main/network/http");
+
+        await absorbDBToJson();
+        const requestPromise = httpGet("https://a.example.org/resource");
+        await requestStartedPromise;
+        await wipeAuthenticationTokenStorage();
+        await httpSetAuthenticationToken({
+            accessToken: "new-token",
+            opdsAuthenticationUrl: "https://a.example.org/auth",
+        });
+        releaseResponse();
+        await requestPromise;
+
+        await expect(getAuthenticationToken(new URL("https://a.example.org/"))).resolves.toMatchObject({
+            accessToken: "new-token",
+        });
+        const persisted = fs.readFileSync(safeStorageFilePath, "utf8");
+        expect(JSON.parse(persisted.replace(/^safe:/, ""))).toEqual({
+            [keyA]: {
+                accessToken: "new-token",
+                opdsAuthenticationUrl: "https://a.example.org/auth",
+            },
+        });
+    });
+
+    it("does not resurrect OPDS auth storage when a token refresh finishes after an explicit wipe", async () => {
+        const legacyFilePath = path.join(tempDir, "opds_auth.json");
+        const safeStorageFilePath = path.join(tempDir, "opds_auth.safe.json");
+        const keyA = `CONFIGREPOSITORY_OPDS_AUTHENTICATION_TOKEN.${Buffer.from("a.example.org").toString("base64")}`;
+        const storageData = JSON.stringify({
+            [keyA]: {
+                accessToken: "old-token",
+                refreshToken: "refresh-token",
+                refreshUrl: "https://a.example.org/token",
+                opdsAuthenticationUrl: "https://a.example.org/auth",
+            },
+        });
+        fs.writeFileSync(safeStorageFilePath, `safe:${storageData}`);
+
+        jest.resetModules();
+        const diMock = mockPath(legacyFilePath);
+        jest.doMock("../../../src/main/di", () => diMock);
+        jest.doMock("readium-desktop/main/di", () => diMock);
+
+        let releaseRefresh!: () => void;
+        const refreshGate = new Promise<void>((resolve) => {
+            releaseRefresh = resolve;
+        });
+        let refreshStarted!: () => void;
+        const refreshStartedPromise = new Promise<void>((resolve) => {
+            refreshStarted = resolve;
+        });
+        let requestCount = 0;
+        jest.doMock("readium-desktop/main/network/fetch", () => ({
+            fetchWithCookie: jest.fn(async (url: string) => {
+                if (url === "https://a.example.org/token") {
+                    refreshStarted();
+                    await refreshGate;
+                    return makeHttpResponse(200, url, {
+                        access_token: "refreshed-token",
+                        refresh_token: "refreshed-refresh-token",
+                    });
+                }
+                if (requestCount++ === 0) {
+                    return makeHttpResponse(401, url);
+                }
+                return makeHttpResponse(200, url);
+            }),
+        }));
+        const {
+            absorbDBToJson,
+            getAuthenticationToken,
+            httpGet,
+            wipeAuthenticationTokenStorage,
+        } = await import("readium-desktop/main/network/http");
+
+        await absorbDBToJson();
+        const requestPromise = httpGet("https://a.example.org/resource");
+        await refreshStartedPromise;
+        await wipeAuthenticationTokenStorage();
+        releaseRefresh();
+        await requestPromise;
+
+        expect(fs.existsSync(safeStorageFilePath)).toBe(false);
+        expect(fs.existsSync(legacyFilePath)).toBe(false);
+        await expect(getAuthenticationToken(new URL("https://a.example.org/"))).resolves.toBeUndefined();
     });
 
     it("removes legacy OPDS auth file while keeping other hosts in safe storage on logout", async () => {
@@ -1035,6 +1181,78 @@ describe("startup persistence absorb", () => {
 
         await persistPromise;
         await cleanPromise;
+
+        expect(fs.existsSync(safeStorageFilePath)).toBe(false);
+        expect(fs.existsSync(legacyFilePath)).toBe(false);
+    });
+
+    it("does not resurrect cookie jar storage when recovery starts during cleanCookieJar", async () => {
+        const legacyFilePath = path.join(tempDir, "cookie_jar.json");
+        const safeStorageFilePath = path.join(tempDir, "cookie_jar.safe.json");
+        const jar = new CookieJar();
+        await jar.setCookie("session=secret; Path=/", "https://a.example.org/");
+        fs.writeFileSync(safeStorageFilePath, `safe:${JSON.stringify(jar.serializeSync())}`);
+
+        jest.resetModules();
+        jest.dontMock("readium-desktop/main/network/fetch");
+        jest.dontMock("../../../src/main/network/fetch");
+        const diMock = mockPath(legacyFilePath);
+        jest.doMock("../../../src/main/di", () => diMock);
+        jest.doMock("readium-desktop/main/di", () => diMock);
+
+        let releaseClear!: () => void;
+        const clearGate = new Promise<void>((resolve) => {
+            releaseClear = resolve;
+        });
+        let clearStarted!: () => void;
+        const clearStartedPromise = new Promise<void>((resolve) => {
+            clearStarted = resolve;
+        });
+        jest.doMock("tough-cookie", () => {
+            const actual = jest.requireActual("tough-cookie") as typeof import("tough-cookie");
+            return {
+                ...actual,
+                CookieJar: class extends actual.CookieJar {
+                    public async removeAllCookies() {
+                        clearStarted();
+                        await clearGate;
+                        return super.removeAllCookies();
+                    }
+                },
+            };
+        });
+        const { absorbDBToJson, cleanCookieJar } = await import("readium-desktop/main/network/fetch");
+
+        mockDecryptUnavailable = true;
+        await absorbDBToJson();
+        mockDecryptUnavailable = false;
+
+        let releaseDecrypt!: () => void;
+        mockDecryptGate = new Promise<void>((resolve) => {
+            releaseDecrypt = resolve;
+        });
+        let decryptStarted!: () => void;
+        const decryptStartedPromise = new Promise<void>((resolve) => {
+            decryptStarted = resolve;
+        });
+        mockDecryptStarted = decryptStarted;
+
+        try {
+            const cleanPromise = cleanCookieJar();
+            await clearStartedPromise;
+            const recoveryPromise = absorbDBToJson();
+            await Promise.race([
+                decryptStartedPromise,
+                new Promise<void>((resolve) => setTimeout(resolve, 20)),
+            ]);
+            releaseClear();
+            await new Promise<void>((resolve) => setImmediate(resolve));
+            releaseDecrypt();
+            await Promise.all([cleanPromise, recoveryPromise]);
+        } finally {
+            releaseClear();
+            releaseDecrypt();
+        }
 
         expect(fs.existsSync(safeStorageFilePath)).toBe(false);
         expect(fs.existsSync(legacyFilePath)).toBe(false);

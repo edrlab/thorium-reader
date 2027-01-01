@@ -36,8 +36,15 @@ let fetchLocal: typeof nodeFetch;
 let cookieJar: CookieJar;
 let cookieJarUnreadable = false;
 let cookieJarGeneration = 0;
+let cookieJarWipePromise: Promise<void> | undefined;
 let fetchFactoryPromise: Promise<typeof nodeFetch> | undefined;
 const pendingCookieDeletions = new Set<string>();
+
+const waitForCookieJarWipe = async () => {
+    while (cookieJarWipePromise !== undefined) {
+        await cookieJarWipePromise;
+    }
+};
 
 const CONFIGREPOSITORY_COOKIEJAR = "CONFIGREPOSITORY_COOKIEJAR";
 
@@ -92,6 +99,7 @@ const removeCookiesFromJar = async (jar: CookieJar, host: string) => {
 };
 
 export const removeCookiesFromHost = async (host: string) => {
+    await waitForCookieJarWipe();
     const generation = cookieJarGeneration;
     if (!cookieJar || cookieJarUnreadable) {
         fetchLocal = await fetchFactory();
@@ -120,16 +128,27 @@ export const removeCookiesFromHost = async (host: string) => {
 export const cleanCookieJar = async () => {
 
     cookieJarGeneration++;
-    if (cookieJar) {
-        await cookieJar.removeAllCookies();
+    const wipe = (async () => {
+        if (cookieJar) {
+            await cookieJar.removeAllCookies();
+        }
+        pendingCookieDeletions.clear();
+        cookieJarUnreadable = false;
+        await removePersistFile(cookiejarFilePath);
+    })();
+    cookieJarWipePromise = wipe;
+    try {
+        await wipe;
+    } finally {
+        if (cookieJarWipePromise === wipe) {
+            cookieJarWipePromise = undefined;
+        }
     }
-    pendingCookieDeletions.clear();
-    cookieJarUnreadable = false;
-    await removePersistFile(cookiejarFilePath);
 };
 
 // src/main/redux/sagas/app.ts
 export const fetchCookieJarPersistence = async () => {
+    await waitForCookieJarWipe();
     const generation = cookieJarGeneration;
     if (cookieJarUnreadable) {
         fetchLocal = await fetchFactory();
@@ -246,7 +265,8 @@ const fetchFactoryUnsafe = async (generation: number): Promise<typeof nodeFetch>
     return _fetch;
 };
 
-const fetchFactory = (): Promise<typeof nodeFetch> => {
+const fetchFactory = async (): Promise<typeof nodeFetch> => {
+    await waitForCookieJarWipe();
     if (fetchFactoryPromise === undefined) {
         const generation = cookieJarGeneration;
         fetchFactoryPromise = fetchFactoryUnsafe(generation)
