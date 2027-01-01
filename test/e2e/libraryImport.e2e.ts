@@ -58,6 +58,47 @@ test("import notifications stack above the lower left corner and close the gap o
     }).toPass({ timeout: 10_000 });
 });
 
+test("bulk import wraps long file names above the confirmation actions", { tag: "@layout" }, async ({ desktop }, info) => {
+    const { library } = desktop;
+    const files: string[] = [];
+    for (let index = 0; index < 6; index++) {
+        // Wide glyphs force a wrap without requiring long Windows paths.
+        const name = index === 1 ? "WWW ".repeat(15).trimEnd() : "Book";
+        const path = info.outputPath(`${name} ${index}.epub`);
+        await writeSelectionPublication(path, "columns");
+        files.push(path);
+    }
+    await dropFiles(library, files);
+    const dialog = library.getByRole("alertdialog", { name: "Confirm import:" });
+    const rows = dialog.getByRole("listitem");
+    await expect(rows).toHaveCount(files.length);
+    const cancel = dialog.getByRole("button", { name: "Cancel" });
+    for (const [width, height] of [[1100, 760], [700, 600]]) {
+        await desktop.resize(library, width, height);
+        await expect(async () => {
+            const [frame, list, abort, accept, ...items] = await Promise.all([
+                box(dialog), box(dialog.getByRole("list")), box(cancel), box(dialog.getByRole("button", { name: "Import" })),
+                ...files.map((_, i) => box(rows.nth(i))),
+            ]);
+            expectPx("Confirmation center X", frame.centerX, width / 2);
+            expectPx("Confirmation center Y", frame.centerY, height / 2);
+            expectPx("File list inset", list.x - frame.x, 26);
+            expectPx("File list width", list.width, 500);
+            expect(items[1].height).toBeGreaterThan(items[0].height);
+            items.forEach((row, i) => {
+                expectPx("File name left inset", row.x - list.x, 20);
+                expectPx("File row " + i, row.y, i ? items[i - 1].bottom : list.y);
+            });
+            expectPx("File list to actions", accept.y - list.bottom, 20);
+            expectPx("Action spacing", accept.x - abort.right, 10);
+            expectPx("Import right inset", frame.right - accept.right, 26);
+            expectPx("Import bottom inset", frame.bottom - accept.bottom, 26);
+        }).toPass({ timeout: 10_000 });
+    }
+    await cancel.click();
+    await expect(dialog).toBeHidden();
+});
+
 test("reject unsupported drops and confirm only supported titles from a mixed batch", async ({ desktop }, info) => {
     const { library } = desktop;
     const unknown = info.outputPath("Invalid.xyz");

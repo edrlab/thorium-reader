@@ -60,27 +60,39 @@ Profiles can contain test credentials and publication data. Do not upload the pr
 
 ## Pixel positions
 
-Run `npm run test:e2e:layout` after building to select the `@layout` journeys.
+Run `npm run test:e2e:layout` after building to select the 37 `@layout` journeys.
 They also run with the full frontend and coverage suites. The checks use CSS pixels
 relative to the Electron content area, so native window decorations are excluded.
 Assertions retry while the layout settles and allow one CSS pixel of rounding.
-PDF.js rounds canvas dimensions to its display scale and can vary the top inset
-by up to two pixels.
+PDF.js rounds canvas dimensions to its display scale. The PDF page inset and
+strikethrough position allow up to two pixels for rounding. Fixed-layout EPUB
+zoom accounts for the shift in the center line when a scrollbar appears.
+
+The empty library and fullscreen history controls also compare screenshots
+before and after restoring the same state in one session. A mismatch saves
+`original.png` and `restored.png` in the journey's output directory. These
+checks use the first rendering in the current run as their reference. They
+cannot detect a visual change shared by both renderings.
 
 | Screen | Content sizes | Checks |
 | --- | --- | --- |
+| Empty library | 1100 × 760, 940 × 700, 700 × 600 | Artwork, drop prompt, supported formats and restoration after resizing |
 | Library | 1280 × 800, 940 × 700 | Card positions and wrapping, sidebar and table alignment at both horizontal scroll limits |
-| Library popovers | 940 × 700 | Sort and filter positions relative to their triggers, row spacing and format suggestions |
+| Library popovers | 1100 × 760, 940 × 700 | Menu placement above a card and below a row, sort and filter positions, row spacing and format suggestions |
 | Publication details | 1160 × 680, 760 × 640 | Header, cover, metadata, Read button, enlarged cover and delete confirmation |
-| Import notifications | 940 × 700, 760 × 640 | Bottom-left placement, stacking, focus insets, close button and reflow after dismissal |
+| Imports | 1100 × 760, 700 × 600, 940 × 700, 760 × 640 | Wrapped file names, confirmation buttons, notification stacking, focus insets and reflow after dismissal |
+| Application settings | 870 × 750, 960 × 720 | Tab reflow at 125% and 150% Electron zoom, French and Arabic labels, shortcut modifiers and actions |
 | Tooltips | Library 940 × 700, reader 1100 × 700 | Search, Close, Zen mode and both page arrows, including the gap to each trigger, arrow direction and window-edge clearance |
-| OPDS | 1220 × 780, 760 × 700, 760 × 600 | Feed fields, color selection, expanded help, sticky footer during scrolling and login form placement |
-| EPUB | 1100 × 700, 960 × 680, 800 × 640 | Toolbar, footer controls, page arrows, guest viewport, docks and settings modal |
+| OPDS | 1220 × 780, 760 × 700, 760 × 600 | Feed fields, color selection, expanded help, sticky footer, login errors, shelf actions, search, account dialog and pagination |
+| EPUB | 1100 × 700, 960 × 680, 900 × 700, 800 × 640, fullscreen | Toolbar, search results, history, track previews, page arrows, guest viewport, docks and Zen mode |
 | Reader settings | 1100 × 700 | Selected tabs, headings, content and dock controls across Text, Display and Advanced |
-| PDF | 1100 × 720, 840 × 700 | Canvas position, page fit, page width, overflow and text alignment |
+| Bookmarks and annotations | 960 × 720, 1100 × 720, 840 × 700 | Editor placement, saved cards, quote, color and style controls, margin markers during reflow |
+| Fixed layout and RTL | 1100 × 700, 900 × 780, 1100 × 620 | Spread alignment, fit and 200% zoom, image viewer controls and right-to-left column offsets |
+| Media | 1100 × 700, 800 × 640, 760 × 640 | Readaloud transport and options, audiobook controls, Divina canvas and mute toggle |
+| PDF | 1100 × 720, 840 × 700 | Canvas and text alignment, fit and width zoom, strikethrough, spread parity and print thumbnails |
 
 Use `npm run test:e2e:layout -- tooltips.e2e.ts` to isolate tooltip placement
-or `npm run test:e2e:layout -- reader.e2e.ts` for the EPUB viewport and settings.
+or `npm run test:e2e:layout -- notes.e2e.ts pdfTools.e2e.ts` for notes and PDF geometry.
 For intentional layout changes, review the affected coordinates against the new
 design and update the corresponding expectations.
 

@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 import { openPreface, thoriumWindow } from "../accessibility/fixtures";
 import { writeSelectionPublication } from "../accessibility/selectionPublications";
 import { saveDownload, test } from "./fixtures";
-import { box, expectBox, expectPx } from "./layout";
+import { box, expectBox, expectPx, expectRestoredPixels } from "./layout";
 
 const accessible = resolve(__dirname, "../../projects/opds-progression/fixtures/accessible_epub_3.epub");
 const novel = resolve(__dirname, "../customization/profile/thorium_university_press/publications/moby.epub");
@@ -16,6 +16,82 @@ async function showDetails(library: Page) {
     await expect(details).toContainText("Matt Garrish");
     return details;
 }
+
+test("the empty library reflows at both breakpoints and restores the original artwork", { tag: "@layout" }, async ({ desktop }, info) => {
+    const { library } = desktop;
+    const main = library.getByRole("main");
+    const empty = main.locator(".noPublications_container");
+    const prompt = empty.locator(".noPublications_text");
+    const summary = empty.locator("summary");
+    await desktop.resize(library, 1100, 760);
+    await expect(summary).toBeVisible();
+    await library.evaluate(async () => { await document.fonts.ready; });
+    const original = await empty.screenshot({ animations: "disabled" });
+
+    for (const [width, height, w, h, offset] of [[1100, 760, 500, 500, 320], [940, 700, 400, 400, 250], [700, 600, 400, 300, 250]]) {
+        await desktop.resize(library, width, height);
+        await expect(async () => {
+            const [pane, illustration, icon, text] = await Promise.all([
+                box(main), box(empty), box(empty.locator(".emptyLibraryIcon")), box(prompt),
+            ]);
+            // Exclude the library's scrollbar from the centering area.
+            const contentWidth = await main.evaluate(el => el.clientWidth);
+            expectBox("Empty library", illustration, {
+                x: pane.x + (contentWidth - w) / 2, y: height * 0.45 - h / 2, width: w, height: h,
+            });
+            expectPx("Book illustration left", icon.x, illustration.x - 20);
+            expectPx("Book illustration top", icon.y, illustration.y + 20);
+            expectPx("Drop prompt top", text.y, illustration.y + offset);
+            expectPx("Drop prompt center", text.centerX, illustration.centerX);
+        }, `Empty library at ${width}px`).toPass({ timeout: 10_000 });
+    }
+
+    await summary.click();
+    const formats = empty.locator(".summary_content");
+    await expect(formats).toContainText(".epub");
+    const expanded = await box(formats);
+    const toggle = await box(summary);
+    expectPx("Supported formats top gap", expanded.y - toggle.bottom, 40);
+    expectPx("Supported formats width", expanded.width, toggle.width);
+    await summary.click();
+    await expect(formats).toBeHidden();
+    await desktop.resize(library, 1100, 760);
+    await main.getByRole("button", { name: "Import publication" }).focus();
+    await expectRestoredPixels(info, empty, original);
+});
+
+test("publication actions flip above the card and below the first table row", { tag: "@layout" }, async ({ desktop }) => {
+    const { library } = desktop;
+    const main = library.getByRole("main");
+    await desktop.resize(library, 1100, 760);
+    await desktop.importBook(accessible);
+    await expect(main.getByRole("button", { name: /Menu.*Accessible EPUB 3/ })).toBeVisible();
+    await library.getByRole("button", { name: "All publications", exact: true }).click();
+    const menu = library.locator('[data-trigger="DialogTrigger"]');
+    for (const [view, name, placement] of [["Grid", /Menu.*Accessible EPUB 3/, "top"], ["Table", /Actions.*Accessible EPUB 3/, "bottom"]] as const) {
+        await main.getByRole("button", { name: view, exact: true }).click();
+        const trigger = main.getByRole("button", { name });
+        await trigger.scrollIntoViewIfNeeded();
+        const anchor = await box(trigger);
+        await trigger.click();
+        await expect(menu).toHaveAttribute("data-placement", placement);
+        await expect(async () => {
+            const [popup, first, arrow] = await Promise.all([
+                box(menu), box(menu.getByRole("button", { name: "About publication", exact: true })),
+                box(menu.locator(".react-aria-OverlayArrow svg")),
+            ]);
+            expectPx(view + " menu right", popup.right, anchor.right);
+            expectPx(view + " menu gap", placement === "top" ? anchor.y - popup.bottom : popup.y - anchor.bottom, 10);
+            expectPx(view + " menu arrow", arrow.centerX, anchor.centerX);
+            expectBox(view + " first action", first, {
+                x: popup.x + 1, y: popup.y + (placement === "top" ? 1 : 2), width: 180, height: 40,
+            });
+        }).toPass({ timeout: 10_000 });
+        await library.keyboard.press("Escape");
+        await expect(menu).toBeHidden();
+        await expect(trigger).toBeFocused();
+    }
+});
 
 test("Save as preserves the EPUB bytes and leaves the book readable from its details", async ({ desktop }, info) => {
     const { app, library } = desktop;

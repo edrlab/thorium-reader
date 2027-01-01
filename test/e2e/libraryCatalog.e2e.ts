@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { resolve } from "node:path";
 import { captureBrowserLinks, test as desktopTest } from "./fixtures";
+import { box, expectBox, expectPx } from "./layout";
 
 const feedType = "application/opds+json";
 const publicationType = "application/opds-publication+json";
@@ -178,6 +179,135 @@ async function catalogMenu(library: Page, name: string) {
     await library.getByRole("button", { name: "Catalog options" }).click();
     await library.getByRole("menuitem", { name, exact: true }).click();
 }
+
+test("OPDS navigation cards reflow below the collapsible search field", { tag: "@layout" }, async ({ desktop, catalog }) => {
+    const { library } = desktop;
+    await desktop.resize(library, 1220, 780);
+    await (await addCatalog(library, catalog.url)).click();
+    const results = library.locator("#opds_browserResults");
+    const cards = results.getByRole("listitem");
+    const nav = library.getByRole("navigation", { name: "Catalogs", exact: true });
+    const form = library.locator("#opdsSearchForm");
+    const input = form.getByRole("searchbox", { name: "Search" });
+    const toggle = library.getByRole("button", { name: "Search", exact: true });
+    await expect(cards).toHaveCount(4);
+    await expect(input).toBeVisible();
+    const entries = await cards.all();
+    for (const [width, height, columns] of [[1220, 780, 3], [760, 700, 2]]) {
+        await desktop.resize(library, width, height);
+        await expect(async () => {
+            const [pane, breadcrumb, search, ...items] = await Promise.all([
+                box(results), box(nav), box(columns === 3 ? form : toggle), ...entries.map(box),
+            ]);
+            expectPx("Breadcrumb to search gap", search.x - breadcrumb.right, 24);
+            expectPx("Search alignment", search.centerY, breadcrumb.centerY);
+            expectPx("Search width", search.width, columns === 3 ? 340 : 36);
+            items.forEach((rect, index) => expectBox("Catalog entry " + (index + 1), rect, {
+                x: pane.x + (index % columns) * 270, y: pane.y + 10 + Math.floor(index / columns) * 76,
+                width: 250, height: 56,
+            }));
+        }).toPass({ timeout: 10_000 });
+    }
+
+    const collapsed = await box(results);
+    await toggle.click();
+    await expect(input).toBeFocused();
+    await expect(async () => {
+        const [button, breadcrumb, search, field, pane] = await Promise.all([box(toggle), box(nav), box(form), box(input), box(results)]);
+        expectPx("Second search row", search.y - button.bottom, 16);
+        expectPx("Full-width search left", search.x, breadcrumb.x);
+        expectPx("Full-width search right", search.right, button.right);
+        expectPx("Search icon inset", field.x - search.x, 33);
+        expectPx("Search input center", field.centerY, search.centerY);
+        expectPx("Results below search bar", pane.y - search.bottom, 15 + 40 + 2);
+    }).toPass({ timeout: 10_000 });
+    await input.press("Escape");
+    await expect(toggle).toBeFocused();
+    await expect(async () => {
+        expectBox("Results after collapsing search", await box(results), collapsed);
+    }).toPass({ timeout: 10_000 });
+});
+
+test("catalog options align to the trigger and open a centered account dialog", { tag: "@layout" }, async ({ desktop, catalog }) => {
+    const { library } = desktop;
+    await (await addCatalog(library, catalog.url)).click();
+    await expect(library.getByRole("link", { name: "New releases" })).toBeVisible();
+    const options = library.getByRole("button", { name: "Catalog options" });
+    const menu = library.getByRole("menu", { name: "Catalog options" });
+    const profile = menu.getByRole("menuitem", { name: "User profile" });
+    const account = library.getByRole("dialog", { name: "Account" });
+    for (const [width, height] of [[1220, 780], [760, 700]]) {
+        await desktop.resize(library, width, height);
+        const trigger = await box(options);
+        await options.click();
+        await expect(profile).toBeVisible();
+        await expect(async () => {
+            const [panel, history, user, icon, label] = await Promise.all([
+                box(menu), box(menu.getByRole("menuitem", { name: "History" })), box(profile),
+                box(profile.locator("svg")), box(profile.getByText("User profile", { exact: true })),
+            ]);
+            expectPx("Options width", panel.width, 220);
+            expectPx("Options right edge", panel.right, trigger.right);
+            expectPx("Options below trigger", panel.y - trigger.bottom, 11);
+            expectBox("Profile row", user, { x: panel.x + 1, y: history.bottom, width: 218, height: 40 });
+            expectPx("Profile icon center", icon.centerY, user.centerY);
+            expectPx("Profile label center", label.centerY, user.centerY);
+            expectPx("Icon to label gap", label.x - icon.right, 10);
+        }).toPass({ timeout: 10_000 });
+        await profile.click();
+        await expect(account).toContainText("Test reader");
+        await expect(menu).toBeHidden();
+        await expect(async () => {
+            const [modal, title, email, loans, holds, close] = await Promise.all([
+                box(account.locator("..")), box(account.getByRole("heading", { name: "Account" })),
+                box(account.getByText("reader@example.invalid")), box(account.getByText("Loans: Available: 2")),
+                box(account.getByText("Holds: Available: 1")), box(account.getByRole("button", { name: "Close" })),
+            ]);
+            expectPx("Account center X", modal.centerX, width / 2);
+            expectPx("Account center Y", modal.centerY, height / 2);
+            expectPx("Account width", modal.width, 480);
+            for (const row of [title, email, loans, holds, close]) {
+                expectPx("Account left inset", row.x - modal.x, 29);
+            }
+            expectPx("Loan and hold row spacing", holds.y - loans.bottom, 12);
+            expect(close.bottom).toBeLessThan(modal.bottom);
+        }).toPass({ timeout: 10_000 });
+        await account.getByRole("button", { name: "Close" }).click();
+        await expect(account).toBeHidden();
+    }
+});
+
+test("OPDS pagination stays centered below results when changing pages and resizing", { tag: "@layout" }, async ({ desktop, catalog }) => {
+    const { library } = desktop;
+    await (await addCatalog(library, catalog.url)).click();
+    await library.getByRole("link", { name: "New releases" }).click();
+    const results = library.locator("#opds_browserResults");
+    const grid = results.locator("#card_wrapper");
+    const arrows = ["First", "Previous", "Next", "Last"].map(name => results.getByRole("button", { name, exact: true }));
+    for (const [width, height, page, title] of [[1220, 780, 1, "First novel"], [760, 700, 2, "Second novel"]] as const) {
+        await desktop.resize(library, width, height);
+        if (page === 2) await arrows[2].click();
+        await expect(grid.getByRole("button", { name: title })).toBeVisible();
+        const counter = results.getByText(page + " / 2", { exact: true });
+        await expect(async () => {
+            const [area, card, indicator, first, previous, next, last] = await Promise.all([
+                box(grid), box(grid.locator(":scope > div").first()), box(counter), ...arrows.map(box),
+            ]);
+            expectBox("Publication card", card, { x: area.x + 2, y: area.y + 2, width: 200, height: 400 });
+            expectPx("Page number center", indicator.centerX, area.centerX);
+            expectPx("Page number below grid", indicator.y, area.bottom);
+            expectPx("Page number height", indicator.height, 32);
+            for (const [name, button, x] of [
+                ["First", first, indicator.x - 60], ["Previous", previous, indicator.x - 30],
+                ["Next", next, indicator.right], ["Last", last, indicator.right + 30],
+            ] as const) {
+                expectBox(name, button, { x, y: indicator.y, width: 30, height: 32 });
+            }
+        }).toPass({ timeout: 10_000 });
+    }
+    await arrows[1].click();
+    await expect(grid.getByRole("button", { name: /First novel/ })).toBeVisible();
+});
 
 test("browse an OPDS feed, page in both directions, search with special characters and handle service errors", async ({ desktop, catalog }) => {
     const { library } = desktop;

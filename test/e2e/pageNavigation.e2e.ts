@@ -1,6 +1,7 @@
-import { expect } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import { writeSelectionPublication } from "../accessibility/selectionPublications";
 import { expectPositionAnnouncement, test } from "./fixtures";
+import { box, expectBox, expectPx } from "./layout";
 
 test("follow an EPUB link and return to it through keyboard history", async ({ desktop }, info) => {
     const file = info.outputPath("linked.epub");
@@ -33,12 +34,49 @@ test("Shift-clicking the page arrows jumps between the first and last chapters",
     }
 });
 
-test("the image viewer preserves alternative text, zooms both ways and returns to the fixed page", async ({ desktop }, info) => {
-    const file = info.outputPath("panel.epub");
-    await writeSelectionPublication(file, "image");
+test("RTL page arrows turn two-column spreads left and bring the first column back", { tag: "@layout" }, async ({ desktop }, info) => {
+    const file = info.outputPath("columns.epub");
+    await writeSelectionPublication(file, "rtlColumns");
     await desktop.importBook(file);
-    const reader = await desktop.openBook("image");
+    const reader = await desktop.openBook("rtlColumns");
+    await desktop.resize(reader, 1100, 700);
     await desktop.waitForChapter("page0.xhtml");
+    await reader.getByRole("button", { name: "Reader settings", exact: true }).click();
+    await reader.getByRole("tab", { name: "Display", exact: true }).click();
+    const two = reader.getByRole("radio", { name: "2 cols", exact: true });
+    await two.press("Space");
+    await expect(two).toBeChecked();
+    await reader.keyboard.press("Escape");
+    await expect(two).toBeHidden();
+    await desktop.resize(reader, 1100, 620);
+    const next = reader.getByRole("button", { name: "Go forward", exact: true });
+    const previous = reader.getByRole("button", { name: "Go backward", exact: true });
+    const view = reader.locator("webview[src*='/page0.xhtml']");
+    for (const [action, offset] of [[undefined, 0], [next, -1000], [previous, 0]] as const) {
+        if (action) await action.click();
+        await expect(async () => {
+            const [forward, backward, guest] = await Promise.all([box(next), box(previous), box(view)]);
+            expectBox("RTL forward on left", forward, { x: 2, y: 160, width: 50, height: 300 });
+            expectBox("RTL backward on right", backward, { x: 1046, y: 160, width: 50, height: 300 });
+            expectBox("RTL guest", guest, { x: 50, y: 145, width: 1000, height: 356 });
+            const { scroll, total, columns } = await view.evaluate(el => (el as Electron.WebviewTag).executeJavaScript(`({
+                scroll: document.documentElement.scrollLeft,
+                total: document.documentElement.scrollWidth,
+                columns: Array.from(document.querySelectorAll("h1,p"), p => p.getBoundingClientRect().right)
+            })`));
+            // Wait for the navigator to pad the odd last column after the resize.
+            expectPx("Two full RTL spreads", total, 2 * guest.width);
+            expectPx("RTL spread offset", scroll, offset);
+            expectPx("Second column to the left", columns[0] - columns[1], guest.width / 2);
+            expectPx("Third column on next spread", columns[0] - columns[2], guest.width);
+            const current = columns[offset === 0 ? 0 : 2];
+            expect(current).toBeGreaterThan(guest.width / 2);
+            expect(current).toBeLessThanOrEqual(guest.width);
+        }, "RTL spread at " + offset).toPass({ timeout: 10_000 });
+    }
+});
+
+async function openImageViewer(reader: Page) {
     const view = reader.locator("webview[src*='/page0.xhtml']");
     await expect(view).toBeVisible();
     const position = await view.evaluate(el => (el as Electron.WebviewTag).executeJavaScript(`(() => {
@@ -51,6 +89,51 @@ test("the image viewer preserves alternative text, zooms both ways and returns t
     const viewer = reader.getByRole("dialog", { name: "Image viewer (zoom)" });
     const image = viewer.getByRole("img", { name: "Panel" });
     await expect(image).toBeVisible();
+    return { view, viewer, image };
+}
+
+test("zooming an EPUB image keeps the viewer centered and its controls fixed", { tag: "@layout" }, async ({ desktop }, info) => {
+    const file = info.outputPath("panel.epub");
+    await writeSelectionPublication(file, "image");
+    await desktop.importBook(file);
+    const reader = await desktop.openBook("image");
+    await desktop.resize(reader, 1100, 700);
+    await desktop.waitForChapter("page0.xhtml");
+    await expect(async () => {
+        expectPx("Fitted image page", (await box(reader.locator("webview[src*='/page0.xhtml']"))).height, 586);
+    }).toPass({ timeout: 10_000 });
+    const { viewer, image } = await openImageViewer(reader);
+    const controls = ["Zoom In", "Zoom Out", "Reset Zoom"];
+    for (const action of ["Zoom In", "Reset Zoom"]) {
+        await viewer.getByTitle(action).click();
+        await expect(async () => {
+            const [frame, close, ...buttons] = await Promise.all([
+                box(viewer), box(viewer.getByRole("button", { name: "Close", exact: true })),
+                ...controls.map(name => box(viewer.getByTitle(name))),
+            ]);
+            expectPx("Viewer center X", frame.centerX, 550);
+            expectPx("Viewer center Y", frame.centerY, 350);
+            expectBox("Close viewer", close, { x: frame.right - 41, y: frame.y + 6, width: 30, height: 30 });
+            buttons.forEach((rect, i) => {
+                expectPx(controls[i] + " center X", rect.centerX, frame.centerX + (i - 1) * 34);
+                expectPx(controls[i] + " center Y", rect.centerY, frame.bottom - 31);
+            });
+            const scale = await image.evaluate(el => el.getBoundingClientRect().width / el.clientWidth);
+            if (action === "Zoom In") expect(scale).toBeGreaterThan(1.1);
+            else expect(scale).toBeCloseTo(1);
+        }).toPass({ timeout: 10_000 });
+    }
+    await reader.keyboard.press("Escape");
+    await expect(viewer).toBeHidden();
+});
+
+test("the image viewer preserves alternative text, zooms both ways and returns to the fixed page", async ({ desktop }, info) => {
+    const file = info.outputPath("panel.epub");
+    await writeSelectionPublication(file, "image");
+    await desktop.importBook(file);
+    const reader = await desktop.openBook("image");
+    await desktop.waitForChapter("page0.xhtml");
+    const { view, viewer, image } = await openImageViewer(reader);
     const scale = () => image.evaluate(el => el.getBoundingClientRect().width / el.clientWidth);
     await expect.poll(scale).toBeCloseTo(1);
     for (const direction of ["In", "Out"]) {

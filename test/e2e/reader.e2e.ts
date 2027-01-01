@@ -2,7 +2,7 @@ import { expect } from "@playwright/test";
 import { resolve } from "node:path";
 import { openPreface } from "../accessibility/fixtures";
 import { expectPositionAnnouncement, test } from "./fixtures";
-import { box, expectBox, expectPx } from "./layout";
+import { box, expectBox, expectPx, expectRestoredPixels } from "./layout";
 
 const sample = resolve(__dirname, "../../projects/opds-progression/fixtures/accessible_epub_3.epub");
 
@@ -197,6 +197,61 @@ test("keyboard users can inspect position, switch navigation panels and follow l
     await expect(reader.locator("webview[src*='cover']")).toBeVisible();
 });
 
+test("reader search stays below the toolbar and keeps result navigation aligned", { tag: "@layout" }, async ({ desktop }) => {
+    await desktop.importBook(sample);
+    const reader = await desktop.openBook("Accessible EPUB 3");
+    await openPreface(reader, desktop.app);
+    await desktop.resize(reader, 1100, 700);
+    await reader.getByRole("button", { name: "Search publication" }).click();
+    const search = reader.getByRole("searchbox");
+    const bar = reader.locator(".picker_container").filter({ has: search });
+    for (const [width, query, result] of [[1100, "no-such-phrase-424242", /no matches/], [900, "image", /^\d+ matches$/]] as const) {
+        await desktop.resize(reader, width, 700);
+        await search.fill(query);
+        await search.press("Enter");
+        const total = bar.getByRole("button", { name: result });
+        await expect(total).toBeVisible();
+        await expect(async () => {
+            const [toolbar, strip, form, input, find, count, previous, next] = await Promise.all([
+                box(reader.getByRole("navigation", { name: "toolbar" })), box(bar), box(bar.getByRole("search")), box(search),
+                box(bar.getByRole("button", { name: "Find", exact: true })), box(total),
+                box(bar.getByRole("button", { name: "Previous", exact: true })),
+                box(bar.getByRole("button", { name: "Next", exact: true })),
+            ]);
+            expectBox("Search strip", strip, { x: 0, y: toolbar.bottom, width, height: 50 });
+            expectPx("Search field center", form.centerY, strip.y + 24);
+            expectPx("Find icon center", find.centerY, input.centerY);
+            expectPx("Text inset after Find", input.x - form.x, 33);
+            expectPx("Count center", count.centerY, form.centerY);
+            expectPx("Previous gap", previous.x - count.right, 10);
+            expectBox("Next match", next, { x: previous.right + 10, y: previous.y, width: 30, height: 30 });
+            expect(next.right).toBeLessThanOrEqual(strip.right);
+        }).toPass({ timeout: 10_000 });
+    }
+
+    await bar.getByRole("button", { name: /^\d+ matches$/ }).click();
+    const panel = reader.getByRole("tabpanel", { name: "Search" });
+    const page = panel.getByRole("combobox", { name: "Page" });
+    for (const [index, adjacent, outer] of [["0", "Next", "Last"], ["1", "Previous", "First"]]) {
+        await expect(page).toHaveValue(index);
+        await page.scrollIntoViewIfNeeded();
+        await expect(async () => {
+            const [select, step, end] = await Promise.all([
+                box(page), box(panel.getByRole("button", { name: adjacent, exact: true })),
+                box(panel.getByRole("button", { name: outer, exact: true })),
+            ]);
+            const forward = index === "0";
+            expectPx("Result page width", select.width, 160);
+            expectPx("Step to page selector", forward ? step.x - select.right : select.x - step.right, 10);
+            expectPx("Step to end button", forward ? end.x - step.right : step.x - end.right, 10);
+            expectPx("Step baseline", step.bottom, select.bottom);
+            expectPx("End baseline", end.bottom, select.bottom);
+        }).toPass({ timeout: 10_000 });
+        await panel.getByRole("button", { name: adjacent, exact: true }).click();
+    }
+    await expect(page).toHaveValue("0");
+});
+
 test("search across chapters, paginate results and navigate back to a match", async ({ desktop }) => {
     await desktop.importBook(sample);
     const reader = await desktop.openBook("Accessible EPUB 3");
@@ -239,6 +294,71 @@ test("search across chapters, paginate results and navigate back to a match", as
     await expect(reader.getByRole("button", { name: "Jump forward in navigation history" })).toBeEnabled();
     await reader.getByRole("button", { name: "Jump forward in navigation history" }).click();
     await desktop.waitForChapter("spi-ad.xhtml");
+});
+
+test("Zen mode reclaims the toolbar and footer space and restores the reading area", { tag: "@layout" }, async ({ desktop }) => {
+    await desktop.importBook(sample);
+    const reader = await desktop.openBook("Accessible EPUB 3");
+    await openPreface(reader, desktop.app);
+    const main = reader.locator("#main");
+    const viewport = reader.locator("#publication_viewport");
+    const exit = reader.getByRole("button", { name: "Exit Zen mode" });
+    const track = reader.locator("#track_reading");
+    for (const [width, height] of [[1100, 700], [800, 640]]) {
+        await desktop.resize(reader, width, height);
+        const original = await box(viewport);
+        await reader.getByRole("button", { name: "Zen mode", exact: true }).click();
+        await expect(track).toBeHidden();
+        await expect(async () => {
+            expectBox("Zen surface", await box(main), { x: 0, y: 0, width, height });
+            expectBox("Zen viewport", await box(viewport), { x: 50, y: 75, width: width - 100, height: height - 150 });
+            expectBox("Zen exit", await box(exit), { x: width - 50, y: 12, width: 25, height: 25 });
+        }).toPass({ timeout: 10_000 });
+        await exit.click();
+        await expect(track).toBeVisible();
+        await expect(async () => {
+            const restored = await box(main);
+            expectBox("Restored reading area", await box(viewport), original);
+            expectPx("Space for toolbar", restored.y, 70);
+            expectPx("Space for footer", height - restored.bottom, 44);
+        }).toPass({ timeout: 10_000 });
+    }
+});
+
+test("fullscreen moves history off the screen edge and restores the footer on exit", { tag: "@layout" }, async ({ desktop }, info) => {
+    await desktop.importBook(sample);
+    const reader = await desktop.openBook("Accessible EPUB 3");
+    await openPreface(reader, desktop.app);
+    await desktop.resize(reader, 960, 680);
+    const win = await desktop.app.browserWindow(reader);
+    const fullscreen = () => win.evaluate(window => window.isFullScreen());
+    const history = reader.getByRole("navigation", { name: "Navigation history" });
+    const back = history.getByRole("button", { name: "Jump back in navigation history" });
+    const forward = history.getByRole("button", { name: "Jump forward in navigation history" });
+    const track = reader.locator("#track_reading");
+    await expect(track).toBeVisible();
+    await reader.mouse.move(0, 0);
+    await reader.keyboard.press("Control+t");
+    const original = await history.screenshot({ animations: "disabled" });
+    for (const expanded of [true, false]) {
+        await reader.keyboard.press("Control+F11");
+        await expect.poll(fullscreen).toBe(expanded);
+        await reader.keyboard.press("Control+t");
+        await expect(track).toBeVisible({ visible: !expanded });
+        await expect(async () => {
+            const [width, height] = await reader.evaluate(() => [innerWidth, innerHeight]);
+            if (!expanded) expect([width, height]).toEqual([960, 680]);
+            const [prev, next, toolbar] = await Promise.all([
+                box(back), box(forward), box(reader.getByRole("navigation", { name: "toolbar" })),
+            ]);
+            expectBox("Toolbar follows the window", toolbar, { x: 0, y: 0, width, height: 70 });
+            expectBox("History back", prev, {
+                x: expanded ? 40 : 20, y: height - (expanded ? 52 : 37), width: 30, height: 30,
+            });
+            expectBox("History forward", next, { x: prev.right + 20, y: prev.y, width: 30, height: 30 });
+        }).toPass({ timeout: 10_000 });
+    }
+    await expectRestoredPixels(info, history, original);
 });
 
 test("Zen mode and fullscreen preserve the chapter and restore reader controls", async ({ desktop }) => {

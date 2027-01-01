@@ -325,6 +325,84 @@ test("the launcher blocks external requests and redirects from a local catalog",
     expect(service.requests).toEqual(["/redirect", "/redirect", "/redirect"]);
 });
 
+test("saved catalog actions stay aligned while toggling favorites and resizing", { tag: "@layout" }, async ({ desktop, service }) => {
+    const { library } = desktop;
+    await openFeed(library, service.origin + "/public", "City catalog");
+    await expect(library.getByRole("link", { name: "Member books" })).toBeVisible();
+    await library.getByRole("button", { name: "Catalogs", exact: true }).click();
+    const link = library.getByRole("link", { name: "City catalog", exact: true });
+    const card = library.getByRole("listitem").filter({ has: link });
+    const favorite = card.getByRole("button", { name: "Favorite catalog: City catalog" });
+    const shelf = card.getByRole("button", { name: "Shelf", exact: true });
+    await expect(shelf).toBeVisible();
+    for (const [width, height, pressed] of [[1220, 780, "true"], [760, 700, "false"]] as const) {
+        await desktop.resize(library, width, height);
+        await favorite.click();
+        await expect(favorite).toHaveAttribute("aria-pressed", pressed);
+        await expect(async () => {
+            const [main, tile, icon, star, books, edit, remove] = await Promise.all([
+                box(library.getByRole("main")), box(card), box(link.locator("svg")), box(favorite), box(shelf),
+                box(card.getByRole("button", { name: "Edit", exact: true })),
+                box(card.getByRole("button", { name: "Delete", exact: true })),
+            ]);
+            expectPx("Catalog left inset", tile.x - main.x, 30);
+            expectPx("Catalog width", tile.width, 260);
+            expectPx("Catalog height", tile.height, 175);
+            expectBox("Catalog icon", icon, { x: tile.x + 20, y: tile.y + 25, width: 52, height: 52 });
+            expectBox("Favorite", star, { x: tile.right - 40, y: tile.y + 10, width: 30, height: 30 });
+            expectBox("Shelf", books, { x: tile.right - 107, y: tile.bottom - 40, width: 30, height: 30 });
+            expectBox("Edit", edit, { x: books.right + 2, y: books.y, width: 30, height: 30 });
+            expectBox("Delete", remove, { x: edit.right + 2, y: edit.bottom - 28, width: 28, height: 28 });
+        }).toPass({ timeout: 10_000 });
+    }
+    await shelf.click();
+    await expect(library.getByLabel("Card number")).toBeVisible();
+});
+
+test("a rejected OPDS login pushes the form down and keeps the help links aligned", { tag: "@layout" }, async ({ desktop, service }) => {
+    const { library } = desktop;
+    await desktop.resize(library, 1220, 780);
+    await openFeed(library, service.origin + "/members", "Local library");
+    const form = library.locator("#opds_browserResults form");
+    const title = form.getByRole("heading", { name: "Login" });
+    const username = form.getByLabel("Card number");
+    const pin = form.getByLabel("PIN", { exact: true });
+    const error = form.getByRole("alert");
+    await username.fill("loan-reader");
+    await pin.fill("wrong pin");
+    const initial = await box(form);
+    const heading = await box(title);
+    await pin.press("Enter");
+    await expect(error).toContainText("Unable to sign in");
+    await expect(async () => {
+        const [expanded, warning] = await Promise.all([box(form), box(error)]);
+        expectPx("Warning replaces the title at the top", warning.y - expanded.y, heading.y - initial.y);
+        expectPx("Increase in login height", expanded.height - initial.height, warning.height + 24);
+    }).toPass({ timeout: 10_000 });
+    for (const [width, height] of [[1220, 780], [760, 700]]) {
+        await desktop.resize(library, width, height);
+        await expect(async () => {
+            const [panel, alert, login, field, submit, register, help] = await Promise.all([
+                box(form), box(error), box(title), box(username), box(form.getByRole("button", { name: "Login" })),
+                box(form.getByRole("button", { name: "Register" })), box(form.getByRole("button", { name: service.origin + "/help" })),
+            ]);
+            expectPx("Warning left edge", alert.x, field.x);
+            expectPx("Warning right edge", alert.right, field.right);
+            expectPx("Title below warning", login.y - alert.bottom, 24);
+            expectPx("Login title center", login.centerX, panel.centerX);
+            expectPx("Registration below divider", register.y - submit.bottom, 24 + 1 + 24);
+            expectPx("Register center", register.centerX, panel.centerX);
+            expectPx("Help center", help.centerX, panel.centerX);
+            expectPx("Help link spacing", help.y - register.bottom, 12);
+            expectPx("Bottom padding matches left padding", panel.bottom - help.bottom, field.x - panel.x);
+        }).toPass({ timeout: 10_000 });
+    }
+    await username.fill("loan-reader");
+    await pin.fill("local pin");
+    await pin.press("Enter");
+    await expect(library.getByRole("link", { name: "Member shelf" })).toBeVisible();
+});
+
 test("the saved catalog shelf discovers its login URL without fetching personal books in advance", async ({ desktop, service }) => {
     const { library } = desktop;
     await openFeed(library, service.origin + "/public", "City catalog");

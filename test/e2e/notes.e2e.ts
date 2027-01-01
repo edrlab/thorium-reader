@@ -5,6 +5,7 @@ import { resolve } from "node:path";
 import { noteStore, openPreface, selectPreface } from "../accessibility/fixtures";
 import { writeSelectionPublication } from "../accessibility/selectionPublications";
 import { saveDownload, test } from "./fixtures";
+import { box, expectBox, expectPx } from "./layout";
 
 const epub = resolve(__dirname, "../../projects/opds-progression/fixtures/accessible_epub_3.epub");
 
@@ -56,6 +57,48 @@ async function deleteNotes(reader: Page, panel: Locator, name: "bookmarks" | "an
     await confirm.getByRole("button", { name: "Yes" }).click();
     await expect(confirm).toBeHidden();
 }
+
+test("bookmark creation stays under its toolbar control and the saved note fits its card", { tag: "@layout" }, async ({ desktop }) => {
+    await desktop.importBook(epub);
+    const reader = await desktop.openBook("Accessible EPUB 3");
+    await desktop.resize(reader, 960, 720);
+    await openPreface(reader, desktop.app);
+    const anchor = await box(reader.locator("li:has(> #bookmarkLabel)"));
+    await reader.keyboard.press("Alt+Shift+b");
+    const editor = reader.getByRole("dialog", { name: "Bookmark", exact: true });
+    const note = editor.getByRole("textbox", { name: "Bookmark note" });
+    const save = editor.getByRole("button", { name: "Save", exact: true });
+    await note.fill("Review the introduction");
+    await editor.getByTitle("Green", { exact: true }).click();
+    await expect(async () => {
+        const [form, text, palette, green, cancel, submit] = await Promise.all([
+            box(editor), box(note), box(editor.getByRole("radiogroup")), box(editor.getByTitle("Green")),
+            box(editor.getByRole("button", { name: "Cancel" })), box(save),
+        ]);
+        expectPx("Bookmark editor width", form.width, 420);
+        expectPx("Bookmark editor right edge", form.right, anchor.right);
+        expectPx("Bookmark editor gap", form.y - anchor.bottom, 18);
+        expectPx("Bookmark note left inset", text.x - form.x, 16);
+        expectPx("Bookmark note right inset", form.right - text.right, 16);
+        expectPx("Bookmark color row", palette.x - form.x, 11);
+        expectBox("Green bookmark swatch", green, { x: palette.x + 3 + 3 * 28, y: palette.y + 3, width: 27, height: 27 });
+        expectPx("Bookmark action alignment", cancel.x, text.x);
+        expectPx("Bookmark action gap", submit.x - cancel.right, 10);
+        expectPx("Bookmark save bottom inset", form.bottom - submit.bottom, 11);
+    }).toPass({ timeout: 10_000 });
+    await save.click();
+    await expect(editor).toBeHidden();
+    await expect(reader.getByRole("checkbox", { name: /^Bookmark \(/ })).toBeChecked();
+    const panel = await openNotes(reader, "Bookmarks");
+    const card = panel.locator("ol > li");
+    await expect(card).toContainText("Review the introduction");
+    await expect(async () => {
+        const [item, link] = await Promise.all([box(card), box(card.getByRole("button", { name: /Go to the content/ }))]);
+        expectPx("Content after the color bar and padding", link.x - item.x, 14);
+        expectPx("Bookmark link right inset", item.right - link.right, 10);
+        expectPx("Bookmark link top inset", link.y - item.y, 10);
+    }).toPass({ timeout: 10_000 });
+});
 
 test("bookmarks follow their chapters and support editing, filtering and selective export", async ({ desktop }) => {
     await desktop.importBook(epub);
@@ -136,6 +179,44 @@ test("bookmarks follow their chapters and support editing, filtering and selecti
     await confirm.getByRole("button", { name: "Import all notes" }).click();
     await expect(cards).toHaveCount(1);
     await expect(cards).toContainText("Opening remarks");
+});
+
+test("the EPUB annotation editor aligns the selected quote, palettes and actions under the toolbar", { tag: "@layout" }, async ({ desktop }) => {
+    await desktop.importBook(epub);
+    const reader = await desktop.openBook("Accessible EPUB 3");
+    await desktop.resize(reader, 1100, 720);
+    await selectPreface(reader, desktop.app);
+    const anchor = await box(reader.locator("li:has(> #annotationLabel)"));
+    await reader.keyboard.press("Alt+Shift+a");
+    const editor = reader.getByRole("dialog", { name: "Annotation", exact: true });
+    const note = editor.getByRole("textbox", { name: "Annotation note" });
+    const cancel = editor.getByRole("button", { name: "Cancel" });
+    await note.fill("Highlight the heading");
+    await editor.getByTitle("Purple", { exact: true }).click();
+    await editor.getByTitle("Underline", { exact: true }).click();
+    const palettes = editor.getByRole("radiogroup");
+    await expect(palettes).toHaveCount(2);
+    await expect(async () => {
+        const [form, quote, text, colors, styles, purple, underline, abort, save] = await Promise.all([
+            box(editor.locator("form")), box(editor.getByText("Preface", { exact: true })), box(note),
+            box(palettes.first()), box(palettes.last()), box(editor.getByTitle("Purple")), box(editor.getByTitle("Underline")),
+            box(cancel), box(editor.getByRole("button", { name: "Save", exact: true })),
+        ]);
+        expectPx("Annotation right edge", form.right, anchor.right);
+        expectPx("Annotation gap", form.y - anchor.bottom, 18);
+        expectPx("Quote after the accent rule", quote.x - form.x, 23);
+        expectPx("Note aligned with quote", text.x, quote.x);
+        expect(text.y).toBeGreaterThan(quote.bottom);
+        expectPx("Palette gap", styles.x - colors.right, 30);
+        expectPx("Palette centers", styles.centerY, colors.centerY);
+        expectBox("Purple swatch", purple, { x: colors.x + 3 + 5 * 28, y: colors.y + 3, width: 27, height: 27 });
+        expectBox("Underline style", underline, { x: styles.x + 2 + 37, y: styles.y + 2, width: 27, height: 27 });
+        expectPx("Annotation action alignment", abort.x, colors.x);
+        expectPx("Annotation action gap", save.x - abort.right, 5);
+        expectPx("Annotation save bottom inset", form.bottom - save.bottom, 11);
+    }).toPass({ timeout: 10_000 });
+    await cancel.click();
+    await expect(editor).toBeHidden();
 });
 
 test("annotations retain quote, style and tags through export, import and conflict resolution", async ({ desktop }) => {
@@ -428,6 +509,56 @@ async function clickHeading(view: Locator, shift = false) {
     await reader.mouse.click(box.x + x * box.width, box.y + y * box.height);
     if (shift) await reader.keyboard.up("Shift");
 }
+
+test("an EPUB margin marker follows its annotated heading through reflow", { tag: "@layout" }, async ({ desktop }) => {
+    await desktop.importBook(epub);
+    const reader = await desktop.openBook("Accessible EPUB 3");
+    await desktop.resize(reader, 1100, 720);
+    const { selection } = await selectPreface(reader, desktop.app);
+    await reader.keyboard.press("Alt+Shift+a");
+    const editor = reader.getByRole("dialog", { name: "Annotation", exact: true });
+    await editor.getByRole("textbox", { name: "Annotation note" }).fill("Locate this heading");
+    await editor.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(editor).toBeHidden();
+    await expect.poll(selection).toMatchObject({ text: "" });
+    const view = reader.locator("webview[src*='/pr01.xhtml']");
+    const geometry = () => view.evaluate(el => (el as Electron.WebviewTag).executeJavaScript(`(() => {
+        const mark = document.querySelector(".R2_CLASS_HIGHLIGHT_CONTAINER[data-group=annotation]");
+        if (!mark) return;
+        const range = document.createRange();
+        range.selectNodeContents(document.getElementById("preface_h"));
+        const word = range.getBoundingClientRect();
+        const marker = mark.querySelector(".R2_CLASS_HIGHLIGHT_CONTOUR_MARGIN path");
+        const style = getComputedStyle(document.body);
+        const columns = getComputedStyle(document.documentElement).columnCount === "2" ? 2 : 1;
+        const columnWidth = document.scrollingElement.clientWidth / columns;
+        return {
+            width: innerWidth, word: word.toJSON(), marker: marker?.getBoundingClientRect().toJSON(),
+            textStart: (columnWidth - parseFloat(style.width)) / 2 + parseFloat(style.paddingLeft),
+        };
+    })()`));
+    await expect.poll(geometry).toBeTruthy();
+    await reader.keyboard.press("Control+Alt+Shift+z");
+    for (const width of [1100, 840]) {
+        if (width === 840) await desktop.resize(reader, width, 700);
+        await expect(async () => {
+            const result = await geometry();
+            expect(result?.marker).toBeTruthy();
+            expectPx("Reflowed EPUB guest width", result.width, width - 100);
+            const { word, marker, textStart } = result;
+            expectPx("Margin marker width", marker.width, 14);
+            expectPx("Margin marker distance from text column", textStart - marker.right, 6);
+            expectPx("Margin marker above heading", word.top - marker.top, 2);
+            expectPx("Margin marker below heading", marker.bottom - word.bottom, 2);
+        }, `Margin marker at ${width}px`).toPass({ timeout: 10_000 });
+    }
+    await reader.keyboard.press("Control+Alt+Shift+z");
+    await expect(async () => {
+        const result = await geometry();
+        expect(result).toBeTruthy();
+        expect(result.marker).toBeFalsy();
+    }).toPass({ timeout: 10_000 });
+});
 
 test("Shift-clicking highlighted EPUB text opens the matching note for editing and deletion", async ({ desktop }) => {
     await desktop.importBook(epub);

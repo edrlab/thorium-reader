@@ -2,6 +2,7 @@ import { expect, type Locator } from "@playwright/test";
 import { mkdir, readFile, readdir } from "node:fs/promises";
 import { resolve } from "node:path";
 import { saveDownload, test } from "./fixtures";
+import { box, expectBox, expectPx } from "./layout";
 
 async function toggleCheckbox(container: Locator, name: string | RegExp) {
     const checkbox = container.getByRole("checkbox", { name });
@@ -10,6 +11,121 @@ async function toggleCheckbox(container: Locator, name: string | RegExp) {
     await expect(checkbox).toBeChecked({ checked: !checked });
     return !checked;
 }
+
+test("settings switch from columns to stacked tabs at 125% and 150% zoom", { tag: "@layout" }, async ({ desktop }) => {
+    const { library } = desktop;
+    await desktop.resize(library, 870, 750);
+    await library.getByRole("button", { name: "Application Settings" }).click();
+    const dialog = library.getByRole("dialog");
+    const general = dialog.getByRole("tab", { name: "General", exact: true });
+    await expect(general).toBeVisible();
+    const win = await desktop.app.browserWindow(library);
+    // Measure the zoomed document in CSS pixels. Native content bounds stay at 870 × 750.
+    for (const zoom of [1.25, 1.5, 1]) {
+        await win.evaluate((window, factor) => window.webContents.setZoomFactor(factor), zoom);
+        await expect(async () => {
+            const { width, height, frame, list, first, last, title } = await dialog.evaluate(el => {
+                const rect = (selector: string) => el.querySelector(selector).getBoundingClientRect().toJSON();
+                const tabs = el.querySelectorAll('[role="tab"]');
+                return {
+                    width: innerWidth, height: innerHeight, frame: el.getBoundingClientRect().toJSON(),
+                    list: rect('[role="tablist"]'), first: tabs[0].getBoundingClientRect().toJSON(),
+                    last: tabs[tabs.length - 1].getBoundingClientRect().toJSON(), title: rect(".settings_tab_title"),
+                };
+            });
+            expectPx("Zoomed content width", width, 870 / zoom);
+            expectPx("Zoomed content height", height, 750 / zoom);
+            expectPx("Settings width", frame.width, Math.min(776, width - 32));
+            expectPx("Settings horizontal center", frame.x + frame.width / 2, width / 2);
+            expectPx("Settings vertical center", frame.y + frame.height / 2, height / 2);
+            if (zoom === 1.5) {
+                expectPx("Compact tab inset", first.x - list.x, 12);
+                expectPx("Compact tab end", list.right - first.right, 12);
+                expectPx("Space for close control", first.y - frame.y, 51);
+                expectPx("Title below tabs", title.y - list.bottom, 16);
+                expectPx("Title left edge", title.x, last.x);
+            } else {
+                expectPx("Sidebar tab inset", first.x - list.x, (list.width - 2) / 10);
+                expectPx("Sidebar tab height", first.height, 32);
+                // At fractional zoom Chromium snaps the two tab borders to device pixels.
+                expectPx("Sidebar tab spacing", last.y - first.y, 4 * (first.height + 5));
+                expectPx("Title beside tabs", title.x - frame.x, (frame.width - 2) * 0.33 + 26);
+                expectPx("Title top", title.y - frame.y, 11);
+            }
+        }, `Settings at ${zoom * 100}% zoom`).toPass({ timeout: 10_000 });
+    }
+    await dialog.getByRole("button", { name: "Close", exact: true }).click();
+    await expect(dialog).toBeHidden();
+});
+
+test("translated and right-to-left settings labels keep controls aligned", { tag: "@layout" }, async ({ desktop }) => {
+    const { library } = desktop;
+    await desktop.resize(library, 960, 720);
+    await library.getByRole("button", { name: "Application Settings" }).click();
+    const dialog = library.getByRole("dialog");
+    const general = dialog.getByRole("tab", { selected: true });
+    await expect(general).toBeVisible();
+    const initial = await box(general);
+    for (const [language, input, close, direction] of [
+        ["Français", "Choix de la langue", "Fermer", "ltr"],
+        ["Arabic", "اللغة", "إغلاق", "rtl"],
+        ["English", "Language", "Close", "ltr"],
+    ]) {
+        await dialog.getByRole("combobox").first().fill(language);
+        await library.getByRole("option", { name: new RegExp(language) }).click();
+        const choice = dialog.getByRole("combobox", { name: input, exact: true });
+        await expect(choice).toHaveValue(new RegExp(language));
+        await expect(general.locator("span")).toHaveAttribute("dir", direction);
+        await expect(async () => {
+            const [frame, tab, second, lang, theme, dismiss] = await Promise.all([
+                box(dialog), box(general), box(dialog.getByRole("tab").nth(1)),
+                box(choice), box(dialog.getByRole("combobox").nth(1)), box(dialog.getByRole("button", { name: close, exact: true })),
+            ]);
+            expectBox(language + " selected tab", tab, initial);
+            expectBox(language + " shortcuts tab", second, { ...initial, y: initial.y + 37 });
+            expectPx(language + " field left edges", theme.x, lang.x);
+            expectPx(language + " field right edges", theme.right, lang.right);
+            expect(lang.x).toBeGreaterThan(tab.right);
+            expect(lang.right).toBeLessThan(frame.right);
+            expectBox(language + " close", dismiss, { x: frame.right - 36, y: frame.y + 6, width: 30, height: 30 });
+        }).toPass({ timeout: 10_000 });
+    }
+});
+
+test("shortcut modifiers and edit actions stay aligned while the binding changes", { tag: "@layout" }, async ({ desktop }) => {
+    const { library } = desktop;
+    await desktop.resize(library, 960, 720);
+    await library.getByRole("button", { name: "Application Settings" }).click();
+    const dialog = library.getByRole("dialog");
+    await dialog.getByRole("tab", { name: "Keyboard shortcuts" }).click();
+    await dialog.getByPlaceholder("Type to search a shortcut").fill("Search Command");
+    const edit = dialog.getByRole("button", { name: /^Edit \(Search Command\)/ });
+    await edit.click();
+    // The checkbox inputs are offscreen. Their labels are the four visible modifier keys.
+    const labels = dialog.locator('label[for^="idcheckbox_FocusSearch_"]');
+    await expect(labels).toHaveCount(4);
+    const modifiers = await labels.all();
+    const select = dialog.locator("#keySelect");
+    const cancel = dialog.getByRole("button", { name: /^Cancel \(Search Command\)/ });
+    const save = dialog.getByRole("button", { name: /^Save \(Search Command\)/ });
+    for (const key of ["F8", "F9"]) {
+        await select.selectOption(key);
+        await dialog.getByRole("checkbox", { name: "Shift", exact: true }).press("Space");
+        await expect(async () => {
+            const [choice, abort, apply, ...icons] = await Promise.all([box(select), box(cancel), box(save), ...modifiers.map(box)]);
+            icons.forEach((icon, index) => {
+                expectPx("Modifier center", icon.centerY, choice.centerY);
+                expectPx("Modifier spacing", (icons[index + 1] ?? choice).x - icon.right, 5);
+            });
+            expectPx("Key selector width", choice.width, 100);
+            expectPx("Action spacing", apply.x - abort.right, 10);
+            expectPx("Action row", apply.centerY, abort.centerY);
+            expect(abort.y).toBeGreaterThanOrEqual(choice.bottom);
+        }).toPass({ timeout: 10_000 });
+    }
+    await cancel.click();
+    await expect(edit).toBeFocused();
+});
 
 test("change application preferences and annotation settings and verify them after restart", async ({ desktop }, info) => {
     const { library } = desktop;

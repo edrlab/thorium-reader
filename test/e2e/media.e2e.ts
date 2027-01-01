@@ -1,6 +1,7 @@
 import { expect, type Page } from "@playwright/test";
 import { expectPositionAnnouncement, test as base } from "./fixtures";
 import { writeSelectionPublication } from "../accessibility/selectionPublications";
+import { box, expectBox, expectPx } from "./layout";
 
 const test = base.extend<{ publication: (kind: "overlay" | "audiobook" | "divina" | "spread") => Promise<Page> }>({
     publication: async ({ desktop }, use, info) => {
@@ -25,6 +26,44 @@ async function checkPosition(reader: Page, expected: RegExp) {
     await reader.keyboard.press("Escape");
     await expect(dialog).toBeHidden();
 }
+
+test("Readaloud expands around the play button and anchors its options to the headset", { tag: "@layout" }, async ({ publication, desktop }) => {
+    const reader = await publication("overlay");
+    await desktop.resize(reader, 1100, 700);
+    await desktop.waitForChapter("page0.xhtml");
+    const button = (name: string) => reader.getByRole("button", { name, exact: true });
+    const activate = button("Activate Readaloud");
+    const options = button("TTS options");
+    const collapsed = await box(activate);
+    await activate.click();
+    await button("Pause Readaloud").click();
+    await expect(async () => {
+        const names = ["Stop Readaloud", "Previous Readaloud", "Play Readaloud", "Next Readaloud", "TTS options"];
+        const buttons = await Promise.all(names.map(name => box(button(name))));
+        buttons.forEach((rect, i) => {
+            // Each 40px list item holds a 42px button, with 5px between list items.
+            expectBox(names[i], rect, { x: 550 - 21 + (i - 2) * 45, y: 14, width: 42, height: 42 });
+        });
+    }).toPass({ timeout: 10_000 });
+    const anchor = await box(options);
+    await options.click();
+    const dialog = reader.getByRole("dialog");
+    await expect(async () => {
+        const [panel, rate] = await Promise.all([
+            box(dialog), box(dialog.getByRole("combobox", { name: /Readaloud playback rate/ })),
+        ]);
+        expectPx("Readaloud options center", panel.centerX, Math.min(anchor.centerX, 1100 - panel.width / 2));
+        expectPx("Readaloud options top", panel.y, anchor.bottom);
+        expectPx("Readaloud playback rate inset", rate.x - panel.x, 11 + 8 + 3);
+        expectPx("Readaloud playback rate height", rate.height, 24);
+    }).toPass({ timeout: 10_000 });
+    await reader.keyboard.press("Escape");
+    await button("Stop Readaloud").click();
+    await expect(async () => {
+        expectBox("Collapsed Readaloud", await box(activate), collapsed);
+        expectPx("Collapsed headset", (await box(options)).centerX, collapsed.centerX + 45);
+    }).toPass({ timeout: 10_000 });
+});
 
 test("media overlays support playback, rate changes and custom highlighting", async ({ publication }) => {
     const reader = await publication("overlay");
@@ -66,6 +105,39 @@ test("media overlays support playback, rate changes and custom highlighting", as
     const tts = reader.getByRole("checkbox", { name: "Ignore pre-recorded audio, use TTS" });
     await tts.press("Space");
     await expect(tts).toBeChecked();
+});
+
+test("audiobook transport, seek bar and rate stay centered inside the resized guest", { tag: "@layout" }, async ({ publication, desktop }) => {
+    const reader = await publication("audiobook");
+    const view = reader.locator("webview");
+    await expect(view).toBeVisible();
+    for (const [width, height] of [[1100, 700], [760, 640]]) {
+        await desktop.resize(reader, width, height);
+        await expect(async () => {
+            expectBox("Audiobook guest", await box(view), { x: 0, y: 70, width, height: height - 114 });
+            const rects = await view.evaluate(el => (el as Electron.WebviewTag).executeJavaScript(`(() => {
+                const ids = ["section", "controls", "previous", "rewind", "playPause", "forward", "next", "slider", "rate"];
+                return ids.map(id => document.getElementById("r2-audio-" + id).getBoundingClientRect().toJSON());
+            })()`));
+            const [section, controls, previous, rewind, play, forward, next, slider, rate] = rects;
+            expectPx("Audio section center Y", section.y + section.height / 2, (height - 114) / 2);
+            expectPx("Transport width", controls.width, 500);
+            expectPx("Transport left edge", controls.x, width / 2 - 250);
+            expectBox("Play / pause", play, { x: width / 2 - 30, y: controls.y, width: 60, height: 60 });
+            expectBox("Previous track", previous, { x: controls.x, y: controls.y + 6, width: 48, height: 48 });
+            expectBox("Next track", next, { x: controls.right - 48, y: controls.y + 6, width: 48, height: 48 });
+            expectPx("Seek button symmetry", width / 2 - rewind.right, forward.x - width / 2);
+            expectPx("Rewind alignment", rewind.y, previous.y);
+            expectPx("Forward alignment", forward.y, next.y);
+            expectPx("Rewind width", rewind.width, 48);
+            expectPx("Forward width", forward.width, 48);
+            expectPx("Seek bar left", slider.x, controls.x);
+            expectPx("Seek bar right", slider.right, controls.right);
+            expect(slider.y).toBeGreaterThanOrEqual(play.bottom);
+            expectPx("Rate center below seek bar", rate.x + rate.width / 2, width / 2);
+            expect(rate.y).toBeGreaterThan(slider.y);
+        }).toPass({ timeout: 12_000 });
+    }
 });
 
 test("audiobook controls pause, seek and adjust playback speed in the publication", async ({ publication }) => {
@@ -117,6 +189,45 @@ test("audiobook controls pause, seek and adjust playback speed in the publicatio
     await expect(bookmarks).toBeHidden();
     await reader.keyboard.press("Control+3");
     await expect.poll(state).toMatchObject({ time: 8 });
+});
+
+test("fixed-layout pages meet at the spine when fit changes from height to width", { tag: "@layout" }, async ({ publication, desktop }) => {
+    const reader = await publication("spread");
+    const left = reader.locator("webview[src*='/page0.xhtml']");
+    const right = reader.locator("webview[src*='/page1.xhtml']");
+    for (const [width, height] of [[1100, 700], [900, 780]]) {
+        await desktop.resize(reader, width, height);
+        await expect(async () => {
+            const [frame, first, second] = await Promise.all([box(reader.locator("#publication_viewport")), box(left), box(right)]);
+            expectBox("Fixed-layout viewport", frame, { x: 50, y: 70, width: width - 100, height: height - 114 });
+            // Both XHTML pages declare a 400 × 600 viewport.
+            const scale = Math.min(frame.height / 600, frame.width / 800);
+            const page = { y: frame.centerY - 300 * scale, width: 400 * scale, height: 600 * scale };
+            expectBox("Left page", first, { ...page, x: frame.centerX - page.width });
+            expectBox("Right page", second, { ...page, x: frame.centerX });
+            expectPx("Spread seam", first.right, second.x);
+        }).toPass({ timeout: 12_000 });
+    }
+    await reader.getByRole("button", { name: "Fit Zoom" }).click();
+    await reader.getByRole("option", { name: "200%" }).click();
+    await expect(async () => {
+        const [first, second] = await Promise.all([box(left), box(right)]);
+        expectPx("Zoomed page width", first.width, 800);
+        expectPx("Zoomed page height", first.height, 1200);
+        expectPx("Zoomed right page width", second.width, 800);
+        expectPx("Zoomed right page height", second.height, 1200);
+        expectPx("Zoomed page tops", second.y, first.y);
+        // A non-overlay scrollbar can narrow the right page's 50% origin after zooming.
+        const gutter = await left.evaluate(el => el.parentElement.offsetWidth - el.parentElement.clientWidth);
+        const seam = second.x - first.right;
+        const shift = Math.abs(seam) < Math.abs(seam + gutter / 2) ? 0 : -gutter / 2;
+        expectPx("Zoomed spread seam", seam, shift);
+    }).toPass({ timeout: 12_000 });
+    await reader.keyboard.press("Control+0");
+    await expect(async () => {
+        expectBox("Refitted left page", await box(left), { x: 50, y: 103, width: 400, height: 600 });
+        expectBox("Refitted right page", await box(right), { x: 450, y: 103, width: 400, height: 600 });
+    }).toPass({ timeout: 12_000 });
 });
 
 test("fixed-layout spreads zoom by menu and keyboard and return to fit", async ({ publication, desktop }) => {
@@ -181,6 +292,32 @@ test("paged Divina navigation announces the page and retains the selected spread
     const reopened = await desktop.openBook("panels");
     await reopened.getByRole("button", { name: "Reader settings" }).click();
     await expect(reopened.getByRole("radio", { name: "double", exact: true })).toBeChecked();
+});
+
+test("Divina keeps its canvas between the toolbar and footer through resizing and muting", { tag: "@layout" }, async ({ publication, desktop }) => {
+    const reader = await publication("divina");
+    const canvas = reader.locator("#publication_viewport canvas").first();
+    await expect(canvas).toBeVisible();
+    for (const [width, height, name, toggled] of [
+        [1100, 700, "unmute audio", "mute audio"],
+        [800, 640, "mute audio", "unmute audio"],
+    ] as const) {
+        await desktop.resize(reader, width, height);
+        const sound = reader.getByRole("button", { name, exact: true });
+        const anchor = await box(sound);
+        await sound.click();
+        await expect(async () => {
+            const [toolbar, viewport, surface, toggle] = await Promise.all([
+                box(reader.getByRole("navigation", { name: "toolbar" })), box(reader.locator("#publication_viewport")),
+                box(canvas), box(reader.getByRole("button", { name: toggled, exact: true })),
+            ]);
+            expectBox("Sound toggle", toggle, anchor);
+            expectPx("Sound toggle alignment", toggle.centerY, toolbar.centerY);
+            expectBox("Divina viewport", viewport, { x: 0, y: toolbar.bottom, width, height: height - 114 });
+            expectBox("Divina canvas", surface, viewport);
+            expectPx("Footer clearance", height - surface.bottom, 44);
+        }).toPass({ timeout: 10_000 });
+    }
 });
 
 test("Divina offers only supported modes and a reversible sound toggle", async ({ publication }) => {

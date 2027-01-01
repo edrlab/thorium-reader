@@ -118,6 +118,47 @@ async function saveNote(editor: Locator, text: string, style: string) {
     await editor.getByRole("button", { name: "Save", exact: true }).click();
 }
 
+test("PDF strikethrough stays on the selected word's midline across zoom and resize", { tag: "@layout" }, async ({ pdf, desktop }) => {
+    await selectWord(pdf, 1, "Alpha");
+    await pdf.locator("#annotationLabel").click();
+    const editor = pdf.getByRole("dialog", { name: "Annotation", exact: true });
+    await saveNote(editor, "Check the first word", "Strikethrough");
+    await expect(editor).toBeHidden();
+    async function checkStrike(width: number, mode: "fit" | "width") {
+        await expect(async () => {
+            const result = await guest(pdf, `(() => {
+                const port = document.getElementById("viewerContainer");
+                const page = document.querySelector('.page[data-page-number="1"]');
+                const line = page?.querySelector('.thorium-pdf-annotation-highlight[data-draw-type="strikethrough"]');
+                const span = page?.querySelector(".textLayer span");
+                if (!line || span?.textContent !== "Alpha") return;
+                const range = document.createRange();
+                range.selectNodeContents(span);
+                return {
+                    viewport: innerWidth, portWidth: port.clientWidth, pageWidth: page.clientWidth,
+                    roundX: parseFloat(getComputedStyle(page).getPropertyValue("--scale-round-x")),
+                    word: range.getBoundingClientRect().toJSON(), mark: line.getBoundingClientRect().toJSON(),
+                    stroke: parseFloat(getComputedStyle(line).borderTopWidth),
+                };
+            })()`);
+            expect(result?.viewport).toBe(width);
+            if (mode === "width") expectPx("Zoomed page width", result.pageWidth, result.portWidth - 40, result.roundX);
+            const { word, mark } = result;
+            expectPx("Strike thickness", result.stroke, 2);
+            expectPx("Strike start", mark.left, word.left);
+            expectPx("Strike end", mark.right, word.right);
+            // Text layer font metrics round separately from the stored PDF coordinates.
+            expectPx("Strike through word center", mark.top, word.top + word.height / 2, 2);
+        }, `PDF strike at ${width}px, page ${mode}`).toPass({ timeout: 10_000 });
+    }
+
+    await checkStrike(1100, "fit");
+    await pdf.getByRole("checkbox", { name: "Page fit or width" }).press("Space");
+    await checkStrike(1100, "width");
+    await desktop.resize(pdf, 840, 700);
+    await checkStrike(840, "width");
+});
+
 test("PDF annotations track text through zoom, editing, hiding and deletion", async ({ pdf }) => {
     const annotate = pdf.locator("#annotationLabel");
     const editor = pdf.getByRole("dialog", { name: "Annotation", exact: true });
@@ -342,6 +383,40 @@ test("the PDF guest forwards keyboard shortcuts and returns focus to the documen
     await expect.poll(() => currentPage(pdf)).toBe("3");
 });
 
+test("PDF print thumbnails and page numbers close the gap when a page is excluded", { tag: "@layout" }, async ({ pdf }) => {
+    await pdf.getByRole("button", { name: "Print", exact: true }).click();
+    const dialog = pdf.getByRole("dialog", { name: "Selection of printable pages" });
+    const preview = dialog.getByRole("region", { name: "Preview" });
+    const range = dialog.getByRole("textbox", { name: "Pages" });
+    await expect(range).toHaveValue("1-3");
+    for (const pages of [[1, 2, 3], [1, 3]]) {
+        if (pages.length === 2) await range.fill("1;3");
+        await expect(preview.getByRole("img")).toHaveCount(pages.length);
+        await expect(async () => {
+            const [frame, strip, cancel, print] = await Promise.all([
+                box(dialog), box(preview), box(dialog.getByRole("button", { name: "Cancel" })),
+                box(dialog.getByRole("button", { name: "Print", exact: true })),
+            ]);
+            expectPx("Print dialog center X", frame.centerX, 550);
+            expectPx("Print dialog center Y", frame.centerY, 360);
+            expectPx("Preview left inset", strip.x - frame.x, 36);
+            expectPx("Preview right inset", frame.right - strip.right, 36);
+            expectPx("Print button right inset", frame.right - print.right, 21);
+            expectPx("Print button gap", print.x - cancel.right, 5);
+            expectPx("Print button alignment", print.centerY, cancel.centerY);
+            for (const [index, page] of pages.entries()) {
+                const image = await box(preview.getByRole("img", { name: "Page " + page, exact: true }));
+                const number = await box(preview.getByText(String(page), { exact: true }));
+                expectBox("Thumbnail " + page, image, { x: strip.x + 1 + index * 155, y: strip.y + 1, width: 145, height: 200 });
+                expectPx("Page number center", number.centerX, image.centerX);
+                expectPx("Page number bottom inset", image.bottom - number.bottom, 10);
+            }
+        }).toPass({ timeout: 10_000 });
+    }
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+    await expect(dialog).toBeHidden();
+});
+
 test("PDF print preview normalizes ranges, rejects empty output and can be cancelled", async ({ pdf }) => {
     // Exercise the standalone renderer used by PDF.js builds without a sidebar.
     await guest(pdf, "window.PDFViewerApplication.pdfThumbnailViewer = undefined");
@@ -393,6 +468,38 @@ base("keyboard navigation loads the correct PDF thumbnails in a long print previ
     await expect(first).toBeInViewport();
     await reader.keyboard.press("Escape");
     await expect(preview).toBeHidden();
+});
+
+test("PDF facing pages share a gutter and the unpaired page stays centered when parity changes", { tag: "@layout" }, async ({ pdf }) => {
+    await pdf.getByRole("button", { name: "Reader settings" }).click();
+    await pdf.getByRole("tab", { name: "Display", exact: true }).click();
+    await pdf.getByRole("radio", { name: "2 cols", exact: true }).press("Space");
+    const even = pdf.getByRole("checkbox", { name: /Page spreads/ });
+    for (const firstPageAlone of [false, true]) {
+        if (firstPageAlone) await even.press("Space");
+        await expect(even).toBeChecked({ checked: firstPageAlone });
+        await expect(async () => {
+            const pages = await guest(pdf, `Array.from(document.querySelectorAll(".spread .page[data-page-number]"), page => {
+                const rect = page.getBoundingClientRect();
+                const spread = page.closest(".spread").getBoundingClientRect();
+                return {
+                    left: rect.left + page.clientLeft, right: rect.right - page.clientLeft, top: rect.top,
+                    width: page.clientWidth, height: page.clientHeight, center: spread.left + spread.width / 2,
+                };
+            })`);
+            expect(pages).toHaveLength(3);
+            const [left, right, single] = firstPageAlone ? [pages[1], pages[2], pages[0]] : pages;
+            expectPx("Facing page top", left.top, right.top);
+            expectPx("Facing page width", left.width, right.width);
+            expectPx("Facing page height", left.height, right.height);
+            // Two 9px PDF.js page borders overlap by 3.5px on each side.
+            expectPx("Gutter", right.left - left.right, 11);
+            expectPx("Spread center", (left.left + right.right) / 2, left.center);
+            expectPx("Single page center", (single.left + single.right) / 2, single.center);
+            expectPx("Single page scale", single.width, left.width);
+        }).toPass({ timeout: 10_000 });
+    }
+    await pdf.keyboard.press("Escape");
 });
 
 test("nested PDF outlines navigate to the correct pages and spreads respect even and odd settings", async ({ pdf }) => {
