@@ -42,6 +42,7 @@ import {
     writePersistFile,
 } from "readium-desktop/main/fs/persistCrypto";
 import { createOpdsPkceRefreshTokenRequest } from "readium-desktop/main/network/opdsPkce";
+import { withTimeout } from "readium-desktop/main/tools/withTimeout";
 import { tryCatch, tryCatchSync } from "readium-desktop/utils/tryCatch";
 import { contentTypeisApiProblem, parseContentType } from "readium-desktop/utils/contentType";
 
@@ -169,6 +170,64 @@ let pendingAuthenticationTokenCleanup = false;
 let authenticationTokenWipePromise: Promise<void> | undefined;
 const tokenRevisions = new Map<string, number>();
 const pendingAuthenticationTokenRefreshes = new Map<string, Promise<IOpdsAuthenticationToken | undefined>>();
+let authenticationTokenDeletionSidecarLoaded = false;
+let authenticationTokenDeletionSidecarPersisted = false;
+
+const CONFIGREPOSITORY_OPDS_AUTHENTICATION_TOKEN_PENDING_DELETIONS =
+    "CONFIGREPOSITORY_OPDS_AUTHENTICATION_TOKEN_PENDING_DELETIONS";
+
+const getAuthenticationTokenDeletionSidecarFilePath = (): string => `${opdsAuthFilePath}.pending`;
+
+const parseAuthenticationTokenDeletionSidecar = (data: string): string[] => {
+    const parsed = JSON.parse(data);
+    if (!Array.isArray(parsed) || !parsed.every((id) => typeof id === "string")) {
+        throw new Error("invalid pending OPDS authentication token deletion sidecar");
+    }
+    return parsed;
+};
+
+const isValidAuthenticationTokenDeletionSidecar = (data: string): boolean => {
+    try {
+        parseAuthenticationTokenDeletionSidecar(data);
+        return true;
+    } catch {
+        return false;
+    }
+};
+
+const writeAuthenticationTokenDeletionSidecar = async (): Promise<void> => {
+    if (pendingTokenDeletions.size === 0) {
+        return;
+    }
+    await writePersistFile(
+        getAuthenticationTokenDeletionSidecarFilePath(),
+        CONFIGREPOSITORY_OPDS_AUTHENTICATION_TOKEN_PENDING_DELETIONS,
+        JSON.stringify([...pendingTokenDeletions]),
+        true,
+    );
+    authenticationTokenDeletionSidecarPersisted = true;
+};
+
+const removeAuthenticationTokenDeletionSidecar = async (): Promise<void> => {
+    if (authenticationTokenDeletionSidecarPersisted) {
+        await removePersistFile(getAuthenticationTokenDeletionSidecarFilePath());
+        authenticationTokenDeletionSidecarPersisted = false;
+    }
+};
+
+const deleteAuthenticationTokenDeletionSidecar = async (): Promise<void> => {
+    await removePersistFile(getAuthenticationTokenDeletionSidecarFilePath());
+    authenticationTokenDeletionSidecarPersisted = false;
+    authenticationTokenDeletionSidecarLoaded = true;
+};
+
+const syncAuthenticationTokenDeletionSidecar = async (): Promise<void> => {
+    if (pendingTokenDeletions.size > 0) {
+        await writeAuthenticationTokenDeletionSidecar();
+        return;
+    }
+    await removeAuthenticationTokenDeletionSidecar();
+};
 
 const getTokenRevision = (id: string): number => tokenRevisions.get(id) || 0;
 
@@ -183,12 +242,23 @@ const persistAuthenticationTokenSnapshot = async (clearPendingWipe = pendingToke
     const cleanupRemnants = deletions.length > 0 || pendingAuthenticationTokenCleanup;
     // Explicit credential removal and failed-wipe remnants must not remain
     // recoverable in legacy backups, without removing a live legacy fallback.
-    await writePersistFile(
-        opdsAuthFilePath,
-        CONFIGREPOSITORY_OPDS_AUTHENTICATION_TOKEN,
-        JSON.stringify(authenticationToken),
-        cleanupRemnants,
-    );
+    try {
+        await writePersistFile(
+            opdsAuthFilePath,
+            CONFIGREPOSITORY_OPDS_AUTHENTICATION_TOKEN,
+            JSON.stringify(authenticationToken),
+            cleanupRemnants,
+        );
+    } catch (e) {
+        if (pendingTokenDeletions.size > 0) {
+            try {
+                await writeAuthenticationTokenDeletionSidecar();
+            } catch (sidecarError) {
+                debug("persistAuthenticationTokenSnapshot: failed to persist pending deletion sidecar", sidecarError);
+            }
+        }
+        throw e;
+    }
     if (generation === authenticationTokenGeneration && revision === authenticationTokenRevision) {
         persistedAuthenticationTokenRevision = revision;
         if (clearPendingWipe) {
@@ -199,6 +269,7 @@ const persistAuthenticationTokenSnapshot = async (clearPendingWipe = pendingToke
         for (const id of deletions) {
             pendingTokenDeletions.delete(id);
         }
+        await syncAuthenticationTokenDeletionSidecar();
     }
 };
 
@@ -209,6 +280,32 @@ const hasPendingAuthenticationTokenPersistence = (): boolean =>
     || pendingAuthenticationTokenCleanup;
 
 const authenticationTokenInitInternal = async (generation: number, deadline?: number): Promise<boolean> => {
+
+    if (!authenticationTokenDeletionSidecarLoaded) {
+        const sidecarResult = await readPersistFile(
+            getAuthenticationTokenDeletionSidecarFilePath(),
+            CONFIGREPOSITORY_OPDS_AUTHENTICATION_TOKEN_PENDING_DELETIONS,
+            isValidAuthenticationTokenDeletionSidecar,
+            deadline,
+        );
+        if (generation !== authenticationTokenGeneration) {
+            return false;
+        }
+        if (sidecarResult.status === "unreadable") {
+            authenticationTokenUnreadable = true;
+            debug("authenticationTokenInit: unreadable pending deletion sidecar");
+            return false;
+        }
+        if (sidecarResult.status === "ok") {
+            for (const id of parseAuthenticationTokenDeletionSidecar(sidecarResult.data)) {
+                pendingTokenDeletions.add(id);
+            }
+            if (pendingTokenDeletions.size > 0) {
+                authenticationTokenDeletionSidecarPersisted = true;
+            }
+        }
+        authenticationTokenDeletionSidecarLoaded = true;
+    }
 
     const wasUnreadable = authenticationTokenUnreadable;
     const result = await readPersistFile(
@@ -268,9 +365,9 @@ const authenticationTokenInitInternal = async (generation: number, deadline?: nu
 
 };
 
-const authenticationTokenInit = (deadline?: number): Promise<boolean> => {
+const authenticationTokenInit = async (deadline?: number): Promise<boolean> => {
     if (authenticationTokenInitialized) {
-        return Promise.resolve(true);
+        return true;
     }
     if (authenticationTokenInitPromise === undefined) {
         const generation = authenticationTokenGeneration;
@@ -279,7 +376,21 @@ const authenticationTokenInit = (deadline?: number): Promise<boolean> => {
                 authenticationTokenInitPromise = undefined;
             });
     }
-    return authenticationTokenInitPromise;
+    const initPromise = authenticationTokenInitPromise;
+    if (deadline === undefined) {
+        return initPromise;
+    }
+    const remainingMs = deadline - Date.now();
+    if (remainingMs <= 0) {
+        debug("authenticationTokenInit: deadline expired before read");
+        return false;
+    }
+    const initialized = await withTimeout(initPromise, remainingMs);
+    if (initialized === undefined) {
+        debug("authenticationTokenInit: timed out waiting for token storage read");
+        return false;
+    }
+    return initialized;
 };
 
 export const httpSetAuthenticationToken =
@@ -317,7 +428,14 @@ export const httpSetAuthenticationToken =
         debug("SET opds authentication credentials for", host); // data
 
         if (hasStoredAuthenticationToken(data)) {
-            pendingTokenDeletions.delete(id);
+            const hadPendingDeletion = pendingTokenDeletions.delete(id);
+            if (hadPendingDeletion && authenticationTokenDeletionSidecarPersisted) {
+                try {
+                    await syncAuthenticationTokenDeletionSidecar();
+                } catch (e) {
+                    debug("httpSetAuthenticationToken: failed to sync pending deletion sidecar", e);
+                }
+            }
         }
         const res = authenticationToken[id] = data;
         bumpTokenRevision(id);
@@ -354,6 +472,13 @@ export const flushPendingAuthenticationTokens = async (deadline?: number): Promi
     const initialized = await authenticationTokenInit(deadline);
     if (!initialized) {
         if (hasPendingAuthenticationTokenPersistence()) {
+            if (pendingTokenDeletions.size > 0 && !authenticationTokenDeletionSidecarPersisted) {
+                try {
+                    await writeAuthenticationTokenDeletionSidecar();
+                } catch (e) {
+                    debug("flushPendingAuthenticationTokens: failed to persist pending deletion sidecar", e);
+                }
+            }
             throw new Error("OPDS authentication token storage is unreadable; pending tokens were not persisted");
         }
         debug("flushPendingAuthenticationTokens: token storage is unreadable");
@@ -379,6 +504,7 @@ export const flushPendingAuthenticationTokens = async (deadline?: number): Promi
                 continue;
             }
             await removePersistFile(opdsAuthFilePath);
+            await deleteAuthenticationTokenDeletionSidecar();
             if (generation === authenticationTokenGeneration) {
                 pendingAuthenticationTokenWipe = false;
                 pendingAuthenticationTokenWipeRevision = 0;
@@ -392,6 +518,7 @@ export const flushPendingAuthenticationTokens = async (deadline?: number): Promi
         } else if (pendingAuthenticationTokenCleanup
             && authenticationTokenRevision <= persistedAuthenticationTokenRevision) {
             await cleanupPersistFileRemnants(opdsAuthFilePath);
+            await deleteAuthenticationTokenDeletionSidecar();
             if (generation === authenticationTokenGeneration) {
                 pendingAuthenticationTokenCleanup = false;
             }
@@ -456,6 +583,11 @@ export const deleteAuthenticationToken = async (host: string, epoch = authentica
     pendingTokenDeletions.add(id);
 
     if (!initialized) {
+        try {
+            await writeAuthenticationTokenDeletionSidecar();
+        } catch (sidecarError) {
+            debug("deleteAuthenticationToken: failed to persist pending deletion sidecar", sidecarError);
+        }
         throw new Error(`OPDS authentication token storage is unreadable; cannot persist token removal for ${host}`);
     }
 
@@ -474,14 +606,28 @@ export const wipeAuthenticationTokenStorage = async () => {
     pendingAuthenticationTokenWipeRevision = revision;
     authenticationTokenInitialized = true;
     authenticationTokenUnreadable = false;
-    const wipe = removePersistFile(opdsAuthFilePath).then(() => {
+    const wipe = (async () => {
+        let wipeError: unknown;
+        try {
+            await removePersistFile(opdsAuthFilePath);
+        } catch (e) {
+            wipeError = e;
+        }
+        try {
+            await deleteAuthenticationTokenDeletionSidecar();
+        } catch (e) {
+            wipeError ??= e;
+        }
+        if (wipeError) {
+            throw wipeError;
+        }
         if (generation === authenticationTokenGeneration) {
             pendingAuthenticationTokenWipe = false;
             pendingAuthenticationTokenWipeRevision = 0;
             pendingAuthenticationTokenCleanup = false;
             persistedAuthenticationTokenRevision = Math.max(persistedAuthenticationTokenRevision, revision);
         }
-    });
+    })();
     authenticationTokenWipePromise = wipe;
     try {
         return await wipe;

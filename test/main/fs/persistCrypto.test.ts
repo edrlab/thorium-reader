@@ -1135,6 +1135,34 @@ describe("Safe Storage persistence", () => {
         expect(fs.readFileSync(safeStorageFilePath, "utf8")).toBe(`safe:${updatedData}`);
     });
 
+    it("moves away a stale safe file before falling back to legacy so cleanup failures cannot make it authoritative", async () => {
+        fs.writeFileSync(legacyFilePath, encryptPersistLegacy("legacy-value", prefix, legacyFilePath));
+        const currentData = jsonValue("current-value");
+        await writePersistFile(legacyFilePath, prefix, currentData);
+        const safeStorageFilePath = getSafeStorageFilePath(legacyFilePath);
+        const updatedData = jsonValue("updated-value");
+        mockEncryptReject = true;
+
+        const originalRm = fs.promises.rm.bind(fs.promises);
+        const rmSpy = jest.spyOn(fs.promises, "rm").mockImplementation(async (filePath, options) => {
+            if (typeof filePath === "string"
+                && filePath.startsWith(`${safeStorageFilePath}.`)
+                && filePath.endsWith(".tmp")) {
+                throw new Error("remove failed");
+            }
+            return originalRm(filePath, options);
+        });
+        try {
+            await expect(writePersistFile(legacyFilePath, prefix, updatedData)).resolves.toBe("legacy");
+        } finally {
+            rmSpy.mockRestore();
+        }
+
+        expect(fs.existsSync(safeStorageFilePath)).toBe(false);
+        mockEncryptReject = false;
+        await expect(readPersistFile(legacyFilePath, prefix)).resolves.toEqual({ status: "ok", data: updatedData });
+    });
+
     it("ignores an older version's empty legacy snapshot when the safe file exists", async () => {
         const legacyData = jsonValue("legacy-value");
         const legacyEncrypted = encryptPersistLegacy(legacyData, prefix, legacyFilePath);

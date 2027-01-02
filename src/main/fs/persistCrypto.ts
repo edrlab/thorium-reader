@@ -10,6 +10,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import debug_ from "debug";
 import { safeStorage } from "electron";
+import { withTimeout } from "readium-desktop/main/tools/withTimeout";
 import { uuidv4 } from "readium-desktop/utils/uuid";
 
 const debug = debug_("readium-desktop:persistCrypto");
@@ -231,22 +232,6 @@ const isTemporaryError = (e: unknown): boolean => {
     // Unknown decryption failures are treated as temporary to avoid quarantining
     // valid credentials when the OS keychain is unavailable.
     return !/invalid|corrupt|decrypt|cipher|malformed|padding/.test(message);
-};
-
-const withTimeout = async <T>(promise: Promise<T>, timeoutMs: number): Promise<T | undefined> => {
-    let timeout: NodeJS.Timeout | undefined;
-    try {
-        return await Promise.race([
-            promise,
-            new Promise<undefined>((resolve) => {
-                timeout = setTimeout(() => resolve(undefined), timeoutMs);
-            }),
-        ]);
-    } finally {
-        if (timeout) {
-            clearTimeout(timeout);
-        }
-    }
 };
 
 let availabilityCheck: Promise<boolean> | undefined;
@@ -794,11 +779,20 @@ export const readPersistFile = (
     prefix: string,
     validateData?: TPersistDataValidator,
     deadline?: number,
-): Promise<TPersistReadResult> =>
-    serializePersistOperation(
+): Promise<TPersistReadResult> => {
+    const readPromise = serializePersistOperation(
         legacyFilePath,
         () => readPersistFileUnsafe(legacyFilePath, prefix, validateData, deadline),
     );
+    if (deadline === undefined) {
+        return readPromise;
+    }
+    const remainingMs = deadline - Date.now();
+    if (remainingMs <= 0) {
+        return Promise.resolve({ status: "unreadable" });
+    }
+    return withTimeout(readPromise, remainingMs).then((result) => result ?? { status: "unreadable" });
+};
 
 export type TPersistWriteResult = "safe" | "legacy";
 
@@ -820,23 +814,51 @@ const writePersistFileUnsafe = async (
         return "safe";
     }
     // When Safe Storage is unavailable, keep writing the legacy format with
-    // owner-only permissions so credentials are not lost, and discard any stale
-    // safe file since it would otherwise remain authoritative. The legacy file
-    // migrates back to safe storage on the next successful read or write.
+    // owner-only permissions so credentials are not lost. Move any stale safe
+    // file aside before writing legacy so a failed removal can never leave the
+    // old safe file authoritative over the newer legacy data.
     const legacyEncrypted = encryptPersistLegacy(plainText, prefix, legacyFilePath);
     if (!legacyEncrypted) {
         throw new Error(`encryptPersistLegacy???! ${prefix}`);
     }
-    await writeFileAtomic(legacyFilePath, legacyEncrypted);
+    const displacedSafeFilePath = `${safeStorageFilePath}.${process.pid}.${crypto.randomBytes(6).toString("hex")}.tmp`;
+    let safeDisplaced = false;
+    await retryTransientFileOperation(
+        "writePersistFile: move stale safe",
+        safeStorageFilePath,
+        async () => {
+            try {
+                await fs.promises.rename(safeStorageFilePath, displacedSafeFilePath);
+                safeDisplaced = true;
+            } catch (e) {
+                if ((e as NodeJS.ErrnoException).code !== "ENOENT") {
+                    throw e;
+                }
+            }
+        },
+    );
     try {
-        await retryTransientFileOperation(
-            "writePersistFile: remove stale safe",
-            safeStorageFilePath,
-            () => fs.promises.rm(safeStorageFilePath, { force: true }),
-        );
+        await writeFileAtomic(legacyFilePath, legacyEncrypted);
     } catch (e) {
-        debug("writePersistFile: failed to remove stale safe file", safeStorageFilePath, e);
+        if (safeDisplaced) {
+            try {
+                await fs.promises.rename(displacedSafeFilePath, safeStorageFilePath);
+            } catch (restoreError) {
+                debug("writePersistFile: failed to restore safe file", safeStorageFilePath, restoreError);
+            }
+        }
         throw e;
+    }
+    if (safeDisplaced) {
+        try {
+            await retryTransientFileOperation(
+                "writePersistFile: remove stale safe",
+                displacedSafeFilePath,
+                () => fs.promises.rm(displacedSafeFilePath, { force: true }),
+            );
+        } catch (e) {
+            debug("writePersistFile: failed to remove stale safe file", displacedSafeFilePath, e);
+        }
     }
     if (cleanupRemnants) {
         await cleanupPersistFileRemnantsUnsafe(legacyFilePath, true);

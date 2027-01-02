@@ -31,6 +31,7 @@ import { PublicationRepository } from "readium-desktop/main/db/repository/public
 import { diSymbolTable } from "readium-desktop/main/diSymbolTable";
 import {
     readPersistFile,
+    removePersistFile,
     writePersistFile,
 } from "readium-desktop/main/fs/persistCrypto";
 import { createTempDir } from "readium-desktop/main/fs/path";
@@ -71,6 +72,7 @@ import { RequesetToCloseAllReadersWithTheSamePubId } from "../redux/sagas/reader
 const debug = debug_("readium-desktop:main#services/lcp");
 
 const CONFIGREPOSITORY_LCP_SECRETS = "CONFIGREPOSITORY_LCP_SECRETS";
+const CONFIGREPOSITORY_LCP_SECRETS_PENDING = "CONFIGREPOSITORY_LCP_SECRETS_PENDING";
 const LCP_GENERIC_SECRET_ID_PREFIX = "__THORIUM_LCP_GENERIC_SECRET__:";
 
 // object map with keys = PublicationDocument.identifier, or a generated generic key,
@@ -175,6 +177,8 @@ export class LcpManager {
     private secretsWriteQueue: Promise<void> = Promise.resolve();
     private secretsRevision = 0;
     private persistedSecretsRevision = 0;
+    private pendingSecretsSidecarLoaded = false;
+    private pendingSecretsSidecarPersisted = false;
 
     private getMemorySecrets(): TLCPSecrets {
         if (!this.memorySecrets) {
@@ -198,11 +202,68 @@ export class LcpManager {
         return result;
     }
 
+    private getPendingSecretsSidecarFilePath(): string {
+        return lcpHashesFilePath ? `${lcpHashesFilePath}.pending` : "";
+    }
+
+    private async persistPendingSecretsSidecar(): Promise<void> {
+        const sidecarFilePath = this.getPendingSecretsSidecarFilePath();
+        if (!sidecarFilePath) {
+            return;
+        }
+        const memorySecrets = this.getMemorySecrets();
+        if (Object.keys(memorySecrets).length === 0) {
+            return;
+        }
+        await writePersistFile(
+            sidecarFilePath,
+            CONFIGREPOSITORY_LCP_SECRETS_PENDING,
+            JSON.stringify(memorySecrets),
+            true,
+        );
+        this.pendingSecretsSidecarPersisted = true;
+    }
+
+    private async persistPendingSecretsSidecarBestEffort(logContext: string): Promise<void> {
+        try {
+            await this.persistPendingSecretsSidecar();
+        } catch (e) {
+            debug(`${logContext}: failed to persist pending secrets sidecar`, e);
+        }
+    }
+
+    private async readPendingSecretsSidecar(deadline?: number): Promise<TLCPSecrets | undefined> {
+        const sidecarFilePath = this.getPendingSecretsSidecarFilePath();
+        if (!sidecarFilePath) {
+            return {};
+        }
+        const result = await readPersistFile(
+            sidecarFilePath,
+            CONFIGREPOSITORY_LCP_SECRETS_PENDING,
+            isValidLcpSecrets,
+            deadline,
+        );
+        if (result.status === "unreadable") {
+            return undefined;
+        }
+        if (result.status === "missing") {
+            return {};
+        }
+        return parseLcpSecrets(result.data);
+    }
+
     private async persistMergedSecrets(allSecrets: TLCPSecrets, logContext: string): Promise<void> {
         const revision = this.secretsRevision || 0;
         const mergedSecrets = mergeLcpSecrets(allSecrets, this.getMemorySecrets());
         debug(`${logContext}: `, mergedSecrets);
         await this.persistSecrets(mergedSecrets);
+        if (this.pendingSecretsSidecarPersisted) {
+            const sidecarFilePath = this.getPendingSecretsSidecarFilePath();
+            if (sidecarFilePath) {
+                await removePersistFile(sidecarFilePath);
+            }
+            this.pendingSecretsSidecarPersisted = false;
+        }
         this.persistedSecretsRevision = Math.max(this.persistedSecretsRevision || 0, revision);
     }
 
@@ -214,21 +275,41 @@ export class LcpManager {
     private async readAllSecrets(deadline?: number): Promise<TLCPSecrets | undefined> {
         debug("LCP getAllSecrets ...");
 
+        let pendingSecrets: TLCPSecrets = {};
+        if (!this.pendingSecretsSidecarLoaded) {
+            const loadedPendingSecrets = await this.readPendingSecretsSidecar(deadline);
+            if (!loadedPendingSecrets) {
+                debug("LCP getAllSecrets: unreadable pending secrets sidecar");
+                return undefined;
+            }
+            pendingSecrets = loadedPendingSecrets;
+            this.pendingSecretsSidecarLoaded = true;
+            if (Object.keys(pendingSecrets).length > 0) {
+                this.pendingSecretsSidecarPersisted = true;
+                this.bumpSecretsRevision();
+                const memorySecrets = this.getMemorySecrets();
+                for (const [id, secret] of Object.entries(pendingSecrets)) {
+                    memorySecrets[id] = { ...secret, ...memorySecrets[id] };
+                }
+            }
+        }
+
         const result = await readPersistFile(
             lcpHashesFilePath,
             CONFIGREPOSITORY_LCP_SECRETS,
             isValidLcpSecrets,
             deadline,
         );
+        let persistedSecrets: TLCPSecrets;
         if (result.status === "missing") {
-            this.secretsLoadedFromDisk = true;
-            return {};
-        }
-        if (result.status === "unreadable") {
+            persistedSecrets = {};
+        } else if (result.status === "unreadable") {
             debug("LCP getAllSecrets: unreadable vault");
             return undefined;
+        } else {
+            persistedSecrets = parseLcpSecrets(result.data);
         }
-        const json = parseLcpSecrets(result.data);
+        const json = mergeLcpSecrets(persistedSecrets, pendingSecrets);
         this.secretsLoadedFromDisk = true;
         // Seed memory with persisted entries so a later keychain outage can still
         // serve secrets that were already loaded successfully.
@@ -252,9 +333,15 @@ export class LcpManager {
                     ? this.getMemorySecrets()
                     : await this.readAllSecrets(deadline);
                 if (!allSecrets) {
+                    await this.persistPendingSecretsSidecarBestEffort("LCP flushPendingSecrets");
                     throw new Error("LCP secrets vault is unreadable; cannot persist pending secrets");
                 }
-                await this.persistMergedSecrets(allSecrets, "LCP flushPendingSecrets");
+                try {
+                    await this.persistMergedSecrets(allSecrets, "LCP flushPendingSecrets");
+                } catch (e) {
+                    await this.persistPendingSecretsSidecarBestEffort("LCP flushPendingSecrets");
+                    throw e;
+                }
             }
         });
     }
@@ -331,7 +418,8 @@ export class LcpManager {
         await this.enqueueSecretsWrite(async () => {
             const allSecrets = await this.readAllSecrets();
             if (!allSecrets) {
-                debug("LCP saveGenericSecret: unreadable vault, keeping secret in memory only");
+                debug("LCP saveGenericSecret: unreadable vault, retaining secret in memory and pending sidecar");
+                await this.persistPendingSecretsSidecarBestEffort("LCP saveGenericSecret");
                 return;
             }
             try {
@@ -385,7 +473,8 @@ export class LcpManager {
         await this.enqueueSecretsWrite(async () => {
             const allSecrets = await this.readAllSecrets();
             if (!allSecrets) {
-                debug("LCP saveSecret: unreadable vault, keeping secret in memory only");
+                debug("LCP saveSecret: unreadable vault, retaining secret in memory and pending sidecar");
+                await this.persistPendingSecretsSidecarBestEffort("LCP saveSecret");
                 return;
             }
             memorySecrets[doc.identifier] = {

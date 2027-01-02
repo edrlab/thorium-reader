@@ -26,6 +26,7 @@ import {
     writePersistFile,
 } from "readium-desktop/main/fs/persistCrypto";
 import type { TPersistReadResult } from "readium-desktop/main/fs/persistCrypto";
+import { withTimeout } from "readium-desktop/main/tools/withTimeout";
 import { Cookie, CookieJar } from "tough-cookie";
 
 import { cookiejarFilePath } from "../di";
@@ -43,6 +44,93 @@ let pendingCookieJarCleanup = false;
 let cookieJarWipePromise: Promise<void> | undefined;
 let fetchFactoryPromise: Promise<typeof nodeFetch> | undefined;
 const pendingCookieDeletions = new Set<string>();
+let cookieJarDeletionSidecarLoaded = false;
+let cookieJarDeletionSidecarPersisted = false;
+
+const CONFIGREPOSITORY_COOKIE_JAR_PENDING_DELETIONS = "CONFIGREPOSITORY_COOKIE_JAR_PENDING_DELETIONS";
+
+const getCookieJarDeletionSidecarFilePath = (): string => `${cookiejarFilePath}.pending`;
+
+const parseCookieJarDeletionSidecar = (data: string): string[] => {
+    const parsed = JSON.parse(data);
+    if (!Array.isArray(parsed) || !parsed.every((host) => typeof host === "string")) {
+        throw new Error("invalid pending cookie deletion sidecar");
+    }
+    return parsed;
+};
+
+const isValidCookieJarDeletionSidecar = (data: string): boolean => {
+    try {
+        parseCookieJarDeletionSidecar(data);
+        return true;
+    } catch {
+        return false;
+    }
+};
+
+const writeCookieJarDeletionSidecar = async (): Promise<void> => {
+    if (pendingCookieDeletions.size === 0) {
+        return;
+    }
+    await writePersistFile(
+        getCookieJarDeletionSidecarFilePath(),
+        CONFIGREPOSITORY_COOKIE_JAR_PENDING_DELETIONS,
+        JSON.stringify([...pendingCookieDeletions]),
+        true,
+    );
+    cookieJarDeletionSidecarPersisted = true;
+};
+
+const removeCookieJarDeletionSidecar = async (): Promise<void> => {
+    if (cookieJarDeletionSidecarPersisted) {
+        await removePersistFile(getCookieJarDeletionSidecarFilePath());
+        cookieJarDeletionSidecarPersisted = false;
+    }
+};
+
+const deleteCookieJarDeletionSidecar = async (): Promise<void> => {
+    await removePersistFile(getCookieJarDeletionSidecarFilePath());
+    cookieJarDeletionSidecarPersisted = false;
+    cookieJarDeletionSidecarLoaded = true;
+};
+
+const syncCookieJarDeletionSidecar = async (): Promise<void> => {
+    if (pendingCookieDeletions.size > 0) {
+        await writeCookieJarDeletionSidecar();
+        return;
+    }
+    await removeCookieJarDeletionSidecar();
+};
+
+const loadCookieJarDeletionSidecar = async (generation: number, deadline?: number): Promise<boolean> => {
+    if (cookieJarDeletionSidecarLoaded) {
+        return true;
+    }
+    const result = await readPersistFile(
+        getCookieJarDeletionSidecarFilePath(),
+        CONFIGREPOSITORY_COOKIE_JAR_PENDING_DELETIONS,
+        isValidCookieJarDeletionSidecar,
+        deadline,
+    );
+    if (generation !== cookieJarGeneration) {
+        cookieJarDeletionSidecarLoaded = true;
+        return true;
+    }
+    if (result.status === "unreadable") {
+        debug("loadCookieJarDeletionSidecar: unreadable sidecar");
+        return false;
+    }
+    if (result.status === "ok") {
+        for (const host of parseCookieJarDeletionSidecar(result.data)) {
+            pendingCookieDeletions.add(host);
+        }
+        if (pendingCookieDeletions.size > 0) {
+            cookieJarDeletionSidecarPersisted = true;
+        }
+    }
+    cookieJarDeletionSidecarLoaded = true;
+    return true;
+};
 
 const createCookieFetch = (jar: CookieJar): typeof nodeFetch =>
     // ignoreError===true because https://github.com/edrlab/thorium-reader/issues/1424
@@ -144,15 +232,34 @@ const removeCookiesFromHostUnsafe = async (host: string) => {
         fetchLocal = cookieJarUnreadable ? undefined : createCookieFetch(isolatedJar);
         pendingCookieDeletions.add(host);
         if (cookieJarUnreadable) {
+            try {
+                await writeCookieJarDeletionSidecar();
+            } catch (sidecarError) {
+                debug("removeCookiesFromHostUnsafe: failed to persist pending deletion sidecar", sidecarError);
+            }
             throw new Error(`Cookie jar is unreadable; cannot persist cookie removal for ${host}`);
         }
         const str = JSON.stringify(isolatedJar.serializeSync());
         // Explicit cookie removal must not remain recoverable in legacy backups.
-        await writePersistFile(cookiejarFilePath, CONFIGREPOSITORY_COOKIEJAR, str, true);
+        try {
+            await writePersistFile(cookiejarFilePath, CONFIGREPOSITORY_COOKIEJAR, str, true);
+        } catch (e) {
+            try {
+                await writeCookieJarDeletionSidecar();
+            } catch (sidecarError) {
+                debug("removeCookiesFromHostUnsafe: failed to persist pending deletion sidecar", sidecarError);
+            }
+            throw e;
+        }
         if (generation === cookieJarGeneration) {
             pendingCookieDeletions.delete(host);
             pendingCookieJarWipe = false;
             pendingCookieJarCleanup = false;
+            try {
+                await syncCookieJarDeletionSidecar();
+            } catch (syncError) {
+                debug("removeCookiesFromHostUnsafe: failed to sync pending deletion sidecar", syncError);
+            }
         }
     }
 };
@@ -183,7 +290,20 @@ export const cleanCookieJar = async () => {
         }
         pendingCookieDeletions.clear();
         cookieJarUnreadable = false;
-        await removePersistFile(cookiejarFilePath);
+        let wipeError: unknown;
+        try {
+            await removePersistFile(cookiejarFilePath);
+        } catch (e) {
+            wipeError = e;
+        }
+        try {
+            await deleteCookieJarDeletionSidecar();
+        } catch (e) {
+            wipeError ??= e;
+        }
+        if (wipeError) {
+            throw wipeError;
+        }
         if (generation === cookieJarGeneration) {
             pendingCookieJarWipe = false;
             pendingCookieJarCleanup = false;
@@ -213,6 +333,7 @@ export const fetchCookieJarPersistence = async (deadline?: number) => {
     const generation = cookieJarGeneration;
     if (pendingCookieJarWipe) {
         await removePersistFile(cookiejarFilePath);
+        await deleteCookieJarDeletionSidecar();
         if (generation !== cookieJarGeneration) {
             return;
         }
@@ -220,6 +341,7 @@ export const fetchCookieJarPersistence = async (deadline?: number) => {
         pendingCookieJarCleanup = false;
     } else if (pendingCookieJarCleanup) {
         await cleanupPersistFileRemnants(cookiejarFilePath);
+        await deleteCookieJarDeletionSidecar();
         if (generation !== cookieJarGeneration) {
             return;
         }
@@ -230,7 +352,11 @@ export const fetchCookieJarPersistence = async (deadline?: number) => {
         if (generation !== cookieJarGeneration) {
             return;
         }
-        fetchLocal = factoryFetch;
+        if (factoryFetch) {
+            fetchLocal = factoryFetch;
+        } else if (pendingCookieDeletions.size > 0 && !cookieJarDeletionSidecarPersisted) {
+            await writeCookieJarDeletionSidecar();
+        }
     }
     if (generation !== cookieJarGeneration) {
         return;
@@ -242,11 +368,21 @@ export const fetchCookieJarPersistence = async (deadline?: number) => {
     const str = JSON.stringify(cookieJar.serializeSync());
     const pendingDeletions = [...pendingCookieDeletions];
     if (pendingDeletions.length > 0) {
-        await writePersistFile(cookiejarFilePath, CONFIGREPOSITORY_COOKIEJAR, str, true);
+        try {
+            await writePersistFile(cookiejarFilePath, CONFIGREPOSITORY_COOKIEJAR, str, true);
+        } catch (e) {
+            try {
+                await writeCookieJarDeletionSidecar();
+            } catch (sidecarError) {
+                debug("fetchCookieJarPersistence: failed to persist pending deletion sidecar", sidecarError);
+            }
+            throw e;
+        }
         if (generation === cookieJarGeneration) {
             for (const host of pendingDeletions) {
                 pendingCookieDeletions.delete(host);
             }
+            await syncCookieJarDeletionSidecar();
         }
         return;
     }
@@ -343,11 +479,15 @@ const importCookies = async (
 const fetchFactoryUnsafe = async (generation: number, deadline?: number): Promise<typeof nodeFetch> => {
 
     const wasUnreadable = cookieJarUnreadable;
+    const deletionSidecarReadable = await loadCookieJarDeletionSidecar(generation, deadline);
     let result: TPersistReadResult;
-    if (pendingCookieJarWipe) {
+    if (!deletionSidecarReadable) {
+        result = { status: "unreadable" };
+    } else if (pendingCookieJarWipe) {
         if (generation === cookieJarGeneration) {
             try {
                 await removePersistFile(cookiejarFilePath);
+                await deleteCookieJarDeletionSidecar();
                 if (generation === cookieJarGeneration) {
                     pendingCookieJarWipe = false;
                     pendingCookieJarCleanup = false;
@@ -413,9 +553,17 @@ const fetchFactoryUnsafe = async (generation: number, deadline?: number): Promis
                     for (const host of pendingDeletions) {
                         pendingCookieDeletions.delete(host);
                     }
+                    await syncCookieJarDeletionSidecar();
                 }
             } catch (e) {
                 debug("fetchFactory: failed to persist pending cookie changes", e);
+                if (pendingCookieDeletions.size > 0) {
+                    try {
+                        await writeCookieJarDeletionSidecar();
+                    } catch (sidecarError) {
+                        debug("fetchFactory: failed to persist pending deletion sidecar", sidecarError);
+                    }
+                }
             }
         }
     }
@@ -423,7 +571,7 @@ const fetchFactoryUnsafe = async (generation: number, deadline?: number): Promis
     return createCookieFetch(cookieJar);
 };
 
-const fetchFactory = async (deadline?: number): Promise<typeof nodeFetch> => {
+const fetchFactory = async (deadline?: number): Promise<typeof nodeFetch | undefined> => {
     await waitForCookieJarWipe();
     if (fetchFactoryPromise === undefined) {
         const generation = cookieJarGeneration;
@@ -432,7 +580,20 @@ const fetchFactory = async (deadline?: number): Promise<typeof nodeFetch> => {
                 fetchFactoryPromise = undefined;
             });
     }
-    return fetchFactoryPromise;
+    const factoryPromise = fetchFactoryPromise;
+    if (deadline === undefined) {
+        return factoryPromise;
+    }
+    const remainingMs = deadline - Date.now();
+    if (remainingMs <= 0) {
+        debug("fetchFactory: deadline expired before cookie jar read");
+        return undefined;
+    }
+    const factoryFetch = await withTimeout(factoryPromise, remainingMs);
+    if (!factoryFetch) {
+        debug("fetchFactory: timed out waiting for cookie jar read");
+    }
+    return factoryFetch;
 };
 
 export const absorbDBToJson = async () => {
