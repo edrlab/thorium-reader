@@ -210,7 +210,7 @@
     align-items: flex-start;
     justify-content: space-between;
     width: 100%;
-    min-height: 50px;
+    min-height: var(--publication-actions-height, 50px);
 
     & span {
       height: 20px;
@@ -231,6 +231,14 @@
       transition: 200ms linear;
     }
   }
+}
+
+.publication_actions {
+  display: flex;
+  align-items: end;
+  height: var(--publication-actions-height, 50px);
+  width: 100%;
+  justify-content: space-between;
 }
 
 .lcpIndicator {

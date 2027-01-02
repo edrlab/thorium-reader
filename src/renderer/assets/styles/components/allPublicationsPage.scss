@@ -414,12 +414,26 @@
 */
 
 @media (width > 600px) and (height > 500px) {
-    main:has(> .allBook_table_wrapper) {
+    main.main:has(> .allBook_table_wrapper) {
         display: flex;
         flex-direction: column;
+        // Reserve the fixed footer and its border without a second bottom gutter.
+        padding-bottom: 76px;
 
         > * {
             flex-shrink: 0;
+        }
+
+        > .nav_secondary {
+            padding-bottom: 8px;
+        }
+
+        > .allBook_table_wrapper {
+            margin-bottom: 0;
+        }
+
+        .allBook_table[role="presentation"] .publication_wrapper[data-local] {
+            --publication-actions-height: 32px;
         }
     }
 }

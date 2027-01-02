@@ -252,6 +252,11 @@ test("library cards reflow and table columns stay aligned after scrolling", { ta
             const rects = await cards.evaluateAll(items => items.map(item => item.getBoundingClientRect().toJSON()));
             expect(rects).toHaveLength(4);
             const toolbar = await box(main.locator(".allBooks_header_navigation"));
+            if (columns === 4) {
+                const wrapper = main.locator(".allBook_table_wrapper");
+                expect(await wrapper.evaluate(el => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
+                expect(rects[0].y).toBeLessThanOrEqual(237);
+            }
             // The toolbar wraps. Keep the 10px gap, 4px table padding and 2px card margin.
             rects.forEach((rect, index) => expectBox(`Card ${index + 1} at ${width}px`, rect, {
                 x: area.x + 36 + (index % columns) * 210,

@@ -298,7 +298,7 @@ class PublicationCard extends React.Component<IProps> {
                                 }
                             </div>}
                         {isOpds ? <></>
-                            : <div style={{ display: "flex", alignItems: "end", height: "50px", width: "100%", justifyContent: "space-between" }}>
+                            : <div className={stylesPublications.publication_actions}>
                                 <span className={stylesButtons.button_secondary_blue}>{pubFormat}</span>
                                 <Menu
                                     button={(
