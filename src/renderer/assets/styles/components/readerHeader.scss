@@ -403,6 +403,17 @@
         .react_aria_ComboBox {
             padding-bottom: 0;
         }
+
+        // Keep the drop-down button outside the editable text, even when the field shrinks.
+        .react_aria_Input {
+            flex: 1 1 auto;
+            min-width: 0;
+        }
+
+        .react_aria_Button {
+            flex: none;
+            margin-left: 0;
+        }
     }
 
     .ttsSelectRate, .ttsSelectVoice {
@@ -417,6 +428,13 @@
                 width: min(280px, 100%);
                 box-sizing: border-box;
             }
+        }
+    }
+
+    @media (width > 980px) and (height > 540px) {
+        .ttsSelectVoice .my_combobox_container {
+            box-sizing: border-box;
+            width: 340px;
         }
     }
 }
