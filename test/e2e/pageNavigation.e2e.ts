@@ -188,7 +188,7 @@ test("Go to page is disabled for a reflowable EPUB without a page list", async (
     const reader = await desktop.openBook("ruby");
     await desktop.waitForChapter("page0.xhtml");
     const navigation = reader.getByRole("button", { name: "Navigation", exact: true });
-    await test.step.skip("TODO #4322: the unavailable Go to page shortcut preserves focus and leaves navigation closed", async () => {
+    await test.step("the unavailable Go to page shortcut preserves focus and leaves navigation closed", async () => {
         await navigation.press("Control+Shift+p");
         await expect(navigation).toHaveAttribute("aria-pressed", "false");
         await expect(navigation).toBeFocused();
@@ -199,12 +199,11 @@ test("Go to page is disabled for a reflowable EPUB without a page list", async (
 });
 
 for (const [kind, page, title] of [
-    ["spread", "3", "TODO #4325: Go to page uses fixed-layout spine numbers"],
+    ["spread", "3", "Go to page uses fixed-layout spine numbers"],
     ["pageList", "13", "Go to page uses EPUB page labels"],
-    ["fixedLabels", "13", "TODO #4325: Go to page uses fixed-layout labels"],
+    ["fixedLabels", "13", "Go to page uses fixed-layout labels"],
 ] as const) {
-    const journey = kind === "pageList" ? test : test.fixme;
-    journey(title, async ({ desktop }, info) => {
+    test(title, async ({ desktop }, info) => {
         const path = info.outputPath(kind + ".epub");
         await writeSelectionPublication(path, kind);
         await desktop.importBook(path);
@@ -223,15 +222,8 @@ for (const [kind, page, title] of [
             await expect(tab).toBeVisible();
         };
         await expectInvalidPage("99");
-        if (kind === "spread") {
-            await test.step.skip("TODO #4326: reject malformed numeric spine positions", async () => {
-                await expectInvalidPage("2.5");
-                await expectInvalidPage("2x");
-            });
-        } else {
-            await expectInvalidPage("2.5");
-            await expectInvalidPage("2x");
-        }
+        await expectInvalidPage("2.5");
+        await expectInvalidPage("2x");
         await input.fill(page);
         await reader.getByRole("option", { name: page, exact: true }).click();
         await expect(input).toHaveValue(page);
