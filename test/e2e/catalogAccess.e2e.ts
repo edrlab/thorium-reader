@@ -338,10 +338,7 @@ test("saved catalog actions stay aligned while toggling favorites and resizing",
     for (const [width, height, pressed] of [[1220, 780, "true"], [760, 700, "false"]] as const) {
         await desktop.resize(library, width, height);
         await favorite.click();
-        await test.step(`Favorite state at ${width}px`, async step => {
-            step.skip(pressed === "false", "TODO #4314 #4319: removing the favorite refreshes the resized card");
-            await expect(favorite).toHaveAttribute("aria-pressed", pressed);
-        });
+        await expect(favorite).toHaveAttribute("aria-pressed", pressed);
         await expect(async () => {
             const [main, tile, icon, star, books, edit, remove] = await Promise.all([
                 box(library.getByRole("main")), box(card), box(link.locator("svg")), box(favorite), box(shelf),

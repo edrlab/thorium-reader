@@ -32,7 +32,7 @@ const publication: IOpdsPublicationView = {
 };
 
 describe("libraryApiReducer", () => {
-    it.skip("TODO #4314: refresh the catalog after two feed lookups finish in the same millisecond", () => {
+    it("refresh the catalog after two feed lookups finish in the same millisecond", () => {
         const store = createStore(combineReducers({ api: libraryApiReducer }));
         const refresh = jest.fn<() => void>();
         const unsubscribe = apiSubscribeFactory(() => store)(["opds/updateFeed"], refresh);
@@ -52,7 +52,7 @@ describe("libraryApiReducer", () => {
         }
     });
 
-    it.skip("TODO #4314: refresh when a retried edit is the first successful request", () => {
+    it("refresh when a retried edit is the first successful request", () => {
         const store = createStore(combineReducers({ api: libraryApiReducer }));
         const edit = { requestId: "edit", moduleId: "opds", methodId: "updateFeed" } as const;
         const refresh = jest.fn<() => void>();
