@@ -217,6 +217,7 @@ export class ReaderHeader extends React.Component<IProps, IState> {
 
 
     private navigationMenuButtonRef: React.RefObject<HTMLButtonElement>;
+    private readonly settingsMenuButtonRef = React.createRef<HTMLButtonElement>();
     private infoMenuButtonRef: React.RefObject<HTMLButtonElement>;
     private webSpeechVoiceManager: WebSpeechVoiceManager | undefined;
 
@@ -516,7 +517,6 @@ export class ReaderHeader extends React.Component<IProps, IState> {
 
         const isDockedMode = this.props.readerConfig.readerDockingMode !== "full";
         const modalPanels = !isDockedMode || this.props.compactPanels;
-        const DockedPanel = this.props.compactPanels ? Dialog.Content : Dialog.DockedContent;
         const isOnSearch = this.props.isOnSearch;
         const isNightMode = this.props.readerConfig.night || this.props.readerConfig.theme === "night";
         const isSepiaMode = this.props.readerConfig.sepia || this.props.readerConfig.theme === "sepia";
@@ -1062,6 +1062,7 @@ export class ReaderHeader extends React.Component<IProps, IState> {
                                         // }
                                     }
                                 }}
+                                docked={isDockedMode}
                                 modal={modalPanels}
                             >
                                 <Dialog.Trigger
@@ -1082,15 +1083,14 @@ export class ReaderHeader extends React.Component<IProps, IState> {
                                         <SVG ariaHidden={true} svg={TOCIcon} className={this.props.menuOpen ? stylesReaderHeader.active_svg : ""} />
                                     </button>
                                 </Dialog.Trigger>
-                                <Dialog.Portal>
+                                <Dialog.Portal dockedTriggerRef={this.navigationMenuButtonRef}>
                                     <VisuallyHidden>
                                         <Dialog.Title asChild>
                                             <h1>{__("reader.navigation.openTableOfContentsTitle")}</h1>
                                         </Dialog.Title>
                                     </VisuallyHidden>
                                     {isDockedMode ? (
-                                        <DockedPanel
-                                            key="docked"
+                                        <Dialog.DockedContent
                                             className={containerClassName}
                                             style={{
                                                 borderLeft:
@@ -1112,7 +1112,7 @@ export class ReaderHeader extends React.Component<IProps, IState> {
                                                 // focusNaviguationMenu={this.focusNaviguationMenuButton}
                                                 // handleMenuClick={this.props.handleMenuClick}
                                             />
-                                        </DockedPanel>
+                                        </Dialog.DockedContent>
                                     ) : (
                                         <Dialog.Content
                                             // onFocusOutside={(e) => {
@@ -1177,6 +1177,7 @@ export class ReaderHeader extends React.Component<IProps, IState> {
                                     //     }
                                     // }
                                 }}
+                                docked={isDockedMode}
                                 modal={modalPanels}
                             >
                                 <Dialog.Trigger
@@ -1191,20 +1192,19 @@ export class ReaderHeader extends React.Component<IProps, IState> {
                                         aria-label={__("reader.navigation.settingsTitle")}
                                         className={stylesReader.menu_button}
                                         // onClick={() => this.props.handleSettingsClick()}
-                                        // ref={this.settingsMenuButtonRef}
+                                        ref={this.settingsMenuButtonRef}
                                     >
                                         <SVG ariaHidden={true} svg={SettingsIcon} className={this.props.settingsOpen ? stylesReaderHeader.active_svg : ""} />
                                     </button>
                                 </Dialog.Trigger>
-                                <Dialog.Portal>
+                                <Dialog.Portal dockedTriggerRef={this.settingsMenuButtonRef}>
                                     <VisuallyHidden>
                                         <Dialog.Title asChild>
                                             <h1>{__("reader.navigation.settingsTitle")}</h1>
                                         </Dialog.Title>
                                     </VisuallyHidden>
                                     {isDockedMode ? (
-                                        <DockedPanel
-                                            key="docked"
+                                        <Dialog.DockedContent
                                             className={containerClassName}
                                             style={{
                                                 borderLeft:
@@ -1223,7 +1223,7 @@ export class ReaderHeader extends React.Component<IProps, IState> {
                                                 {...this.props.ReaderSettingsProps}
                                                 // handleSettingsClick={this.props.handleSettingsClick}
                                             />
-                                        </DockedPanel>
+                                        </Dialog.DockedContent>
                                     ) : (
                                         <Dialog.Content
                                             // onPointerDownOutside={(e) => { e.preventDefault(); console.log("settingsModal onPointerDownOutside"); }}

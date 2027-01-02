@@ -1,5 +1,5 @@
 import { expect } from "@playwright/test";
-import { applyTextSpacing, setAppZoom, test } from "./fixtures";
+import { applyTextSpacing, openPreface, selectPreface, setAppZoom, test } from "./fixtures";
 
 test("the library grid and table fit the main area at 400% zoom", async ({ library, reader, app }) => {
     await reader.getByRole("button", { name: /Close this reading window/ }).click();
@@ -24,9 +24,11 @@ test("a docked navigation panel becomes modal at compact zoom and closes on sele
     await reader.getByRole("button", { name: "Dock panel to the right" }).press("Enter");
     const region = reader.getByRole("region", { name: "Navigation", exact: true });
     await expect(region).toBeVisible();
+    await reader.locator("[data-reader-navigation-trigger]").focus();
     await setAppZoom(app, reader, 4);
     const dialog = reader.getByRole("dialog", { name: "Navigation", exact: true });
     await expect(dialog).toHaveClass(/popover_dialog_reader/);
+    await expect(dialog).toBeFocused();
     await dialog.getByText("Preface", { exact: true }).first().click();
     await expect(dialog).toBeHidden();
     await expect(reader.locator("#publication_viewport")).toBeInViewport({ ratio: 0.9 });
@@ -34,6 +36,43 @@ test("a docked navigation panel becomes modal at compact zoom and closes on sele
     await navigation.press("Enter");
     await expect(region).toBeVisible();
 });
+
+for (const kind of ["Bookmark", "Annotation"] as const) {
+    test(`an existing ${kind.toLowerCase()} keeps its draft and selection across dock breakpoints`, async ({ app, reader }) => {
+        await setAppZoom(app, reader, 1);
+        if (kind === "Annotation") {
+            await selectPreface(reader, app);
+        } else {
+            await openPreface(reader, app);
+        }
+        await reader.keyboard.press(kind === "Bookmark" ? "Alt+Shift+b" : "Alt+Shift+a");
+        const editor = reader.getByRole("dialog", { name: kind, exact: true });
+        const name = kind + " note";
+        await editor.getByRole("textbox", { name }).fill("Original note");
+        await editor.getByRole("button", { name: "Save", exact: true }).press("Enter");
+        await expect(editor).toBeHidden();
+
+        await reader.getByRole("button", { name: "Navigation", exact: true }).press("Enter");
+        await reader.getByRole("tab", { name: kind + "s", exact: true }).press("Enter");
+        await reader.getByRole("button", { name: "Dock panel to the right" }).press("Enter");
+        const dock = reader.locator(".popover_dialog_reader");
+        await dock.getByRole("button", { name: "Edit", exact: true }).press("Enter");
+        const note = dock.getByRole("textbox", { name });
+        await expect(note).toHaveValue("Original note");
+        await note.fill("Unsaved revision");
+        await note.evaluate((el: HTMLTextAreaElement) => el.setSelectionRange(2, 8));
+        for (const zoom of [2, 4, 1] as const) {
+            await setAppZoom(app, reader, zoom);
+            await expect(dock).toHaveRole(zoom === 1 ? "region" : "dialog");
+            await expect(note).toBeFocused();
+            await expect(note).toHaveValue("Unsaved revision");
+            expect(await note.evaluate((el: HTMLTextAreaElement) => [el.selectionStart, el.selectionEnd])).toEqual([2, 8]);
+        }
+        await dock.getByRole("button", { name: "Save", exact: true }).press("Enter");
+        await expect(note).toBeHidden();
+        await expect(dock.getByText("Unsaved revision", { exact: true })).toBeVisible();
+    });
+}
 
 for (const zoom of [2, 4] as const) {
     test(`reader toolbar, search and settings reflow at ${zoom * 100}% zoom`, async ({ app, reader }) => {
@@ -87,6 +126,13 @@ for (const zoom of [2, 4] as const) {
         await expect(dock).toBeHidden();
         await expect(settings).toBeFocused();
         await expect(viewport).toBeInViewport({ ratio: 0.9 });
+
+        await setAppZoom(app, reader, 1);
+        await expect(settings).toBeFocused();
+        const navigation = reader.getByRole("button", { name: "Navigation", exact: true });
+        await navigation.focus();
+        await setAppZoom(app, reader, zoom);
+        await expect(navigation).toBeFocused();
 
         await reader.getByRole("button", { name: "Search publication" }).press("Enter");
         await expect(search).toBeVisible();
