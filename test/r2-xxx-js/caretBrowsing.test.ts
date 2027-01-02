@@ -2,18 +2,22 @@ import { EventEmitter } from "node:events";
 import { expect, jest, test } from "@jest/globals";
 import { JSDOM } from "jsdom";
 
-import { R2_EVENT_CARET_BROWSING } from "@r2-navigator-js/electron/common/events";
+import { R2_EVENT_CARET_BROWSING, R2_EVENT_CARET_BROWSING_SHORTCUT } from "@r2-navigator-js/electron/common/events";
 import { installCaretBrowsing } from "@r2-navigator-js/electron/main/caret-browsing";
-import { isCaretNavigationKey, isReadingSelectionAnchor, moveReadingCaretByPage, placeReadingCaret, readingCaretRect, revealScrollableSelection } from "@r2-navigator-js/electron/renderer/webview/caret-browsing";
+import { CaretKeyModifierTracker, isCaretNavigationKey, isCaretToggleShortcut, isReadingSelectionAnchor, moveReadingCaretByPage, placeReadingCaret, readingCaretRect, revealScrollableSelection } from "@r2-navigator-js/electron/renderer/webview/caret-browsing";
 
 function createReader() {
-    const handle = jest.fn<(channel: string, callback: (event: { senderFrame: object }) => boolean | undefined) => void>();
+    const handle = jest.fn<(channel: string, callback: (event: { senderFrame: object }, shortcut?: object) => boolean | undefined) => void>();
     const reader = Object.assign(new EventEmitter(), { mainFrame: {}, ipc: { handle } });
     installCaretBrowsing(reader as unknown as Electron.WebContents);
-    const [channel, toggle] = handle.mock.calls[0];
-    expect(channel).toBe(R2_EVENT_CARET_BROWSING);
+    const handlers = new Map(handle.mock.calls);
+    const toggle = handlers.get(R2_EVENT_CARET_BROWSING);
+    const setShortcut = handlers.get(R2_EVENT_CARET_BROWSING_SHORTCUT);
+    expect(toggle).toBeDefined();
+    expect(setShortcut).toBeDefined();
     return {
-        toggle: (senderFrame = reader.mainFrame) => toggle({ senderFrame }),
+        toggle: (senderFrame = reader.mainFrame, shortcut?: object) => toggle({ senderFrame }, shortcut),
+        setShortcut: (shortcut: object, senderFrame = reader.mainFrame) => setShortcut({ senderFrame }, shortcut),
         attach: (url = "httpsr2://book/chapter.xhtml") => {
             const guest = Object.assign(new EventEmitter(), {
                 caretBrowsingEnabled: false,
@@ -37,7 +41,7 @@ test("caret browsing follows each reader across chapters and both views of a spr
     expect(first.send).not.toHaveBeenCalled();
     expect(reader.toggle()).toBe(true);
     expect(first.caretBrowsingEnabled).toBe(true);
-    expect(first.send).toHaveBeenCalledWith(R2_EVENT_CARET_BROWSING, true);
+    expect(first.send).toHaveBeenCalledWith(R2_EVENT_CARET_BROWSING, true, undefined);
     expect(pdf.caretBrowsingEnabled).toBe(false);
     expect(otherBook.caretBrowsingEnabled).toBe(false);
 
@@ -49,7 +53,7 @@ test("caret browsing follows each reader across chapters and both views of a spr
     expect(reader.toggle()).toBe(false);
     expect(first.send).toHaveBeenCalledTimes(2);
     expect(second.caretBrowsingEnabled).toBe(false);
-    expect(second.send).toHaveBeenLastCalledWith(R2_EVENT_CARET_BROWSING, false);
+    expect(second.send).toHaveBeenLastCalledWith(R2_EVENT_CARET_BROWSING, false, undefined);
 });
 
 test("a reused guest loses caret mode outside the publication and restores it on return", () => {
@@ -65,7 +69,7 @@ test("a reused guest loses caret mode outside the publication and restores it on
     guest.emit("dom-ready");
     expect(guest.caretBrowsingEnabled).toBe(true);
     expect(guest.send).toHaveBeenCalledTimes(2);
-    expect(guest.send).toHaveBeenLastCalledWith(R2_EVENT_CARET_BROWSING, true);
+    expect(guest.send).toHaveBeenLastCalledWith(R2_EVENT_CARET_BROWSING, true, undefined);
 });
 
 test("paging uses paragraph geometry at a boundary and leaves an unmeasurable selection alone", () => {
@@ -244,4 +248,100 @@ test("backwards RTL paging follows the moving endpoint and rolls back a hit on t
     } finally {
         dom.window.close();
     }
+});
+
+test("the configured toggle shortcut reaches guests before caret mode is enabled", () => {
+    const reader = createReader();
+    const guest = reader.attach();
+    const home = { key: "Home", alt: false, control: false, shift: false, meta: false };
+    reader.setShortcut(home, {});
+    expect(guest.send).not.toHaveBeenCalled();
+    reader.setShortcut(home);
+    expect(guest.caretBrowsingEnabled).toBe(false);
+    expect(guest.send).toHaveBeenLastCalledWith(R2_EVENT_CARET_BROWSING, false, home);
+    expect(reader.toggle()).toBe(true);
+    expect(guest.send).toHaveBeenLastCalledWith(R2_EVENT_CARET_BROWSING, true, home);
+    const pageDown = { ...home, key: "PageDown" };
+    expect(reader.toggle(reader.mainFrame, pageDown)).toBe(false);
+    expect(guest.send).toHaveBeenLastCalledWith(R2_EVENT_CARET_BROWSING, false, pageDown);
+    const nextChapter = reader.attach("httpsr2://book/next.xhtml");
+    expect(nextChapter.send).toHaveBeenLastCalledWith(R2_EVENT_CARET_BROWSING, false, pageDown);
+});
+
+test("a remapped toggle matches exactly, so Shift+Home still extends a selection", () => {
+    const home = { key: "Home", alt: false, control: false, shift: false, meta: false };
+    const ev = { code: "Home", altKey: false, ctrlKey: false, metaKey: false, shiftKey: false };
+    expect(isCaretToggleShortcut(home, ev)).toBe(true);
+    expect(isCaretToggleShortcut(home, { ...ev, shiftKey: true })).toBe(false);
+    expect(isCaretToggleShortcut(home, { ...ev, ctrlKey: true })).toBe(false);
+    expect(isCaretToggleShortcut({ key: "F7" }, { ...ev, code: "F7" })).toBe(true);
+    expect(isCaretToggleShortcut(undefined, ev)).toBe(false);
+});
+
+test("modifier release order does not change a navigation keyup", () => {
+    const plain = { altKey: false, ctrlKey: false, metaKey: false, shiftKey: false };
+    const home = { key: "Home", alt: false, control: false, shift: false, meta: false };
+
+    // Caret browsing off: Shift+Home with Shift released first is not a toggle.
+    const off = new CaretKeyModifierTracker();
+    off.recordKeyDown("Home", { ...plain, shiftKey: true });
+    const { caretNavigation, ...shiftHome } = off.resolveKeyUp(false, "Home", plain);
+    expect(caretNavigation).toBe(false);
+    expect(shiftHome.shiftKey).toBe(true);
+    expect(isCaretToggleShortcut(home, { code: "Home", ...shiftHome })).toBe(false);
+
+    // Caret browsing on: Ctrl+PageDown with Ctrl released first stays a
+    // chapter shortcut instead of caret navigation.
+    const on = new CaretKeyModifierTracker();
+    on.recordKeyDown("PageDown", { ...plain, ctrlKey: true });
+    expect(on.resolveKeyUp(true, "PageDown", plain))
+        .toMatchObject({ ctrlKey: true, caretNavigation: false });
+
+    // Plain PageDown is still caret navigation, and a keyup with no recorded
+    // keydown uses the event modifiers as-is.
+    on.recordKeyDown("PageDown", plain);
+    expect(on.resolveKeyUp(true, "PageDown", plain))
+        .toMatchObject({ ctrlKey: false, caretNavigation: true });
+    expect(on.resolveKeyUp(true, "PageDown", { ...plain, ctrlKey: true }))
+        .toMatchObject({ ctrlKey: true, caretNavigation: false });
+});
+
+test("auto-repeat after a modifier release keeps the initial gesture", () => {
+    const plain = { altKey: false, ctrlKey: false, metaKey: false, shiftKey: false };
+
+    // Shift+Home held, Shift released, then the OS repeats Home without
+    // Shift: the repeat must not overwrite the recorded Shift, or the
+    // keyup would read as a plain Home toggle.
+    const shiftHome = new CaretKeyModifierTracker();
+    shiftHome.recordKeyDown("Home", { ...plain, shiftKey: true });
+    shiftHome.recordKeyDown("Home", plain, false, true);
+    expect(shiftHome.recordedModifiers("Home")?.shiftKey).toBe(true);
+    expect(shiftHome.resolveKeyUp(false, "Home", plain).shiftKey).toBe(true);
+
+    // Ctrl+PageDown held, Ctrl released, then a repeat PageDown: still a
+    // chapter shortcut, not caret navigation.
+    const chapter = new CaretKeyModifierTracker();
+    chapter.recordKeyDown("PageDown", { ...plain, ctrlKey: true });
+    chapter.recordKeyDown("PageDown", plain, false, true);
+    expect(chapter.recordedModifiers("PageDown")?.ctrlKey).toBe(true);
+    expect(chapter.resolveKeyUp(true, "PageDown", plain))
+        .toMatchObject({ ctrlKey: true, caretNavigation: false });
+
+    // A plain Home toggle held while Shift is pressed: repeats stay the
+    // plain toggle gesture, so they keep being suppressed as one.
+    const toggle = new CaretKeyModifierTracker();
+    toggle.recordKeyDown("Home", plain, true);
+    toggle.recordKeyDown("Home", { ...plain, shiftKey: true }, true, true);
+    expect(toggle.recordedModifiers("Home")?.shiftKey).toBe(false);
+    expect(toggle.resolveKeyUp(true, "Home", { ...plain, shiftKey: true }).shiftKey).toBe(false);
+
+    // A fresh (non-repeat) press replaces a stale record, e.g. after a
+    // missed keyup, and a repeat with no record is recorded as-is.
+    const stale = new CaretKeyModifierTracker();
+    stale.recordKeyDown("Home", { ...plain, shiftKey: true });
+    stale.recordKeyDown("Home", plain);
+    expect(stale.recordedModifiers("Home")?.shiftKey).toBe(false);
+    stale.resolveKeyUp(false, "Home", plain);
+    stale.recordKeyDown("Home", plain, false, true);
+    expect(stale.recordedModifiers("Home")?.shiftKey).toBe(false);
 });

@@ -111,7 +111,7 @@ import {
     URL_PARAM_SECOND_WEBVIEW, URL_PARAM_WEBVIEW_SLOT,
 } from "../common/url-params";
 import { setupAudioBook } from "./audiobook";
-import { isCaretNavigationKey, isReadingSelectionAnchor, moveReadingCaretByPage, placeReadingCaret, readingCaretRect, revealScrollableSelection } from "./caret-browsing";
+import { CaretKeyModifierTracker, ICaretToggleShortcut, isCaretNavigation, isCaretNavigationKey, isCaretToggleShortcut, isReadingSelectionAnchor, moveReadingCaretByPage, placeReadingCaret, readingCaretRect, revealScrollableSelection } from "./caret-browsing";
 import { INameVersion, setWindowNavigatorEpubReadingSystem } from "./epubReadingSystem";
 import {
     HIGHLIGHT_GROUP_PAGEBREAK, HIGHLIGHT_GROUP_TTS,
@@ -387,12 +387,17 @@ win.document.addEventListener(
 );
 
 let caretBrowsing = false;
+let caretToggleShortcut: ICaretToggleShortcut | undefined;
 let keyboardRange: WeakRef<Range> | undefined;
 const shiftAtCaretKeyDown = new Map<string, boolean>();
-function canMoveReadingCaret() {
+const caretKeyModifiers = new CaretKeyModifierTracker();
+function caretKeyContext() {
     const active = win.document.activeElement as HTMLElement;
-    return caretBrowsing && !isPopupDialogOpen(win.document) &&
+    return !isPopupDialogOpen(win.document) &&
         !active?.isContentEditable && !elementCapturesKeyboardArrowKeys(active);
+}
+function canMoveReadingCaret() {
+    return caretBrowsing && caretKeyContext();
 }
 function ensureReadingCaret() {
     if (canMoveReadingCaret() && !win.document.getSelection()?.rangeCount) {
@@ -418,9 +423,13 @@ function revealReadingCaret(reason: "key" | "resize" | "focus") {
     scrollIntoView(win.document.body, rect);
     return true;
 }
-ipcRenderer.on(R2_EVENT_CARET_BROWSING, (_event, enabled: boolean) => {
+ipcRenderer.on(R2_EVENT_CARET_BROWSING, (_event, enabled: boolean, shortcut?: ICaretToggleShortcut) => {
     caretBrowsing = enabled;
+    if (shortcut) {
+        caretToggleShortcut = shortcut;
+    }
     shiftAtCaretKeyDown.clear();
+    caretKeyModifiers.clear();
     keyboardRange = undefined;
     ensureReadingCaret();
 });
@@ -432,15 +441,39 @@ function keyDownUpEventHandler(ev: KeyboardEvent, keyDown: boolean) {
     // Keep Shift+Arrow in the guest so Chromium extends the selection. Forward
     // modified shortcuts such as Ctrl+PageDown to the reader for chapter navigation.
     const caretKey = isCaretNavigationKey(caretBrowsing, ev.code);
-    const caretNavigation = caretKey && !ev.ctrlKey && !ev.metaKey && !ev.altKey;
+    // On keyup the effective modifiers are the ones recorded at keydown, so
+    // caretNavigation cannot disagree with the payload modifiers below.
+    // Auto-repeat keydowns use that initial snapshot too, so suppression
+    // and caret navigation follow the gesture that started the hold, not
+    // a modifier released mid-hold (Shift+Home, Shift up, repeat Home).
+    const keyUp = keyDown ? undefined : caretKeyModifiers.resolveKeyUp(caretBrowsing, ev.code, ev);
+    const recordedModifiers = keyUp ??
+        (keyDown && ev.repeat ? caretKeyModifiers.recordedModifiers(ev.code) : undefined);
+    const effectiveModifiers = recordedModifiers ?? {
+        altKey: ev.altKey, ctrlKey: ev.ctrlKey, metaKey: ev.metaKey, shiftKey: ev.shiftKey,
+    };
+    const caretNavigation = keyUp ? keyUp.caretNavigation :
+        isCaretNavigation(caretBrowsing, ev.code, effectiveModifiers);
+    // A remapped toggle (Home, PageDown) is also a navigation key. Match it
+    // at keydown and suppress the default, or the selection collapses /
+    // the viewport pages before the reader toggles on keyup.
+    if (isCaretToggleShortcut(caretToggleShortcut, { code: ev.code, ...effectiveModifiers }) && caretKeyContext()) {
+        if (keyDown) {
+            ev.preventDefault();
+            caretKeyModifiers.recordKeyDown(ev.code, effectiveModifiers, true, ev.repeat);
+            return;
+        }
+    } else if (keyDown) {
+        caretKeyModifiers.recordKeyDown(ev.code, effectiveModifiers, false, ev.repeat);
+    }
     if (caretKey) {
         if (keyDown && canMoveReadingCaret()) {
-            shiftAtCaretKeyDown.set(ev.code, ev.shiftKey);
+            shiftAtCaretKeyDown.set(ev.code, effectiveModifiers.shiftKey);
             ensureReadingCaret();
             if (caretNavigation && !win.READIUM2.isFixedLayout &&
                 (ev.code === "PageUp" || ev.code === "PageDown") &&
                 moveReadingCaretByPage(win.document, {
-                    previous: ev.code === "PageUp", extend: ev.shiftKey,
+                    previous: ev.code === "PageUp", extend: effectiveModifiers.shiftKey,
                     horizontal: isPaginated(win.document) !== isVerticalWritingMode(), rtl: isRTL(),
                 })) {
                 ev.preventDefault();
@@ -482,15 +515,15 @@ function keyDownUpEventHandler(ev: KeyboardEvent, keyDown: boolean) {
         }
     }
     const payload: IEventPayload_R2_EVENT_WEBVIEW_KEYDOWN = { // same as IEventPayload_R2_EVENT_WEBVIEW_KEYUP
-        altKey: ev.altKey,
+        altKey: effectiveModifiers.altKey,
         caretNavigation,
         code: ev.code,
-        ctrlKey: ev.ctrlKey,
+        ctrlKey: effectiveModifiers.ctrlKey,
         elementAttributes,
         elementName,
         key: ev.key,
-        metaKey: ev.metaKey,
-        shiftKey: ev.shiftKey,
+        metaKey: effectiveModifiers.metaKey,
+        shiftKey: effectiveModifiers.shiftKey,
     };
     ipcRenderer.sendToHost(keyDown ? R2_EVENT_WEBVIEW_KEYDOWN : R2_EVENT_WEBVIEW_KEYUP, payload);
 }

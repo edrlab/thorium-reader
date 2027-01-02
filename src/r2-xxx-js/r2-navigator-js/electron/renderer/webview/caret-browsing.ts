@@ -12,6 +12,72 @@ export function isCaretNavigationKey(enabled: boolean, code: string) {
         code === "PageUp" || code === "PageDown");
 }
 
+export interface ICaretToggleShortcut {
+    key: string;
+    alt?: boolean;
+    control?: boolean;
+    shift?: boolean;
+    meta?: boolean;
+}
+
+// Exact match, modifiers included: Shift+Home extends a selection and must
+// not be read as a plain Home toggle, whatever order the keys are released in.
+export function isCaretToggleShortcut(shortcut: ICaretToggleShortcut | undefined, ev: {
+    code: string; altKey: boolean; ctrlKey: boolean; metaKey: boolean; shiftKey: boolean;
+}) {
+    return !!shortcut && shortcut.key === ev.code &&
+        !!shortcut.alt === ev.altKey && !!shortcut.control === ev.ctrlKey &&
+        !!shortcut.meta === ev.metaKey && !!shortcut.shift === ev.shiftKey;
+}
+
+export interface ICaretKeyModifiers {
+    altKey: boolean;
+    ctrlKey: boolean;
+    metaKey: boolean;
+    shiftKey: boolean;
+}
+
+export function isCaretNavigation(enabled: boolean, code: string, modifiers: ICaretKeyModifiers) {
+    return isCaretNavigationKey(enabled, code) &&
+        !modifiers.ctrlKey && !modifiers.metaKey && !modifiers.altKey;
+}
+
+// Navigation keys are tracked whether or not caret browsing is on, and the
+// keyup payload reports the keydown modifiers: releasing Shift before Home
+// must not read as a plain Home toggle while caret browsing is off, and
+// releasing Ctrl before PageDown must not turn a chapter shortcut into
+// caret navigation while it is on. Auto-repeat keydowns keep the initial
+// snapshot as well: Shift+Home held, Shift released, then a repeat Home
+// (repeat=true, no Shift) is still the Shift+Home gesture, not a toggle,
+// and must not overwrite the recorded Shift before the keyup.
+export class CaretKeyModifierTracker {
+    private readonly atKeyDown = new Map<string, ICaretKeyModifiers>();
+
+    public recordKeyDown(code: string, modifiers: ICaretKeyModifiers, always = false, repeat = false) {
+        if ((always || isCaretNavigationKey(true, code)) && !(repeat && this.atKeyDown.has(code))) {
+            this.atKeyDown.set(code, {
+                altKey: modifiers.altKey, ctrlKey: modifiers.ctrlKey,
+                metaKey: modifiers.metaKey, shiftKey: modifiers.shiftKey,
+            });
+        }
+    }
+
+    public recordedModifiers(code: string) {
+        const modifiers = this.atKeyDown.get(code);
+        return modifiers ? { ...modifiers } : undefined;
+    }
+
+    public resolveKeyUp(enabled: boolean, code: string, modifiers: ICaretKeyModifiers) {
+        const effective = this.atKeyDown.get(code) ?? modifiers;
+        this.atKeyDown.delete(code);
+        return { ...effective, caretNavigation: isCaretNavigation(enabled, code, effective) };
+    }
+
+    public clear() {
+        this.atKeyDown.clear();
+    }
+}
+
 export function isReadingSelectionAnchor(target: HTMLElement) {
     const selection = target.ownerDocument.getSelection();
     return selection?.isCollapsed === false && target.contains(selection.anchorNode);

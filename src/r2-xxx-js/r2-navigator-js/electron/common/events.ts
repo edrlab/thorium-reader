@@ -129,6 +129,17 @@ export const R2_EVENT_KEYBOARD_FOCUS_REQUEST = "R2_EVENT_KEYBOARD_FOCUS_REQUEST"
 // Reader invokes the toggle on its own window. Main sends the resulting state to EPUB guests.
 export const R2_EVENT_CARET_BROWSING = "R2_EVENT_CARET_BROWSING";
 
+// Reader sends its configured toggle shortcut so guests can recognise it at
+// keydown, before a remapped navigation key (Home, PageDown) moves the caret.
+export const R2_EVENT_CARET_BROWSING_SHORTCUT = "R2_EVENT_CARET_BROWSING_SHORTCUT";
+export interface ICaretBrowsingShortcut {
+    key: string;
+    alt?: boolean;
+    control?: boolean;
+    shift?: boolean;
+    meta?: boolean;
+}
+
 // in WEBVIEW: ipcRenderer.sendToHost()
 // in RENDERER: webview.addEventListener("ipc-message")
 export const R2_EVENT_READING_LOCATION = "R2_EVENT_READING_LOCATION";
