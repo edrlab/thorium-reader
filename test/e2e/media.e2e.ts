@@ -308,7 +308,7 @@ test("fixed-layout pages meet at the spine when fit changes from height to width
     }).toPass({ timeout: 12_000 });
 });
 
-test.fixme("TODO #4324: the fixed-layout zoom menu stays open through reader updates", async ({ publication, desktop }) => {
+test("the fixed-layout zoom menu stays open through reader updates", async ({ publication, desktop }) => {
     const reader = await publication("spread");
     await desktop.resize(reader, 1100, 700);
     await desktop.resize(reader, 900, 780);
@@ -328,7 +328,7 @@ test("fixed-layout spreads zoom by keyboard and return to fit", async ({ publica
     await expect(pages).toHaveCount(2);
     const fit = reader.getByRole("button", { name: "Fit Zoom" });
     await expect(fit).toBeVisible();
-    await test.step.skip("TODO #4324: select 200% from the zoom menu after both pages load", async () => {
+    await test.step("select 200% from the zoom menu after both pages load", async () => {
         await fit.click();
         await reader.getByRole("option", { name: "200%" }).click();
         await expect(reader.getByRole("button", { name: /200%.*Zoom/ })).toBeVisible();
