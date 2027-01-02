@@ -380,7 +380,7 @@ test("show catalog account limits, recover from hold and cancellation failures a
     expect(catalog.requests.filter(key => key.endsWith(" /hold"))).toEqual(["GET /hold", "GET /hold", "DELETE /hold", "DELETE /hold"]);
 });
 
-test.fixme("TODO #4319: a favorite toggle requests the catalog list only once", async ({ desktop, catalog }) => {
+test("a favorite toggle requests the catalog list only once", async ({ desktop, catalog }) => {
     const { library, app } = desktop;
     await expect(await addCatalog(library, catalog.url)).toBeVisible();
     const win = await app.browserWindow(library);

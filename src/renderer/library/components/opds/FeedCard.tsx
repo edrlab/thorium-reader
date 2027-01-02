@@ -27,11 +27,10 @@ interface IFeedCardProps {
     feed: IOpdsFeedView;
     onClick?: (feed: IOpdsFeedView) => void;
     location: any;
-    setFeedsResult?: (feedsResult: IOpdsFeedView[]) => void;
 }
 
 export const FeedCard: React.FC<IFeedCardProps> = (props) => {
-    const { feed, setFeedsResult, location } = props;
+    const { feed, location } = props;
     const [__] = useTranslator();
     const [iconHasError, setIconHasError] = React.useState(false);
     const catalogIcon = feed.icon && !iconHasError ? feed.icon : undefined;
@@ -39,16 +38,6 @@ export const FeedCard: React.FC<IFeedCardProps> = (props) => {
     React.useEffect(() => {
         setIconHasError(false);
     }, [feed.icon]);
-
-    const loadFeeds = React.useCallback(() => {
-        apiAction("opds/findAllFeeds").then((feedsResult) => {
-            if (setFeedsResult) {
-                setFeedsResult(feedsResult);
-            }
-        }).catch((err) => {
-            console.error("Error to fetch api opds/findAllFeeds", err);
-        });
-    }, [setFeedsResult]);
 
     const navigate = useNavigate();
     const [openingBookshelf, setOpeningBookshelf] = React.useState(false);
@@ -70,9 +59,7 @@ export const FeedCard: React.FC<IFeedCardProps> = (props) => {
     };
 
     const setFeedFavoriteButton = () => {
-        apiAction("opds/setFeedFavorite", feed.identifier, !feed.favorite).then(() => {
-            loadFeeds();
-        }).catch((err) => {
+        apiAction("opds/setFeedFavorite", feed.identifier, !feed.favorite).catch((err) => {
             console.error("Error to fetch api opds/setFeedFavorite", err);
         });
     };
