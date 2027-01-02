@@ -168,21 +168,52 @@ export const DockedContent = React.forwardRef<HTMLDivElement, React.HTMLAttribut
     const { modal, panelId, titleId } = React.useContext(Context);
     const state = React.useContext(OverlayTriggerStateContext);
     const panel = useObjectRef(ref);
+    const [modalActive, setModalActive] = React.useState(false);
     const { modalProps, underlayProps } = useModalOverlay(
-        { isDismissable: true }, { ...state, isOpen: modal && state.isOpen }, panel,
+        { isDismissable: true }, { ...state, isOpen: modal && modalActive && state.isOpen }, panel,
     );
     React.useLayoutEffect(() => {
         const element = panel.current;
-        if (modal && element && !element.contains(element.ownerDocument.activeElement)) {
-            element.focus({ preventScroll: true });
+        if (!modal || !element) {
+            setModalActive(false);
+            return undefined;
         }
+        const activate = () => {
+            setModalActive(true);
+            if (!element.contains(element.ownerDocument.activeElement)) {
+                element.focus({ preventScroll: true });
+            }
+        };
+
+        // A portalled popover can already own the modal layer when the window shrinks.
+        // Let it release the dock and restore focus before hiding anything outside the dock.
+        const hidden = "[inert], [aria-hidden=true]";
+        const blocker = element.closest(hidden);
+        if (!blocker) {
+            activate();
+            return undefined;
+        }
+        let frame: number | undefined;
+        const observer = new MutationObserver(() => {
+            if (!element.closest(hidden)) {
+                observer.disconnect();
+                frame = requestAnimationFrame(activate);
+            }
+        });
+        observer.observe(blocker, { attributes: true, attributeFilter: ["inert", "aria-hidden"] });
+        return () => {
+            observer.disconnect();
+            if (frame !== undefined) {
+                cancelAnimationFrame(frame);
+            }
+        };
     }, [modal, panel]);
 
     return <div {...underlayProps}
         className={modal ? "thorium-dialog-overlay" : undefined}
         style={modal ? { position: "fixed", inset: 0, zIndex: OVERLAY_Z_INDEX } : { display: "contents" }}>
-        <div {...mergeProps(props, modal ? modalProps : {})} ref={panel} id={panelId}
-            role={modal ? "dialog" : "region"} aria-modal={modal || undefined} tabIndex={modal ? -1 : props.tabIndex}
+        <div {...mergeProps(props, modal && modalActive ? modalProps : {})} ref={panel} id={panelId}
+            role={modal ? "dialog" : "region"} aria-modal={modal || undefined} tabIndex={props.tabIndex ?? -1}
             aria-labelledby={props["aria-labelledby"] ?? titleId} />
     </div>;
 });

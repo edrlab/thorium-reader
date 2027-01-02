@@ -29,12 +29,42 @@ test("a docked navigation panel becomes modal at compact zoom and closes on sele
     const dialog = reader.getByRole("dialog", { name: "Navigation", exact: true });
     await expect(dialog).toHaveClass(/popover_dialog_reader/);
     await expect(dialog).toBeFocused();
+    await setAppZoom(app, reader, 1);
+    await expect(region).toBeFocused();
+    await setAppZoom(app, reader, 4);
+    await expect(dialog).toBeFocused();
     await dialog.getByText("Preface", { exact: true }).first().click();
     await expect(dialog).toBeHidden();
     await expect(reader.locator("#publication_viewport")).toBeInViewport({ ratio: 0.9 });
     await setAppZoom(app, reader, 1);
     await navigation.press("Enter");
     await expect(region).toBeVisible();
+});
+
+test("the open dock section picker keeps keyboard focus when zoom makes the dock modal", async ({ app, reader }) => {
+    await expect(reader.locator("webview").first()).toBeVisible();
+    await setAppZoom(app, reader, 1);
+    await reader.getByRole("button", { name: "Reader settings", exact: true }).press("Enter");
+    await reader.getByRole("button", { name: "Dock panel to the right" }).press("Enter");
+    const picker = reader.locator('[data-focus-id="reader-settings-nav"]');
+    await expect(reader.getByRole("region", { name: "Reader settings" })).toBeVisible();
+    await picker.press("Enter");
+    const list = reader.getByRole("listbox");
+    const listHasFocus = () => list.evaluate(el => el.contains(document.activeElement));
+    await expect.poll(listHasFocus).toBe(true);
+    await setAppZoom(app, reader, 2);
+    await expect(reader.locator(".popover_dialog_reader")).toHaveAttribute("role", "dialog");
+    await expect(list).toBeVisible();
+    await expect.poll(listHasFocus).toBe(true);
+    await reader.keyboard.press("Escape");
+    await expect(list).toBeHidden();
+    await expect(picker).toBeFocused();
+    await expect(reader.getByRole("dialog", { name: "Reader settings" })).toBeVisible();
+    const background = reader.locator("[data-reader-navigation-trigger]");
+    await expect.poll(() => background.evaluate(el => !!el.closest("[inert], [aria-hidden=true]"))).toBe(true);
+    await reader.keyboard.press("Escape");
+    await expect(reader.locator(".popover_dialog_reader")).toBeHidden();
+    await expect(reader.getByRole("button", { name: "Reader settings", exact: true })).toBeFocused();
 });
 
 for (const kind of ["Bookmark", "Annotation"] as const) {
