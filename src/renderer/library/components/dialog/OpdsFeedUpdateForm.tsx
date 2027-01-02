@@ -51,22 +51,21 @@ interface IState {
 }
 
 class OpdsFeedUpdateForm extends React.Component<IProps, IState> {
-    constructor(props: IProps) {
-        super(props);
-        this.state = {
-            title: props.feed?.title,
-            url: props.feed?.url,
-            favorite: props.feed?.favorite,
-            color: props.feed?.color || OPDS_FEED_DEFAULT_COLOR,
-            icon: props.feed?.icon,
-        };
+    public state = this.feedValues();
+
+    private feedValues(): IState {
+        const { title, url, favorite, color, icon } = this.props.feed;
+        return { title, url, favorite, color: color || OPDS_FEED_DEFAULT_COLOR, icon };
     }
+
     public render(): React.ReactElement<{}> {
 
         const { __ } = this.props;
         const { title, url, favorite, color } = this.state;
         
-        return <Dialog.Root>
+        return <Dialog.Root onOpenChange={(open) => {
+            if (open) this.setState(this.feedValues());
+        }}>
             <Dialog.Trigger asChild>
                 {this.props.trigger}
             </Dialog.Trigger>
