@@ -1340,9 +1340,9 @@ class Reader extends React.Component<IProps, IState> {
                                         <button onClick={(ev) => {
                                             if (ev.shiftKey) {
                                                 if (isRTL) {
-                                                    this.onKeyboardNavigationToEnd.bind(this);
+                                                    this.onKeyboardNavigationToEnd();
                                                 } else {
-                                                    this.onKeyboardNavigationToBegin.bind(this);
+                                                    this.onKeyboardNavigationToBegin();
                                                 }
                                             } else {
                                                 this.navLeftOrRight_(true);
@@ -1368,9 +1368,9 @@ class Reader extends React.Component<IProps, IState> {
                                         <button onClick={(ev) => {
                                             if (ev.shiftKey) {
                                                 if (isRTL) {
-                                                    this.onKeyboardNavigationToBegin.bind(this);
+                                                    this.onKeyboardNavigationToBegin();
                                                 } else {
-                                                    this.onKeyboardNavigationToEnd.bind(this);
+                                                    this.onKeyboardNavigationToEnd();
                                                 }
                                             } else {
                                                 this.navLeftOrRight_(false);
