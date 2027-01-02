@@ -26,7 +26,7 @@ import {
     writePersistFile,
 } from "readium-desktop/main/fs/persistCrypto";
 import type { TPersistReadResult } from "readium-desktop/main/fs/persistCrypto";
-import { CookieJar } from "tough-cookie";
+import { Cookie, CookieJar } from "tough-cookie";
 
 import { cookiejarFilePath } from "../di";
 
@@ -114,9 +114,9 @@ const removeCookiesFromJar = async (jar: CookieJar, host: string) => {
     }
 };
 
-export const removeCookiesFromHost = async (host: string) => {
+const removeCookiesFromHostUnsafe = async (host: string) => {
     await waitForCookieJarWipe();
-    const generation = cookieJarGeneration;
+    let generation = cookieJarGeneration;
     if (!cookieJar || cookieJarUnreadable) {
         const factoryFetch = await fetchFactory();
         if (generation === cookieJarGeneration) {
@@ -127,24 +127,45 @@ export const removeCookiesFromHost = async (host: string) => {
         return;
     }
     if (cookieJar) {
-        await removeCookiesFromJar(cookieJar, host);
+        const currentJar = cookieJar;
+        await removeCookiesFromJar(currentJar, host);
         if (generation !== cookieJarGeneration) {
             return;
         }
+        // Install a fresh jar so in-flight responses cannot write removed cookies back.
+        const isolatedJar = CookieJar.deserializeSync(JSON.stringify(currentJar.serializeSync()));
+        await removeCookiesFromJar(isolatedJar, host);
+        if (generation !== cookieJarGeneration) {
+            return;
+        }
+        cookieJarGeneration++;
+        generation = cookieJarGeneration;
+        cookieJar = isolatedJar;
+        fetchLocal = cookieJarUnreadable ? undefined : createCookieFetch(isolatedJar);
         pendingCookieDeletions.add(host);
         if (cookieJarUnreadable) {
             throw new Error(`Cookie jar is unreadable; cannot persist cookie removal for ${host}`);
         }
-        const str = JSON.stringify(cookieJar.serializeSync());
-        const writeResult = await writePersistFile(cookiejarFilePath, CONFIGREPOSITORY_COOKIEJAR, str);
+        const str = JSON.stringify(isolatedJar.serializeSync());
         // Explicit cookie removal must not remain recoverable in legacy backups.
-        await cleanupPersistFileRemnants(cookiejarFilePath, writeResult === "legacy");
+        await writePersistFile(cookiejarFilePath, CONFIGREPOSITORY_COOKIEJAR, str, true);
         if (generation === cookieJarGeneration) {
             pendingCookieDeletions.delete(host);
             pendingCookieJarWipe = false;
             pendingCookieJarCleanup = false;
         }
     }
+};
+
+let cookieJarRemovalQueue: Promise<void> = Promise.resolve();
+
+export const removeCookiesFromHost = (host: string): Promise<void> => {
+    const removal = cookieJarRemovalQueue.then(() => removeCookiesFromHostUnsafe(host));
+    cookieJarRemovalQueue = removal.then(
+        (): void => undefined,
+        (): void => undefined,
+    );
+    return removal;
 };
 
 
@@ -221,8 +242,7 @@ export const fetchCookieJarPersistence = async () => {
     const str = JSON.stringify(cookieJar.serializeSync());
     const pendingDeletions = [...pendingCookieDeletions];
     if (pendingDeletions.length > 0) {
-        const writeResult = await writePersistFile(cookiejarFilePath, CONFIGREPOSITORY_COOKIEJAR, str);
-        await cleanupPersistFileRemnants(cookiejarFilePath, writeResult === "legacy");
+        await writePersistFile(cookiejarFilePath, CONFIGREPOSITORY_COOKIEJAR, str, true);
         if (generation === cookieJarGeneration) {
             for (const host of pendingDeletions) {
                 pendingCookieDeletions.delete(host);
@@ -232,6 +252,76 @@ export const fetchCookieJarPersistence = async () => {
     }
     await writePersistFile(cookiejarFilePath, CONFIGREPOSITORY_COOKIEJAR, str);
 };
+
+type TCookieStoreFind = (
+    domain: string | null,
+    path: string | null,
+    key: string | null,
+    callback: (err: Error | null, cookie?: Cookie) => void,
+) => Promise<Cookie | undefined> | void;
+
+type TCookieStorePut = (
+    cookie: Cookie,
+    callback: (err: Error | null) => void,
+) => Promise<void> | void;
+
+const putCookieIfAbsent = (jar: CookieJar, cookie: Cookie, allowRetry: boolean): Promise<void> =>
+    new Promise<void>((resolve, reject) => {
+        let settled = false;
+        let findHandled = false;
+        const succeed = () => {
+            if (!settled) {
+                settled = true;
+                resolve();
+            }
+        };
+        const fail = (err: unknown) => {
+            if (!settled) {
+                settled = true;
+                reject(err);
+            }
+        };
+        const put = () => {
+            const result = (jar.store.putCookie as unknown as TCookieStorePut)(
+                cookie,
+                (err) => err ? fail(err) : succeed(),
+            );
+            if (result && typeof result.then === "function") {
+                result.then(succeed, fail);
+            }
+        };
+        const handleFound = (err: Error | null | undefined, existingCookie?: Cookie) => {
+            if (findHandled || settled) {
+                return;
+            }
+            findHandled = true;
+            if (err) {
+                fail(err);
+                return;
+            }
+            if (existingCookie) {
+                succeed();
+                return;
+            }
+            if (allowRetry) {
+                putCookieIfAbsent(jar, cookie, false).then(succeed, fail);
+                return;
+            }
+            put();
+        };
+        let result: Promise<Cookie | undefined> | void;
+        try {
+            result = (jar.store.findCookie as unknown as TCookieStoreFind)(
+                cookie.domain, cookie.path, cookie.key, handleFound,
+            );
+        } catch (err) {
+            fail(err);
+            return;
+        }
+        if (result && typeof result.then === "function") {
+            result.then((existingCookie) => handleFound(undefined, existingCookie), fail);
+        }
+    });
 
 const importCookies = async (
     targetCookieJar: CookieJar,
@@ -243,12 +333,9 @@ const importCookies = async (
         if (generation !== cookieJarGeneration) {
             return;
         }
-        const existingCookie = await targetCookieJar.store.findCookie(cookie.domain, cookie.path, cookie.key);
+        await putCookieIfAbsent(targetCookieJar, cookie, true);
         if (generation !== cookieJarGeneration) {
             return;
-        }
-        if (!existingCookie) {
-            await targetCookieJar.store.putCookie(cookie);
         }
     }
 };
@@ -316,14 +403,12 @@ const fetchFactoryUnsafe = async (generation: number): Promise<typeof nodeFetch>
         if (shouldPersist) {
             try {
                 const str = JSON.stringify(cookieJar.serializeSync());
-                const writeResult = await writePersistFile(
+                await writePersistFile(
                     cookiejarFilePath,
                     CONFIGREPOSITORY_COOKIEJAR,
                     str,
+                    pendingDeletions.length > 0,
                 );
-                if (pendingDeletions.length > 0) {
-                    await cleanupPersistFileRemnants(cookiejarFilePath, writeResult === "legacy");
-                }
                 if (generation === cookieJarGeneration) {
                     for (const host of pendingDeletions) {
                         pendingCookieDeletions.delete(host);

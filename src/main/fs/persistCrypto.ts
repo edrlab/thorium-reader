@@ -863,6 +863,7 @@ const writePersistFileUnsafe = async (
     legacyFilePath: string,
     prefix: string,
     plainText: string,
+    cleanupRemnants: boolean,
 ): Promise<TPersistWriteResult> => {
 
     const safeStorageFilePath = getSafeStorageFilePath(legacyFilePath);
@@ -870,6 +871,9 @@ const writePersistFileUnsafe = async (
     if (encrypted) {
         await writeFileAtomic(safeStorageFilePath, encrypted);
         await retireLegacyPersistFileBestEffort(legacyFilePath, "writePersistFile: retire legacy");
+        if (cleanupRemnants) {
+            await cleanupPersistFileRemnantsUnsafe(legacyFilePath, false);
+        }
         return "safe";
     }
     // When Safe Storage is unavailable, keep writing the legacy format with
@@ -882,6 +886,9 @@ const writePersistFileUnsafe = async (
         throw new Error(`encryptPersistLegacy???! ${prefix}`);
     }
     await writeFileAtomic(legacyFilePath, legacyEncrypted);
+    if (cleanupRemnants) {
+        await cleanupPersistFileRemnantsUnsafe(legacyFilePath, true);
+    }
     return "legacy";
 };
 
@@ -889,10 +896,11 @@ export const writePersistFile = (
     legacyFilePath: string,
     prefix: string,
     plainText: string,
+    cleanupRemnants = false,
 ): Promise<TPersistWriteResult> =>
     serializePersistOperation(
         legacyFilePath,
-        () => writePersistFileUnsafe(legacyFilePath, prefix, plainText),
+        () => writePersistFileUnsafe(legacyFilePath, prefix, plainText, cleanupRemnants),
     );
 
 const removeQuarantinedPersistFiles = async (filePaths: string[]): Promise<void> => {
@@ -901,11 +909,25 @@ const removeQuarantinedPersistFiles = async (filePaths: string[]): Promise<void>
 
 const cleanupPersistFileRemnantsUnsafe = async (legacyFilePath: string, preserveLegacyFilePath: boolean): Promise<void> => {
     if (!preserveLegacyFilePath) {
-        await retryTransientFileOperation(
-            "cleanupPersistFileRemnants: remove legacy",
-            legacyFilePath,
-            () => fs.promises.rm(legacyFilePath, { force: true }),
-        );
+        let preserveNewerLegacyFile = false;
+        try {
+            const [legacyMtimeMs, safeMtimeMs] = await Promise.all([
+                getFileMtimeMsIfExists(legacyFilePath),
+                getFileMtimeMsIfExists(getSafeStorageFilePath(legacyFilePath)),
+            ]);
+            preserveNewerLegacyFile = legacyMtimeMs !== undefined
+                && safeMtimeMs !== undefined
+                && legacyMtimeMs > safeMtimeMs;
+        } catch (e) {
+            debug("cleanupPersistFileRemnants: failed to stat persistence files", e);
+        }
+        if (!preserveNewerLegacyFile) {
+            await retryTransientFileOperation(
+                "cleanupPersistFileRemnants: remove legacy",
+                legacyFilePath,
+                () => fs.promises.rm(legacyFilePath, { force: true }),
+            );
+        }
     }
     const legacyBackupFilePath = getLegacyBackupFilePath(legacyFilePath);
     await retryTransientFileOperation(

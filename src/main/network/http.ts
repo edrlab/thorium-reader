@@ -180,16 +180,15 @@ const persistAuthenticationTokenSnapshot = async (clearPendingWipe = pendingToke
     const generation = authenticationTokenGeneration;
     const revision = authenticationTokenRevision;
     const deletions = [...pendingTokenDeletions];
-    const writeResult = await writePersistFile(
+    const cleanupRemnants = deletions.length > 0 || pendingAuthenticationTokenCleanup;
+    // Explicit credential removal and failed-wipe remnants must not remain
+    // recoverable in legacy backups, without removing a live legacy fallback.
+    await writePersistFile(
         opdsAuthFilePath,
         CONFIGREPOSITORY_OPDS_AUTHENTICATION_TOKEN,
         JSON.stringify(authenticationToken),
+        cleanupRemnants,
     );
-    if (deletions.length > 0 || pendingAuthenticationTokenCleanup) {
-        // Explicit credential removal and failed-wipe remnants must not remain
-        // recoverable in legacy backups, without removing a live legacy fallback.
-        await cleanupPersistFileRemnants(opdsAuthFilePath, writeResult === "legacy");
-    }
     if (generation === authenticationTokenGeneration && revision === authenticationTokenRevision) {
         persistedAuthenticationTokenRevision = revision;
         if (clearPendingWipe) {
@@ -308,6 +307,11 @@ export const httpSetAuthenticationToken =
             debug("httpSetAuthenticationToken: ignoring credentials replaced or deleted while refreshing", host);
             return undefined;
         }
+        const existing = authenticationToken[id];
+        if (!hasStoredAuthenticationToken(data) && existing && hasStoredAuthenticationToken(existing)) {
+            debug("httpSetAuthenticationToken: keeping stored credentials while login is pending", host);
+            return existing;
+        }
         // do not risk showing plaintext access/refresh tokens in console / command line shell
         debug("SET opds authentication credentials for", host); // data
 
@@ -363,14 +367,27 @@ export const flushPendingAuthenticationTokens = async (): Promise<void> => {
         const generation = authenticationTokenGeneration;
         if (pendingAuthenticationTokenWipe) {
             const revision = pendingAuthenticationTokenWipeRevision;
+            if (authenticationTokenRevision > revision) {
+                // Newer credentials were saved after the failed wipe; never remove them.
+                if (generation === authenticationTokenGeneration) {
+                    pendingAuthenticationTokenWipe = false;
+                    pendingAuthenticationTokenWipeRevision = 0;
+                }
+                continue;
+            }
             await removePersistFile(opdsAuthFilePath);
             if (generation === authenticationTokenGeneration) {
                 pendingAuthenticationTokenWipe = false;
                 pendingAuthenticationTokenWipeRevision = 0;
+                if (authenticationTokenRevision > revision) {
+                    // Credentials saved while the removal was queued must be persisted again.
+                    continue;
+                }
                 pendingAuthenticationTokenCleanup = false;
                 persistedAuthenticationTokenRevision = Math.max(persistedAuthenticationTokenRevision, revision);
             }
-        } else if (pendingAuthenticationTokenCleanup) {
+        } else if (pendingAuthenticationTokenCleanup
+            && authenticationTokenRevision <= persistedAuthenticationTokenRevision) {
             await cleanupPersistFileRemnants(opdsAuthFilePath);
             if (generation === authenticationTokenGeneration) {
                 pendingAuthenticationTokenCleanup = false;
@@ -494,7 +511,7 @@ const refreshAuthenticationToken = (
     host: string,
     manualRedirect: boolean,
 ): Promise<IOpdsAuthenticationToken | undefined> => {
-    const key = `${epoch}:${tokenRevision ?? ""}:${host}`;
+    const key = `${epoch}:${tokenRevision ?? ""}:${manualRedirect ? "manual" : "follow"}:${host}`;
     const existing = pendingAuthenticationTokenRefreshes.get(key);
     if (existing !== undefined) {
         return existing;
