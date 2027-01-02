@@ -513,11 +513,6 @@ const refreshAuthenticationToken = (
     host: string,
     manualRedirect: boolean,
 ): Promise<IOpdsAuthenticationToken | undefined> => {
-    const key = `${epoch}:${tokenRevision ?? ""}:${manualRedirect ? "manual" : "follow"}:${host}`;
-    const existing = pendingAuthenticationTokenRefreshes.get(key);
-    if (existing !== undefined) {
-        return existing;
-    }
     const { refreshToken, refreshUrl } = auth;
     if (!refreshToken || !refreshUrl) {
         return Promise.resolve(undefined);
@@ -528,7 +523,15 @@ const refreshAuthenticationToken = (
     } catch {
         return Promise.resolve(undefined);
     }
+    const key = `${epoch}:${tokenRevision ?? ""}:${host}`;
+    const previous = pendingAuthenticationTokenRefreshes.get(key);
     const refreshPromise = (async () => {
+        if (previous !== undefined) {
+            const previousResult = await previous;
+            if (previousResult !== undefined) {
+                return previousResult;
+            }
+        }
         if (!isAuthenticationTokenContextCurrent(epoch, tokenRevision, host)) {
             debug("refreshAuthenticationToken: authentication token wiped or replaced before refresh", host);
             return undefined;

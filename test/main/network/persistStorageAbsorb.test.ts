@@ -683,6 +683,78 @@ describe("startup persistence absorb", () => {
         });
     });
 
+    it("shares a single refresh between concurrent GET and PUT requests", async () => {
+        const legacyFilePath = path.join(tempDir, "opds_auth.json");
+        const safeStorageFilePath = path.join(tempDir, "opds_auth.safe.json");
+        const keyA = `CONFIGREPOSITORY_OPDS_AUTHENTICATION_TOKEN.${Buffer.from("a.example.org").toString("base64")}`;
+        fs.writeFileSync(safeStorageFilePath, `safe:${JSON.stringify({
+            [keyA]: {
+                accessToken: "old-token",
+                refreshToken: "refresh-token",
+                refreshUrl: "https://a.example.org/token",
+                opdsAuthenticationUrl: "https://a.example.org/auth",
+            },
+        })}`);
+
+        jest.resetModules();
+        const diMock = mockPath(legacyFilePath);
+        jest.doMock("../../../src/main/di", () => diMock);
+        jest.doMock("readium-desktop/main/di", () => diMock);
+
+        let releaseRefresh!: () => void;
+        const refreshGate = new Promise<void>((resolve) => {
+            releaseRefresh = resolve;
+        });
+        let refreshStarted!: () => void;
+        const refreshStartedPromise = new Promise<void>((resolve) => {
+            refreshStarted = resolve;
+        });
+        let refreshCount = 0;
+        let refreshRedirect: unknown = "manual";
+        const requestCounts: Record<string, number> = {};
+        jest.doMock("readium-desktop/main/network/fetch", () => ({
+            fetchWithCookie: jest.fn(async (url: string, options?: { method?: string; redirect?: unknown }) => {
+                if (url === "https://a.example.org/token") {
+                    refreshCount++;
+                    refreshRedirect = options?.redirect;
+                    refreshStarted();
+                    await refreshGate;
+                    return makeHttpResponse(200, url, {
+                        access_token: "refreshed-token",
+                        refresh_token: "refreshed-refresh-token",
+                    });
+                }
+                const method = options?.method || "get";
+                requestCounts[method] = (requestCounts[method] || 0) + 1;
+                return makeHttpResponse(requestCounts[method] === 1 ? 401 : 200, url);
+            }),
+        }));
+        const {
+            absorbDBToJson,
+            getAuthenticationToken,
+            httpGet,
+            httpPutWithAuth,
+        } = await import("readium-desktop/main/network/http");
+
+        await absorbDBToJson();
+        const getRequest = httpGet("https://a.example.org/resource");
+        await refreshStartedPromise;
+        const putRequest = httpPutWithAuth("https://a.example.org/resource", { body: "progression" });
+        // Let the PUT request reach the shared refresh before releasing it.
+        await new Promise((resolve) => setTimeout(resolve, 10));
+        releaseRefresh();
+        await expect(getRequest).resolves.toMatchObject({ statusCode: 200 });
+        await expect(putRequest).resolves.toMatchObject({ statusCode: 200 });
+
+        expect(refreshCount).toBe(1);
+        expect(refreshRedirect).toBeUndefined();
+        expect(requestCounts).toEqual({ get: 2, put: 2 });
+        await expect(getAuthenticationToken(new URL("https://a.example.org/"))).resolves.toMatchObject({
+            accessToken: "refreshed-token",
+            refreshToken: "refreshed-refresh-token",
+        });
+    });
+
     it("commits refreshed tokens even when the retried request still fails", async () => {
         const legacyFilePath = path.join(tempDir, "opds_auth.json");
         const safeStorageFilePath = path.join(tempDir, "opds_auth.safe.json");
