@@ -27,6 +27,16 @@ async function checkPosition(reader: Page, expected: RegExp) {
     await expect(dialog).toBeHidden();
 }
 
+async function expectReadaloudPlaying(reader: Page, after = 0) {
+    // The toolbar switches to Pause before the audio has finished loading.
+    await expect(reader.getByRole("button", { name: "Pause Readaloud", exact: true })).toBeVisible();
+    const audio = reader.locator("audio#R2_AUDIO_MO_ID");
+    await expect.poll(() => audio.evaluate((el: HTMLAudioElement) =>
+        el.paused || el.seeking || el.ended ? 0 : el.currentTime), {
+        message: "Readaloud playback advances",
+    }).toBeGreaterThan(after);
+}
+
 test("Readaloud expands around the play button and anchors its options to the headset", { tag: "@layout" }, async ({ publication, desktop }) => {
     const reader = await publication("overlay");
     await desktop.resize(reader, 1100, 700);
@@ -36,6 +46,7 @@ test("Readaloud expands around the play button and anchors its options to the he
     const options = button("TTS options");
     const collapsed = await box(activate);
     await activate.click();
+    await expectReadaloudPlaying(reader);
     await button("Pause Readaloud").click();
     await expect(async () => {
         const names = ["Stop Readaloud", "Previous Readaloud", "Play Readaloud", "Next Readaloud", "TTS options"];
@@ -65,16 +76,31 @@ test("Readaloud expands around the play button and anchors its options to the he
     }).toPass({ timeout: 10_000 });
 });
 
-test("media overlays support playback, rate changes and custom highlighting", async ({ publication }) => {
+test("media overlays support playback, rate changes and custom highlighting", async ({ publication, desktop }) => {
     const reader = await publication("overlay");
     const button = (name: string) => reader.getByRole("button", { name, exact: true });
-    await expect(reader.locator("webview[src*='/page0.xhtml']")).toBeVisible();
+    const view = reader.locator("webview[src*='/page0.xhtml']");
+    const audio = reader.locator("audio#R2_AUDIO_MO_ID");
+    await expect(view).toBeVisible();
+    await desktop.waitForChapter("page0.xhtml");
     await button("Activate Readaloud").click();
+    await expectReadaloudPlaying(reader);
     await button("Pause Readaloud").click();
     await expect(button("Play Readaloud")).toBeVisible();
+    await expect(audio).toHaveJSProperty("paused", true);
+    const pausedAt = await audio.evaluate((el: HTMLAudioElement) => el.currentTime);
+    // Replay a passive location report arriving from the guest after the user paused.
+    await view.evaluate(element => element.dispatchEvent(Object.assign(new Event("ipc-message"), {
+        channel: "R2_EVENT_MEDIA_OVERLAY_CLICK",
+        args: [{ userInteract: false, textFragmentIDChain: ["heading", null, null] }],
+    })));
+    expect(await audio.evaluate((el: HTMLAudioElement) => ({
+        paused: el.paused, time: el.currentTime, seeking: el.seeking,
+    }))).toEqual({ paused: true, time: pausedAt, seeking: false });
     await button("Play Readaloud").click();
-    await expect(button("Pause Readaloud")).toBeVisible();
+    await expectReadaloudPlaying(reader, pausedAt);
     await button("Pause Readaloud").click();
+    await expect(audio).toHaveJSProperty("paused", true);
     await reader.keyboard.press("Control+6");
     await button("TTS options").click();
     const rate = reader.getByRole("combobox", { name: /Readaloud playback rate/ });
@@ -93,11 +119,13 @@ test("media overlays support playback, rate changes and custom highlighting", as
     await button("Stop Readaloud").click();
     await expect(button("Activate Readaloud")).toBeVisible();
     await reader.keyboard.press("Control+2");
-    await expect(button("Pause Readaloud")).toBeVisible();
+    await expectReadaloudPlaying(reader);
     await reader.keyboard.press("Control+2");
     await expect(button("Play Readaloud")).toBeVisible();
+    await expect(audio).toHaveJSProperty("paused", true);
+    const keyboardPausedAt = await audio.evaluate((el: HTMLAudioElement) => el.currentTime);
     await reader.keyboard.press("Control+2");
-    await expect(button("Pause Readaloud")).toBeVisible();
+    await expectReadaloudPlaying(reader, keyboardPausedAt);
     await reader.keyboard.press("Control+4");
     await expect(button("Activate Readaloud")).toBeVisible();
     await button("TTS options").click();

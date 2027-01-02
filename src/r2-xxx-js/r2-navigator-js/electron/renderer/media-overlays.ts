@@ -291,6 +291,8 @@ const ensureOnTimeUpdate = (remove: boolean) => {
 
     if (_currentAudioElement) {
         if (remove) {
+            // Cancel any pending play-after-seek when pausing or switching clips.
+            _currentAudioElement.ontimeupdate = null;
             // eslint-disable-next-line @typescript-eslint/no-explicit-any
             if ((_currentAudioElement as any).__ontimeupdate) {
                 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -568,21 +570,21 @@ async function playMediaOverlaysAudio(
                 if (IS_DEV) {
                     debug("playMediaOverlaysAudio() - playClip() - ontimeupdateSeeked");
                 }
-                const ontimeupdateSeeked = (ev: Event) => {
+                _currentAudioElement.ontimeupdate = (ev: Event) => {
                     const currentAudioElement = ev.currentTarget as HTMLAudioElement;
-                    currentAudioElement.removeEventListener("timeupdate", ontimeupdateSeeked);
+                    currentAudioElement.ontimeupdate = null;
+                    if (currentAudioElement !== _currentAudioElement || moTextAudioPair !== _mediaOverlayTextAudioPair) {
+                        return;
+                    }
 
                     if (IS_DEV) {
                         debug("playMediaOverlaysAudio() - playClip() - ontimeupdateSeeked - .play()");
                     }
                     ensureOnTimeUpdate(false);
-                    if (_currentAudioElement) {
-                        _currentAudioElement.playbackRate = _mediaOverlaysPlaybackRate;
-                        _currentAudioElement.play().then((_v) => { /* noop */ }).catch((_err) => { /* debug(err); */ });
-                    }
+                    currentAudioElement.playbackRate = _mediaOverlaysPlaybackRate;
+                    currentAudioElement.play().then((_v) => { /* noop */ }).catch((_err) => { /* debug(err); */ });
                     // mediaOverlaysStateSet(MediaOverlaysStateEnum_.PLAYING);
                 };
-                _currentAudioElement.addEventListener("timeupdate", ontimeupdateSeeked);
                 _currentAudioElement.currentTime = timeToSeekTo;
             }
         } else {
@@ -830,12 +832,25 @@ async function playMediaOverlaysAudio(
         const oncanplaythrough = (ev: Event) => {
             const currentAudioElement = ev.currentTarget as HTMLAudioElement;
             currentAudioElement.removeEventListener("canplaythrough", oncanplaythrough);
+            if (currentAudioElement !== _currentAudioElement || moTextAudioPair !== _mediaOverlayTextAudioPair) {
+                return;
+            }
+            // Pause can arrive while the clip is loading. Keep its start position for Resume.
+            if (_mediaOverlaysState !== MediaOverlaysStateEnum_.PLAYING) {
+                if (_currentAudioBegin) {
+                    currentAudioElement.currentTime = _currentAudioBegin;
+                }
+                return;
+            }
             debug("oncanplaythrough");
             playClip(true).then((_v) => { /* noop */ }).catch((_err) => { /* debug(err); */ });
         };
         _currentAudioElement.addEventListener("canplaythrough", oncanplaythrough);
 
-        const onpause = (_ev: Event) => {
+        const onpause = (ev: Event) => {
+            if (ev.currentTarget !== _currentAudioElement || !_currentAudioElement.paused || _currentAudioElement.ontimeupdate) {
+                return;
+            }
             debug("onpause");
             if (_mediaOverlaysState !== MediaOverlaysStateEnum_.PAUSED && _mediaOverlaysState !== MediaOverlaysStateEnum_.STOPPED) {
                 mediaOverlaysStateSet(MediaOverlaysStateEnum_.PAUSED);
@@ -843,7 +858,10 @@ async function playMediaOverlaysAudio(
         };
         _currentAudioElement.addEventListener("pause", onpause);
 
-        const onplay = (_ev: Event) => {
+        const onplay = (ev: Event) => {
+            if (ev.currentTarget !== _currentAudioElement || _currentAudioElement.paused) {
+                return;
+            }
             debug("onplay");
             if (_mediaOverlaysState !== MediaOverlaysStateEnum_.PLAYING) {
                 mediaOverlaysStateSet(MediaOverlaysStateEnum_.PLAYING);
@@ -1333,6 +1351,13 @@ export function mediaOverlaysHandleIpcMessage(
             }
 
             const payload = eventArgs[0] as IEventPayload_R2_EVENT_MEDIA_OVERLAY_CLICK;
+
+            // A delayed reading location for the highlighted fragment must not undo Pause.
+            if (!payload.userInteract && _mediaOverlaysState === MediaOverlaysStateEnum_.PAUSED &&
+                _mediaOverlayTextId && _mediaOverlayTextHref === activeWebView.READIUM2.link?.Href &&
+                payload.textFragmentIDChain?.includes(_mediaOverlayTextId)) {
+                return true;
+            }
 
             // if (!payload.userInteract) {
             //     let linkFirst: Link | undefined;
