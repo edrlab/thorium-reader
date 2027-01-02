@@ -159,7 +159,7 @@ test("opens, labels, dismisses, and restores focus using the default portal", as
         ),
     );
     const trigger = host.querySelector("button")!;
-    trigger.focus();
+    await React.act(async () => trigger.focus());
     await click(trigger);
     const dialog = document.querySelector("[role=\"dialog\"]")!;
     expect(dialog).toBeTruthy();
@@ -255,7 +255,7 @@ test("docked panels do not trap focus, block the page, or dismiss on Escape", as
     );
     expect(document.querySelector("[data-panel]")).toBeTruthy();
     expect(document.querySelector(".thorium-dialog-overlay")).toBeNull();
-    host.querySelector("button")!.focus();
+    await React.act(async () => host.querySelector("button")!.focus());
     await escape();
     expect(document.querySelector("[data-panel]")).toBeTruthy();
     expect(host.closest("[aria-hidden=\"true\"]")).toBeNull();
@@ -286,7 +286,7 @@ test("nested dialogs close independently and return focus to their parent", asyn
         ),
     );
     const trigger = document.querySelector<HTMLButtonElement>("[data-nested-trigger]")!;
-    trigger.focus();
+    await React.act(async () => trigger.focus());
     await click(trigger);
     expect(document.querySelectorAll("[role=\"dialog\"]")).toHaveLength(2);
     await escape();
@@ -394,7 +394,7 @@ test("native close buttons run their action once and restore focus", async () =>
         ),
     );
     const trigger = document.querySelector<HTMLButtonElement>("[data-trigger]")!;
-    trigger.focus();
+    await React.act(async () => trigger.focus());
     await click(trigger);
     expect(trigger.getAttribute("aria-expanded")).toBe("true");
     await click(document.querySelector("form button")!);
@@ -495,7 +495,7 @@ test("controlled dialogs open programmatically and preserve deliberate focus on 
     await click(document.querySelector(".react-aria-Dialog button")!);
     expect(onChange).toHaveBeenLastCalledWith(false);
     await React.act(async () => root.render(view(false)));
-    outside.focus();
+    await React.act(async () => outside.focus());
     await React.act(settle);
     expect(document.activeElement).toBe(outside);
     outside.remove();
@@ -859,7 +859,7 @@ test("docked triggers expose a named region and toggle without modal semantics",
     expect(document.querySelector("[role=dialog], [aria-modal=true]")).toBeNull();
     const outside = document.createElement("button");
     document.body.append(outside);
-    outside.focus();
+    await React.act(async () => outside.focus());
     expect(document.activeElement).toBe(outside);
     await escape();
     expect(panel.isConnected).toBe(true);
@@ -888,12 +888,12 @@ test("closing a docked panel restores focus to its trigger without trapping focu
         ),
     );
     const trigger = host.querySelector("button")!;
-    trigger.focus();
+    await React.act(async () => trigger.focus());
     await click(trigger);
     // Opening a docked panel should leave focus on the toolbar.
     expect(document.activeElement).toBe(trigger);
     const close = document.querySelector('[role="region"] button') as HTMLButtonElement;
-    close.focus();
+    await React.act(async () => close.focus());
     await click(close);
     expect(document.querySelector('[role="region"]')).toBeNull();
     expect(document.activeElement).toBe(trigger);
@@ -929,7 +929,7 @@ test.each([
     }
     await React.act(async () => root.render(<DockedPanel />));
     const trigger = host.querySelector("button")!;
-    trigger.focus();
+    await React.act(async () => trigger.focus());
     for (const open of [true, false]) {
         await React.act(async () => {
             const down = new KeyboardEvent("keydown", { key, code, bubbles: true, cancelable: true });
