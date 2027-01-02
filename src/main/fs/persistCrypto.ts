@@ -340,12 +340,23 @@ const getLinuxProviderTag = (encrypted: Buffer): string | undefined => {
     return tag === "v10" || tag === "v11" || tag === "v12" ? tag : undefined;
 };
 
-const encryptPersistSafe = async (plainText: string): Promise<Buffer | undefined> => {
-    const deadline = Date.now() + SAFE_STORAGE_WRITE_TIMEOUT_MS;
+const encryptPersistSafe = async (
+    plainText: string,
+    operationDeadline?: number,
+): Promise<Buffer | undefined> => {
+    const deadline = Math.min(
+        Date.now() + SAFE_STORAGE_WRITE_TIMEOUT_MS,
+        operationDeadline ?? Number.POSITIVE_INFINITY,
+    );
     try {
+        const remainingForAvailability = deadline - Date.now();
+        if (remainingForAvailability <= 0) {
+            debug("encryptPersistSafe: deadline expired");
+            return undefined;
+        }
         const available = await withTimeout(
             isSafeStorageAvailable(),
-            Math.max(1, deadline - Date.now()),
+            remainingForAvailability,
         );
         if (!available) {
             debug("encryptPersistSafe: encryption unavailable");
@@ -377,12 +388,18 @@ const encryptPersistSafe = async (plainText: string): Promise<Buffer | undefined
     return undefined;
 };
 
-const probeSafeStorage = async (): Promise<{ keyAvailable: boolean; providerTag?: string }> => {
+const probeSafeStorage = async (
+    deadline = Date.now() + SAFE_STORAGE_TIMEOUT_MS,
+): Promise<{ keyAvailable: boolean; providerTag?: string }> => {
     const probePlainText = `thorium-safe-storage-probe-${crypto.randomBytes(16).toString("hex")}`;
+    const remainingMs = () => Math.max(1, deadline - Date.now());
     try {
+        if (deadline - Date.now() <= 0) {
+            return { keyAvailable: false };
+        }
         const encryptedProbe = await withTimeout(
             safeStorage.encryptStringAsync(probePlainText),
-            SAFE_STORAGE_TIMEOUT_MS,
+            remainingMs(),
         );
         if (!encryptedProbe) {
             markDecryptTimeout();
@@ -393,9 +410,13 @@ const probeSafeStorage = async (): Promise<{ keyAvailable: boolean; providerTag?
             debug("probeSafeStorage: hardcoded-key ciphertext is not secure");
             return { keyAvailable: false, providerTag };
         }
+        if (deadline - Date.now() <= 0) {
+            markDecryptTimeout();
+            return { keyAvailable: false, providerTag };
+        }
         const decryptedProbe = await withTimeout(
             safeStorage.decryptStringAsync(encryptedProbe),
-            SAFE_STORAGE_TIMEOUT_MS,
+            remainingMs(),
         );
         if (!decryptedProbe) {
             markDecryptTimeout();
@@ -415,11 +436,19 @@ type TSafeDecryptResult =
     | { status: "unavailable" }
     | { status: "corrupt" };
 
-const decryptPersistSafe = async (encrypted: Buffer): Promise<TSafeDecryptResult> => {
+const decryptPersistSafe = async (
+    encrypted: Buffer,
+    deadline = Date.now() + SAFE_STORAGE_TIMEOUT_MS,
+): Promise<TSafeDecryptResult> => {
     const decryptOnce = async (): Promise<TSafeDecryptResult> => {
+        const remainingMs = deadline - Date.now();
+        if (remainingMs <= 0) {
+            debug("decryptPersistSafe: deadline expired");
+            return { status: "unavailable" };
+        }
         const decrypted = await withTimeout(
             safeStorage.decryptStringAsync(encrypted),
-            SAFE_STORAGE_TIMEOUT_MS,
+            remainingMs,
         );
         if (!decrypted) {
             debug("decryptPersistSafe: decryption timed out");
@@ -436,7 +465,12 @@ const decryptPersistSafe = async (encrypted: Buffer): Promise<TSafeDecryptResult
         debug("decryptPersistSafe: cooling down after decrypt timeout");
         return { status: "unavailable" };
     }
-    if (!await isSafeStorageAvailable()) {
+    const remainingForAvailability = deadline - Date.now();
+    if (remainingForAvailability <= 0) {
+        debug("decryptPersistSafe: deadline expired");
+        return { status: "unavailable" };
+    }
+    if (!await withTimeout(isSafeStorageAvailable(), remainingForAvailability)) {
         debug("decryptPersistSafe: encryption unavailable");
         return { status: "unavailable" };
     }
@@ -451,7 +485,7 @@ const decryptPersistSafe = async (encrypted: Buffer): Promise<TSafeDecryptResult
         if (isTemporaryError(e)) {
             return { status: "unavailable" };
         }
-        const probe = await probeSafeStorage();
+        const probe = await probeSafeStorage(deadline);
         if (!probe.keyAvailable) {
             return { status: "unavailable" };
         }
@@ -629,6 +663,7 @@ const readPersistFileUnsafe = async (
     legacyFilePath: string,
     prefix: string,
     validateData: TPersistDataValidator = isValidJson,
+    deadline?: number,
 ): Promise<TPersistReadResult> => {
 
     const safeStorageFilePath = getSafeStorageFilePath(legacyFilePath);
@@ -683,7 +718,7 @@ const readPersistFileUnsafe = async (
         // Once present, the safe storage file is authoritative: never fall back to
         // retained legacy data (including writes made by older Thorium versions)
         // or let it override newer safe state.
-        const decrypted = await decryptPersistSafe(safeEncrypted);
+        const decrypted = await decryptPersistSafe(safeEncrypted, deadline);
         if (decrypted.status === "unavailable") {
             debug("readPersistFile: safe storage unavailable", safeStorageFilePath);
             return { status: "unreadable" };
@@ -699,7 +734,7 @@ const readPersistFileUnsafe = async (
             return await discardCorruptFile(safeStorageFilePath, legacyFilePath);
         }
         if (decrypted.shouldReEncrypt) {
-            const reEncrypted = await encryptPersistSafe(decrypted.data);
+            const reEncrypted = await encryptPersistSafe(decrypted.data, deadline);
             if (reEncrypted) {
                 try {
                     await writeFileAtomic(safeStorageFilePath, reEncrypted);
@@ -741,7 +776,7 @@ const readPersistFileUnsafe = async (
         return { status: "missing" };
     }
 
-    const migrated = await encryptPersistSafe(legacyDecrypted);
+    const migrated = await encryptPersistSafe(legacyDecrypted, deadline);
     if (migrated) {
         try {
             await writeFileAtomic(safeStorageFilePath, migrated);
@@ -758,10 +793,11 @@ export const readPersistFile = (
     legacyFilePath: string,
     prefix: string,
     validateData?: TPersistDataValidator,
+    deadline?: number,
 ): Promise<TPersistReadResult> =>
     serializePersistOperation(
         legacyFilePath,
-        () => readPersistFileUnsafe(legacyFilePath, prefix, validateData),
+        () => readPersistFileUnsafe(legacyFilePath, prefix, validateData, deadline),
     );
 
 export type TPersistWriteResult = "safe" | "legacy";

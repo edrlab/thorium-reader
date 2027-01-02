@@ -208,13 +208,14 @@ const hasPendingAuthenticationTokenPersistence = (): boolean =>
     || pendingAuthenticationTokenWipe
     || pendingAuthenticationTokenCleanup;
 
-const authenticationTokenInitInternal = async (generation: number): Promise<boolean> => {
+const authenticationTokenInitInternal = async (generation: number, deadline?: number): Promise<boolean> => {
 
     const wasUnreadable = authenticationTokenUnreadable;
     const result = await readPersistFile(
         opdsAuthFilePath,
         CONFIGREPOSITORY_OPDS_AUTHENTICATION_TOKEN,
         isValidAuthenticationTokenStorage,
+        deadline,
     );
     if (generation !== authenticationTokenGeneration) {
         return false;
@@ -267,13 +268,13 @@ const authenticationTokenInitInternal = async (generation: number): Promise<bool
 
 };
 
-const authenticationTokenInit = (): Promise<boolean> => {
+const authenticationTokenInit = (deadline?: number): Promise<boolean> => {
     if (authenticationTokenInitialized) {
         return Promise.resolve(true);
     }
     if (authenticationTokenInitPromise === undefined) {
         const generation = authenticationTokenGeneration;
-        authenticationTokenInitPromise = authenticationTokenInitInternal(generation)
+        authenticationTokenInitPromise = authenticationTokenInitInternal(generation, deadline)
             .finally(() => {
                 authenticationTokenInitPromise = undefined;
             });
@@ -349,8 +350,8 @@ const persistJson = async () => {
     }
 };
 
-export const flushPendingAuthenticationTokens = async (): Promise<void> => {
-    const initialized = await authenticationTokenInit();
+export const flushPendingAuthenticationTokens = async (deadline?: number): Promise<void> => {
+    const initialized = await authenticationTokenInit(deadline);
     if (!initialized) {
         if (hasPendingAuthenticationTokenPersistence()) {
             throw new Error("OPDS authentication token storage is unreadable; pending tokens were not persisted");

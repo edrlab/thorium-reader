@@ -208,7 +208,7 @@ export const cleanCookieJar = async () => {
 };
 
 // src/main/redux/sagas/app.ts
-export const fetchCookieJarPersistence = async () => {
+export const fetchCookieJarPersistence = async (deadline?: number) => {
     await waitForCookieJarWipe();
     const generation = cookieJarGeneration;
     if (pendingCookieJarWipe) {
@@ -226,7 +226,7 @@ export const fetchCookieJarPersistence = async () => {
         pendingCookieJarCleanup = false;
     }
     if (cookieJarUnreadable) {
-        const factoryFetch = await fetchFactory();
+        const factoryFetch = await fetchFactory(deadline);
         if (generation !== cookieJarGeneration) {
             return;
         }
@@ -340,7 +340,7 @@ const importCookies = async (
     }
 };
 
-const fetchFactoryUnsafe = async (generation: number): Promise<typeof nodeFetch> => {
+const fetchFactoryUnsafe = async (generation: number, deadline?: number): Promise<typeof nodeFetch> => {
 
     const wasUnreadable = cookieJarUnreadable;
     let result: TPersistReadResult;
@@ -358,7 +358,7 @@ const fetchFactoryUnsafe = async (generation: number): Promise<typeof nodeFetch>
         }
         result = { status: "missing" };
     } else {
-        result = await readPersistFile(cookiejarFilePath, CONFIGREPOSITORY_COOKIEJAR, isValidCookieJar);
+        result = await readPersistFile(cookiejarFilePath, CONFIGREPOSITORY_COOKIEJAR, isValidCookieJar, deadline);
     }
     if (generation !== cookieJarGeneration) {
         debug("fetchFactory: cookie jar cleaned while loading");
@@ -423,11 +423,11 @@ const fetchFactoryUnsafe = async (generation: number): Promise<typeof nodeFetch>
     return createCookieFetch(cookieJar);
 };
 
-const fetchFactory = async (): Promise<typeof nodeFetch> => {
+const fetchFactory = async (deadline?: number): Promise<typeof nodeFetch> => {
     await waitForCookieJarWipe();
     if (fetchFactoryPromise === undefined) {
         const generation = cookieJarGeneration;
-        fetchFactoryPromise = fetchFactoryUnsafe(generation)
+        fetchFactoryPromise = fetchFactoryUnsafe(generation, deadline)
             .finally(() => {
                 fetchFactoryPromise = undefined;
             });

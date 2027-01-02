@@ -44,6 +44,10 @@ import { PersistRootState, RootState } from "../states";
 const filename_ = "readium-desktop:main:saga:app";
 const debug = debug_(filename_);
 const MEASUREMENT_PROTOCOL_SHUTDOWN_FLUSH_TIMEOUT_MS = 5000;
+const SHUTDOWN_FORCE_QUIT_TIMEOUT_MS = 60_000;
+// Leave the rest of the force-quit budget for the shutdown writes, which can
+// take up to 45s before falling back to legacy encryption.
+const SHUTDOWN_FLUSH_READ_TIMEOUT_MS = 15_000;
 
 export function* init() {
 
@@ -267,6 +271,7 @@ function* closeProcess(shouldExit: boolean) {
 
     if (shouldExit) yield* putTyped({ type: appActions.SHUTDOWN });
     const reduxState = yield* selectTyped((store: RootState) => store);
+    const shutdownFlushReadDeadline = Date.now() + SHUTDOWN_FLUSH_READ_TIMEOUT_MS;
 
     try {
         const [done] = yield* raceTyped([
@@ -299,7 +304,7 @@ function* closeProcess(shouldExit: boolean) {
                 call(function*() {
 
                     try {
-                        yield call(fetchCookieJarPersistence);
+                        yield call(fetchCookieJarPersistence, shutdownFlushReadDeadline);
                         debug("Success to persist fetch cookieJar");
                     } catch (e) {
                         debug("ERROR to persist fetch cookieJar", e);
@@ -308,7 +313,7 @@ function* closeProcess(shouldExit: boolean) {
                 call(function*() {
 
                     try {
-                        yield call(flushPendingAuthenticationTokens);
+                        yield call(flushPendingAuthenticationTokens, shutdownFlushReadDeadline);
                         debug("Success to persist OPDS authentication tokens");
                     } catch (e) {
                         debug("ERROR to persist OPDS authentication tokens", e);
@@ -318,7 +323,7 @@ function* closeProcess(shouldExit: boolean) {
 
                     try {
                         const lcpManager = diMainGet("lcp-manager");
-                        yield call(() => lcpManager.flushPendingSecrets());
+                        yield call(() => lcpManager.flushPendingSecrets(shutdownFlushReadDeadline));
                         debug("Success to persist LCP secrets");
                     } catch (e) {
                         debug("ERROR to persist LCP secrets", e);
@@ -363,7 +368,7 @@ function* closeProcess(shouldExit: boolean) {
                     }
                 }),
             ]),
-            delayTyped(60000), // 60 seconds timeout to force quit
+            delayTyped(SHUTDOWN_FORCE_QUIT_TIMEOUT_MS), // 60 seconds timeout to force quit
         ]);
 
         if (!done) {

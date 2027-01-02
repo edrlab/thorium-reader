@@ -171,6 +171,7 @@ export class LcpManager {
     private translator = getTranslator();
     private readonly discoveredPassphraseAnalytics = new Set<string>();
     private memorySecrets: TLCPSecrets | undefined;
+    private secretsLoadedFromDisk = false;
     private secretsWriteQueue: Promise<void> = Promise.resolve();
     private secretsRevision = 0;
     private persistedSecretsRevision = 0;
@@ -210,15 +211,17 @@ export class LcpManager {
         debug("+++++ LCP secrets absorbDBToJson");
     }
 
-    private async readAllSecrets(): Promise<TLCPSecrets | undefined> {
+    private async readAllSecrets(deadline?: number): Promise<TLCPSecrets | undefined> {
         debug("LCP getAllSecrets ...");
 
         const result = await readPersistFile(
             lcpHashesFilePath,
             CONFIGREPOSITORY_LCP_SECRETS,
             isValidLcpSecrets,
+            deadline,
         );
         if (result.status === "missing") {
+            this.secretsLoadedFromDisk = true;
             return {};
         }
         if (result.status === "unreadable") {
@@ -226,6 +229,7 @@ export class LcpManager {
             return undefined;
         }
         const json = parseLcpSecrets(result.data);
+        this.secretsLoadedFromDisk = true;
         // Seed memory with persisted entries so a later keychain outage can still
         // serve secrets that were already loaded successfully.
         const memorySecrets = this.getMemorySecrets();
@@ -236,13 +240,17 @@ export class LcpManager {
         return json;
     }
 
-    public async flushPendingSecrets(): Promise<void> {
+    public async flushPendingSecrets(deadline?: number): Promise<void> {
         if (!this.hasPendingSecretsPersistence()) {
             return;
         }
         await this.enqueueSecretsWrite(async () => {
             while (this.hasPendingSecretsPersistence()) {
-                const allSecrets = await this.readAllSecrets();
+                // Memory already contains every persisted entry once the vault was
+                // loaded, so shutdown flushes can skip a slow keychain read.
+                const allSecrets = this.secretsLoadedFromDisk
+                    ? this.getMemorySecrets()
+                    : await this.readAllSecrets(deadline);
                 if (!allSecrets) {
                     throw new Error("LCP secrets vault is unreadable; cannot persist pending secrets");
                 }
