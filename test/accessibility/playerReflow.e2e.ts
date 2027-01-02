@@ -5,6 +5,35 @@ import { pipeline } from "node:stream/promises";
 import { ZipFile } from "yazl";
 import { openPreface, setAppZoom, test } from "./fixtures";
 
+test("playback shortcut help follows the TTS panel when the window resizes", async ({ app, reader }) => {
+    await openPreface(reader, app);
+    await setAppZoom(app, reader, 1);
+    await reader.getByRole("button", { name: "TTS options" }).press("Enter");
+    const help = reader.getByRole("button", { name: /^TTS playback rate/ });
+    await help.focus();
+    const tooltip = reader.locator(".shortcutTooltip");
+    await expect(tooltip).toBeVisible();
+    const win = await app.browserWindow(reader);
+    for (const zoom of [1, 2, 4]) {
+        await win.evaluate((window, factor) => {
+            window.setContentSize(1024, 768);
+            window.webContents.setZoomFactor(factor);
+        }, zoom);
+        await expect.poll(() => reader.evaluate(() => window.innerWidth)).toBe(1024 / zoom);
+        await expect(async () => {
+            const trigger = await help.boundingBox();
+            const arrow = await tooltip.locator(".react-aria-OverlayArrow").boundingBox();
+            expect(Math.abs(trigger.x + trigger.width / 2 - arrow.x - arrow.width / 2)).toBeLessThan(1);
+            if (zoom === 1) {
+                const label = await reader.getByText("Skippability", { exact: true }).boundingBox();
+                const box = await tooltip.boundingBox();
+                expect(box.x + box.width).toBeLessThanOrEqual(label.x);
+            }
+        }).toPass({ timeout: 10_000 });
+        await expect(tooltip.getByText("Increase audio speed", { exact: true })).toBeInViewport({ ratio: 0.99 });
+    }
+});
+
 for (const zoom of [2, 4] as const) {
     test(`TTS playback and voice controls reflow at ${zoom * 100}% zoom`, async ({ app, reader }) => {
         await openPreface(reader, app);

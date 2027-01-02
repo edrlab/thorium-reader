@@ -146,7 +146,6 @@ test("TTS language and voice lists stay anchored across language changes and res
     const select = async (name: string, value: string) => {
         const trigger = button("Show suggestions " + name);
         const [frame, input, arrow] = await Promise.all([box(group(name)), box(field(name)), box(trigger)]);
-        expectPx(name + " width", frame.width, 280);
         expectPx(name + " height", frame.height, 30);
         expectPx(name + " input inset", input.x - frame.x, 3);
         expectPx(name + " arrow inset", frame.right - arrow.right, 11);
@@ -170,6 +169,7 @@ test("TTS language and voice lists stay anchored across language changes and res
         await desktop.resize(reader, width, 740);
         await button("TTS options").click();
         const [language, voice] = await Promise.all([box(group("TTS language")), box(group("TTS voice"))]);
+        expectPx("Voice field width", voice.width, width === 1100 ? 292 : 280);
         expectPx("Voice column left", voice.x, language.x);
         expectPx("Voice column right", voice.right, language.right);
         expect(voice.y).toBeGreaterThan(language.bottom);

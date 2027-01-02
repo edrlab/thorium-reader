@@ -411,8 +411,12 @@
         }
 
         .my_combobox_container {
-            width: min(280px, 100%);
-            box-sizing: border-box;
+            width: 280px;
+
+            @media (width <= 980px), (height <= 540px) {
+                width: min(280px, 100%);
+                box-sizing: border-box;
+            }
         }
     }
 }
