@@ -9,7 +9,12 @@ function chapterState(app: ElectronApplication, chapter = "pr01.xhtml") {
             const selection = document.getSelection();
             const endpoint = document.createRange();
             if (selection.focusNode) endpoint.setStart(selection.focusNode, selection.focusOffset);
-            const rect = endpoint.getBoundingClientRect();
+            let rect = endpoint.getBoundingClientRect();
+            // Chromium can give a caret at the start of an element an empty box.
+            if (!rect.height && selection.type === "Caret" && selection.focusNode instanceof Element && !selection.focusOffset) {
+                endpoint.selectNodeContents(selection.focusNode);
+                rect = endpoint.getClientRects()[0] || rect;
+            }
             const root = document.documentElement;
             return {
                 focused: document.hasFocus(),
@@ -192,9 +197,9 @@ test("F7 keeps the moving end of a selection on a whole page while crossing a co
         x: 0, visible: true, type: "Range", text: expect.stringMatching(/^Preface Accessibility/),
     });
     await reader.keyboard.press("Control+Period");
-    await expect.poll(state).toMatchObject({ x: 1, type: "Caret", text: "" });
+    await expect.poll(state).toMatchObject({ x: 1, focused: true, visible: true, type: "Caret", text: "" });
     await reader.keyboard.press("Shift+ArrowRight");
-    await expect.poll(state).toMatchObject({ x: 1, type: "Range", visible: true });
+    await expect.poll(state).toMatchObject({ x: 1, focused: true, visible: true, type: "Range" });
 });
 
 test("F7 stays on across chapter changes without carrying the previous annotation target", async ({ app, reader }) => {

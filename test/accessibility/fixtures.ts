@@ -2,6 +2,7 @@ import { _electron, expect, test as base, type ElectronApplication, type Page } 
 import { existsSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import * as path from "node:path";
+import { closeTestApp, collectCoverage } from "../e2e/coverage";
 
 const root = path.resolve(__dirname, "../..");
 
@@ -25,8 +26,9 @@ export const test = base.extend<{ app: ElectronApplication; library: Page; reade
         });
         try {
             await use(app);
+            await collectCoverage(app);
         } finally {
-            await app.close();
+            await closeTestApp(app, info.outputPath("profile"));
         }
     },
     library: async ({ app }, use) => {
@@ -37,7 +39,7 @@ export const test = base.extend<{ app: ElectronApplication; library: Page; reade
     },
 });
 
-async function thoriumWindow(app: ElectronApplication, kind: "library" | "reader") {
+export async function thoriumWindow(app: ElectronApplication, kind: "library" | "reader") {
     const find = () => app.windows().find((win) => win.url().split(/[?#]/, 1)[0].endsWith("/index_" + kind + ".html"));
     await expect.poll(() => !!find(), { timeout: 25_000, message: "Waiting for " + kind }).toBe(true);
     return find()!;

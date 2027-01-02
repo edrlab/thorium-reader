@@ -17,7 +17,7 @@ const STALE_PROBLEM_TYPE = "https://registry.opds.io/error#progression-date";
 const projectDirectory = dirname(fileURLToPath(import.meta.url));
 const epubFileName = "accessible_epub_3.epub";
 const epubPath = join(projectDirectory, "fixtures", epubFileName);
-const defaultPort = Number(process.argv[2]) || 4873;
+const defaultPort = 4873;
 const publicationIdentifier = "urn:isbn:9781449328030";
 const jsonResponseBody = Symbol("jsonResponseBody");
 const defaultDevice = Object.freeze({
@@ -511,7 +511,8 @@ function logRequestResponse(event, { jsonBody, ...details }) {
     }
 }
 
-export function createOpdsProgressionServer({ log = logRequestResponse } = {}) {
+export function createOpdsProgressionServer({ log = logRequestResponse, basicAuth } = {}) {
+    const authorization = basicAuth && "Basic " + Buffer.from(`${basicAuth.username}:${basicAuth.password}`).toString("base64");
     let state = defaultProgressionState();
     let requests = createRequestState();
     let nextRequestId = 0;
@@ -549,6 +550,14 @@ export function createOpdsProgressionServer({ log = logRequestResponse } = {}) {
         const url = new URL(request.url || "/", `http://${request.headers.host || "127.0.0.1"}`);
 
         try {
+            if (authorization && request.headers.authorization !== authorization) {
+                request.resume();
+                sendText(request, response, 401, "Authentication required\n", {
+                    "WWW-Authenticate": 'Basic realm="Thorium OPDS"',
+                });
+                return;
+            }
+
             if (url.pathname === "/" && request.method === "GET") {
                 sendJson(request, response, 200, {
                     catalog: "/opds/v2/catalog.json",
@@ -802,6 +811,9 @@ export function installServerShutdown(server) {
 
 const isDirectRun = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (isDirectRun) {
-    const server = await startOpdsProgressionServer(defaultPort);
+    const args = process.argv.slice(2);
+    const port = Number(args.find(arg => arg !== "--basic-auth")) || defaultPort;
+    const basicAuth = args.includes("--basic-auth") ? { username: "reader", password: "local-only" } : undefined;
+    const server = await startOpdsProgressionServer(port, { basicAuth });
     installServerShutdown(server);
 }

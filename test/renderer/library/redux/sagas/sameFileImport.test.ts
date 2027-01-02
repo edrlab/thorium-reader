@@ -7,7 +7,8 @@
 
 import { describe, expect, it, jest } from "@jest/globals";
 import { DialogTypeName } from "readium-desktop/common/models/dialog";
-import { apiActions, dialogActions, importActions } from "readium-desktop/common/redux/actions";
+import { ToastType } from "readium-desktop/common/models/toast";
+import { apiActions, dialogActions, importActions, toastActions } from "readium-desktop/common/redux/actions";
 import { ILibraryRootState } from "readium-desktop/common/redux/states/renderer/libraryRootState";
 import { IOpdsLinkView, IOpdsPublicationView } from "readium-desktop/common/views/opds";
 import { PublicationView } from "readium-desktop/common/views/publication";
@@ -17,6 +18,10 @@ import { stdChannel, runSaga } from "redux-saga";
 
 jest.mock("readium-desktop/utils/uuid", () => ({
     uuidv4: () => "request-uuid",
+}));
+
+jest.mock("readium-desktop/common/services/translator", () => ({
+    getTranslator: () => ({ __: (key: string, params: { title: string }) => key + " " + params.title }),
 }));
 
 const link: IOpdsLinkView = {
@@ -92,6 +97,21 @@ const runImport = async (
 };
 
 describe("sameFileImport", () => {
+    it("blocks a repeated acquisition anywhere in a running batch and allows it after the batch ends", async () => {
+        const state = createState(true);
+        state.download = [[{
+            id: 1, downloadLabel: "Collection", downloadUrls: [link.url + "?part=1", link.url],
+            progress: undefined, subDownloads: [], speed: 0, contentLengthHumanReadable: "",
+        }, 1]];
+        const duplicate = await runImport(state, undefined);
+        expect(duplicate).toEqual([
+            toastActions.openRequest.build(ToastType.Info, "message.import.alreadyImport " + publication.documentTitle),
+        ]);
+        state.download = [];
+        const retry = await runImport(state, { identifier: "local-id" } as PublicationView);
+        expect(retry).toContainEqual(opdsActions.publicationImported.build(link, "local-id"));
+    });
+
     it("keeps the matching OPDS dialog open and attaches the imported publication", async () => {
         const dispatched = await runImport(
             createState(true),
