@@ -251,10 +251,16 @@ test("library cards reflow and table columns stay aligned after scrolling", { ta
             expectBox("Library", area, { x: sidebar.right, y: 0, width: width - sidebar.right, height });
             const rects = await cards.evaluateAll(items => items.map(item => item.getBoundingClientRect().toJSON()));
             expect(rects).toHaveLength(4);
-            // 26/230px list insets + 4px table padding + 2px card margin.
+            const toolbar = await box(main.locator(".allBooks_header_navigation"));
+            if (columns === 4) {
+                const wrapper = main.locator(".allBook_table_wrapper");
+                expect(await wrapper.evaluate(el => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
+                expect(rects[0].y).toBeLessThanOrEqual(237);
+            }
+            // The toolbar wraps. Keep the 10px gap, 4px table padding and 2px card margin.
             rects.forEach((rect, index) => expectBox(`Card ${index + 1} at ${width}px`, rect, {
-                x: area.x + 32 + (index % columns) * 210,
-                y: area.y + 236 + Math.floor(index / columns) * 434,
+                x: area.x + 36 + (index % columns) * 210,
+                y: toolbar.bottom + 16 + Math.floor(index / columns) * 434,
                 width: 200, height: 400,
             }));
         }).toPass({ timeout: 10_000 });
@@ -342,7 +348,8 @@ test("sorting, filters and format suggestions open against their triggers", { ta
                 const [field, suggestion] = await Promise.all([box(format), box(option)]);
                 expectPx("Format suggestion left", suggestion.x, field.x - 2);
                 expectPx("Format suggestion top", suggestion.y, field.bottom + 15);
-                expectPx("Format suggestion width", suggestion.width, 266);
+                // The 266px trigger width now includes the popover's two 1px borders.
+                expectPx("Format suggestion width", suggestion.width, 264);
             }).toPass({ timeout: 10_000 });
             await option.click();
         }

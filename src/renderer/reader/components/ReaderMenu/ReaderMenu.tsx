@@ -30,6 +30,7 @@ import { MiniLocatorExtended } from "readium-desktop/common/redux/states/locator
 import { Link } from "@r2-shared-js/models/publication-link";
 import { ILink, TToc } from "../../pdf/common/pdfReader.type";
 import { IReaderMenuProps } from "../options-values";
+import { shouldCloseNavigation } from "../readerPanels";
 import ReaderMenuSearch from "../ReaderMenuSearch";
 
 import { useSelector } from "readium-desktop/renderer/common/hooks/useSelector";
@@ -128,7 +129,7 @@ const renderLinkList = (isRTLfn: (_link: ILink) => [rtl: boolean, lang: string],
                             }
                             onClick=
                             {link.Href ? (e) => {
-                                const closeNavTOCList = !dockedMode && !(e.shiftKey && e.altKey);
+                                const closeNavTOCList = shouldCloseNavigation(dockedMode, e);
                                 handleLinkClick(e, link.Href, closeNavTOCList);
                             } : undefined}
                             onDoubleClick=
@@ -138,7 +139,7 @@ const renderLinkList = (isRTLfn: (_link: ILink) => [rtl: boolean, lang: string],
                             {link.Href ?
                                 (e) => {
                                     if (e.key === "Enter") {
-                                        const closeNavTOCList = !dockedMode && !(e.shiftKey && e.altKey);
+                                        const closeNavTOCList = shouldCloseNavigation(dockedMode, e);
                                         handleLinkClick(e, link.Href, closeNavTOCList);
                                     }
                                 }
@@ -303,7 +304,7 @@ const ReaderLinkTree = ({ currentLocation, isRTLfn, handleLinkClick, dockedMode,
                                     }
                                     onClick=
                                     {link.Href ? (e) => {
-                                        const closeNavTOCTree = !dockedMode && !(e.shiftKey && e.altKey);
+                                        const closeNavTOCTree = shouldCloseNavigation(dockedMode, e);
                                         handleLinkClick(e, link.Href, closeNavTOCTree);
                                     } : undefined}
                                     onDoubleClick=
@@ -313,7 +314,7 @@ const ReaderLinkTree = ({ currentLocation, isRTLfn, handleLinkClick, dockedMode,
                                     {link.Href ?
                                         (e) => {
                                             if (e.key === "Enter") {
-                                                const closeNavTOCTree = !dockedMode && !(e.shiftKey && e.altKey);
+                                                const closeNavTOCTree = shouldCloseNavigation(dockedMode, e);
                                                 handleLinkClick(e, link.Href, closeNavTOCTree);
                                             }
                                         }
@@ -345,7 +346,7 @@ const ReaderLinkTree = ({ currentLocation, isRTLfn, handleLinkClick, dockedMode,
                                 }
                                 onClick=
                                 {link.Href ? (e) => {
-                                    const closeNavTOCTree = !dockedMode && !(e.shiftKey && e.altKey);
+                                    const closeNavTOCTree = shouldCloseNavigation(dockedMode, e);
                                     handleLinkClick(e, link.Href, closeNavTOCTree);
                                 } : undefined}
                                 onDoubleClick=
@@ -356,7 +357,7 @@ const ReaderLinkTree = ({ currentLocation, isRTLfn, handleLinkClick, dockedMode,
                                     link.Href ?
                                         (e) => {
                                             if (e.key === "Enter") {
-                                                const closeNavTOCTree = !dockedMode && !(e.shiftKey && e.altKey);
+                                                const closeNavTOCTree = shouldCloseNavigation(dockedMode, e);
                                                 handleLinkClick(e, link.Href, closeNavTOCTree);
                                             }
                                         }

@@ -54,7 +54,7 @@
 
     .button_primary {
         border: 1px solid var(--color-brand-primary);
-        height: 25px;
+        min-height: 25px;
         border-radius: 4px;
         padding: 4px;
         width: 100%;
@@ -77,7 +77,7 @@
     .button_secondary,
     .button_transparency {
         border: 1px solid var(--color-brand-primary);
-        height: 25px;
+        min-height: 25px;
         border-radius: 4px;
         padding: 4px;
         width: 100%;
@@ -233,6 +233,18 @@
             strong {
                 font-weight: 600;
             }
+        }
+    }
+}
+
+@media (width <= 600px) {
+    .publicationInfo_container {
+        flex-direction: column;
+
+        .publicationInfo_leftSide, .publicationInfo_rightSide {
+            flex: none;
+            width: 100%;
+            padding: 0;
         }
     }
 }

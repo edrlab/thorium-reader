@@ -1228,7 +1228,8 @@ details {
 .settings_display_section {
     border-bottom: 1px solid var(--color-gray-100);
     width: 100%;
-    max-width: 400px;
+    box-sizing: border-box;
+    max-width: 440px;
     padding: 10px 20px;
 
     .react_aria_Label {
@@ -1273,6 +1274,23 @@ details {
 }
 
 @media (width <= 600px) {
+    .modal_dialog_reader, .popover_dialog_reader {
+        .range_size_container {
+            flex-wrap: wrap;
+            height: auto;
+            min-height: 35px;
+        }
+
+        .size_range {
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .display_options div[role="radiogroup"] {
+            flex-wrap: wrap;
+        }
+    }
+
     .settings_dialog, .modal_dialog_reader {
         .settings_container {
             display: block;

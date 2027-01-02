@@ -1148,6 +1148,18 @@
                     "description": "Vælg imellem om noter og bogmærker skal vises i side-margen eller som en del af teksten",
                     "name": "Slå noter i side-margen til/fra"
                 },
+                "AppZoomIn": {
+                    "description": "",
+                    "name": ""
+                },
+                "AppZoomOut": {
+                    "description": "",
+                    "name": ""
+                },
+                "AppZoomReset": {
+                    "description": "",
+                    "name": ""
+                },
                 "AudioNext": {
                     "description": "Gå frem til næste lydklip i en bog med tilhørende medier, tekst-til-tale eller oplæsning",
                     "name": "Næste Lydklip"

@@ -387,18 +387,10 @@ const mapDispatchToProps = (dispatch: TDispatch, _props: IBaseProps) => {
     };
 };
 
-const commonCellStyles = (props: ITableCellProps_Column & ITableCellProps_GenericCell): React.CSSProperties => {
-    return {
-        // minHeight: props.displayType === DisplayType.Grid ? "150px" : "80px",
-        maxHeight: props.displayType === DisplayType.Grid ? "150px" : "100px",
-
-        // minWidth: props.displayType === DisplayType.Grid ? "150px" : "100px",
-        // maxWidth: props.displayType === DisplayType.Grid ? "150px" : "50px",
-
-        padding: "0.4em",
-        textAlign: "left",
-        userSelect: "text",
-    };
+const commonCellStyles: React.CSSProperties = {
+    padding: "0.4em",
+    textAlign: "left",
+    userSelect: "text",
 };
 
 interface ITableCellProps_GlobalFilter {
@@ -988,12 +980,7 @@ const CellAuthors: React.FC<ITableCellProps_Column & ITableCellProps_GenericCell
 
     return props.value.authorsLangString?.length ?
         (
-            <div style={{
-                ...commonCellStyles(props),
-                // minWidth: props.displayType === DisplayType.Grid ? "200px" : undefined,
-                // maxWidth: props.displayType === DisplayType.Grid ? "300px" : undefined,
-                // width: props.displayType === DisplayType.Grid ? "250px" : undefined,
-            }}>
+            <div style={commonCellStyles}>
                 {
                     props.value.authorsLangString.length === 1 ? (
                         <div className={stylesPublication.cell_wrapper}>
@@ -1103,7 +1090,7 @@ const CellDescription: React.FC<ITableCellProps_Column & ITableCellProps_Generic
     return (<div
         className={stylesPublication.cell_description}
         style={{
-            ...commonCellStyles(props),
+            ...commonCellStyles,
             paddingBottom: "0",
             // marginBottom: "0.4em",
 
@@ -1325,10 +1312,7 @@ interface ITableCellProps_Value_Date {
 const CellDate: React.FC<ITableCellProps_Column & ITableCellProps_GenericCell & ITableCellProps_Value_Date> = (props) => {
     return (
         props.value.label ?
-            <div style={{
-                ...commonCellStyles(props),
-            }}
-            >
+            <div style={commonCellStyles}>
                 <a
                     title={`${props.value.label} (${props.__("header.searchPlaceholder")})`}
                     tabIndex={0}
@@ -1386,12 +1370,7 @@ const CellTitle: React.FC<ITableCellProps_Column & ITableCellProps_GenericCell &
     const pubTitleIsRTL = langStringIsRTL(pubTitleLang);
     const pubTitleStr = pubTitleLangStr && pubTitleLangStr[1] ? pubTitleLangStr[1] : "";
 
-    return (<div style={{
-        ...commonCellStyles(props),
-        // minWidth: props.displayType === DisplayType.Grid ? "200px" : undefined,
-        // maxWidth: props.displayType === DisplayType.Grid ? "300px" : undefined,
-        // width: props.displayType === DisplayType.Grid ? "250px" : undefined,
-    }}
+    return (<div style={commonCellStyles}
         dir={pubTitleIsRTL ? "rtl" : undefined}
         lang={pubTitleLang ? pubTitleLang : undefined}
     >
@@ -1524,9 +1503,7 @@ const CellActions: React.FC<ITableCellProps_Column & ITableCellProps_GenericCell
 };
 
 const TableCell: React.FC<ITableCellProps_Column & ITableCellProps_GenericCell & ITableCellProps_StringValue> = (props) => {
-    return (<div style={{
-        ...commonCellStyles(props),
-    }}>
+    return (<div style={commonCellStyles}>
         {props.value}
     </div>);
 };
@@ -2469,7 +2446,7 @@ export const TableView: React.FC<ITableCellProps_TableView & ITableCellProps_Com
                 }
 
                 const coverWidth = 205;
-                const col = Math.floor(bodyWidth/coverWidth);
+                const col = Math.max(1, Math.floor(bodyWidth / coverWidth));
                 const nbItemMissing = col - PAGESIZE%col;
 
                 tableInstance.setPageSize(PAGESIZE+nbItemMissing);
@@ -2847,16 +2824,13 @@ export const TableView: React.FC<ITableCellProps_TableView & ITableCellProps_Com
                 ))}
                 </div>
             </div>
-            <div className={stylesPublication.allBook_table_wrapper} style={{ inset : activeFiltersArray.length ? "300px 20px 75px 26px" : "230px 20px 75px 26px"}}>
+            <div className={stylesPublication.allBook_table_wrapper}>
                 <span
                     ref={scrollToViewRef}
                     style={{ visibility: "hidden" }}>{" "}</span>
                 <table {...tableInstance.getTableProps()}
                     className={stylesPublication.allBook_table}
-                    role= {displayType === DisplayType.Grid ? "presentation" : "table"}
-                    style={{
-                        display: "table",
-                    }}>
+                    role= {displayType === DisplayType.Grid ? "presentation" : "table"}>
                     {displayType === DisplayType.Grid ? ""
                         :
                         <thead>{tableInstance.headerGroups.map((headerGroup, index) =>

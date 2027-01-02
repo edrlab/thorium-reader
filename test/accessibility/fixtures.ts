@@ -45,6 +45,26 @@ export async function thoriumWindow(app: ElectronApplication, kind: "library" | 
     return find()!;
 }
 
+export async function setAppZoom(app: ElectronApplication, page: Page, zoom: 1 | 2 | 4) {
+    const win = await app.browserWindow(page);
+    await win.evaluate((window, factor) => {
+        window.setContentSize(1280, 800);
+        window.webContents.setZoomFactor(factor);
+    }, zoom);
+    await expect.poll(() => page.evaluate(() => [window.innerWidth, window.innerHeight])).toEqual([1280 / zoom, 800 / zoom]);
+}
+
+export async function applyTextSpacing(page: Page) {
+    await page.addStyleTag({ content: `
+        :is(main, [role=dialog], [role=region]) * {
+            line-height: 1.5 !important;
+            letter-spacing: 0.12em !important;
+            word-spacing: 0.16em !important;
+        }
+        :is(main, [role=dialog], [role=region]) p { margin-bottom: 2em !important; }
+    ` });
+}
+
 // Exercise the real save and recovery paths using only this test's isolated profile.
 export function noteStore(app: ElectronApplication) {
     const file = ["sqlite-database-dev", "sqlite-database"]

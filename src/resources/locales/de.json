@@ -1148,6 +1148,18 @@
                     "description": "Wechseln Sie die visuellen Anzeigen für Anmerkungen und Lesezeichen ab, entweder am Dokumentrand oder im Text",
                     "name": "Anmerkungsrand ein-/ausblenden"
                 },
+                "AppZoomIn": {
+                    "description": "",
+                    "name": ""
+                },
+                "AppZoomOut": {
+                    "description": "",
+                    "name": ""
+                },
+                "AppZoomReset": {
+                    "description": "",
+                    "name": ""
+                },
                 "AudioNext": {
                     "description": "Zum nächsten Audioabschnitt der Erzählung springen (EPUB 3 Media Overlays, Text-to-Speech oder vorab aufgenommenes Hörbuch)",
                     "name": "Nächstes Audio-Segment"

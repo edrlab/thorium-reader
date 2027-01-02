@@ -26,6 +26,7 @@ import { TDispatch } from "readium-desktop/typings/redux";
 import { Link } from "@r2-shared-js/models/publication-link";
 
 import { readerLocalActionSearch } from "../redux/actions";
+import { shouldCloseNavigation } from "./readerPanels";
 import { ISearchResult } from "readium-desktop/common/redux/states/renderer/search";
 
 // eslint-disable-next-line @typescript-eslint/no-empty-interface
@@ -141,7 +142,7 @@ function renderSearchLinks(label: string, foundArray: ISearchResult[], nMatchPag
                                     tabIndex={0}
                                     onClick=
                                         {(e) => { // MOUSE CLICK (not ENTER)
-                                            const closeNavSearch = !dockedMode && !(e.shiftKey && e.altKey);
+                                            const closeNavSearch = shouldCloseNavigation(dockedMode, e);
                                             thiz.handleSearchClickDebounced(e, v.uuid, closeNavSearch);
                                         }}
                                     onDoubleClick=
@@ -150,7 +151,7 @@ function renderSearchLinks(label: string, foundArray: ISearchResult[], nMatchPag
                                         {
                                             (e) => { // because onClick is only for MOUSE CLICK
                                                 if (e.key === "Enter") {
-                                                    const closeNavSearch = !dockedMode && !(e.shiftKey && e.altKey);
+                                                    const closeNavSearch = shouldCloseNavigation(dockedMode, e);
                                                     thiz.handleSearchClick(e, v.uuid, closeNavSearch);
                                                 }
                                             }

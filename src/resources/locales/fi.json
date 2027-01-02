@@ -1148,6 +1148,18 @@
                     "description": "Vuorottele muistiinpanojen ja kirjanmerkkien visuaalisia merkkejä joko marginaalissa tai tekstissä",
                     "name": "Muuta muistiinpanojen marginaalia"
                 },
+                "AppZoomIn": {
+                    "description": "",
+                    "name": ""
+                },
+                "AppZoomOut": {
+                    "description": "",
+                    "name": ""
+                },
+                "AppZoomReset": {
+                    "description": "",
+                    "name": ""
+                },
                 "AudioNext": {
                     "description": "Siirry seuraavaan ääniosioon (tekstiä ja ääntä yhdistävä kirja, tekstistä puheeksi -toiminto tai äänikirja)",
                     "name": "Seuraava ääniosio"

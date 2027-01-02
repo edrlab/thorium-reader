@@ -1141,6 +1141,18 @@ declare const data = {
           "description": "",
           "name": ""
         },
+        "AppZoomIn": {
+          "description": "",
+          "name": ""
+        },
+        "AppZoomOut": {
+          "description": "",
+          "name": ""
+        },
+        "AppZoomReset": {
+          "description": "",
+          "name": ""
+        },
         "AudioNext": {
           "description": "",
           "name": ""

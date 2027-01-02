@@ -219,6 +219,18 @@ class KeyboardSettings extends React.Component<IProps, IState> {
                 name: `${__("settings.keyboard.list.AnnotationsToggleMargin.name")}`,
                 description: `${__("settings.keyboard.list.AnnotationsToggleMargin.description")}`,
             },
+            AppZoomIn: {
+                name: __("settings.keyboard.list.AppZoomIn.name"),
+                description: __("settings.keyboard.list.AppZoomIn.description"),
+            },
+            AppZoomOut: {
+                name: __("settings.keyboard.list.AppZoomOut.name"),
+                description: __("settings.keyboard.list.AppZoomOut.description"),
+            },
+            AppZoomReset: {
+                name: __("settings.keyboard.list.AppZoomReset.name"),
+                description: __("settings.keyboard.list.AppZoomReset.description"),
+            },
             AudioNext: {
                 name: `${__("settings.keyboard.list.AudioNext.name")}`,
                 description: `${__("settings.keyboard.list.AudioNext.description")}`,
@@ -1012,6 +1024,7 @@ class KeyboardSettings extends React.Component<IProps, IState> {
         ;
         const kstring = this.stringifyKeyboardShortcut(def);
         const keySink = <input
+        data-shortcut-capture=""
         className={stylesInputs.outline}
         type="text"
         value=""

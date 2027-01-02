@@ -30,7 +30,7 @@ test("EPUB pages and controls follow both docks and recover after undocking", { 
                     x: dock === "left" ? 0 : width - dockWidth, y: main.y, width: dockWidth, height: main.height,
                 });
             }
-            const arrow = { y: height / 2 - 150, width: 50, height: 300 };
+            const arrow = { y: main.centerY - 150, width: 50, height: 300 };
             expectBox("Previous page", previous, { ...arrow, x: dock === "left" ? dockWidth + 2 : 2 });
             const rightInset = dock === "right" ? dockWidth + 3 : 4;
             expectBox("Next page", next, { ...arrow, x: width - rightInset - arrow.width });
@@ -221,7 +221,9 @@ test("reader search stays below the toolbar and keeps result navigation aligned"
             expectBox("Search strip", strip, { x: 0, y: toolbar.bottom, width, height: 50 });
             expectPx("Search field center", form.centerY, strip.y + 24);
             expectPx("Find icon center", find.centerY, input.centerY);
-            expectPx("Text inset after Find", input.x - form.x, 33);
+            expectPx("Search input left inset", input.x - form.x, 3);
+            expectPx("Find right inset", form.right - find.right, 3);
+            expect(input.right).toBeLessThanOrEqual(find.x);
             expectPx("Count center", count.centerY, form.centerY);
             expectPx("Previous gap", previous.x - count.right, 10);
             expectBox("Next match", next, { x: previous.right + 10, y: previous.y, width: 30, height: 30 });

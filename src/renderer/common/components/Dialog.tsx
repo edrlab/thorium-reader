@@ -6,7 +6,7 @@
 // ==LICENSE-END==
 
 import * as React from "react";
-import { FocusScope, mergeProps, Overlay } from "react-aria";
+import { FocusScope, mergeProps, Overlay, useModalOverlay, useObjectRef } from "react-aria";
 import { Button, Dialog, DialogProps, DialogTrigger, DialogTriggerProps, Focusable, Modal, ModalOverlay, OverlayTriggerStateContext, Pressable, TooltipTrigger } from "react-aria-components";
 import { useOverlayTriggerState } from "react-stately";
 import { TKeyboardShortcut } from "readium-desktop/common/keyboard";
@@ -15,29 +15,31 @@ import { TOOLTIP_HOVER_DELAY, ToolTippy } from "./Tooltippy";
 
 export interface RootProps extends DialogTriggerProps {
     modal?: boolean;
+    docked?: boolean;
     alert?: boolean;
     triggerless?: boolean;
 }
 
 interface DialogContextValue {
     modal: boolean;
+    docked: boolean;
     alert: boolean;
     titleId: string;
     descriptionId: string;
     panelId?: string;
     overlayProps?: Omit<DialogTriggerProps, "children">;
 }
-const Context = React.createContext<DialogContextValue>({ modal: true, alert: false, titleId: "", descriptionId: "" });
+const Context = React.createContext<DialogContextValue>({ modal: true, docked: false, alert: false, titleId: "", descriptionId: "" });
 
 /** Shared dialog composition for library and reader renderers, backed by RAC. */
-export function Root({ modal = true, alert = false, triggerless = false, ...props }: RootProps) {
+export function Root({ modal = true, docked = !modal, alert = false, triggerless = false, ...props }: RootProps) {
     const titleId = React.useId();
     const descriptionId = React.useId();
     const panelId = React.useId();
     const dockedState = useOverlayTriggerState(props);
     const { children, ...overlayProps } = props;
-    return <Context.Provider value={{ modal, alert, titleId, descriptionId, panelId, overlayProps: triggerless ? overlayProps : undefined }}>
-        {!modal ? <OverlayTriggerStateContext.Provider value={dockedState}>{children}</OverlayTriggerStateContext.Provider>
+    return <Context.Provider value={{ modal, docked, alert, titleId, descriptionId, panelId, overlayProps: triggerless ? overlayProps : undefined }}>
+        {docked ? <OverlayTriggerStateContext.Provider value={dockedState}>{children}</OverlayTriggerStateContext.Provider>
             : triggerless ? children : <DialogTrigger {...props} />}
     </Context.Provider>;
 }
@@ -73,13 +75,14 @@ function DialogButton({ onPress, ...props }: ButtonProps & { onPress?: () => voi
 }
 
 export function Trigger({ label, tooltipkeyboardShortcuts, tooltipkeyboardShortcutsNames, tooltipkeyboardShortcutsDescriptions, ...props }: ButtonProps) {
-    const { modal, panelId } = React.useContext(Context);
+    const { docked, modal, panelId } = React.useContext(Context);
     const state = React.useContext(OverlayTriggerStateContext);
-    if (!modal) {
+    if (docked) {
         // Docked panels use native button activation for mouse, Enter and Space.
         const c = buttonChild(mergeProps(props, {
             onClick: () => state?.toggle(),
             "aria-expanded": state?.isOpen,
+            "aria-haspopup": modal ? "dialog" : undefined,
             "aria-controls": state?.isOpen ? panelId : undefined,
         }));
         if (!tooltipkeyboardShortcuts?.length) {
@@ -126,14 +129,21 @@ export function Close(props: ButtonProps) {
 
 interface PortalProps extends React.PropsWithChildren {
     className?: string;
+    dockedTriggerRef?: React.RefObject<HTMLButtonElement>;
 }
 
-export function Portal({ children, className }: PortalProps) {
-    const { modal, alert, overlayProps } = React.useContext(Context);
+export function Portal({ children, className, dockedTriggerRef }: PortalProps) {
+    const { docked, modal, alert, overlayProps } = React.useContext(Context);
     const state = React.useContext(OverlayTriggerStateContext);
-    // Restore focus on close, while allowing focus to move freely outside docked panels.
-    if (!modal) {
-        return state?.isOpen ? <Overlay disableFocusManagement><FocusScope restoreFocus>{children}</FocusScope></Overlay> : undefined;
+    // Keep the focus scope and any open editors mounted as a dock becomes modal.
+    if (docked) {
+        return state?.isOpen ? <Overlay disableFocusManagement>
+            <FocusScope contain={modal}
+                // Docking from the full dialog removes the previously focused button.
+                restoreFocus={({ defaultTarget }) => defaultTarget ?? dockedTriggerRef?.current ?? true}>
+                {children}
+            </FocusScope>
+        </Overlay> : undefined;
     }
     return <ModalOverlay
         {...overlayProps}
@@ -153,10 +163,59 @@ export const Content = React.forwardRef<HTMLElement, DialogProps>((props, ref) =
 });
 Content.displayName = "DialogContent";
 
-/** Docked content is a named region, without dialog semantics or modal focus management. */
+/** A dock covers the reader at compact sizes, but remains the same panel across resizes. */
 export const DockedContent = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>((props, ref) => {
-    const { panelId, titleId } = React.useContext(Context);
-    return <div {...props} ref={ref} id={panelId} role="region" aria-labelledby={props["aria-labelledby"] ?? titleId} />;
+    const { modal, panelId, titleId } = React.useContext(Context);
+    const state = React.useContext(OverlayTriggerStateContext);
+    const panel = useObjectRef(ref);
+    const [modalActive, setModalActive] = React.useState(false);
+    const { modalProps, underlayProps } = useModalOverlay(
+        { isDismissable: true }, { ...state, isOpen: modal && modalActive && state.isOpen }, panel,
+    );
+    React.useLayoutEffect(() => {
+        const element = panel.current;
+        if (!modal || !element) {
+            setModalActive(false);
+            return undefined;
+        }
+        const activate = () => {
+            setModalActive(true);
+            if (!element.contains(element.ownerDocument.activeElement)) {
+                element.focus({ preventScroll: true });
+            }
+        };
+
+        // A portalled popover can already own the modal layer when the window shrinks.
+        // Let it release the dock and restore focus before hiding anything outside the dock.
+        const hidden = "[inert], [aria-hidden=true]";
+        const blocker = element.closest(hidden);
+        if (!blocker) {
+            activate();
+            return undefined;
+        }
+        let frame: number | undefined;
+        const observer = new MutationObserver(() => {
+            if (!element.closest(hidden)) {
+                observer.disconnect();
+                frame = requestAnimationFrame(activate);
+            }
+        });
+        observer.observe(blocker, { attributes: true, attributeFilter: ["inert", "aria-hidden"] });
+        return () => {
+            observer.disconnect();
+            if (frame !== undefined) {
+                cancelAnimationFrame(frame);
+            }
+        };
+    }, [modal, panel]);
+
+    return <div {...underlayProps}
+        className={modal ? "thorium-dialog-overlay" : undefined}
+        style={modal ? { position: "fixed", inset: 0, zIndex: OVERLAY_Z_INDEX } : { display: "contents" }}>
+        <div {...mergeProps(props, modal && modalActive ? modalProps : {})} ref={panel} id={panelId}
+            role={modal ? "dialog" : "region"} aria-modal={modal || undefined} tabIndex={props.tabIndex ?? -1}
+            aria-labelledby={props["aria-labelledby"] ?? titleId} />
+    </div>;
 });
 DockedContent.displayName = "DialogDockedContent";
 

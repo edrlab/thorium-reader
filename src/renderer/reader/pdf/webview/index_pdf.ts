@@ -7,6 +7,7 @@
 
 import debounce from "debounce";
 import { ipcRenderer } from "electron"; // contextBridge
+import { isInputKey, keyboardShortcutMatch } from "readium-desktop/utils/keyboard";
 
 // TypeScript GO:
 // The current file is a CommonJS module whose imports will produce 'require' calls;
@@ -25,7 +26,7 @@ import {
 
 import { eventBus } from "../common/eventBus";
 import {
-    IEventBusPdfPlayer, IPdfPlayerColumn, IPdfPlayerScale, IPdfPlayerView,
+    IEventBusPdfPlayer, IPdfPlayerColumn, IPdfPlayerScale, IPdfPlayerView, TPdfZoomShortcut,
 } from "../common/pdfReader.type";
 import { createPdfAnnotationController } from "./annotations";
 
@@ -282,19 +283,6 @@ function main() {
         });
     }
 
-
-
-    // never send anymore
-    // {
-    //     pdfjsEventBus.on("__ready", () => {
-
-    //         // send to reader.tsx ready to render pdf
-    //         bus.dispatch("ready");
-
-
-    //     });
-    // }
-
     // search
     {
 
@@ -457,6 +445,12 @@ function main() {
         window.document.documentElement.classList.remove("ROOT_CLASS_KEYBOARD_INTERACT");
     }, true);
 
+    let zoomShortcuts: TPdfZoomShortcut[] = [];
+    const zoomKeysDown = new Set<string>();
+    bus.subscribe("app-zoom-shortcuts", bindings => {
+        zoomShortcuts = bindings;
+    });
+
     const keyDownUpEventHandler = (name: "keydown" | "keyup") =>
         (ev: KeyboardEvent) => {
             const elementName = (ev.target && (ev.target as Element).nodeName) ?
@@ -468,6 +462,16 @@ function main() {
                     elementAttributes[attr.name] = attr.value;
                 }
             }
+            // PDF.js handles zoom on window keydown. The host only receives a copy of the event.
+            const zoom = name === "keydown" && zoomShortcuts.some(({ shortcut, isDefault }) =>
+                keyboardShortcutMatch(shortcut, ev) && (isDefault || !isInputKey(ev.code, elementName, elementAttributes)));
+            if (zoom || (ev.repeat && zoomKeysDown.has(ev.code))) {
+                zoomKeysDown.add(ev.code);
+                ev.preventDefault();
+                ev.stopPropagation();
+            } else {
+                zoomKeysDown.delete(ev.code);
+            }
             const payload = {
                 altKey: ev.altKey,
                 code: ev.code,
@@ -476,6 +480,7 @@ function main() {
                 elementName,
                 key: ev.key,
                 metaKey: ev.metaKey,
+                repeat: ev.repeat,
                 shiftKey: ev.shiftKey,
             } as IEventPayload_R2_EVENT_WEBVIEW_KEYDOWN;
 
@@ -496,6 +501,7 @@ function main() {
             once: false,
             passive: false,
         });
+    bus.dispatch("ready");
 }
 
 document.addEventListener("DOMContentLoaded", () => {

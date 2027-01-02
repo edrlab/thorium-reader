@@ -1148,6 +1148,18 @@
                     "description": "Víxla því hvort sjónræn merki glósa og bókamerkja birtast á spássíu eða í textanum",
                     "name": "Víxla staðsetningu glósumerkja"
                 },
+                "AppZoomIn": {
+                    "description": "",
+                    "name": ""
+                },
+                "AppZoomOut": {
+                    "description": "",
+                    "name": ""
+                },
+                "AppZoomReset": {
+                    "description": "",
+                    "name": ""
+                },
                 "AudioNext": {
                     "description": "Fara í næsta hljóðbút, óháð tegund.",
                     "name": "Næsti hljóðhluti"

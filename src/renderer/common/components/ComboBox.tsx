@@ -166,7 +166,7 @@ const ToolTipButton: React.FC<React.PropsWithChildren<TooltipTriggerProps & MyCo
                     // document.querySelector(".tooltipKeyboardShortcut")?.classList.add("immediate");
                     setIsOpen(true);
                 }}
-                style={{ width: "15px", height: "15px", float: "right", marginRight: "10px" }}
+                className={StylesCombobox.shortcutTrigger}
                 aria-label={label + tooltipkeyboardShortcuts.reduce((prev, cur, i) => (prev + " // " +
                     `[${textualizeKeyboardShortcut(cur)}]` +
                     (tooltipkeyboardShortcutsNames?.[i] ? ` (${tooltipkeyboardShortcutsNames?.[i]})` : "") +
@@ -177,8 +177,9 @@ const ToolTipButton: React.FC<React.PropsWithChildren<TooltipTriggerProps & MyCo
             </button>
         </Focusable>
         <ToolTippy
-        immediate={ true /* tooltipkeyboardShortcuts?.length === 1 */}
-            placement="bottom"
+            immediate
+            className={StylesCombobox.shortcutTooltip}
+            placement="bottom end"
             label={ label }
             tooltipkeyboardShortcuts={tooltipkeyboardShortcuts}
             tooltipkeyboardShortcutsNames={tooltipkeyboardShortcutsNames}

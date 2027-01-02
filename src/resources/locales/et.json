@@ -1148,6 +1148,18 @@
                     "description": "Varieeri märkuste ja järjehoidjate visuaalseid märgiseid kas dokumendi servas või tekstis",
                     "name": "Lülita märkme veerised sisse/välja"
                 },
+                "AppZoomIn": {
+                    "description": "",
+                    "name": ""
+                },
+                "AppZoomOut": {
+                    "description": "",
+                    "name": ""
+                },
+                "AppZoomReset": {
+                    "description": "",
+                    "name": ""
+                },
                 "AudioNext": {
                     "description": "Mine esituse järgmise helisegmendi juurde (kehtib EPUB3 meediaülekatete, kõnesünteesi või eelsalvestatud heliraamatu puhul)",
                     "name": "Heliriba järgmine segment"

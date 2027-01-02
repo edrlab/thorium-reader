@@ -3048,6 +3048,18 @@ declare namespace typed_i18n {
         readonly "description": string,
         readonly "name": string
       },
+      readonly "AppZoomIn": {
+        readonly "description": string,
+        readonly "name": string
+      },
+      readonly "AppZoomOut": {
+        readonly "description": string,
+        readonly "name": string
+      },
+      readonly "AppZoomReset": {
+        readonly "description": string,
+        readonly "name": string
+      },
       readonly "AudioNext": {
         readonly "description": string,
         readonly "name": string
@@ -3467,6 +3479,18 @@ declare namespace typed_i18n {
       readonly "description": string,
       readonly "name": string
     },
+    readonly "AppZoomIn": {
+      readonly "description": string,
+      readonly "name": string
+    },
+    readonly "AppZoomOut": {
+      readonly "description": string,
+      readonly "name": string
+    },
+    readonly "AppZoomReset": {
+      readonly "description": string,
+      readonly "name": string
+    },
     readonly "AudioNext": {
       readonly "description": string,
       readonly "name": string
@@ -3726,6 +3750,18 @@ declare namespace typed_i18n {
     readonly "description": string,
     readonly "name": string
   },
+  readonly "AppZoomIn": {
+    readonly "description": string,
+    readonly "name": string
+  },
+  readonly "AppZoomOut": {
+    readonly "description": string,
+    readonly "name": string
+  },
+  readonly "AppZoomReset": {
+    readonly "description": string,
+    readonly "name": string
+  },
   readonly "AudioNext": {
     readonly "description": string,
     readonly "name": string
@@ -3967,6 +4003,15 @@ declare namespace typed_i18n {
   (_: "settings.keyboard.list.AnnotationsToggleMargin", __?: {}): { readonly "description": string, readonly "name": string };
   (_: "settings.keyboard.list.AnnotationsToggleMargin.description", __?: {}): string;
   (_: "settings.keyboard.list.AnnotationsToggleMargin.name", __?: {}): string;
+  (_: "settings.keyboard.list.AppZoomIn", __?: {}): { readonly "description": string, readonly "name": string };
+  (_: "settings.keyboard.list.AppZoomIn.description", __?: {}): string;
+  (_: "settings.keyboard.list.AppZoomIn.name", __?: {}): string;
+  (_: "settings.keyboard.list.AppZoomOut", __?: {}): { readonly "description": string, readonly "name": string };
+  (_: "settings.keyboard.list.AppZoomOut.description", __?: {}): string;
+  (_: "settings.keyboard.list.AppZoomOut.name", __?: {}): string;
+  (_: "settings.keyboard.list.AppZoomReset", __?: {}): { readonly "description": string, readonly "name": string };
+  (_: "settings.keyboard.list.AppZoomReset.description", __?: {}): string;
+  (_: "settings.keyboard.list.AppZoomReset.name", __?: {}): string;
   (_: "settings.keyboard.list.AudioNext", __?: {}): { readonly "description": string, readonly "name": string };
   (_: "settings.keyboard.list.AudioNext.description", __?: {}): string;
   (_: "settings.keyboard.list.AudioNext.name", __?: {}): string;

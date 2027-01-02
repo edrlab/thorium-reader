@@ -1,6 +1,7 @@
 export declare const add_dialog: string;
 export declare const button_secondary_blue: string;
 export declare const c_dialog__box: string;
+export declare const catalog_color_picker: string;
 export declare const close_button: string;
 export declare const CSS_END_components_modals: string;
 export declare const CSS_START_components_modals: string;
@@ -23,6 +24,7 @@ export declare const modal_dialog_overlay: string;
 export declare const modal_dialog_overlay_hidden: string;
 export declare const modal_dialog_reader: string;
 export declare const opds_form_dialog: string;
+export declare const publicationInfo_container: string;
 export declare const react_aria_Button: string;
 export declare const react_aria_ComboBox: string;
 export declare const react_aria_Input: string;

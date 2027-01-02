@@ -89,7 +89,7 @@ const OpdsAddForm: React.FC<IProps> = ({feedsResult}) => {
     // };
 
     return (
-        <section style={{display: "flex", gap: "10px", alignItems: "end", width: "100%", height: "53px", justifyContent: nextLocation ? "space-between" : "end", margin: "0"}}
+        <section style={{display: "flex", gap: "10px", alignItems: "end", width: "100%", minHeight: "53px", justifyContent: nextLocation ? "space-between" : "end", margin: "0"}}
         className={stylesHeader.nav_secondary}>
             {
             nextLocation ?

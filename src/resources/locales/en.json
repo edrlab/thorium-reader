@@ -1148,6 +1148,18 @@
                     "description": "Alternate the annotation and bookmark visual indicators, either in the document margin or in the text",
                     "name": "Toggle Annotation Margin"
                 },
+                "AppZoomIn": {
+                    "description": "Enlarge the interface in the library, catalogs and reader.",
+                    "name": "Zoom In on the Interface"
+                },
+                "AppZoomOut": {
+                    "description": "Reduce the size of the interface in the library, catalogs and reader.",
+                    "name": "Zoom Out of the Interface"
+                },
+                "AppZoomReset": {
+                    "description": "Restore the interface to 100% in the library, catalogs and reader.",
+                    "name": "Reset Interface Zoom"
+                },
                 "AudioNext": {
                     "description": "Move forward to the next audio segment in the narration (EPUB3 Media Overlays, Text To Speech, or pre-recorded audiobook)",
                     "name": "Next Audio Segment"

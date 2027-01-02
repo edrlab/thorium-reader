@@ -27,6 +27,7 @@ import * as CalendarIcon from "readium-desktop/renderer/assets/icons/calendar-ic
 import * as AvatarIcon from "readium-desktop/renderer/assets/icons/avatar-icon.svg";
 
 import { IReaderMenuProps } from "../options-values";
+import { shouldCloseNavigation } from "../readerPanels";
 
 import { useSelector } from "readium-desktop/renderer/common/hooks/useSelector";
 import { useTranslator } from "readium-desktop/renderer/common/hooks/useTranslator";
@@ -149,7 +150,7 @@ export const BookmarkCard: React.FC<{ bookmark: INoteState, isEdited: boolean, t
                     style={{ borderLeft: dockedEditBookmark && "2px solid var(--color-brand-primary)" }}
                     onClick={(e) => {
                         e.preventDefault();
-                        const closeNavAnnotation = !dockedMode && !(e.shiftKey && e.altKey);
+                        const closeNavAnnotation = shouldCloseNavigation(dockedMode, e);
                         if (bookmark.locatorExtended) {
                             goToLocator(bookmark.locatorExtended.locator, closeNavAnnotation);
                         }

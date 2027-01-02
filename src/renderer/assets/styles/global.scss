@@ -376,6 +376,7 @@ section {
 
 .main {
   width: calc(100% - 120px);
+  min-width: 0;
   padding: 10px 30px;
   overflow-y: scroll;
   flex: 6;
@@ -386,9 +387,48 @@ section {
 
   &:has(.footer_wrapper) {
     padding-bottom: 100px;
+    scroll-padding-bottom: 85px;
   }
 
   @include mx.scrollbar_styling;
+}
+
+@media (width <= 600px), (height <= 500px) {
+  .main {
+    padding-inline: 10px;
+    overflow-wrap: anywhere;
+
+    &:has(.footer_wrapper) {
+      padding-bottom: 10px;
+      scroll-padding-bottom: 0;
+    }
+
+    .footer_wrapper {
+      position: static;
+      width: auto;
+      height: auto;
+      flex-wrap: wrap;
+      padding-block: 10px;
+
+      .new_version {
+        width: auto;
+        margin: 0;
+        padding: 0;
+      }
+    }
+
+    .noPublications_container,
+    .noPublications_text {
+      position: static;
+      transform: none;
+      width: auto;
+      height: auto;
+    }
+
+    .noPublications_container > svg {
+      display: none;
+    }
+  }
 }
 
 nav + nav + .main {

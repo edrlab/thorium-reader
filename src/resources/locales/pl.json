@@ -1162,6 +1162,18 @@
                     "description": "Przełączaj wskaźniki wizualne adnotacji i zakładek – na marginesie dokumentu lub w tekście",
                     "name": "Przełącz margines adnotacji"
                 },
+                "AppZoomIn": {
+                    "description": "",
+                    "name": ""
+                },
+                "AppZoomOut": {
+                    "description": "",
+                    "name": ""
+                },
+                "AppZoomReset": {
+                    "description": "",
+                    "name": ""
+                },
                 "AudioNext": {
                     "description": "Przejdź do następnego segmentu audio w narracji (nakładki multimedialne EPUB3, zamiana tekstu na mowę lub audiobook z nagraniem)",
                     "name": "Następny segment audio"

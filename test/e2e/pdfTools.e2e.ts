@@ -360,6 +360,23 @@ test("hidden PDF notes remain navigable after page turns and resizing", async ({
     await expect.poll(() => highlight(pdf)).toMatchObject({ id: mark.id, page: "1", aligned: true });
 });
 
+test("zoom shortcuts in a focused PDF change the interface and preserve the document fit mode", async ({ pdf, desktop }) => {
+    const win = await desktop.app.browserWindow(pdf);
+    await pdf.locator("webview[src*='/web/viewer.html']").click();
+    const mac = process.platform === "darwin";
+    for (const [code, keyCode, percent] of [["Equal", 187, 110], ["Minus", 189, 100], ["Minus", 189, 90], ["Digit0", 48, 100]] as const) {
+        const init = { code, keyCode, ctrlKey: !mac, metaKey: mac, shiftKey: code === "Digit0" && !mac };
+        // PDF.js uses keyCode and listens on window after the guest's document capture listener.
+        await guest(pdf, `for (const type of ["keydown", "keyup"]) {
+            document.querySelector(".textLayer span").dispatchEvent(new KeyboardEvent(type, {
+                ...${JSON.stringify(init)}, bubbles: true, cancelable: true,
+            }));
+        }`);
+        await expect.poll(() => win.evaluate(window => Math.round(window.webContents.getZoomFactor() * 100))).toBe(percent);
+        await expect.poll(() => guest(pdf, "window.PDFViewerApplication.pdfViewer.currentScaleValue")).toBe("page-fit");
+    }
+});
+
 test("the PDF guest forwards keyboard shortcuts and returns focus to the document", async ({ pdf }) => {
     const view = pdf.locator("webview[src*='/web/viewer.html']");
     await view.click();

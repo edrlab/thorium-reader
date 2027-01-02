@@ -54,8 +54,8 @@ import SkipLink from "readium-desktop/renderer/common/components/SkipLink";
 import SVG from "readium-desktop/renderer/common/components/SVG";
 import { TOOLTIP_HOVER_DELAY, TOOLTIP_HOVER_DELAY_EXTRA, ToolTippy } from "readium-desktop/renderer/common/components/Tooltippy";
 import {
-    ensureKeyboardListenerIsInstalled, keyDownEventHandler, keyUpEventHandler,
-    registerKeyboardListener, unregisterKeyboardListener,
+    ensureKeyboardListenerIsInstalled, getAppZoomShortcuts, keyDownEventHandler, keyUpEventHandler,
+    registerKeyboardListener, setAppZoomShortcuts, unregisterKeyboardListener,
 } from "readium-desktop/renderer/common/keyboard";
 import { AnnotationRecovery } from "readium-desktop/renderer/reader/components/AnnotationRecovery";
 import { NavigationAnnouncement, NavigationAnnouncementHandle } from "readium-desktop/renderer/reader/components/NavigationAnnouncement";
@@ -145,6 +145,7 @@ import {
 import {
     IReaderMenuProps, IReaderSettingsProps, isDivinaReadingMode,
 } from "./options-values";
+import { COMPACT_PANEL_QUERY } from "./readerPanels";
 
 import { isAudiobookFn } from "readium-desktop/common/isManifestType";
 import * as ArrowRightIcon from "readium-desktop/renderer/assets/icons/baseline-arrow_forward_ios-24px.svg";
@@ -287,6 +288,7 @@ interface IState {
     contentTableOpen: boolean;
     // settingsOpen: boolean;
     shortcutEnable: boolean;
+    compactPanels: boolean;
     landmarksOpen: boolean;
     landmarkTabOpen: number;
     // menuOpen: boolean;
@@ -320,7 +322,15 @@ interface IState {
     printDialogOpen: boolean;
 }
 
+const hasModalPanel = (props: IProps, compactPanels: boolean) =>
+    (props.menuOpen || props.settingsOpen) && (compactPanels || props.readerConfig.readerDockingMode === "full");
+
 class Reader extends React.Component<IProps, IState> {
+
+    private readonly compactPanelQuery = window.matchMedia?.(COMPACT_PANEL_QUERY);
+    private readonly onPanelSizeChange = (event: MediaQueryListEvent) => {
+        this.setState({ compactPanels: event.matches });
+    };
 
     private _ttsOrMoStateTimeout: NodeJS.Timeout | undefined;
 
@@ -331,6 +341,11 @@ class Reader extends React.Component<IProps, IState> {
     private stopTrackingPublicationFocus: () => void;
 
     private currentDivinaPlayer: any;
+    private pdfKeyboardReady = false;
+    private readonly onPdfKeyboardReady = () => {
+        this.pdfKeyboardReady = true;
+        createOrGetPdfEventBus().dispatch("app-zoom-shortcuts", getAppZoomShortcuts());
+    };
 
     // can be get back wwith withTranslator HOC
     // to remove
@@ -409,7 +424,8 @@ class Reader extends React.Component<IProps, IState> {
 
             contentTableOpen: false,
             // settingsOpen: false,
-            shortcutEnable: true,
+            compactPanels: this.compactPanelQuery?.matches ?? false,
+            shortcutEnable: !hasModalPanel(this.props, this.compactPanelQuery?.matches ?? false),
             landmarksOpen: false,
             landmarkTabOpen: 0,
 
@@ -514,6 +530,7 @@ class Reader extends React.Component<IProps, IState> {
     }
 
     public componentDidMount() {
+        this.compactPanelQuery?.addEventListener("change", this.onPanelSizeChange);
         this.stopTrackingPublicationFocus = trackPublicationFocus(this.mainElRef.current, ipcRenderer);
         // navigatorTTSVoicesSetter(this.props.ttsVoices);
 
@@ -781,30 +798,16 @@ class Reader extends React.Component<IProps, IState> {
         this.props.dispatchReaderTSXMountedAndPublicationIntoViewportLoaded();
     }
 
-    public componentDidUpdate(oldProps: IProps, _oldState: IState) {
+    public componentDidUpdate(oldProps: IProps, oldState: IState) {
 
         if (!keyboardShortcutsMatch(oldProps.keyboardShortcuts, this.props.keyboardShortcuts)) {
             console.log("READER RELOAD KEYBOARD SHORTCUTS");
             this.unregisterAllKeyboardListeners();
             this.registerAllKeyboardListeners();
         }
-        if (this.props.readerConfig.readerDockingMode === "full" && oldProps.menuOpen === true && this.props.menuOpen === false) {
-            this.setState({shortcutEnable: true});
-        }
-        if (this.props.readerConfig.readerDockingMode === "full" && oldProps.settingsOpen === true && this.props.settingsOpen === false) {
-            this.setState({shortcutEnable: true});
-        }
-        if (this.props.readerConfig.readerDockingMode === "full" && oldProps.menuOpen === false && this.props.menuOpen === true) {
-            this.setState({shortcutEnable: false});
-        }
-        if (this.props.readerConfig.readerDockingMode === "full" && oldProps.settingsOpen === false && this.props.settingsOpen === true) {
-            this.setState({shortcutEnable: false});
-        }
-        if (oldProps.readerConfig.readerDockingMode !== "full" && this.props.readerConfig.readerDockingMode === "full") {
-            this.setState({shortcutEnable: false});
-        }
-        if (oldProps.readerConfig.readerDockingMode === "full" && this.props.readerConfig.readerDockingMode !== "full") {
-            this.setState({shortcutEnable: true});
+        const modalPanel = hasModalPanel(this.props, this.state.compactPanels);
+        if (modalPanel !== hasModalPanel(oldProps, oldState.compactPanels)) {
+            this.setState({ shortcutEnable: !modalPanel });
         }
         if (oldProps.ttsState !== this.props.ttsState) {
             if (this._ttsOrMoStateTimeout) {
@@ -878,8 +881,12 @@ class Reader extends React.Component<IProps, IState> {
     }
 
     public componentWillUnmount() {
+        this.compactPanelQuery?.removeEventListener("change", this.onPanelSizeChange);
         this.stopTrackingPublicationFocus();
         ipcRenderer.off("accessibility-support-changed", this.accessibilitySupportChanged);
+        if (this.props.isPdf) {
+            createOrGetPdfEventBus().remove(this.onPdfKeyboardReady, "ready");
+        }
         this.unsubscribePdfAnnotationEvents();
 
         // if (this.mainElRef?.current) {
@@ -1210,6 +1217,7 @@ class Reader extends React.Component<IProps, IState> {
                 <ReaderHeader
                         zenModeButtonRef={this.zenModeButtonRef}
                         shortcutEnable={this.state.shortcutEnable}
+                        compactPanels={this.state.compactPanels}
                         setShortcutEnable={(value: boolean) => this.setState({ "shortcutEnable": value })}
                         infoOpen={this.props.infoOpen}
                         // menuOpen={this.props.menuOpen}
@@ -1326,7 +1334,7 @@ class Reader extends React.Component<IProps, IState> {
                                     style={{
                                         // left: this.props.readerConfig.readerDockingMode === "left" && this.isFixedLayout() ? "372px" : undefined,
                                         // right: this.props.readerConfig.readerDockingMode === "right" && this.isFixedLayout() ? "373px" : undefined,
-                                        inset: this.state.currentLocation?.docInfo?.isVerticalWritingMode || isAudioBook || !this.props.readerConfig.paged || this.props.isPdf || this.props.isDivina ? "0" : this.isFixedLayout() ? "0px 50px" : "75px 50px",
+                                        inset: this.state.currentLocation?.docInfo?.isVerticalWritingMode || isAudioBook || !this.props.readerConfig.paged || this.props.isPdf || this.props.isDivina ? "0" : this.isFixedLayout() ? "0px 50px" : "clamp(0px, 25dvh - 75px, 75px) 50px",
                                         // opacity: this.state.blackoutMask ? 0 : 1,
                                     }}>
                                 </div>
@@ -1378,7 +1386,6 @@ class Reader extends React.Component<IProps, IState> {
                                         }}
                                             aria-label={isRTL ? this.props.__("reader.navigation.screenPrevious") : this.props.__("reader.navigation.screenNext")}
                                             className={(this.props.settingsOpen || this.props.menuOpen) ? (this.props.readerConfig.readerDockingMode === "right" ? stylesReaderFooter.navigation_arrow_docked_right :  stylesReaderFooter.navigation_arrow_right) : stylesReaderFooter.navigation_arrow_right}
-                                            style={{ right: !this.props.readerConfig.paged ? ((this.props.settingsOpen || this.props.menuOpen) && this.props.readerConfig.readerDockingMode === "right" ? "384px" : "15px") : ((this.props.settingsOpen || this.props.menuOpen) && this.props.readerConfig.readerDockingMode === "right" ? "373px" : "4px") }}
                                         >
                                             <SVG ariaHidden={true} svg={ArrowRightIcon} aria-label={this.props.__("reader.svg.right")}/>
                                         </button>
@@ -1480,6 +1487,10 @@ class Reader extends React.Component<IProps, IState> {
     }
 
     private registerAllKeyboardListeners() {
+        setAppZoomShortcuts(this.props.keyboardShortcuts, "reader");
+        if (this.pdfKeyboardReady) {
+            createOrGetPdfEventBus().dispatch("app-zoom-shortcuts", getAppZoomShortcuts());
+        }
 
         registerKeyboardListener(
             true, // listen for key down (not key up)
@@ -1691,6 +1702,7 @@ class Reader extends React.Component<IProps, IState> {
     }
 
     private unregisterAllKeyboardListeners() {
+        setAppZoomShortcuts();
 
         unregisterKeyboardListener(this.onKeyboardAudioSpeedDecrease);
         unregisterKeyboardListener(this.onKeyboardAudioSpeedIncrease);
@@ -2737,6 +2749,7 @@ class Reader extends React.Component<IProps, IState> {
                 });
             });
 
+            createOrGetPdfEventBus().subscribe("ready", this.onPdfKeyboardReady);
             createOrGetPdfEventBus().subscribe("keydown", (payload) => {
                 keyDownEventHandler(payload, payload.elementName, payload.elementAttributes);
             });

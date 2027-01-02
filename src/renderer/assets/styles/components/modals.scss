@@ -100,6 +100,31 @@
   @include mx.scrollbar_styling;
 }
 
+@media (width <= 600px), (height <= 500px) {
+  .modal_dialog:has(.catalog_color_picker, .publicationInfo_container) {
+    min-height: 0;
+    max-height: calc(100vh - 16px);
+    scroll-padding-block: 4px;
+    overflow-wrap: anywhere;
+
+    .modal_dialog_header, .modal_dialog_footer {
+      height: auto;
+      min-height: 50px;
+    }
+
+    .modal_dialog_body {
+      flex: none;
+      overflow: visible;
+    }
+
+    .modal_dialog_footer {
+      position: static;
+      flex-wrap: wrap;
+      margin-inline: 0;
+    }
+  }
+}
+
 .modal_dialog_cover {
   min-height: 0;
   height: calc(100vh - 60px);

@@ -1155,6 +1155,18 @@
                     "description": "",
                     "name": "Ativar/desativar margem de anotações"
                 },
+                "AppZoomIn": {
+                    "description": "",
+                    "name": ""
+                },
+                "AppZoomOut": {
+                    "description": "",
+                    "name": ""
+                },
+                "AppZoomReset": {
+                    "description": "",
+                    "name": ""
+                },
                 "AudioNext": {
                     "description": "",
                     "name": "Segmento áudio seguinte"

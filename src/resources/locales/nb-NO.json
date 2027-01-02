@@ -1148,6 +1148,18 @@
                     "description": "Bytt mellom å vise markører for notater og bokmerker i dokumentmargen eller i teksten",
                     "name": "Bytt plassering av notatmarkører"
                 },
+                "AppZoomIn": {
+                    "description": "",
+                    "name": ""
+                },
+                "AppZoomOut": {
+                    "description": "",
+                    "name": ""
+                },
+                "AppZoomReset": {
+                    "description": "",
+                    "name": ""
+                },
                 "AudioNext": {
                     "description": "Gå frem til neste lydsegment i opplesingen (EPUB 3 Media Overlays, talesyntese eller forhåndsinnspilt lydbok)",
                     "name": "Neste lydsegment"

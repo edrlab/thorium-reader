@@ -1148,6 +1148,18 @@
                     "description": "अङ्कनस्य पुस्तकचिह्नस्य च दृश्यसूचकानां दस्तावेजपार्श्वे पाठे वा परिवर्तनम्",
                     "name": "अङ्कनपार्श्वस्य परिवर्तनम्"
                 },
+                "AppZoomIn": {
+                    "description": "",
+                    "name": ""
+                },
+                "AppZoomOut": {
+                    "description": "",
+                    "name": ""
+                },
+                "AppZoomReset": {
+                    "description": "",
+                    "name": ""
+                },
                 "AudioNext": {
                     "description": "कथने अग्रिमश्रव्यकण्डं प्रति गमनम् (EPUB3 Media Overlays, पाठोच्चारणम्, अथवा पूर्वमुद्रितं श्रव्यपुस्तकम्)",
                     "name": "अग्रिमः श्रव्यकण्डः"

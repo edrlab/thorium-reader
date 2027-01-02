@@ -90,7 +90,7 @@ async function startAndPauseReadaloud(reader: Page) {
     return { audio, view, pausedAt };
 }
 
-test.fixme("TODO #4328: Readaloud stays paused after a late location report for the same fragment", async ({ publication, desktop }) => {
+test("Readaloud stays paused after a late location report for the same fragment", async ({ publication, desktop }) => {
     const reader = await publication("overlay");
     await desktop.waitForChapter("page0.xhtml");
     const { audio, view, pausedAt } = await startAndPauseReadaloud(reader);
@@ -270,6 +270,7 @@ test("fixed-layout pages meet at the spine when fit changes from height to width
     const reader = await publication("spread");
     const left = reader.locator("webview[src*='/page0.xhtml']");
     const right = reader.locator("webview[src*='/page1.xhtml']");
+    await Promise.all([desktop.waitForChapter("page0.xhtml"), desktop.waitForChapter("page1.xhtml")]);
     for (const [width, height] of [[1100, 700], [900, 780]]) {
         await desktop.resize(reader, width, height);
         await expect(async () => {
@@ -283,7 +284,6 @@ test("fixed-layout pages meet at the spine when fit changes from height to width
             expectPx("Spread seam", first.right, second.x);
         }).toPass({ timeout: 12_000 });
     }
-    await Promise.all([desktop.waitForChapter("page0.xhtml"), desktop.waitForChapter("page1.xhtml")]);
     const fit = reader.getByRole("button", { name: "Fit Zoom" });
     await expect(fit).toBeVisible();
     await zoomSpreadToDoubleSize(reader);

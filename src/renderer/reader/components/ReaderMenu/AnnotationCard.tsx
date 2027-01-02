@@ -27,6 +27,7 @@ import * as DeleteIcon from "readium-desktop/renderer/assets/icons/trash-icon.sv
 import { AnnotationEdit } from "../AnnotationEdit";
 
 import { IReaderMenuProps } from "../options-values";
+import { shouldCloseNavigation } from "../readerPanels";
 
 import { IColor } from "@r2-navigator-js/electron/common/highlight";
 import { readerActions } from "readium-desktop/common/redux/actions";
@@ -172,7 +173,7 @@ export const AnnotationCard: React.FC<{ annotation: INoteState, isEdited: boolea
                     style={{ borderLeft: dockedEditAnnotation && "2px solid var(--color-brand-primary)" }}
                     onClick={(e) => {
                         e.preventDefault();
-                        const closeNavAnnotation = !dockedMode && !(e.shiftKey && e.altKey);
+                        const closeNavAnnotation = shouldCloseNavigation(dockedMode, e);
                         if (annotationPanelNavigation?.type === "epub") {
                             goToLocator(annotationPanelNavigation.locator, closeNavAnnotation);
                         } else if (annotationPanelNavigation?.type === "pdf") {

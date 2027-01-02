@@ -4,16 +4,19 @@ import { openPreface } from "../accessibility/fixtures";
 import { test as base } from "./fixtures";
 import { box, expectBox, expectPx } from "./layout";
 
+const longVoice = "Microsoft Hazel - English (Great Britain)";
+
 const test = base.extend<{ reader: Page }>({
     reader: async ({ desktop }, use) => {
-        await desktop.app.context().addInitScript(() => {
+        await desktop.app.context().addInitScript((voiceName) => {
             if (!location.pathname.endsWith("/index_reader.html")) return;
             speechSynthesis.getVoices = () => [
                 { name: "Aria US", lang: "en-US", voiceURI: "aria", localService: true, default: true },
                 { name: "Emma UK", lang: "en-GB", voiceURI: "emma", localService: true, default: false },
+                { name: voiceName, lang: "en-GB", voiceURI: "hazel", localService: true, default: false },
                 { name: "Luc FR", lang: "fr-FR", voiceURI: "luc", localService: true, default: false },
             ];
-        });
+        }, longVoice);
         await desktop.app.evaluate(({ session }, filePath) => {
             session.fromPartition("persist:readium2pubwebview").registerPreloadScript({ type: "frame", filePath });
         }, resolve(__dirname, "silent-speech.cjs"));
@@ -139,6 +142,25 @@ test("TTS playback stays centered through sentence changes, pause, resume and st
     }).toPass({ timeout: 10_000 });
 });
 
+test("the full TTS voice name remains visible beside the suggestions button after resizing", { tag: "@layout" }, async ({ desktop, reader }) => {
+    const { button, choose } = speechControls(reader);
+    await desktop.resize(reader, 1280, 800);
+    await button("TTS options").click();
+    await choose("TTS voice", longVoice);
+    const voice = reader.getByRole("combobox", { name: "TTS voice" });
+    const arrow = button("Show suggestions TTS voice");
+    const win = await desktop.app.browserWindow(reader);
+    await win.evaluate(window => window.setContentSize(1024, 768));
+    await expect.poll(() => reader.evaluate(() => [innerWidth, innerHeight])).toEqual([1024, 768]);
+    await expect(voice).toHaveValue(longVoice);
+    await expect(voice).toBeInViewport({ ratio: 0.99 });
+    await expect(async () => {
+        const [field, toggle] = await Promise.all([box(voice), box(arrow)]);
+        expect(field.right).toBeLessThanOrEqual(toggle.x);
+        expect(await voice.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    }).toPass({ timeout: 10_000 });
+});
+
 test("TTS language and voice lists stay anchored across language changes and resizing", { tag: "@layout" }, async ({ desktop, reader }) => {
     const { button } = speechControls(reader);
     const field = (name: string) => reader.getByRole("combobox", { name: new RegExp(name) });
@@ -146,7 +168,6 @@ test("TTS language and voice lists stay anchored across language changes and res
     const select = async (name: string, value: string) => {
         const trigger = button("Show suggestions " + name);
         const [frame, input, arrow] = await Promise.all([box(group(name)), box(field(name)), box(trigger)]);
-        expectPx(name + " width", frame.width, 292);
         expectPx(name + " height", frame.height, 30);
         expectPx(name + " input inset", input.x - frame.x, 3);
         expectPx(name + " arrow inset", frame.right - arrow.right, 11);
@@ -159,7 +180,8 @@ test("TTS language and voice lists stay anchored across language changes and res
             expectPx(name + " list left", popup.x, frame.x);
             expectPx(name + " list gap", popup.y - frame.bottom, 8);
             expectPx(name + " row inset", row.x - popup.x, 1);
-            expectPx(name + " row width", row.width, frame.width);
+            expectPx(name + " list width", popup.width, frame.width);
+            expectPx(name + " row width", row.width, frame.width - 2);
         }).toPass({ timeout: 10_000 });
         await option.click();
         await expect(field(name)).toHaveValue(value);
@@ -169,6 +191,7 @@ test("TTS language and voice lists stay anchored across language changes and res
         await desktop.resize(reader, width, 740);
         await button("TTS options").click();
         const [language, voice] = await Promise.all([box(group("TTS language")), box(group("TTS voice"))]);
+        expectPx("Voice field width", voice.width, width === 1100 ? 340 : 280);
         expectPx("Voice column left", voice.x, language.x);
         expectPx("Voice column right", voice.right, language.right);
         expect(voice.y).toBeGreaterThan(language.bottom);

@@ -48,16 +48,30 @@ test("RTL page arrows turn two-column spreads left and bring the first column ba
     await expect(two).toBeChecked();
     await reader.keyboard.press("Escape");
     await expect(two).toBeHidden();
+    const view = reader.locator("webview[src*='/page0.xhtml']");
+    // The guest restores its location asynchronously after reflow, even after the columns fit.
+    const reflow = await view.evaluateHandle(element => {
+        const state = { ready: false };
+        const receive = (event: Event) => {
+            if ((event as Electron.IpcMessageEvent).channel === "R2_EVENT_READING_LOCATION" &&
+                element.clientHeight === 356) {
+                state.ready = true;
+                element.removeEventListener("ipc-message", receive);
+            }
+        };
+        element.addEventListener("ipc-message", receive);
+        return state;
+    });
     await desktop.resize(reader, 1100, 620);
+    await expect.poll(() => reflow.evaluate(state => state.ready)).toBe(true);
     const next = reader.getByRole("button", { name: "Go forward", exact: true });
     const previous = reader.getByRole("button", { name: "Go backward", exact: true });
-    const view = reader.locator("webview[src*='/page0.xhtml']");
     for (const [action, offset] of [[undefined, 0], [next, -1000], [previous, 0]] as const) {
         if (action) await action.click();
         await expect(async () => {
             const [forward, backward, guest] = await Promise.all([box(next), box(previous), box(view)]);
-            expectBox("RTL forward on left", forward, { x: 2, y: 160, width: 50, height: 300 });
-            expectBox("RTL backward on right", backward, { x: 1046, y: 160, width: 50, height: 300 });
+            expectBox("RTL forward on left", forward, { x: 2, y: guest.centerY - 150, width: 50, height: 300 });
+            expectBox("RTL backward on right", backward, { x: 1046, y: guest.centerY - 150, width: 50, height: 300 });
             expectBox("RTL guest", guest, { x: 50, y: 145, width: 1000, height: 356 });
             const { scroll, total, columns } = await view.evaluate(el => (el as Electron.WebviewTag).executeJavaScript(`({
                 scroll: document.documentElement.scrollLeft,

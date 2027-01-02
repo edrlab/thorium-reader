@@ -1176,6 +1176,18 @@
                     "description": "بدّل بين المؤشرات البصرية للتعليقات التوضيحية والإشارات المرجعية، سواء في الهامش أو داخل النص",
                     "name": "تبديل هامش التعليقات"
                 },
+                "AppZoomIn": {
+                    "description": "",
+                    "name": ""
+                },
+                "AppZoomOut": {
+                    "description": "",
+                    "name": ""
+                },
+                "AppZoomReset": {
+                    "description": "",
+                    "name": ""
+                },
                 "AudioNext": {
                     "description": "التنقل إلى المقطع الصوتي التالي في السرد (EPUB Media Overlays، Text To Speech ، أو الكتاب الصوتي المسجل مسبقًا)",
                     "name": "المقطع الصوتي التالي"
