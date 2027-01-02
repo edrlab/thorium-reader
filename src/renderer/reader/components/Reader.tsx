@@ -55,7 +55,7 @@ import SVG from "readium-desktop/renderer/common/components/SVG";
 import { TOOLTIP_HOVER_DELAY, TOOLTIP_HOVER_DELAY_EXTRA, ToolTippy } from "readium-desktop/renderer/common/components/Tooltippy";
 import {
     ensureKeyboardListenerIsInstalled, keyDownEventHandler, keyUpEventHandler,
-    registerKeyboardListener, unregisterKeyboardListener,
+    registerKeyboardListener, setAppZoomShortcuts, unregisterKeyboardListener,
 } from "readium-desktop/renderer/common/keyboard";
 import { AnnotationRecovery } from "readium-desktop/renderer/reader/components/AnnotationRecovery";
 import { NavigationAnnouncement, NavigationAnnouncementHandle } from "readium-desktop/renderer/reader/components/NavigationAnnouncement";
@@ -1479,6 +1479,7 @@ class Reader extends React.Component<IProps, IState> {
     }
 
     private registerAllKeyboardListeners() {
+        setAppZoomShortcuts(this.props.keyboardShortcuts);
 
         registerKeyboardListener(
             true, // listen for key down (not key up)
@@ -1690,6 +1691,7 @@ class Reader extends React.Component<IProps, IState> {
     }
 
     private unregisterAllKeyboardListeners() {
+        setAppZoomShortcuts();
 
         unregisterKeyboardListener(this.onKeyboardAudioSpeedDecrease);
         unregisterKeyboardListener(this.onKeyboardAudioSpeedIncrease);

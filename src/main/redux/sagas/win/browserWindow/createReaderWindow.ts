@@ -14,6 +14,7 @@ import { SagaGenerator } from "typed-redux-saga";
 import { buffers, END, eventChannel } from "redux-saga";
 import { diMainGet, saveReaderWindowInDi } from "readium-desktop/main/di";
 import { setMenu } from "readium-desktop/main/menu";
+import { registerAppZoom } from "readium-desktop/main/tools/appZoom";
 import { winActions } from "readium-desktop/main/redux/actions";
 import {
     _RENDERER_READER_BASE_URL,
@@ -78,6 +79,7 @@ export function* createReaderWindow(publicationIdentifier: string, manifestUrl: 
         },
         icon: path.join(__dirname, "assets/icons/icon.png"),
     });
+    registerAppZoom(readerWindow);
     registerWindowFocusTracking(readerWindow, "reader", logWindowFocusTime);
     readerWindow.on("focus", () => {
         readerWindow.webContents?.send("window-focus");

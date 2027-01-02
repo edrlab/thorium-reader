@@ -1155,6 +1155,18 @@
                     "description": "Alterne os indicadores visuais de anotações e marcadores, exibindo-os na margem do documento ou no próprio texto",
                     "name": "Ativar/desativar margem de anotações"
                 },
+                "AppZoomIn": {
+                    "description": "",
+                    "name": ""
+                },
+                "AppZoomOut": {
+                    "description": "",
+                    "name": ""
+                },
+                "AppZoomReset": {
+                    "description": "",
+                    "name": ""
+                },
                 "AudioNext": {
                     "description": "Ir para o próximo segmento de áudio da narração (Media Overlays do EPUB 3, TTS ou audiolivro pré-gravado)",
                     "name": "Próximo segmento de áudio"

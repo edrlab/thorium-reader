@@ -1,5 +1,90 @@
 import { expect } from "@playwright/test";
-import { applyTextSpacing, openPreface, selectPreface, setAppZoom, test } from "./fixtures";
+import { applyTextSpacing, openPreface, selectPreface, setAppZoom, test, thoriumWindow } from "./fixtures";
+
+const resetZoom = process.platform === "darwin" ? "Meta+Digit0" : "Control+Shift+Digit0";
+
+test("interface zoom works from the book and reader controls independently of fixed-layout reset", async ({ app, reader }) => {
+    await setAppZoom(app, reader, 1);
+    await openPreface(reader, app);
+    const readerWindow = await app.browserWindow(reader);
+    const zoom = () => readerWindow.evaluate(win => Math.round(win.webContents.getZoomFactor() * 100));
+    await reader.keyboard.press("ControlOrMeta+Shift+Equal");
+    await expect.poll(zoom).toBe(110);
+    await reader.getByRole("button", { name: "Reader settings", exact: true }).focus();
+    await reader.keyboard.press("Control+Digit0");
+    await reader.keyboard.press("ControlOrMeta+NumpadAdd");
+    await expect.poll(zoom).toBe(125);
+    await reader.keyboard.press("ControlOrMeta+NumpadSubtract");
+    await expect.poll(zoom).toBe(110);
+    for (let i = 0; i < 8; i++) {
+        await reader.keyboard.press("ControlOrMeta+Equal");
+    }
+    await expect.poll(() => reader.evaluate(() => window.innerWidth)).toBe(320);
+    await reader.keyboard.press("ControlOrMeta+Minus");
+    await expect.poll(zoom).toBe(300);
+    await reader.keyboard.press(resetZoom);
+    await expect.poll(zoom).toBe(100);
+    for (let i = 0; i < 6; i++) {
+        await reader.keyboard.press("ControlOrMeta+Minus");
+    }
+    await expect.poll(zoom).toBe(50);
+});
+
+test("interface zoom from a library search field applies to current and future readers", async ({ app, library, reader }) => {
+    await expect(reader.locator("webview").first()).toBeVisible();
+    const readerWindow = await app.browserWindow(reader);
+    const libraryWindow = await app.browserWindow(library);
+    await libraryWindow.evaluate(win => win.show());
+    await library.bringToFront();
+    await library.getByRole("button", { name: "Application Settings" }).click();
+    const dialog = library.getByRole("dialog");
+    await dialog.getByRole("tab", { name: "Keyboard shortcuts" }).click();
+    await dialog.getByPlaceholder("Type to search a shortcut").press("ControlOrMeta+Minus");
+    await expect.poll(() => libraryWindow.evaluate(win => Math.round(win.webContents.getZoomFactor() * 100))).toBe(90);
+    await expect.poll(() => readerWindow.evaluate(win => Math.round(win.webContents.getZoomFactor() * 100))).toBe(90);
+    await library.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    await reader.bringToFront();
+    await reader.getByRole("button", { name: /Close this reading window/ }).click();
+    await expect.poll(() => reader.isClosed()).toBe(true);
+    await library.bringToFront();
+    await library.getByRole("main").getByText("Accessible EPUB 3", { exact: true }).first().click();
+    const reopened = await thoriumWindow(app, "reader");
+    await expect(reopened.locator("webview").first()).toBeVisible();
+    const reopenedWindow = await app.browserWindow(reopened);
+    await expect.poll(() => reopenedWindow.evaluate(win => Math.round(win.webContents.getZoomFactor() * 100))).toBe(90);
+    await reopened.keyboard.press(resetZoom);
+    await expect.poll(() => libraryWindow.evaluate(win => win.webContents.getZoomFactor())).toBe(1);
+});
+
+test("editing interface zoom captures shortcuts without zooming and updates the open reader", async ({ app, reader, library }) => {
+    await expect(reader.locator("webview").first()).toBeVisible();
+    const win = await app.browserWindow(library);
+    await win.evaluate(window => window.show());
+    await library.bringToFront();
+    await library.getByRole("button", { name: "Application Settings" }).click();
+    const dialog = library.getByRole("dialog");
+    await dialog.getByRole("tab", { name: "Keyboard shortcuts" }).click();
+    await dialog.getByPlaceholder("Type to search a shortcut").fill("Zoom In on the Interface");
+    await dialog.getByRole("button", { name: /^Edit \(Zoom In on the Interface\)/ }).click();
+    const capture = dialog.locator("[data-shortcut-capture]");
+    await capture.press("ControlOrMeta+Equal");
+    await capture.press("ControlOrMeta+F8");
+    await dialog.getByRole("button", { name: /^Save \(Zoom In on the Interface\)/ }).click();
+    await expect(dialog.getByRole("button", { name: /^Edit \(Zoom In on the Interface\)/ })).toHaveAttribute("aria-label", /F8/);
+    expect(await win.evaluate(window => window.webContents.getZoomFactor())).toBe(1);
+    await library.keyboard.press("Escape");
+    await reader.bringToFront();
+    await reader.keyboard.press("ControlOrMeta+F8");
+    const readerWindow = await app.browserWindow(reader);
+    const zoom = () => readerWindow.evaluate(window => Math.round(window.webContents.getZoomFactor() * 100));
+    await expect.poll(zoom).toBe(110);
+    await reader.keyboard.press("ControlOrMeta+Equal");
+    await reader.keyboard.press("ControlOrMeta+Shift+Equal");
+    await reader.keyboard.press("ControlOrMeta+NumpadAdd");
+    await reader.keyboard.press("ControlOrMeta+Minus");
+    await expect.poll(zoom).toBe(100);
+});
 
 test("the library grid and table fit the main area at 400% zoom", async ({ library, reader, app }) => {
     await reader.getByRole("button", { name: /Close this reading window/ }).click();

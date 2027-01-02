@@ -1162,6 +1162,18 @@
                     "description": "Perjungti pastabų ir skirtukų vaizdinius indikatorius dokumento paraštėje arba tekste",
                     "name": "Perjungti paraštės pastabą"
                 },
+                "AppZoomIn": {
+                    "description": "",
+                    "name": ""
+                },
+                "AppZoomOut": {
+                    "description": "",
+                    "name": ""
+                },
+                "AppZoomReset": {
+                    "description": "",
+                    "name": ""
+                },
                 "AudioNext": {
                     "description": "Pereiti prie kito garso segmento pasakojime (EPUB3 leidinyje su teksto ir garso sinchronizacija, balso sintezėje arba iš anksto įrašytoje garsinėje knygoje)",
                     "name": "Kitas garso segmentas"

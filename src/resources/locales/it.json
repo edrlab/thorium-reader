@@ -1155,6 +1155,18 @@
                     "description": "Alternare gli indicatori visivi delle note e dei segnalibri nel margine del documento o nel testo",
                     "name": "Attiva/disattiva l'annotazione a margine"
                 },
+                "AppZoomIn": {
+                    "description": "",
+                    "name": ""
+                },
+                "AppZoomOut": {
+                    "description": "",
+                    "name": ""
+                },
+                "AppZoomReset": {
+                    "description": "",
+                    "name": ""
+                },
                 "AudioNext": {
                     "description": "Passa al segmento audio successivo nella narrazione (EPUB3 Media Overlays, sintesi vocale o audiolibro preregistrato)",
                     "name": "Segmento audio successivo"

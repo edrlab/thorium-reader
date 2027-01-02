@@ -1141,6 +1141,18 @@
                     "description": "交替显示注释和书签的视觉标记，位置可在文档页边或文本中",
                     "name": "切换注释边距"
                 },
+                "AppZoomIn": {
+                    "description": "",
+                    "name": ""
+                },
+                "AppZoomOut": {
+                    "description": "",
+                    "name": ""
+                },
+                "AppZoomReset": {
+                    "description": "",
+                    "name": ""
+                },
                 "AudioNext": {
                     "description": "向前移动到叙述中的下一个音频片段（EPUB3 媒体覆盖、文本转语音或预录有声读物）",
                     "name": "下一个音频片段"

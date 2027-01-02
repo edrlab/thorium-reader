@@ -1155,6 +1155,18 @@
                     "description": "Alternar los indicadores visuales de texto resaltado y marcadores, ya sea en el margen del documento o en el texto",
                     "name": "Alternar entre los indicadores visuales"
                 },
+                "AppZoomIn": {
+                    "description": "",
+                    "name": ""
+                },
+                "AppZoomOut": {
+                    "description": "",
+                    "name": ""
+                },
+                "AppZoomReset": {
+                    "description": "",
+                    "name": ""
+                },
                 "AudioNext": {
                     "description": "Pasa al siguiente fragmento de audio de la narración (superposiciones multimedia EPUB3, síntesis de voz o audiolibro pregrabado)",
                     "name": "Siguiente fragmento de audio"

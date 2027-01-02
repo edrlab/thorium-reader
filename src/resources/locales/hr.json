@@ -1155,6 +1155,18 @@
                     "description": "Naizmjenično prikazuj vizualne oznake za anotacije i knjižne oznake, bilo na margini dokumenta ili unutar teksta",
                     "name": "Uključi/isključi marginu anotacije"
                 },
+                "AppZoomIn": {
+                    "description": "",
+                    "name": ""
+                },
+                "AppZoomOut": {
+                    "description": "",
+                    "name": ""
+                },
+                "AppZoomReset": {
+                    "description": "",
+                    "name": ""
+                },
                 "AudioNext": {
                     "description": "Prijeđi na sljedeći audio segment u pripovijedanju (EPUB3 Media Overlays, čitanje naglas ili audioknjiga)",
                     "name": "Sljedeći audio segment"

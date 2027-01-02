@@ -1162,6 +1162,18 @@
                     "description": "Izmenjujte vizualne indikatorje pripisov in zaznamkov, bodisi na robu dokumenta bodisi v besedilu",
                     "name": "Preklopi rob pripisov"
                 },
+                "AppZoomIn": {
+                    "description": "",
+                    "name": ""
+                },
+                "AppZoomOut": {
+                    "description": "",
+                    "name": ""
+                },
+                "AppZoomReset": {
+                    "description": "",
+                    "name": ""
+                },
                 "AudioNext": {
                     "description": "Premakni se naprej na naslednji zvočni segment v pripovedovanju (EPUB3 medijski prekrivni elementi, pretvorba besedila v govor ali vnaprej posneta zvočna knjiga)",
                     "name": "Naslednji zvočni segment"

@@ -1148,6 +1148,18 @@
                     "description": "Växla mellan de visuella indikatorerna för anteckningar och bokmärken, antingen i dokumentmarginalen eller i texten",
                     "name": "Slå på/av anteckningsmarginal"
                 },
+                "AppZoomIn": {
+                    "description": "",
+                    "name": ""
+                },
+                "AppZoomOut": {
+                    "description": "",
+                    "name": ""
+                },
+                "AppZoomReset": {
+                    "description": "",
+                    "name": ""
+                },
                 "AudioNext": {
                     "description": "Gå framåt till nästa ljudavsnitt (e-bok med text och ljud, text-till-tal eller ljudbok)",
                     "name": "Nästa ljudavsnitt"

@@ -26,7 +26,7 @@ import {
     TranslatorProps, withTranslator,
 } from "readium-desktop/renderer/common/components/hoc/translator";
 import {
-    ensureKeyboardListenerIsInstalled, registerKeyboardListener, unregisterKeyboardListener,
+    ensureKeyboardListenerIsInstalled, registerKeyboardListener, setAppZoomShortcuts, unregisterKeyboardListener,
 } from "readium-desktop/renderer/common/keyboard";
 
 import LibraryHeader from "./LibraryHeader";
@@ -181,6 +181,7 @@ class LibraryLayout extends React.Component<IProps, undefined> {
     }
 
     private registerAllKeyboardListeners() {
+        setAppZoomShortcuts(this.props.keyboardShortcuts);
         registerKeyboardListener(
             true, // listen for key up (not key down)
             this.props.keyboardShortcuts.FocusMain,
@@ -198,6 +199,7 @@ class LibraryLayout extends React.Component<IProps, undefined> {
     }
 
     private unregisterAllKeyboardListeners() {
+        setAppZoomShortcuts();
         unregisterKeyboardListener(this.onKeyboardFocusMain);
         unregisterKeyboardListener(this.onKeyboardFocusToolbar);
         unregisterKeyboardListener(this.onKeyboardToggleScreenReaderOptimize);

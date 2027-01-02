@@ -30,6 +30,13 @@ export interface TKeyboardShortcut extends Partial<TKeyboardShortcutModifiers> {
 }
 // export type TKeyboardShortcutReadOnly = Readonly<TKeyboardShortcut>;
 
+const appZoomModifiers = {
+    meta: process.platform === "darwin",
+    control: process.platform !== "darwin",
+    alt: false,
+    shift: false,
+};
+
 const _defaults_ = {
     // help: {
     //     meta: false,
@@ -506,6 +513,23 @@ const _defaults_ = {
         scope: ["reader"],
     } satisfies TKeyboardShortcutFull,
 
+    AppZoomIn: {
+        ...appZoomModifiers,
+        key: "Equal",
+        scope: ["reader", "bookshelf", "catalogs"],
+    } satisfies TKeyboardShortcutFull,
+    AppZoomOut: {
+        ...appZoomModifiers,
+        key: "Minus",
+        scope: ["reader", "bookshelf", "catalogs"],
+    } satisfies TKeyboardShortcutFull,
+    AppZoomReset: {
+        ...appZoomModifiers,
+        // Ctrl+0 already resets fixed-layout pages.
+        shift: process.platform !== "darwin",
+        key: "Digit0",
+        scope: ["reader", "bookshelf", "catalogs"],
+    } satisfies TKeyboardShortcutFull,
     FXLZoomReset: {
         meta: false,
         alt: false,

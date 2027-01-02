@@ -1148,6 +1148,18 @@
                     "description": "Wissel de visuele aanduidingen voor annotaties en bladwijzers af, hetzij in de marge van het document, hetzij in de tekst",
                     "name": "Schakelaar Annotatie Marge"
                 },
+                "AppZoomIn": {
+                    "description": "",
+                    "name": ""
+                },
+                "AppZoomOut": {
+                    "description": "",
+                    "name": ""
+                },
+                "AppZoomReset": {
+                    "description": "",
+                    "name": ""
+                },
                 "AudioNext": {
                     "description": "Verplaats Vooruit naar het volgende audio fragment in de vertelling (EPUB3 Media Overlappingen, Tekst Naar Spraak, of voorafgaand opgenomen audioboek)",
                     "name": "Volgend audiofragment"

@@ -1155,6 +1155,18 @@
                     "description": "Affiche les marques d'annotation du texte à la marge ou inversement",
                     "name": "Basculer la marge d'annotation"
                 },
+                "AppZoomIn": {
+                    "description": "Agrandir l’interface de la bibliothèque, des catalogues et du lecteur.",
+                    "name": "Agrandir l’interface"
+                },
+                "AppZoomOut": {
+                    "description": "Réduire la taille de l’interface de la bibliothèque, des catalogues et du lecteur.",
+                    "name": "Réduire l’interface"
+                },
+                "AppZoomReset": {
+                    "description": "Rétablir le zoom à 100 % dans la bibliothèque, les catalogues et le lecteur.",
+                    "name": "Réinitialiser le zoom de l’interface"
+                },
                 "AudioNext": {
                     "description": "Dans la fenêtre du lecteur, appelle la commande « suivant » pour l'audio (synthèse vocale, lecture à voix haute ou « avance rapide » pour les livres audio)",
                     "name": "Segment audio suivant"

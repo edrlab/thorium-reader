@@ -8,9 +8,12 @@
 // https://developer.mozilla.org/en-US/docs/Web/API/KeyboardEvent/code/code_values
 
 import {
-    DEBUG_KEYBOARD, defaultKeyboardShortcuts, IKeyboardEvent, keyboardShortcutMatch, TKeyboardShortcut,
+    DEBUG_KEYBOARD, defaultKeyboardShortcuts, IKeyboardEvent, keyboardShortcutMatch, keyboardShortcutMatches,
+    TKeyboardShortcut, TKeyboardShortcutsMap,
 } from "readium-desktop/common/keyboard";
 
+import { winIpc } from "readium-desktop/common/ipc";
+import { ObjectKeys } from "readium-desktop/utils/object-keys-values";
 import { ipcRenderer } from "electron";
 
 import os from "node:os";
@@ -63,11 +66,39 @@ const KEY_CODES = new Set<string>(_keyOptionsNumpads.concat(
     ["Slash", "Backslash", "IntlBackslash"],
     ["Period", "Comma", "Quote", "Backquote", "Minus", "Equal", "Semicolon"],
     ["CapsLock", "Insert", "PrintScreen"],
-    ["NumLock", "NumpadMultiply", "NumpadEqual", "NumpadSubtract", "NumpadDecimal", "NumpadEnter", "NumpadDivide"],
+    ["NumLock", "NumpadMultiply", "NumpadEqual", "NumpadAdd", "NumpadSubtract", "NumpadDecimal", "NumpadEnter", "NumpadDivide"],
 ));
 // https://developer.mozilla.org/en-US/docs/Web/API/KeyboardEvent/code/code_values
 
 const _elementNameBlacklist: string[] = [];
+
+const zoomBindings: Array<{ shortcut: TKeyboardShortcut; command: winIpc.AppZoomCommand; isDefault: boolean }> = [];
+
+export function setAppZoomShortcuts(shortcuts?: TKeyboardShortcutsMap) {
+    zoomBindings.length = 0;
+    if (!shortcuts) {
+        return;
+    }
+    const keypad = { AppZoomIn: "NumpadAdd", AppZoomOut: "NumpadSubtract", AppZoomReset: "Numpad0" };
+    const ids = ObjectKeys(shortcuts);
+    for (const command of ObjectKeys(keypad)) {
+        const shortcut = shortcuts[command];
+        const isDefault = keyboardShortcutMatches(shortcut, defaultKeyboardShortcuts[command]);
+        const bindings = [shortcut];
+        if (isDefault) {
+            bindings.push({ ...shortcut, key: keypad[command] });
+            if (command === "AppZoomIn") {
+                bindings.push({ ...shortcut, shift: true }); // Shift+= produces + on US keyboards.
+            }
+        }
+        for (const binding of bindings) {
+            // Keep existing user shortcuts working when introducing new defaults.
+            if (!isDefault || !ids.some(id => id !== command && keyboardShortcutMatches(shortcuts[id], binding))) {
+                zoomBindings.push({ shortcut: binding, command, isDefault });
+            }
+        }
+    }
+}
 
 const keyDownUpEventHandler = (
     ev: IKeyboardEvent,
@@ -118,6 +149,18 @@ const keyDownUpEventHandler = (
         if (DEBUG_KEYBOARD) {
             console.log("blacklist check KEY " +
                 (keyDown ? "DOWN" : "UP"), elementName, JSON.stringify(elementAttributes, null, 2));
+        }
+        // Events from EPUB and PDF guests must zoom the host interface, too.
+        if (keyDown && !("data-shortcut-capture" in elementAttributes)) {
+            const zoom = zoomBindings.find(({ shortcut, isDefault }) =>
+                (!isBlackListed || isDefault) && keyboardShortcutMatch(shortcut, ev));
+            if (zoom) {
+                if (ev instanceof KeyboardEvent) {
+                    ev.preventDefault();
+                }
+                ipcRenderer.send(winIpc.APP_ZOOM_CHANNEL, zoom.command);
+                return;
+            }
         }
         if (isBlackListed || elementName && _elementNameBlacklist.includes(elementName)) {
             if (DEBUG_KEYBOARD) {

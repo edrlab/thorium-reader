@@ -14,6 +14,7 @@ import { logWindowFocusTime } from "readium-desktop/main/analytics/window";
 import { registerWindowFocusTracking } from "readium-desktop/main/analytics/windowFocus";
 import { diMainGet } from "readium-desktop/main/di";
 import { setMenu } from "readium-desktop/main/menu";
+import { registerAppZoom } from "readium-desktop/main/tools/appZoom";
 import { winActions } from "readium-desktop/main/redux/actions";
 import { RootState } from "readium-desktop/main/redux/states";
 import { registerWindowsLibraryTray } from "readium-desktop/main/tools/libraryTray";
@@ -68,6 +69,7 @@ export function* createLibraryWindow(_action: winActions.library.openRequest.TAc
         },
         icon: path.join(__dirname, "assets/icons/icon.png"),
     });
+    registerAppZoom(libWindow);
     registerWindowFocusTracking(libWindow, "library", logWindowFocusTime);
 
     debug("LibraryWindow new BrowserWindow instancied");

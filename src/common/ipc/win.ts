@@ -13,6 +13,8 @@ export enum EventType {
 }
 
 export const CHANNEL = "WIN";
+export const APP_ZOOM_CHANNEL = "APP_ZOOM";
+export type AppZoomCommand = "AppZoomIn" | "AppZoomOut" | "AppZoomReset";
 
 export interface EventPayload {
     type: EventType;
