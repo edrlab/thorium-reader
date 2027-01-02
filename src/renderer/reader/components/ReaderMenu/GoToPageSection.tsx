@@ -25,7 +25,6 @@ import { IReaderRootState } from "readium-desktop/common/redux/states/renderer/r
 import { trimNormaliseWhitespaceAndCollapse } from "readium-desktop/common/string";
 import { IReaderMenuProps } from "../options-values";
 import { MiniLocatorExtended } from "readium-desktop/common/redux/states/locatorInitialState";
-import { canGoToPage } from "../../canGoToPage";
 
 
 // eslint-disable-next-line @typescript-eslint/no-empty-interface
@@ -45,8 +44,7 @@ export const GoToPageSection: React.FC<IBaseProps & { totalPages?: number }> = (
     const r2Publication = useSelector((state: IReaderRootState) => state.reader.info.r2Publication);
     const dockingMode = useReaderConfig("readerDockingMode");
     const dockedMode = dockingMode !== "full";
-    const pdfPages = totalPagesFromProps || r2Publication?.Metadata?.NumberOfPages || 1;
-    let totalPages = `${isPdf ? pdfPages : totalPagesFromProps}`;
+    let totalPages = `${totalPagesFromProps}`;
     const goToRef = React.useRef<HTMLInputElement>();
 
     const [refreshError, setRefreshError] = React.useState(false);
@@ -71,14 +69,22 @@ export const GoToPageSection: React.FC<IBaseProps & { totalPages?: number }> = (
             return;
         }
 
+        // this.props.currentLocation.docInfo.isFixedLayout
+        const isFixedLayoutPublication = !r2Publication.PageList &&
+            r2Publication.Metadata?.Rendition?.Layout === "fixed";
+
         const pageNbr = trimNormaliseWhitespaceAndCollapse(goToRef.current.value);
-        const pageNumber = /^\d+$/.test(pageNbr) ? Number(pageNbr) : NaN;
-        if (isFixedLayoutNoPageList) {
-            const spineLink = r2Publication.Spine?.[pageNumber - 1];
-            if (spineLink) {
-                setPageError(false);
-                handleLinkClick(undefined, spineLink.Href, closeNavPanel);
-                return;
+        if (isFixedLayoutPublication) {
+            try {
+                const spineIndex = parseInt(pageNbr, 10) - 1;
+                const spineLink = r2Publication.Spine[spineIndex];
+                if (spineLink) {
+                    setPageError(false);
+                    handleLinkClick(undefined, spineLink.Href, closeNavPanel);
+                    return;
+                }
+            } catch (_e) {
+                // ignore error
             }
 
             setRefreshError(true);
@@ -107,11 +113,22 @@ export const GoToPageSection: React.FC<IBaseProps & { totalPages?: number }> = (
                     return;
                 }
             } else if (isPdf) {
-                if (pageNumber >= 1 && pageNumber <= pdfPages) {
+                const nPages = r2Publication.Metadata?.NumberOfPages || 1;
+                let pageStr = "";
+                try {
+                    const n = parseInt(pageNbr, 10);
+                    if (Number.isInteger(n)) { // NaN
+                        if (n >= 1 && n <= nPages) {
+                            pageStr = String(n);
+                        }
+                    }
+                } catch (_e) {
+                }
+                if (pageStr) {
                     setPageError(false);
 
                     const loc = {
-                        href: String(pageNumber),
+                        href: pageStr,
                         locations: { progression: 1 },
                     };
                     goToLocator(loc, closeNavPanel);
@@ -136,14 +153,15 @@ export const GoToPageSection: React.FC<IBaseProps & { totalPages?: number }> = (
         }
     };
 
-    if (!canGoToPage(r2Publication, props)) {
+    // TODO enable Divina??
+    if (!r2Publication || isDivina) {
         return <></>;
     }
 
     // // currentLocation.docInfo.isFixedLayout
-    const isFixedLayoutPublication = !isPdf && r2Publication.Metadata?.Rendition?.Layout === "fixed";
-    const isFixedLayoutWithPageList = isFixedLayoutPublication && !!r2Publication.PageList?.length;
-    const isFixedLayoutNoPageList = isFixedLayoutPublication && !r2Publication.PageList?.length && !!r2Publication.Spine?.length;
+    const isFixedLayoutPublication = r2Publication.Metadata?.Rendition?.Layout === "fixed";
+    const isFixedLayoutWithPageList = isFixedLayoutPublication && r2Publication.PageList;
+    const isFixedLayoutNoPageList = isFixedLayoutPublication && !!r2Publication.PageList;
 
     let currentPageInPageList: string | undefined;
     if (currentLocation?.epubPageID && r2Publication.PageList) {
@@ -204,8 +222,8 @@ export const GoToPageSection: React.FC<IBaseProps & { totalPages?: number }> = (
 
     let options: { id: number; name: string; value: string; }[];
 
-    if (isFixedLayoutNoPageList || isPdf) {
-        options = Array.from({ length: isPdf ? pdfPages : r2Publication.Spine.length }, (_v, idx) => {
+    if (isFixedLayoutNoPageList) {
+        options = r2Publication.Spine.map((_spineLink, idx) => {
             const indexStr = (idx + 1).toString();
             return (
                 {
@@ -215,7 +233,7 @@ export const GoToPageSection: React.FC<IBaseProps & { totalPages?: number }> = (
                 }
             );
         });
-    } else if (r2Publication.PageList?.length) {
+    } else if (r2Publication?.PageList) {
         options = r2Publication.PageList.map((pageLink, idx) => {
             return (
                 pageLink.Title ?
@@ -227,13 +245,22 @@ export const GoToPageSection: React.FC<IBaseProps & { totalPages?: number }> = (
                     : null
             );
         }).filter((i)=>!!i);
-    } else {
-        return <></>;
+    } else if (isPdf) {
+        options = Array.from({ length: r2Publication.Metadata?.NumberOfPages || 1 }, (_v, idx) => {
+            const indexStr = (idx + 1).toString();
+            return (
+                {
+                    id: idx + 1,
+                    name: indexStr,
+                    value: indexStr,
+                }
+            );
+        });
     }
 
     let defaultKey;
 
-    if (!isPdf) {
+    if (isFixedLayoutNoPageList || r2Publication?.PageList) {
         defaultKey = options.findIndex((value) => value.name === currentPage) + 1;
     }
 
@@ -283,6 +310,7 @@ export const GoToPageSection: React.FC<IBaseProps & { totalPages?: number }> = (
                     defaultSelectedKey={defaultKey}
                     refInputEl={goToRef}
                     allowsCustomValue
+                    isDisabled={!(isFixedLayoutNoPageList || r2Publication.PageList || isDivina || isPdf)}
                     onSelectionChange={(ev) => {
                         const val = ev?.toString();
                         if (!val || !goToRef?.current) {
@@ -324,6 +352,9 @@ export const GoToPageSection: React.FC<IBaseProps & { totalPages?: number }> = (
                 //             }
                 //         }
                 //     }
+                disabled={
+                    !(isFixedLayoutNoPageList || r2Publication.PageList || isDivina || isPdf)
+                }
             >
                 <SVG ariaHidden svg={TargetIcon} />
                 {__("reader.navigation.goTo")}

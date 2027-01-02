@@ -208,15 +208,16 @@ const PublicationInfoWithRACContent = (props: {publicationViewMaybeOpds: TPublic
 
     const publicationViewMaybeOpds = props.publicationViewMaybeOpds;
 
-    // Keep open confirmations mounted when the license check updates the same book.
-    let controls: React.ReactNode;
+    let controlsComponent = () => (<></>);
+
     if (props.isOpds) {
-        controls = <OpdsControls opdsPublicationView={publicationViewMaybeOpds as IOpdsPublicationView} />;
+        controlsComponent = () => (<OpdsControls opdsPublicationView={props.publicationViewMaybeOpds as IOpdsPublicationView} />);
     } else {
-        const publicationView = publicationViewMaybeOpds as PublicationView;
-        controls = publicationView.lcp
-            ? <CatalogLcpControls key={publicationView.identifier} publicationView={publicationView} />
-            : <CatalogControls key={publicationView.identifier} publicationView={publicationView} />;
+        if (props.publicationViewMaybeOpds?.lcp) {
+            controlsComponent = () => (<CatalogLcpControls publicationView={props.publicationViewMaybeOpds as PublicationView} />);
+        } else {
+            controlsComponent = () => (<CatalogControls publicationView={props.publicationViewMaybeOpds as PublicationView} />);
+        }
     }
 
     return (
@@ -226,7 +227,7 @@ const PublicationInfoWithRACContent = (props: {publicationViewMaybeOpds: TPublic
             manifestUrlR2Protocol={null}
             handleLinkUrl={undefined}
             // toggleCoverZoomCb={() => setCoverZoom(!coverZoom)}
-            controls={controls}
+            ControlComponent={controlsComponent}
             TagManagerComponent={TagManager}
             // coverZoom={coverZoom}
             onClickLinkCb={

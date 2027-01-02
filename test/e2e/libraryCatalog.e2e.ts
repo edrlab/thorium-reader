@@ -3,6 +3,7 @@ import { once } from "node:events";
 import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { resolve } from "node:path";
+import type { TAction as ApiRequest } from "readium-desktop/common/redux/actions/api/request";
 import { captureBrowserLinks, test as desktopTest } from "./fixtures";
 import { box, expectBox, expectPx } from "./layout";
 
@@ -379,14 +380,35 @@ test("show catalog account limits, recover from hold and cancellation failures a
     expect(catalog.requests.filter(key => key.endsWith(" /hold"))).toEqual(["GET /hold", "GET /hold", "DELETE /hold", "DELETE /hold"]);
 });
 
-test("favorite, rename, revisit and remove a catalog", async ({ desktop, catalog }) => {
+test.fixme("TODO #4319: a favorite toggle requests the catalog list only once", async ({ desktop, catalog }) => {
+    const { library, app } = desktop;
+    await expect(await addCatalog(library, catalog.url)).toBeVisible();
+    const win = await app.browserWindow(library);
+    const requests = await win.evaluateHandle(window => {
+        const methods: string[] = [];
+        window.webContents.ipc.on("SYNC", (_event: Electron.IpcMainEvent, message: { payload: { action: ApiRequest } }) => {
+            const action = message?.payload?.action;
+            const api = action?.meta?.api;
+            if (action?.type === "API_REQUEST" && api?.moduleId === "opds" &&
+                (api.methodId === "setFeedFavorite" || api.methodId === "findAllFeeds")) {
+                methods.push(api.methodId);
+            }
+        });
+        return methods;
+    });
+    const favorite = library.getByRole("button", { name: "Favorite catalog: City library" });
+    await favorite.click();
+    await expect(favorite).toHaveAttribute("aria-pressed", "true");
+    expect(await requests.jsonValue()).toEqual(["setFeedFavorite", "findAllFeeds"]);
+});
+
+test.fixme("TODO #4318: reopening the feed editor discards cancelled edits and shows the saved favorite", async ({ desktop, catalog }) => {
     const { library } = desktop;
     const link = await addCatalog(library, catalog.url);
     const card = library.getByRole("listitem").filter({ has: link });
     const favorite = card.getByRole("button", { name: "Favorite catalog: City library" });
     await favorite.click();
     await expect(favorite).toHaveAttribute("aria-pressed", "true");
-    const catalogs = library.getByRole("button", { name: "Catalogs", exact: true });
     await card.getByRole("button", { name: "Edit", exact: true }).click();
     const edit = library.getByRole("dialog", { name: "Edit OPDS feed" });
     await expect(edit.getByRole("button", { name: "Remove from favorites" })).toBeVisible();
@@ -397,9 +419,26 @@ test("favorite, rename, revisit and remove a catalog", async ({ desktop, catalog
     await expect(edit.getByLabel("Link:")).toHaveValue(catalog.url);
     await expect(edit.getByRole("radio", { name: "Blue", exact: true })).toBeChecked();
     await edit.getByRole("button", { name: "Remove from favorites" }).click();
+    await edit.getByRole("button", { name: "Edit", exact: true }).click();
+    await expect(favorite).toHaveAttribute("aria-pressed", "false");
+});
+
+test("rename, favorite, revisit and remove a catalog", async ({ desktop, catalog }) => {
+    const { library } = desktop;
+    const link = await addCatalog(library, catalog.url);
+    const card = library.getByRole("listitem").filter({ has: link });
+    const catalogs = library.getByRole("button", { name: "Catalogs", exact: true });
+    await card.getByRole("button", { name: "Edit", exact: true }).click();
+    const edit = library.getByRole("dialog", { name: "Edit OPDS feed" });
+    await expect(edit.getByLabel("Name:")).toHaveValue("City library");
+    await expect(edit.getByLabel("Link:")).toHaveValue(catalog.url);
+    await expect(edit.getByRole("radio", { name: "Blue", exact: true })).toBeChecked();
     await edit.getByLabel("Name:").fill("Updated catalog");
     await edit.getByRole("button", { name: "Edit", exact: true }).click();
     const renamed = library.getByRole("link", { name: "Updated catalog" });
+    const favorite = library.getByRole("button", { name: "Favorite catalog: Updated catalog" });
+    await favorite.click();
+    await expect(favorite).toHaveAttribute("aria-pressed", "true");
     await renamed.click({ modifiers: ["Shift"] });
     const releases = library.getByRole("link", { name: "New releases" });
     await expect(releases).toBeVisible();

@@ -164,7 +164,6 @@ import { URL_HOST_COMMON, URL_PATH_PREFIX_PUB, URL_PROTOCOL_FILEX, URL_PROTOCOL_
 import { logEvent } from "readium-desktop/renderer/common/analytics";
 import { apiDispatch } from "readium-desktop/renderer/common/redux/api/api";
 import { selectPublicationManifestUrl } from "readium-desktop/renderer/reader/redux/selectPublicationManifestUrl";
-import { canGoToPage } from "../canGoToPage";
 import { getStore } from "../createStore";
 import { OpdsProgressionDialog } from "./OpdsProgressionDialog";
 
@@ -1341,9 +1340,9 @@ class Reader extends React.Component<IProps, IState> {
                                         <button onClick={(ev) => {
                                             if (ev.shiftKey) {
                                                 if (isRTL) {
-                                                    this.onKeyboardNavigationToEnd();
+                                                    this.onKeyboardNavigationToEnd.bind(this);
                                                 } else {
-                                                    this.onKeyboardNavigationToBegin();
+                                                    this.onKeyboardNavigationToBegin.bind(this);
                                                 }
                                             } else {
                                                 this.navLeftOrRight_(true);
@@ -1369,9 +1368,9 @@ class Reader extends React.Component<IProps, IState> {
                                         <button onClick={(ev) => {
                                             if (ev.shiftKey) {
                                                 if (isRTL) {
-                                                    this.onKeyboardNavigationToBegin();
+                                                    this.onKeyboardNavigationToBegin.bind(this);
                                                 } else {
-                                                    this.onKeyboardNavigationToEnd();
+                                                    this.onKeyboardNavigationToEnd.bind(this);
                                                 }
                                             } else {
                                                 this.navLeftOrRight_(false);
@@ -3159,10 +3158,7 @@ class Reader extends React.Component<IProps, IState> {
             return;
         }
 
-        const { r2Publication, isPdf, isDivina, isAudioBook } = this.props;
-        if (!canGoToPage(r2Publication, { isPdf, isDivina, isAudiobook: isAudioBook })) {
-            return;
-        }
+        // this.handleMenuButtonClick(true, "tab-gotopage", true);
         this.props.toggleMenu({ open: true, section: "tab-gotopage", id: "reader-menu-tab-gotopage-input", focus: true });
     }
 

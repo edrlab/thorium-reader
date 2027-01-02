@@ -2,7 +2,6 @@
 
 Run from the repository root with the locked dependencies and Electron binary installed.
 Use a desktop session with space for a 1280 × 800 window plus decorations.
-The Linux pull request workflow uses a 1440 × 900 virtual display.
 
 ```sh
 npm run build
@@ -21,7 +20,7 @@ button, catalog authentication, downloads and reading all run inside Thorium.
 The test launcher limits Node and Chromium web requests to loopback, including
 redirects. The PNB tests route the registry endpoints to the local catalog.
 
-The pull request checks select three journeys tagged `@smoke`.
+The `npm run test:e2e:smoke` command selects three journeys tagged `@smoke`.
 
 - EPUB imports [Accessible EPUB 3](../../projects/opds-progression/fixtures/NOTICE.md),
   selects a quotation using the keyboard and checks the annotation and chapter after restart.
@@ -45,8 +44,8 @@ The full frontend suite also exercises the following workflows.
 Generated books are written under the test output directory. External browser
 launches and native speech output are intercepted in the relevant tests.
 The loan display test supplies synthetic rights metadata for unprotected books
-in an offline renderer. It refreshes the metadata while the renewal prompt is
-open, then cancels renewal and return at confirmation. The
+in an offline renderer. It refreshes the metadata before opening the renewal
+and return prompts and checks cancellation of both actions. The
 passphrase dialog tests use synthetic requests. These checks cover UI behavior
 and do not exercise a live loan service or the LCP engine.
 The screen reader tests simulate detection inside Electron and inspect the
@@ -57,6 +56,13 @@ Uncaught Electron errors are recorded in `profile/main-process-error.txt` and
 fail the test even if they occur during shutdown.
 Open a trace with the installed Playwright CLI (`node node_modules/playwright/cli.js show-trace <trace.zip>`).
 Profiles can contain test credentials and publication data. Do not upload the profile directories.
+
+## Pending regressions
+
+Issue-linked TODOs use Playwright `test.fixme`, `test.step.skip` or Jest `test.skip` / `it.skip`.
+Skipped steps leave the rest of their journey active. Re-enable each case with its
+production fix. The F7 column-selection check tracked in [#4329](https://github.com/edrlab/thorium-reader/issues/4329)
+remains active.
 
 ## Pixel positions
 

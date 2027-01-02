@@ -376,12 +376,7 @@ export function setupAudioBook(_docTitle: string | undefined, audioPlaybackRate:
 
     audioElement.addEventListener("timeupdate", () => {
         // (audioElement as any).isPlaying = true;
-        // A paused seek can be the last update, so the leading-edge throttle must not drop it.
-        if (audioElement.paused) {
-            notifyPlaybackLocation();
-        } else {
-            notifyPlaybackLocationThrottled();
-        }
+        notifyPlaybackLocationThrottled();
     });
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any

@@ -226,6 +226,17 @@ class PublicationCard extends React.Component<IProps> {
                                                 )}
                                         role="button"
                                         tabIndex={0}
+                                        onKeyDown={(e) => {
+                                            if (e.key === " " || e.altKey || e.ctrlKey) {
+                                                e.preventDefault();
+                                            }
+                                        }}
+                                        onKeyUp={(e) => {
+                                            if (e.key === " ") {
+                                                e.preventDefault();
+                                                e.currentTarget.click();
+                                            }
+                                        }}
                                     >
                                         <Cover
                                             publicationViewMaybeOpds={publicationViewMaybeOpds}

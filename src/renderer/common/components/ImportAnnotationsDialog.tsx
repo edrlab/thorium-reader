@@ -6,7 +6,6 @@
 // ==LICENSE-END==
 
 import * as React from "react";
-import { useStore } from "react-redux";
 import { useTranslator } from "readium-desktop/renderer/common/hooks/useTranslator";
 import { annotationActions } from "readium-desktop/common/redux/actions";
 import { useDispatch } from "readium-desktop/renderer/common/hooks/useDispatch";
@@ -30,14 +29,15 @@ export const ImportAnnotationsDialog: React.FC<React.PropsWithChildren<{ winId: 
     const dispatch = useDispatch();
     const [__] = useTranslator();
 
-    const store = useStore<IRendererCommonRootState>();
-    const isOpen = props.winId === winId && open;
-    React.useEffect(() => () => {
-        // A confirmed import has already closed in Redux. Abort only if its owner disappears mid-prompt.
-        if (isOpen && store.getState().importAnnotations === importAnnotationState) {
-            dispatch(annotationActions.importConfirmOrAbort.build("abort"));
-        }
-    }, [isOpen, importAnnotationState, store, dispatch]);
+    React.useEffect(() => {
+
+        return () => {
+
+            if (open) {
+                dispatch(annotationActions.importConfirmOrAbort.build("abort"));
+            }
+        };
+    }, [open, dispatch]);
 
     const creatorNameList = [...annotationsList].reduce<string[]>((acc, {creator}) => {
         if (creator?.name && !acc.includes(creator?.name)) {
@@ -62,11 +62,16 @@ export const ImportAnnotationsDialog: React.FC<React.PropsWithChildren<{ winId: 
     const author_ = textObj2_ ? convertMultiLangStringToString(textObj2_, locale) : "";
 
     return (
-        <AlertDialog.Root isOpen={isOpen} onOpenChange={(requestOpen) => {
+        <AlertDialog.Root isOpen={props.winId === winId && open} onOpenChange={(requestOpen) => {
             if (requestOpen) {
                 dispatch(annotationActions.importAnnotationSet.build(identifier, props.winId));
-            } else if (isOpen) {
-                dispatch(annotationActions.importConfirmOrAbort.build("abort"));
+            } else {
+                // dispatch it only on esc
+
+                if (open) {
+                    dispatch(annotationActions.importConfirmOrAbort.build("abort"));
+
+                }
             }
         }}>
             <AlertDialog.Trigger asChild>
@@ -88,20 +93,23 @@ export const ImportAnnotationsDialog: React.FC<React.PropsWithChildren<{ winId: 
                         <span>{annotationsConflictListOlder.length ? __("dialog.annotations.descOlder", { count: annotationsConflictListOlder.length }) : <></>}</span>
                     </AlertDialog.Description>
                     <div className={stylesAlertModals.AlertDialogButtonContainer}>
-                        <AlertDialog.Cancel asChild>
+                        <AlertDialog.Cancel asChild onClick={() => dispatch(annotationActions.importConfirmOrAbort.build("abort"))}>
                             <button className={stylesButtons.button_secondary_blue}>{__("dialog.cancel")}</button>
                         </AlertDialog.Cancel>
-                        {/* The decision closes this controlled dialog. Closing it first would abort the import. */}
-                        <button type="button" className={stylesButtons.button_primary_blue} onClick={() => dispatch(annotationActions.importConfirmOrAbort.build("importAll"))}>
-                            <SVG ariaHidden svg={PlusIcon} />
-                            {__("dialog.annotations.importAll")}
-                        </button>
+                        <AlertDialog.Action asChild>
+                            <button className={stylesButtons.button_primary_blue} onClick={() => dispatch(annotationActions.importConfirmOrAbort.build("importAll"))}>
+                                <SVG ariaHidden svg={PlusIcon} />
+                                {__("dialog.annotations.importAll")}
+                            </button>
+                        </AlertDialog.Action>
                         {
                             annotationsConflictListNewer.length || annotationsConflictListOlder.length
-                                ? <button type="button" className={stylesButtons.button_primary_blue} onClick={() => dispatch(annotationActions.importConfirmOrAbort.build("importNoConflict"))}>
-                                    <SVG ariaHidden svg={PlusIcon} />
-                                    {__("dialog.annotations.importWithoutConflict")}
-                                </button>
+                                ? <AlertDialog.Action asChild>
+                                    <button className={stylesButtons.button_primary_blue} onClick={() => dispatch(annotationActions.importConfirmOrAbort.build("importNoConflict"))}>
+                                        <SVG ariaHidden svg={PlusIcon} />
+                                        {__("dialog.annotations.importWithoutConflict")}
+                                    </button>
+                                </AlertDialog.Action>
                                 : <></>
                         }
                     </div>

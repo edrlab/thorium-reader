@@ -45,7 +45,6 @@ import { IReaderRootState } from "readium-desktop/common/redux/states/renderer/r
 import { AnnotationList } from "./AnnotationList";
 import { BookmarkList } from "./BookmarkList";
 import { GoToPageSection } from "./GoToPageSection";
-import { canGoToPage } from "../../canGoToPage";
 import { createOrGetPdfEventBus } from "../../pdf/driver";
 import { ModalControlButtons } from "readium-desktop/renderer/reader/components/ModalControlButtons";
 import { DockedHeader } from "readium-desktop/renderer/reader/components/DockedHeader";
@@ -472,9 +471,7 @@ export const ReaderMenu: React.FC<IBaseProps> = (props) => {
     const setReaderConfig = useSaveReaderConfig();
     // memoization not needed here, onCick not passed as child component props (only event re-bind in local HTML element)
     // ... plus, see setDockingModeFull() and setDockingModeLeftSide() and setDockingModeRightSide() below which are the ones used in onClick!
-    const savedSection = useReaderConfig("readerMenuSection");
-    const pageNavigationAvailable = canGoToPage(r2Publication, props);
-    const section = savedSection === "tab-gotopage" && !pageNavigationAvailable ? "tab-toc" : savedSection;
+    const section = useReaderConfig("readerMenuSection");
     const setSection = (value: string) => {
         setReaderConfig({ readerMenuSection: value });
     };
@@ -487,6 +484,10 @@ export const ReaderMenu: React.FC<IBaseProps> = (props) => {
     // const bookmarks = useSelector((state: IReaderRootState) => state.reader.bookmark).map(([, v]) => v);
     // const annotations = useSelector((state: IReaderRootState) => state.reader.annotation).map(([, v]) => v);
     const readerConfig = useSelector((state: IReaderRootState) => state.reader.config);
+
+    // const isFixedLayoutPublication = r2Publication.Metadata?.Rendition?.Layout === "fixed";
+    // const isFixedLayoutWithPageList = isFixedLayoutPublication && r2Publication.PageList;
+    // const isFixedLayoutNoPageList = isFixedLayoutPublication && !!r2Publication.PageList;
 
     const dispatch = useDispatch();
 
@@ -544,6 +545,12 @@ export const ReaderMenu: React.FC<IBaseProps> = (props) => {
         return <>Critical Error no R2Publication available</>;
     }
 
+    // // currentLocation.docInfo.isFixedLayout
+
+    const isFixedLayoutPublication = r2Publication.Metadata?.Rendition?.Layout === "fixed";
+    // const isFixedLayoutWithPageList = isFixedLayoutPublication && r2Publication.PageList;
+    const isFixedLayoutNoPageList = isFixedLayoutPublication && !!r2Publication.PageList;
+
     const TabItem = [
         {
             id: 0,
@@ -573,7 +580,7 @@ export const ReaderMenu: React.FC<IBaseProps> = (props) => {
             id: 3,
             value: "tab-gotopage",
             name: __("reader.marks.goTo"),
-            disabled: !pageNavigationAvailable,
+            disabled: !(isFixedLayoutNoPageList || r2Publication.PageList || isDivina || isPdf),
             svg: TargetIcon,
             show: isPdf || isEpub,
         },
