@@ -58,19 +58,25 @@ test("reader, bookshelf and catalog shortcuts reserve zoom keys and aliases only
     const { AppZoomIn, AppZoomOut } = defaultKeyboardShortcuts;
     const shortcuts = {
         ...defaultKeyboardShortcuts,
-        FocusReaderSettings: AppZoomOut,
+        ToggleScreenReaderOptimize: AppZoomOut,
+        FocusReaderSettings: { ...AppZoomOut, key: "NumpadSubtract" },
         NavigateNextLibraryPage: { ...AppZoomIn, shift: true },
         NavigateNextOPDSPage: { ...AppZoomIn, key: "NumpadAdd" },
     };
-    for (const [scope, reserved] of [["reader", "Minus"], ["bookshelf", "Equal"], ["catalogs", "NumpadAdd"]] as const) {
+    const reserved = {
+        reader: ["NumpadSubtract"],
+        bookshelf: ["Minus", "Equal"],
+        catalogs: ["Minus", "NumpadAdd"],
+    };
+    for (const scope of ["reader", "bookshelf", "catalogs"] as const) {
         setAppZoomShortcuts(shortcuts, scope);
-        for (const code of ["Minus", "Equal", "NumpadAdd"]) {
+        for (const code of ["Minus", "NumpadSubtract", "Equal", "NumpadAdd"]) {
             const init = { code, ctrlKey: AppZoomIn.control, metaKey: AppZoomIn.meta, shiftKey: code === "Equal" };
             const event = new KeyboardEvent("keydown", { ...init, cancelable: true });
             document.dispatchEvent(event);
-            expect(event.defaultPrevented).toBe(code !== reserved);
+            expect(event.defaultPrevented).toBe(!reserved[scope].includes(code));
             document.dispatchEvent(new KeyboardEvent("keyup", init));
         }
     }
-    expect(ipcRenderer.send).toHaveBeenCalledTimes(6);
+    expect(ipcRenderer.send).toHaveBeenCalledTimes(7);
 });

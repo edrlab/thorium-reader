@@ -209,7 +209,7 @@ const _defaults_ = {
         control: true,
         shift: true,
         key: "F12",
-        scope: ["bookshelf"],
+        scope: ["bookshelf", "catalogs"],
     } satisfies TKeyboardShortcutFull,
 
     FocusSearch: {
