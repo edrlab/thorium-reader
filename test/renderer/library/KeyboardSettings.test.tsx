@@ -95,7 +95,7 @@ test.each([
     expect(document.activeElement).toBe(edit("FocusToolbar"));
 });
 
-test.skip("TODO #4321: unmount removes the capture-phase shortcut listener", async () => {
+test("unmount removes the capture-phase shortcut listener", async () => {
     const added = jest.spyOn(document, "addEventListener");
     await renderSettings("linux");
     const captureListener = added.mock.calls.filter(([name, , options]) =>
