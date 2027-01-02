@@ -147,6 +147,8 @@ test("Readaloud keyboard controls start, pause, resume and stop playback", async
     const button = (name: string) => reader.getByRole("button", { name, exact: true });
     const audio = reader.locator("audio#R2_AUDIO_MO_ID");
     await expect(button("Activate Readaloud")).toBeVisible();
+    // The play shortcut ignores input until the guest reports its first reading location.
+    await expectPositionAnnouncement(reader, "Progression = 1/1");
     await reader.keyboard.press("Control+2");
     await expectReadaloudPlaying(reader);
     await reader.keyboard.press("Control+2");
