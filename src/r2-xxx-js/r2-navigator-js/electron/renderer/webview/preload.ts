@@ -1088,11 +1088,6 @@ function onEventPageTurn(payload: IEventPayload_R2_EVENT_PAGE_TURN) {
         return;
     }
 
-    // A selectionchange during the key capture delay can queue the old location
-    // again and restore its caret while the page is turning.
-    if (caretBrowsing) {
-        notifyReadingLocationDebounced.clear();
-    }
     clearCurrentSelection(win);
     closePopupDialogs(win.document);
 
