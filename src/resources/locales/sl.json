@@ -980,6 +980,7 @@
             "screenNext": "Pojdi naprej",
             "screenPrevious": "Pojdi nazaj",
             "selectedText": "",
+            "selectedTextCount": "",
             "settingsTitle": "Nastavitve bralnika"
         },
         "notes": {

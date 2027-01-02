@@ -962,6 +962,7 @@ declare const data = {
       "screenNext": "",
       "screenPrevious": "",
       "selectedText": "{{text}}",
+      "selectedTextCount": "{{count}}",
       "settingsTitle": ""
     },
     "notes": {

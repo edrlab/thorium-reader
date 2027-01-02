@@ -968,6 +968,7 @@
             "screenNext": "Μετάβαση μπροστά",
             "screenPrevious": "Μετάβαση πίσω",
             "selectedText": "",
+            "selectedTextCount": "",
             "settingsTitle": "Προσαρμοσμένες ρυθμίσεις"
         },
         "notes": {

@@ -968,6 +968,7 @@
             "screenNext": "Mine edasi",
             "screenPrevious": "Mine tagasi",
             "selectedText": "",
+            "selectedTextCount": "",
             "settingsTitle": "Lugemisvaate seadistused"
         },
         "notes": {

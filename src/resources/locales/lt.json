@@ -980,6 +980,7 @@
             "screenNext": "Eiti pirmyn",
             "screenPrevious": "Eiti atgal",
             "selectedText": "",
+            "selectedTextCount": "",
             "settingsTitle": "Skaitytuvės nuostatos"
         },
         "notes": {

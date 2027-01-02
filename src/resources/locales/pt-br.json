@@ -974,6 +974,7 @@
             "screenNext": "Avançar",
             "screenPrevious": "Retornar",
             "selectedText": "",
+            "selectedTextCount": "",
             "settingsTitle": "Configurações do leitor"
         },
         "notes": {

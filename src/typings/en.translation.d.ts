@@ -2298,6 +2298,7 @@ declare namespace typed_i18n {
     readonly "screenNext": string,
     readonly "screenPrevious": string,
     readonly "selectedText": string,
+    readonly "selectedTextCount": string,
     readonly "settingsTitle": string
   },
   readonly "notes": {
@@ -2664,6 +2665,7 @@ declare namespace typed_i18n {
   readonly "screenNext": string,
   readonly "screenPrevious": string,
   readonly "selectedText": string,
+  readonly "selectedTextCount": string,
   readonly "settingsTitle": string
 };
   (_: "reader.navigation.ZenModeExit", __?: {}): string;
@@ -2693,6 +2695,7 @@ declare namespace typed_i18n {
   (_: "reader.navigation.screenNext", __?: {}): string;
   (_: "reader.navigation.screenPrevious", __?: {}): string;
   (_: "reader.navigation.selectedText", __?: {}): string;
+  (_: "reader.navigation.selectedTextCount", __?: {}): string;
   (_: "reader.navigation.settingsTitle", __?: {}): string;
   (_: "reader.notes", __?: {}): {
   readonly "colors": {

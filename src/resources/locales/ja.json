@@ -962,6 +962,7 @@
             "screenNext": "",
             "screenPrevious": "",
             "selectedText": "",
+            "selectedTextCount": "",
             "settingsTitle": "読書画面の設定"
         },
         "notes": {

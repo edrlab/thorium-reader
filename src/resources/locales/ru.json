@@ -980,6 +980,7 @@
             "screenNext": "Вперёд",
             "screenPrevious": "Вернуться",
             "selectedText": "",
+            "selectedTextCount": "",
             "settingsTitle": "Настройки ридера"
         },
         "notes": {

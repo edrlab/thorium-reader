@@ -968,6 +968,7 @@
             "screenNext": "Weiter",
             "screenPrevious": "Zurück",
             "selectedText": "",
+            "selectedTextCount": "",
             "settingsTitle": "Leseeinstellungen"
         },
         "notes": {

@@ -974,6 +974,7 @@
             "screenNext": "",
             "screenPrevious": "",
             "selectedText": "",
+            "selectedTextCount": "",
             "settingsTitle": "Opcions de configuració"
         },
         "notes": {

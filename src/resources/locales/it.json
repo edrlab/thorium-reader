@@ -974,6 +974,7 @@
             "screenNext": "Vai avanti",
             "screenPrevious": "Vai indietro",
             "selectedText": "",
+            "selectedTextCount": "",
             "settingsTitle": "Impostazioni di lettura"
         },
         "notes": {

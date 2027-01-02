@@ -968,6 +968,7 @@
             "screenNext": "Ga vooruit",
             "screenPrevious": "Ga terug",
             "selectedText": "",
+            "selectedTextCount": "",
             "settingsTitle": "Reader instellingen"
         },
         "notes": {
