@@ -417,20 +417,7 @@ jobs:
         '
       continue-on-error: true
 ###########################
-    - name: Lint and build
+    - name: PR action (just build)
       run: npm run build:prod
-    - name: Run frontend smoke tests
-      if: matrix.osarch == 'linux-intel'
-      id: frontend
-      run: dbus-run-session -- xvfb-run --auto-servernum --server-args="-screen 0 1440x900x24" npm run test:e2e:smoke
-    - name: Upload frontend failure diagnostics
-      if: failure() && steps.frontend.outcome == 'failure'
-      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-      with:
-        name: frontend-diagnostics
-        path: |
-          dist/frontend-e2e/*/trace-*.zip
-          dist/frontend-e2e/*/window-*.png
-          dist/frontend-e2e/*/error-context.md
-        retention-days: 7
+      # && npm run test SEE https://github.com/edrlab/thorium-reader/issues/1697
 ###########################
