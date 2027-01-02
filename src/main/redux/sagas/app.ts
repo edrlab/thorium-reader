@@ -13,7 +13,7 @@ import { getOpdsNewCatalogsStringUrlChannel } from "readium-desktop/main/event";
 import {
     absorbDBToJson as absorbDBToJsonCookieJar, fetchCookieJarPersistence,
 } from "readium-desktop/main/network/fetch";
-import { absorbDBToJson as absorbDBToJsonOpdsAuth } from "readium-desktop/main/network/http";
+import { absorbDBToJson as absorbDBToJsonOpdsAuth, flushPendingAuthenticationTokens } from "readium-desktop/main/network/http";
 import { needToPersistFinalState } from "readium-desktop/main/redux/sagas/persist";
 import {
     flushMeasurementProtocolQueue,
@@ -22,6 +22,7 @@ import {
 import { flushActiveWindowFocus } from "readium-desktop/main/analytics/windowFocus";
 import { error } from "readium-desktop/main/tools/error";
 import { _APP_NAME } from "readium-desktop/preprocessor-directives";
+import { tryCatch } from "readium-desktop/utils/tryCatch";
 // eslint-disable-next-line local-rules/typed-redux-saga-use-typed-effects
 import { all, call, race, spawn, take } from "redux-saga/effects";
 import { call as callTyped, delay as delayTyped, put as putTyped, race as raceTyped, select as selectTyped } from "typed-redux-saga/macro";
@@ -43,6 +44,10 @@ import { PersistRootState, RootState } from "../states";
 const filename_ = "readium-desktop:main:saga:app";
 const debug = debug_(filename_);
 const MEASUREMENT_PROTOCOL_SHUTDOWN_FLUSH_TIMEOUT_MS = 5000;
+const SHUTDOWN_FORCE_QUIT_TIMEOUT_MS = 60_000;
+// Leave the rest of the force-quit budget for the shutdown writes, which can
+// take up to 45s before falling back to legacy encryption.
+const SHUTDOWN_FLUSH_READ_TIMEOUT_MS = 15_000;
 
 export function* init() {
 
@@ -202,18 +207,14 @@ export function* init() {
         return deviceIdManager.absorbDBToJson();
     });
 
-    yield call(() => {
+    yield call(() => tryCatch(() => {
         const lcpManager = diMainGet("lcp-manager");
         return lcpManager.absorbDBToJson();
-    });
+    }, filename_, "LCP absorbDBToJson failed"));
 
-    yield call(() => {
-        return absorbDBToJsonCookieJar();
-    });
+    yield call(() => tryCatch(() => absorbDBToJsonCookieJar(), filename_, "Cookie jar absorbDBToJson failed"));
 
-    yield call(() => {
-        return absorbDBToJsonOpdsAuth();
-    });
+    yield call(() => tryCatch(() => absorbDBToJsonOpdsAuth(), filename_, "OPDS authentication absorbDBToJson failed"));
 
     const envName = "THORIUM_OPDS_CATALOGS_URL";
     debug("SEARCH FROM ENV=", envName);
@@ -270,6 +271,7 @@ function* closeProcess(shouldExit: boolean) {
 
     if (shouldExit) yield* putTyped({ type: appActions.SHUTDOWN });
     const reduxState = yield* selectTyped((store: RootState) => store);
+    const shutdownFlushReadDeadline = Date.now() + SHUTDOWN_FLUSH_READ_TIMEOUT_MS;
 
     try {
         const [done] = yield* raceTyped([
@@ -286,13 +288,6 @@ function* closeProcess(shouldExit: boolean) {
                 call(function*() {
 
                     try {
-                        yield call(fetchCookieJarPersistence);
-                        debug("Success to persist fetch cookieJar");
-                    } catch (e) {
-                        debug("ERROR to persist fetch cookieJar", e);
-                    }
-
-                    try {
                         yield call(needToPersistFinalState, reduxState as Partial<PersistRootState>);
                         debug("Success to persistState");
                     } catch (e) {
@@ -304,6 +299,34 @@ function* closeProcess(shouldExit: boolean) {
                         debug("Success to destroy publication-data");
                     } catch (e) {
                         debug("ERROR to destroy publication-data", e);
+                    }
+                }),
+                call(function*() {
+
+                    try {
+                        yield call(fetchCookieJarPersistence, shutdownFlushReadDeadline);
+                        debug("Success to persist fetch cookieJar");
+                    } catch (e) {
+                        debug("ERROR to persist fetch cookieJar", e);
+                    }
+                }),
+                call(function*() {
+
+                    try {
+                        yield call(flushPendingAuthenticationTokens, shutdownFlushReadDeadline);
+                        debug("Success to persist OPDS authentication tokens");
+                    } catch (e) {
+                        debug("ERROR to persist OPDS authentication tokens", e);
+                    }
+                }),
+                call(function*() {
+
+                    try {
+                        const lcpManager = diMainGet("lcp-manager");
+                        yield call(() => lcpManager.flushPendingSecrets(shutdownFlushReadDeadline));
+                        debug("Success to persist LCP secrets");
+                    } catch (e) {
+                        debug("ERROR to persist LCP secrets", e);
                     }
                 }),
                 call(function*() {
@@ -345,7 +368,7 @@ function* closeProcess(shouldExit: boolean) {
                     }
                 }),
             ]),
-            delayTyped(60000), // 60 seconds timeout to force quit
+            delayTyped(SHUTDOWN_FORCE_QUIT_TIMEOUT_MS), // 60 seconds timeout to force quit
         ]);
 
         if (!done) {

@@ -108,3 +108,12 @@ test("logout deduplicates a host and supports APIAPP catalogs", async () => {
     await logoutOpdsCatalog("apiapp://123:apiapp:https://example.org/library");
     expect(deleteAuthenticationToken).toHaveBeenLastCalledWith("apiapploans.org.edrlab.thoriumreader.break.123.break.example.org");
 });
+
+test("logout attempts token deletion when cookie persistence fails and reports the first failure", async () => {
+    jest.mocked(removeCookiesFromHost).mockRejectedValueOnce(new Error("cookie write failed"));
+    jest.mocked(deleteAuthenticationToken).mockRejectedValueOnce(new Error("token write failed"));
+    await expect(logoutOpdsCatalog("https://example.org:8080/root", "https://shelf.example.org:8443/loans"))
+        .rejects.toThrow("cookie write failed");
+    expect(jest.mocked(removeCookiesFromHost).mock.calls).toEqual([["example.org"], ["shelf.example.org"]]);
+    expect(jest.mocked(deleteAuthenticationToken).mock.calls).toEqual([["example.org:8080"], ["shelf.example.org:8443"]]);
+});

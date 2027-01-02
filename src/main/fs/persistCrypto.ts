@@ -6,12 +6,108 @@
 // ==LICENSE-END==
 
 import * as crypto from "node:crypto";
+import * as fs from "node:fs";
+import * as path from "node:path";
 import debug_ from "debug";
+import { safeStorage } from "electron";
+import { withTimeout } from "readium-desktop/main/tools/withTimeout";
 import { uuidv4 } from "readium-desktop/utils/uuid";
 
 const debug = debug_("readium-desktop:persistCrypto");
 
 const AES_BLOCK_SIZE = 16;
+const SAFE_STORAGE_SUFFIX = ".safe";
+const LEGACY_BACKUP_SUFFIX = ".backup";
+const PERSIST_FILE_MODE = 0o600;
+// Valid legacy-encrypted files are kept in place after migration so users who
+// revert to an older Thorium version after an unsatisfactory update can still
+// read them. Set to true in a later release, once most users have migrated, to
+// delete these obsolete files (and corrupt legacy backups) instead.
+const DELETE_OLD_ENCRYPTED_PERSISTED_DATA = false;
+// Interactive OS keychain prompts can require more than a few seconds to complete.
+const SAFE_STORAGE_TIMEOUT_MS = 60_000;
+// Keep encryption within the 60s shutdown force-quit budget so the legacy
+// fallback write still has time to complete before the app exits.
+const SAFE_STORAGE_WRITE_TIMEOUT_MS = 45_000;
+const SAFE_STORAGE_RETRY_COOLDOWN_MS = 5_000;
+const FILE_OPERATION_RETRY_DELAYS_MS = [100, 300, 900];
+const TRANSIENT_FILE_ERROR_CODES = new Set(["EACCES", "EBUSY", "EPERM"]);
+
+const retryTransientFileOperation = async (
+    label: string,
+    filePath: string,
+    operation: () => Promise<void>,
+): Promise<void> => {
+    for (let attempt = 0; ; attempt++) {
+        try {
+            await operation();
+            return;
+        } catch (e) {
+            const retryDelay = FILE_OPERATION_RETRY_DELAYS_MS[attempt];
+            const code = (e as NodeJS.ErrnoException)?.code;
+            if (!code || !TRANSIENT_FILE_ERROR_CODES.has(code) || retryDelay === undefined) {
+                throw e;
+            }
+            debug(label, "failed, retrying", filePath, code, retryDelay);
+            await new Promise((resolve) => setTimeout(resolve, retryDelay));
+        }
+    }
+};
+
+const persistOperationQueues = new Map<string, Promise<void>>();
+
+const getLogicalPersistFilePath = (filePath: string): string => {
+    if (filePath.endsWith(SAFE_STORAGE_SUFFIX)) {
+        return filePath.slice(0, -SAFE_STORAGE_SUFFIX.length);
+    }
+    const ext = path.extname(filePath);
+    const base = filePath.slice(0, filePath.length - ext.length);
+    if (base.endsWith(SAFE_STORAGE_SUFFIX)) {
+        return `${base.slice(0, -SAFE_STORAGE_SUFFIX.length)}${ext}`;
+    }
+    return filePath;
+};
+
+const serializePersistOperation = async <T>(
+    filePath: string,
+    operation: () => Promise<T>,
+): Promise<T> => {
+    const key = path.resolve(getLogicalPersistFilePath(filePath));
+    const existing = persistOperationQueues.get(key);
+    const previous = existing !== undefined ? existing : Promise.resolve();
+    let release!: () => void;
+    const current = new Promise<void>((resolve) => {
+        release = resolve;
+    });
+    const tail = previous.then(() => current);
+    persistOperationQueues.set(key, tail);
+    await previous;
+    try {
+        return await operation();
+    } finally {
+        release();
+        if (persistOperationQueues.get(key) === tail) {
+            persistOperationQueues.delete(key);
+        }
+    }
+};
+
+const writeFileAtomic = async (filePath: string, data: Buffer): Promise<void> => {
+    const tempFilePath = `${filePath}.${process.pid}.${crypto.randomBytes(6).toString("hex")}.tmp`;
+    try {
+        await fs.promises.writeFile(tempFilePath, data, { mode: PERSIST_FILE_MODE, flush: true });
+        await retryTransientFileOperation("writeFileAtomic: rename", filePath, () => fs.promises.rename(tempFilePath, filePath));
+    } catch (e) {
+        try {
+            await fs.promises.rm(tempFilePath, { force: true });
+        } catch (cleanupError) {
+            debug("writeFileAtomic: cleanup failed", tempFilePath, cleanupError);
+        }
+        throw e;
+    }
+};
+
+// Legacy (pre Safe Storage) encryption, kept to migrate existing files.
 
 const getKey = (k: string): Buffer => {
 
@@ -33,7 +129,7 @@ const getIV = (t: string): Buffer => {
     return ivBuff;
 };
 
-export const encryptPersist = (plainText: string, prefix: string, k: string): Buffer | undefined => {
+export const encryptPersistLegacy = (plainText: string, prefix: string, k: string): Buffer | undefined => {
 
     try {
         const keyBuff = getKey(k);
@@ -58,12 +154,12 @@ export const encryptPersist = (plainText: string, prefix: string, k: string): Bu
         // const base64 = Buffer.from(encrypted).toString("base64");
         return encrypted;
     } catch (e) {
-        debug("encryptPersist", e);
+        debug("encryptPersistLegacy", e);
     }
     return undefined;
 };
 
-export const decryptPersist = (encrypted_: Buffer, prefix: string, k: string): string | undefined | null => {
+export const decryptPersistLegacy = (encrypted_: Buffer, prefix: string, k: string): string | undefined | null => {
 
     try {
         const keyBuff = getKey(k);
@@ -84,48 +180,749 @@ export const decryptPersist = (encrypted_: Buffer, prefix: string, k: string): s
             decrypteds.push(buff2);
         }
         const decrypted = Buffer.concat(decrypteds);
+        if (decrypted.length === 0) {
+            return null;
+        }
         const nPaddingBytes = decrypted[decrypted.length - 1];
-        const size = encrypted.length - nPaddingBytes;
+        if (nPaddingBytes < 1 || nPaddingBytes > AES_BLOCK_SIZE || nPaddingBytes > decrypted.length) {
+            return null;
+        }
+        for (let i = decrypted.length - nPaddingBytes; i < decrypted.length; i++) {
+            if (decrypted[i] !== nPaddingBytes) {
+                return null;
+            }
+        }
+        const size = decrypted.length - nPaddingBytes;
         const decryptedStr = decrypted.slice(0, size).toString("utf8");
         if (decryptedStr.startsWith(prefix)) {
             return decryptedStr.substr(prefix.length);
         }
         return null;
     } catch (e) {
-        debug("decryptPersist", e);
+        debug("decryptPersistLegacy", e);
     }
     return undefined;
 };
 
-export const test = () => {
-    const plainText = "THORIUM";
-    const prefix = "READIUM";
-    const k = "EDRLAB";
-    const encrypted = encryptPersist(plainText, prefix, k);
-    if (!encrypted) {
-        throw new Error("encryptPersist???! TEST");
+// Electron Safe Storage encryption.
+
+const TEMPORARY_ERROR_CODES = new Set([
+    "EACCES",
+    "EAGAIN",
+    "EBUSY",
+    "EINTR",
+    "EIO",
+    "EMFILE",
+    "ENFILE",
+    "ENOMEM",
+    "EPERM",
+    "ETIMEDOUT",
+    "EWOULDBLOCK",
+]);
+
+const isTemporaryError = (e: unknown): boolean => {
+    const code = (e as NodeJS.ErrnoException)?.code;
+    if (code && TEMPORARY_ERROR_CODES.has(code)) {
+        return true;
     }
-    const decrypted = decryptPersist(encrypted, prefix, k);
-    if (!decrypted) {
-        throw new Error("decryptPersist???! TEST");
+    const message = e instanceof Error ? e.message.toLowerCase() : "";
+    if (/locked|busy|temporar|unavailable|not available|interrupted|not allowed|interaction/.test(message)) {
+        return true;
     }
-    if (plainText !== decrypted) {
-        debug(plainText, decrypted);
-        throw new Error("PERSIST CRYPTO FAIL :(");
-    } else {
-        debug(plainText, decrypted);
-        throw new Error("PERSIST CRYPTO OKAY :)");
+    // Unknown decryption failures are treated as temporary to avoid quarantining
+    // valid credentials when the OS keychain is unavailable.
+    return !/invalid|corrupt|decrypt|cipher|malformed|padding/.test(message);
+};
+
+let availabilityCheck: Promise<boolean> | undefined;
+let timedOutAvailabilityCheck: Promise<boolean> | undefined;
+let availabilityDeadline = 0;
+let availabilityRetryAfter = 0;
+let decryptCooldown = false;
+let decryptCooldownTimer: NodeJS.Timeout | undefined;
+
+const markDecryptTimeout = (): void => {
+    decryptCooldown = true;
+    if (decryptCooldownTimer) {
+        clearTimeout(decryptCooldownTimer);
+    }
+    decryptCooldownTimer = setTimeout(() => {
+        decryptCooldown = false;
+        decryptCooldownTimer = undefined;
+    }, SAFE_STORAGE_RETRY_COOLDOWN_MS);
+    decryptCooldownTimer.unref?.();
+};
+
+const startAvailabilityCheck = (): Promise<boolean> => {
+    const check = (async () => {
+        try {
+            const available = await safeStorage.isAsyncEncryptionAvailable();
+            if (!available) {
+                debug("isSafeStorageAvailable: encryption unavailable");
+                return false;
+            }
+            return true;
+        } catch (e) {
+            debug("isSafeStorageAvailable", e);
+            return false;
+        }
+    })();
+    const tracked = check.finally(() => {
+        if (availabilityCheck === tracked) {
+            availabilityCheck = undefined;
+            availabilityRetryAfter = 0;
+        }
+        if (timedOutAvailabilityCheck === tracked) {
+            timedOutAvailabilityCheck = undefined;
+            availabilityRetryAfter = 0;
+        }
+    });
+    return tracked;
+};
+
+const isSafeStorageAvailable = async (): Promise<boolean> => {
+    if (availabilityCheck === undefined) {
+        if (Date.now() < availabilityRetryAfter) {
+            debug("isSafeStorageAvailable: cooling down after timed out availability check");
+            return false;
+        }
+        availabilityDeadline = Date.now() + SAFE_STORAGE_TIMEOUT_MS;
+        availabilityRetryAfter = 0;
+        availabilityCheck = startAvailabilityCheck();
+    }
+    const remainingMs = availabilityDeadline - Date.now();
+    if (remainingMs <= 0) {
+        if (availabilityCheck !== undefined) {
+            debug("isSafeStorageAvailable: availability check timed out");
+            timedOutAvailabilityCheck = availabilityCheck;
+            availabilityCheck = undefined;
+            availabilityRetryAfter = Date.now() + SAFE_STORAGE_RETRY_COOLDOWN_MS;
+        }
+        return false;
+    }
+    const available = await withTimeout(availabilityCheck, remainingMs);
+    if (available === undefined) {
+        if (availabilityCheck !== undefined) {
+            debug("isSafeStorageAvailable: availability check timed out");
+            timedOutAvailabilityCheck = availabilityCheck;
+            availabilityCheck = undefined;
+            availabilityRetryAfter = Date.now() + SAFE_STORAGE_RETRY_COOLDOWN_MS;
+        }
+        return false;
+    }
+    if (!available) {
+        debug("isSafeStorageAvailable: encryption unavailable");
+        return false;
+    }
+    return true;
+};
+
+const getLinuxProviderTag = (encrypted: Buffer): string | undefined => {
+    if (encrypted.length < 3) {
+        return undefined;
+    }
+    const tag = encrypted.subarray(0, 3).toString("ascii");
+    return tag === "v10" || tag === "v11" || tag === "v12" ? tag : undefined;
+};
+
+const encryptPersistSafe = async (
+    plainText: string,
+    operationDeadline?: number,
+): Promise<Buffer | undefined> => {
+    const deadline = Math.min(
+        Date.now() + SAFE_STORAGE_WRITE_TIMEOUT_MS,
+        operationDeadline ?? Number.POSITIVE_INFINITY,
+    );
+    try {
+        const remainingForAvailability = deadline - Date.now();
+        if (remainingForAvailability <= 0) {
+            debug("encryptPersistSafe: deadline expired");
+            return undefined;
+        }
+        const available = await withTimeout(
+            isSafeStorageAvailable(),
+            remainingForAvailability,
+        );
+        if (!available) {
+            debug("encryptPersistSafe: encryption unavailable");
+            return undefined;
+        }
+        const remainingMs = deadline - Date.now();
+        if (remainingMs <= 0) {
+            debug("encryptPersistSafe: encryption timed out");
+            return undefined;
+        }
+        const encrypted = await withTimeout(
+            safeStorage.encryptStringAsync(plainText),
+            remainingMs,
+        );
+        if (!encrypted || encrypted.length === 0) {
+            debug("encryptPersistSafe: encryption timed out or returned an empty buffer");
+            return undefined;
+        }
+        // On Linux, the hardcoded-key backend produces a "v10" ciphertext,
+        // unlike keyring/portal providers ("v11"/"v12").
+        if (process.platform === "linux" && getLinuxProviderTag(encrypted) === "v10") {
+            debug("encryptPersistSafe: hardcoded-key ciphertext is not secure");
+            return undefined;
+        }
+        return encrypted;
+    } catch (e) {
+        debug("encryptPersistSafe", e);
+    }
+    return undefined;
+};
+
+const probeSafeStorage = async (
+    deadline = Date.now() + SAFE_STORAGE_TIMEOUT_MS,
+): Promise<{ keyAvailable: boolean; providerTag?: string }> => {
+    const probePlainText = `thorium-safe-storage-probe-${crypto.randomBytes(16).toString("hex")}`;
+    const remainingMs = () => Math.max(1, deadline - Date.now());
+    try {
+        if (deadline - Date.now() <= 0) {
+            return { keyAvailable: false };
+        }
+        const encryptedProbe = await withTimeout(
+            safeStorage.encryptStringAsync(probePlainText),
+            remainingMs(),
+        );
+        if (!encryptedProbe) {
+            markDecryptTimeout();
+            return { keyAvailable: false };
+        }
+        const providerTag = process.platform === "linux" ? getLinuxProviderTag(encryptedProbe) : undefined;
+        if (process.platform === "linux" && providerTag === "v10") {
+            debug("probeSafeStorage: hardcoded-key ciphertext is not secure");
+            return { keyAvailable: false, providerTag };
+        }
+        if (deadline - Date.now() <= 0) {
+            markDecryptTimeout();
+            return { keyAvailable: false, providerTag };
+        }
+        const decryptedProbe = await withTimeout(
+            safeStorage.decryptStringAsync(encryptedProbe),
+            remainingMs(),
+        );
+        if (!decryptedProbe) {
+            markDecryptTimeout();
+        }
+        return {
+            keyAvailable: decryptedProbe?.result === probePlainText,
+            providerTag,
+        };
+    } catch (e) {
+        debug("probeSafeStorage", e);
+        return { keyAvailable: false };
     }
 };
 
-// CLI test:
-// npm exec --no --offline --cache /tmp/empty-npm-cache -- sucrase ./src/main/fs/ -d ./dist --transforms typescript,imports
-// &&
-// sed -i.old 's/debug = debug_/debug = debug_.default/g' dist/persistCrypto.js
-// &&
-// node -e "const x = require('./dist/persistCrypto');\
-// const fs = require('fs');\
-// const p = '.../cookie_jar.json';\
-// const txt = x.decryptPersist(fs.readFileSync(p), 'CONFIGREPOSITORY_COOKIEJAR', p); console.log(txt);\
-// const p2 = '.../opds_auth.json';\
-// const txt2 = x.decryptPersist(fs.readFileSync(p2), 'CONFIGREPOSITORY_OPDS_AUTHENTICATION_TOKEN', p2); console.log(txt2);"\
+type TSafeDecryptResult =
+    | { status: "ok"; data: string; shouldReEncrypt: boolean }
+    | { status: "unavailable" }
+    | { status: "corrupt" };
+
+const decryptPersistSafe = async (
+    encrypted: Buffer,
+    deadline = Date.now() + SAFE_STORAGE_TIMEOUT_MS,
+): Promise<TSafeDecryptResult> => {
+    const decryptOnce = async (): Promise<TSafeDecryptResult> => {
+        const remainingMs = deadline - Date.now();
+        if (remainingMs <= 0) {
+            debug("decryptPersistSafe: deadline expired");
+            return { status: "unavailable" };
+        }
+        const decrypted = await withTimeout(
+            safeStorage.decryptStringAsync(encrypted),
+            remainingMs,
+        );
+        if (!decrypted) {
+            debug("decryptPersistSafe: decryption timed out");
+            markDecryptTimeout();
+            return { status: "unavailable" };
+        }
+        if (!decrypted.result) {
+            return { status: "corrupt" };
+        }
+        return { status: "ok", data: decrypted.result, shouldReEncrypt: decrypted.shouldReEncrypt };
+    };
+
+    if (decryptCooldown) {
+        debug("decryptPersistSafe: cooling down after decrypt timeout");
+        return { status: "unavailable" };
+    }
+    const remainingForAvailability = deadline - Date.now();
+    if (remainingForAvailability <= 0) {
+        debug("decryptPersistSafe: deadline expired");
+        return { status: "unavailable" };
+    }
+    if (!await withTimeout(isSafeStorageAvailable(), remainingForAvailability)) {
+        debug("decryptPersistSafe: encryption unavailable");
+        return { status: "unavailable" };
+    }
+    if (process.platform === "linux" && getLinuxProviderTag(encrypted) === "v10") {
+        debug("decryptPersistSafe: hardcoded-key ciphertext is not secure");
+        return { status: "unavailable" };
+    }
+    try {
+        return await decryptOnce();
+    } catch (e) {
+        debug("decryptPersistSafe", e);
+        if (isTemporaryError(e)) {
+            return { status: "unavailable" };
+        }
+        const probe = await probeSafeStorage(deadline);
+        if (!probe.keyAvailable) {
+            return { status: "unavailable" };
+        }
+        if (process.platform === "linux") {
+            const encryptedTag = getLinuxProviderTag(encrypted);
+            if (encryptedTag && encryptedTag !== probe.providerTag) {
+                debug("decryptPersistSafe: provider tag mismatch", encryptedTag, probe.providerTag);
+                return { status: "unavailable" };
+            }
+        }
+        try {
+            return await decryptOnce();
+        } catch (retryError) {
+            debug("decryptPersistSafe: retry failed", retryError);
+            return isTemporaryError(retryError) ? { status: "unavailable" } : { status: "corrupt" };
+        }
+    }
+};
+
+export const getSafeStorageFilePath = (legacyFilePath: string): string => {
+    const ext = path.extname(legacyFilePath);
+    const base = legacyFilePath.slice(0, legacyFilePath.length - ext.length);
+    return `${base}${SAFE_STORAGE_SUFFIX}${ext}`;
+};
+
+const getLegacyBackupFilePath = (legacyFilePath: string): string =>
+    `${legacyFilePath}${LEGACY_BACKUP_SUFFIX}`;
+
+const removeLegacyPersistFile = async (legacyFilePath: string, label: string): Promise<void> => {
+    if (DELETE_OLD_ENCRYPTED_PERSISTED_DATA) {
+        await retryTransientFileOperation(
+            label,
+            legacyFilePath,
+            () => fs.promises.rm(legacyFilePath, { force: true }),
+        );
+        return;
+    }
+    const backupFilePath = getLegacyBackupFilePath(legacyFilePath);
+    await retryTransientFileOperation(
+        label,
+        legacyFilePath,
+        async () => {
+            try {
+                await fs.promises.access(legacyFilePath);
+                await fs.promises.rename(legacyFilePath, backupFilePath);
+                debug(label, "backed up legacy file", legacyFilePath, "to", backupFilePath);
+            } catch (e) {
+                if ((e as NodeJS.ErrnoException).code === "ENOENT") {
+                    return;
+                }
+                throw e;
+            }
+        },
+    );
+};
+
+const retireLegacyPersistFile = async (legacyFilePath: string, label: string): Promise<void> => {
+    if (!DELETE_OLD_ENCRYPTED_PERSISTED_DATA) {
+        return;
+    }
+    await retryTransientFileOperation(
+        label,
+        legacyFilePath,
+        () => fs.promises.rm(legacyFilePath, { force: true }),
+    );
+};
+
+const retireLegacyPersistFileBestEffort = async (legacyFilePath: string, label: string): Promise<void> => {
+    try {
+        await retireLegacyPersistFile(legacyFilePath, label);
+    } catch (e) {
+        debug(label, "failed", legacyFilePath, e);
+    }
+};
+
+const restrictLegacyFilePermissions = async (legacyFilePath: string): Promise<void> => {
+    if (process.platform === "win32") {
+        return;
+    }
+    try {
+        const stat = await fs.promises.stat(legacyFilePath);
+        if ((stat.mode & 0o777) !== PERSIST_FILE_MODE) {
+            await fs.promises.chmod(legacyFilePath, PERSIST_FILE_MODE);
+        }
+    } catch (e) {
+        debug("restrictLegacyFilePermissions", legacyFilePath, e);
+    }
+};
+
+export type TPersistReadResult =
+    | { status: "missing" }
+    | { status: "ok"; data: string }
+    | { status: "unreadable" };
+
+const quarantinePersistFileUnsafe = async (filePath: string): Promise<void> => {
+    const quarantineFilePath = `${filePath}.${Date.now()}.${crypto.randomBytes(4).toString("hex")}.corrupt`;
+    try {
+        await retryTransientFileOperation(
+            "quarantinePersistFile: rename",
+            filePath,
+            () => fs.promises.rename(filePath, quarantineFilePath),
+        );
+        debug("quarantinePersistFile: moved corrupt file", filePath, "to", quarantineFilePath);
+    } catch (e) {
+        if ((e as NodeJS.ErrnoException).code === "ENOENT") {
+            return;
+        }
+        throw e;
+    }
+};
+
+const removeOrphanedPersistFiles = async (filePaths: string[], suffixes: string[]): Promise<void> => {
+    const dir = path.dirname(filePaths[0]);
+    const basenamePrefixes = filePaths.map((filePath) => `${path.basename(filePath)}.`);
+    let entries: string[];
+    try {
+        entries = await fs.promises.readdir(dir);
+    } catch (e) {
+        if ((e as NodeJS.ErrnoException).code === "ENOENT") {
+            return;
+        }
+        throw e;
+    }
+    const orphanedPaths = entries
+        .filter((name) => suffixes.some((suffix) => name.endsWith(suffix))
+            && basenamePrefixes.some((prefix) => name.startsWith(prefix)))
+        .map((name) => path.join(dir, name));
+    await Promise.all(orphanedPaths.map((orphanedPath) =>
+        retryTransientFileOperation(
+            "removeOrphanedPersistFiles",
+            orphanedPath,
+            () => fs.promises.rm(orphanedPath, { force: true }),
+        ),
+    ));
+};
+
+const cleanedOrphanedTempPaths = new Set<string>();
+
+const cleanupOrphanedTempFiles = async (filePaths: string[]): Promise<void> => {
+    const cleanupKey = filePaths[0];
+    if (cleanedOrphanedTempPaths.has(cleanupKey)) {
+        return;
+    }
+    cleanedOrphanedTempPaths.add(cleanupKey);
+    try {
+        await removeOrphanedPersistFiles(filePaths, [".tmp"]);
+    } catch (e) {
+        debug("cleanupOrphanedTempFiles", e);
+    }
+};
+
+const readFileIfExists = async (filePath: string): Promise<Buffer | undefined> => {
+    try {
+        return await fs.promises.readFile(filePath);
+    } catch (e) {
+        if ((e as NodeJS.ErrnoException).code === "ENOENT") {
+            return undefined;
+        }
+        throw e;
+    }
+};
+
+const isValidJson = (data: string): boolean => {
+    try {
+        JSON.parse(data);
+        return true;
+    } catch {
+        return false;
+    }
+};
+
+export type TPersistDataValidator = (data: string) => boolean;
+
+const readPersistFileUnsafe = async (
+    legacyFilePath: string,
+    prefix: string,
+    validateData: TPersistDataValidator = isValidJson,
+    deadline?: number,
+): Promise<TPersistReadResult> => {
+
+    const safeStorageFilePath = getSafeStorageFilePath(legacyFilePath);
+    const discardCorruptFile = async (filePath: string, legacyToRemove?: string): Promise<TPersistReadResult> => {
+        if (legacyToRemove) {
+            try {
+                await removeLegacyPersistFile(legacyToRemove, "readPersistFile: remove stale legacy");
+            } catch (e) {
+                debug("readPersistFile: failed to remove stale legacy file", legacyToRemove, e);
+                return { status: "unreadable" };
+            }
+        }
+        try {
+            await quarantinePersistFileUnsafe(filePath);
+        } catch (e) {
+            debug("readPersistFile: failed to quarantine corrupt file", filePath, e);
+            return { status: "unreadable" };
+        }
+        return { status: "missing" };
+    };
+    const isValidData = (data: string): boolean => {
+        try {
+            return validateData(data);
+        } catch (e) {
+            debug("readPersistFile: validation failed", e);
+            return false;
+        }
+    };
+
+    await cleanupOrphanedTempFiles([legacyFilePath, safeStorageFilePath]);
+    let safeEncrypted: Buffer | undefined;
+    try {
+        safeEncrypted = await readFileIfExists(safeStorageFilePath);
+    } catch (e) {
+        debug("readPersistFile: failed to read", safeStorageFilePath, e);
+        return { status: "unreadable" };
+    }
+    if (safeEncrypted !== undefined && safeEncrypted.length === 0) {
+        // An empty safe file is an incomplete write rather than authoritative ciphertext,
+        // so quarantine it and keep reading the legacy file as a recoverable fallback.
+        debug("readPersistFile: empty safe storage file", safeStorageFilePath);
+        try {
+            await quarantinePersistFileUnsafe(safeStorageFilePath);
+        } catch (e) {
+            debug("readPersistFile: failed to quarantine empty safe file", safeStorageFilePath, e);
+            return { status: "unreadable" };
+        }
+        safeEncrypted = undefined;
+    }
+
+    if (safeEncrypted !== undefined) {
+        // Once present, the safe storage file is authoritative: never fall back to
+        // retained legacy data (including writes made by older Thorium versions)
+        // or let it override newer safe state.
+        const decrypted = await decryptPersistSafe(safeEncrypted, deadline);
+        if (decrypted.status === "unavailable") {
+            debug("readPersistFile: safe storage unavailable", safeStorageFilePath);
+            return { status: "unreadable" };
+        }
+        if (decrypted.status === "corrupt") {
+            debug("readPersistFile: failed to decrypt", safeStorageFilePath);
+            // The safe file is authoritative; quarantine the stale legacy copy too so
+            // a subsequent read cannot promote it after the safe file is discarded.
+            return await discardCorruptFile(safeStorageFilePath, legacyFilePath);
+        }
+        if (!isValidData(decrypted.data)) {
+            debug("readPersistFile: safe storage data failed validation", safeStorageFilePath);
+            return await discardCorruptFile(safeStorageFilePath, legacyFilePath);
+        }
+        if (decrypted.shouldReEncrypt) {
+            const reEncrypted = await encryptPersistSafe(decrypted.data, deadline);
+            if (reEncrypted) {
+                try {
+                    await writeFileAtomic(safeStorageFilePath, reEncrypted);
+                    debug("readPersistFile: re-encrypted", safeStorageFilePath);
+                } catch (e) {
+                    debug("readPersistFile: re-encryption write failed", safeStorageFilePath, e);
+                }
+            }
+        }
+        // The safe file is authoritative. Keep the legacy file in place for
+        // downgrade compatibility unless obsolescent data cleanup is enabled.
+        await retireLegacyPersistFileBestEffort(legacyFilePath, "readPersistFile: retire stale legacy");
+        return { status: "ok", data: decrypted.data };
+    }
+
+    let legacyEncrypted: Buffer | undefined;
+    try {
+        legacyEncrypted = await readFileIfExists(legacyFilePath);
+    } catch (e) {
+        debug("readPersistFile: failed to read", legacyFilePath, e);
+        return { status: "unreadable" };
+    }
+    // Empty legacy files are left behind by non-atomic writes or interrupted writes.
+    if (legacyEncrypted === undefined || legacyEncrypted.length === 0) {
+        return { status: "missing" };
+    }
+    await restrictLegacyFilePermissions(legacyFilePath);
+
+    const legacyDecrypted = decryptPersistLegacy(legacyEncrypted, prefix, legacyFilePath);
+    if (!legacyDecrypted || !isValidData(legacyDecrypted)) {
+        debug("readPersistFile: failed to decrypt or validate", legacyFilePath);
+        // Legacy ciphertext is weak, so discard unreadable files instead of quarantining them.
+        try {
+            await removeLegacyPersistFile(legacyFilePath, "readPersistFile: remove corrupt legacy");
+        } catch (e) {
+            debug("readPersistFile: failed to remove corrupt legacy file", legacyFilePath, e);
+            return { status: "unreadable" };
+        }
+        return { status: "missing" };
+    }
+
+    const migrated = await encryptPersistSafe(legacyDecrypted, deadline);
+    if (migrated) {
+        try {
+            await writeFileAtomic(safeStorageFilePath, migrated);
+            debug("readPersistFile: migrated", legacyFilePath, "to", safeStorageFilePath);
+            await retireLegacyPersistFileBestEffort(legacyFilePath, "readPersistFile: retire migrated legacy");
+        } catch (e) {
+            debug("readPersistFile: migration write failed", safeStorageFilePath, e);
+        }
+    }
+    return { status: "ok", data: legacyDecrypted };
+};
+
+export const readPersistFile = (
+    legacyFilePath: string,
+    prefix: string,
+    validateData?: TPersistDataValidator,
+    deadline?: number,
+): Promise<TPersistReadResult> => {
+    const readPromise = serializePersistOperation(
+        legacyFilePath,
+        () => readPersistFileUnsafe(legacyFilePath, prefix, validateData, deadline),
+    );
+    if (deadline === undefined) {
+        return readPromise;
+    }
+    const remainingMs = deadline - Date.now();
+    if (remainingMs <= 0) {
+        return Promise.resolve({ status: "unreadable" });
+    }
+    return withTimeout(readPromise, remainingMs).then((result) => result ?? { status: "unreadable" });
+};
+
+export type TPersistWriteResult = "safe" | "legacy";
+
+const writePersistFileUnsafe = async (
+    legacyFilePath: string,
+    prefix: string,
+    plainText: string,
+    cleanupRemnants: boolean,
+): Promise<TPersistWriteResult> => {
+
+    const safeStorageFilePath = getSafeStorageFilePath(legacyFilePath);
+    const encrypted = await encryptPersistSafe(plainText);
+    if (encrypted) {
+        await writeFileAtomic(safeStorageFilePath, encrypted);
+        await retireLegacyPersistFileBestEffort(legacyFilePath, "writePersistFile: retire legacy");
+        if (cleanupRemnants) {
+            await cleanupPersistFileRemnantsUnsafe(legacyFilePath, false);
+        }
+        return "safe";
+    }
+    // When Safe Storage is unavailable, keep writing the legacy format with
+    // owner-only permissions so credentials are not lost. Move any stale safe
+    // file aside before writing legacy so a failed removal can never leave the
+    // old safe file authoritative over the newer legacy data.
+    const legacyEncrypted = encryptPersistLegacy(plainText, prefix, legacyFilePath);
+    if (!legacyEncrypted) {
+        throw new Error(`encryptPersistLegacy???! ${prefix}`);
+    }
+    const displacedSafeFilePath = `${safeStorageFilePath}.${process.pid}.${crypto.randomBytes(6).toString("hex")}.tmp`;
+    let safeDisplaced = false;
+    await retryTransientFileOperation(
+        "writePersistFile: move stale safe",
+        safeStorageFilePath,
+        async () => {
+            try {
+                await fs.promises.rename(safeStorageFilePath, displacedSafeFilePath);
+                safeDisplaced = true;
+            } catch (e) {
+                if ((e as NodeJS.ErrnoException).code !== "ENOENT") {
+                    throw e;
+                }
+            }
+        },
+    );
+    try {
+        await writeFileAtomic(legacyFilePath, legacyEncrypted);
+    } catch (e) {
+        if (safeDisplaced) {
+            try {
+                await fs.promises.rename(displacedSafeFilePath, safeStorageFilePath);
+            } catch (restoreError) {
+                debug("writePersistFile: failed to restore safe file", safeStorageFilePath, restoreError);
+            }
+        }
+        throw e;
+    }
+    if (safeDisplaced) {
+        try {
+            await retryTransientFileOperation(
+                "writePersistFile: remove stale safe",
+                displacedSafeFilePath,
+                () => fs.promises.rm(displacedSafeFilePath, { force: true }),
+            );
+        } catch (e) {
+            debug("writePersistFile: failed to remove stale safe file", displacedSafeFilePath, e);
+        }
+    }
+    if (cleanupRemnants) {
+        await cleanupPersistFileRemnantsUnsafe(legacyFilePath, true);
+    }
+    return "legacy";
+};
+
+export const writePersistFile = (
+    legacyFilePath: string,
+    prefix: string,
+    plainText: string,
+    cleanupRemnants = false,
+): Promise<TPersistWriteResult> =>
+    serializePersistOperation(
+        legacyFilePath,
+        () => writePersistFileUnsafe(legacyFilePath, prefix, plainText, cleanupRemnants),
+    );
+
+const removeQuarantinedPersistFiles = async (filePaths: string[]): Promise<void> => {
+    await removeOrphanedPersistFiles(filePaths, [".corrupt", ".tmp"]);
+};
+
+const cleanupPersistFileRemnantsUnsafe = async (legacyFilePath: string, preserveLegacyFilePath: boolean): Promise<void> => {
+    if (!preserveLegacyFilePath) {
+        await retryTransientFileOperation(
+            "cleanupPersistFileRemnants: remove legacy",
+            legacyFilePath,
+            () => fs.promises.rm(legacyFilePath, { force: true }),
+        );
+    }
+    const legacyBackupFilePath = getLegacyBackupFilePath(legacyFilePath);
+    await retryTransientFileOperation(
+        "cleanupPersistFileRemnants: remove legacy backup",
+        legacyBackupFilePath,
+        () => fs.promises.rm(legacyBackupFilePath, { force: true }),
+    );
+    await removeQuarantinedPersistFiles([legacyFilePath, getSafeStorageFilePath(legacyFilePath)]);
+};
+
+export const cleanupPersistFileRemnants = (legacyFilePath: string, preserveLegacyFilePath = false): Promise<void> =>
+    serializePersistOperation(legacyFilePath, () => cleanupPersistFileRemnantsUnsafe(legacyFilePath, preserveLegacyFilePath));
+
+const removePersistFileUnsafe = async (legacyFilePath: string): Promise<void> => {
+    // Remove the legacy copy first so a partial failure never leaves the safe
+    // file gone while stale legacy data can still be promoted on the next read.
+    await retryTransientFileOperation(
+        "removePersistFile: remove legacy",
+        legacyFilePath,
+        () => fs.promises.rm(legacyFilePath, { force: true }),
+    );
+    const legacyBackupFilePath = getLegacyBackupFilePath(legacyFilePath);
+    await retryTransientFileOperation(
+        "removePersistFile: remove legacy backup",
+        legacyBackupFilePath,
+        () => fs.promises.rm(legacyBackupFilePath, { force: true }),
+    );
+    const safeStorageFilePath = getSafeStorageFilePath(legacyFilePath);
+    await retryTransientFileOperation(
+        "removePersistFile: remove safe",
+        safeStorageFilePath,
+        () => fs.promises.rm(safeStorageFilePath, { force: true }),
+    );
+    await removeQuarantinedPersistFiles([legacyFilePath, safeStorageFilePath]);
+};
+
+export const removePersistFile = (legacyFilePath: string): Promise<void> =>
+    serializePersistOperation(legacyFilePath, () => removePersistFileUnsafe(legacyFilePath));

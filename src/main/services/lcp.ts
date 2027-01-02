@@ -29,7 +29,11 @@ import {
 } from "readium-desktop/main/db/document/publication";
 import { PublicationRepository } from "readium-desktop/main/db/repository/publication";
 import { diSymbolTable } from "readium-desktop/main/diSymbolTable";
-import { decryptPersist, encryptPersist } from "readium-desktop/main/fs/persistCrypto";
+import {
+    readPersistFile,
+    removePersistFile,
+    writePersistFile,
+} from "readium-desktop/main/fs/persistCrypto";
 import { createTempDir } from "readium-desktop/main/fs/path";
 import { httpGet } from "readium-desktop/main/network/http";
 import { RootState } from "readium-desktop/main/redux/states";
@@ -39,7 +43,6 @@ import { ContentType, contentTypeisApiProblem, parseContentType } from "readium-
 import { rmrf } from "readium-desktop/utils/fs";
 import { toSha256Hex } from "readium-desktop/utils/lcp";
 import { findExtWithMimeType } from "readium-desktop/utils/mimeTypes";
-import { tryCatch } from "readium-desktop/utils/tryCatch";
 import { type Store } from "redux";
 import isURL from "readium-desktop/common/utils/isURL";
 
@@ -69,6 +72,7 @@ import { RequesetToCloseAllReadersWithTheSamePubId } from "../redux/sagas/reader
 const debug = debug_("readium-desktop:main#services/lcp");
 
 const CONFIGREPOSITORY_LCP_SECRETS = "CONFIGREPOSITORY_LCP_SECRETS";
+const CONFIGREPOSITORY_LCP_SECRETS_PENDING = "CONFIGREPOSITORY_LCP_SECRETS_PENDING";
 const LCP_GENERIC_SECRET_ID_PREFIX = "__THORIUM_LCP_GENERIC_SECRET__:";
 
 // object map with keys = PublicationDocument.identifier, or a generated generic key,
@@ -77,6 +81,48 @@ const LCP_GENERIC_SECRET_ID_PREFIX = "__THORIUM_LCP_GENERIC_SECRET__:";
 // or alternatively query all passphrases known for a given LCP provider
 // (as in practice passphrases are sometimes shared between different publications from the same provider)
 type TLCPSecrets = Record<string, { passphrase?: string, provider?: string }>;
+
+const isLcpSecretValue = (value: unknown): value is { passphrase?: string, provider?: string } => {
+    if (typeof value !== "object" || value === null || Array.isArray(value)) {
+        return false;
+    }
+    const record = value as Record<string, unknown>;
+    return (typeof record.passphrase === "undefined" || typeof record.passphrase === "string")
+        && (typeof record.provider === "undefined" || typeof record.provider === "string");
+};
+
+const mergeLcpSecrets = (base: TLCPSecrets, overlay: TLCPSecrets): TLCPSecrets => {
+    const merged: TLCPSecrets = { ...base };
+    for (const [id, secret] of Object.entries(overlay)) {
+        merged[id] = { ...base[id], ...secret };
+    }
+    return merged;
+};
+
+const parseLcpSecrets = (data: string): TLCPSecrets => {
+    const json = JSON.parse(data);
+    if (typeof json !== "object" || json === null || Array.isArray(json)) {
+        throw new Error("invalid LCP vault contents");
+    }
+    const secrets: TLCPSecrets = {};
+    for (const [id, value] of Object.entries(json)) {
+        if (isLcpSecretValue(value)) {
+            secrets[id] = value;
+        } else {
+            debug("parseLcpSecrets: ignoring invalid vault entry", id);
+        }
+    }
+    return secrets;
+};
+
+const isValidLcpSecrets = (data: string): boolean => {
+    try {
+        parseLcpSecrets(data);
+        return true;
+    } catch {
+        return false;
+    }
+};
 
 const getGenericSecretId = (lcpHashedPassphrase: string): string =>
     `${LCP_GENERIC_SECRET_ID_PREFIX}${lcpHashedPassphrase}`;
@@ -126,43 +172,190 @@ export class LcpManager {
 
     private translator = getTranslator();
     private readonly discoveredPassphraseAnalytics = new Set<string>();
+    private memorySecrets: TLCPSecrets | undefined;
+    private secretsLoadedFromDisk = false;
+    private secretsWriteQueue: Promise<void> = Promise.resolve();
+    private secretsRevision = 0;
+    private persistedSecretsRevision = 0;
+    private pendingSecretsSidecarLoaded = false;
+    private pendingSecretsSidecarPersisted = false;
+
+    private getMemorySecrets(): TLCPSecrets {
+        if (!this.memorySecrets) {
+            this.memorySecrets = {};
+        }
+        return this.memorySecrets;
+    }
+
+    private bumpSecretsRevision() {
+        this.secretsRevision = (this.secretsRevision || 0) + 1;
+    }
+
+    private hasPendingSecretsPersistence(): boolean {
+        return (this.secretsRevision || 0) > (this.persistedSecretsRevision || 0);
+    }
+
+    private enqueueSecretsWrite<T>(operation: () => Promise<T>): Promise<T> {
+        const previous = this.secretsWriteQueue !== undefined ? this.secretsWriteQueue : Promise.resolve();
+        const result: Promise<T> = previous.then(operation, operation);
+        this.secretsWriteQueue = result.then((): void => undefined, (): void => undefined);
+        return result;
+    }
+
+    private getPendingSecretsSidecarFilePath(): string {
+        return lcpHashesFilePath ? `${lcpHashesFilePath}.pending` : "";
+    }
+
+    private async persistPendingSecretsSidecar(): Promise<void> {
+        const sidecarFilePath = this.getPendingSecretsSidecarFilePath();
+        if (!sidecarFilePath) {
+            return;
+        }
+        const memorySecrets = this.getMemorySecrets();
+        if (Object.keys(memorySecrets).length === 0) {
+            return;
+        }
+        await writePersistFile(
+            sidecarFilePath,
+            CONFIGREPOSITORY_LCP_SECRETS_PENDING,
+            JSON.stringify(memorySecrets),
+            true,
+        );
+        this.pendingSecretsSidecarPersisted = true;
+    }
+
+    private async persistPendingSecretsSidecarBestEffort(logContext: string): Promise<void> {
+        try {
+            await this.persistPendingSecretsSidecar();
+        } catch (e) {
+            debug(`${logContext}: failed to persist pending secrets sidecar`, e);
+        }
+    }
+
+    private async readPendingSecretsSidecar(deadline?: number): Promise<TLCPSecrets | undefined> {
+        const sidecarFilePath = this.getPendingSecretsSidecarFilePath();
+        if (!sidecarFilePath) {
+            return {};
+        }
+        const result = await readPersistFile(
+            sidecarFilePath,
+            CONFIGREPOSITORY_LCP_SECRETS_PENDING,
+            isValidLcpSecrets,
+            deadline,
+        );
+        if (result.status === "unreadable") {
+            return undefined;
+        }
+        if (result.status === "missing") {
+            return {};
+        }
+        return parseLcpSecrets(result.data);
+    }
+
+    private async persistMergedSecrets(allSecrets: TLCPSecrets, logContext: string): Promise<void> {
+        const revision = this.secretsRevision || 0;
+        const mergedSecrets = mergeLcpSecrets(allSecrets, this.getMemorySecrets());
+        debug(`${logContext}: `, mergedSecrets);
+        await this.persistSecrets(mergedSecrets);
+        if (this.pendingSecretsSidecarPersisted) {
+            const sidecarFilePath = this.getPendingSecretsSidecarFilePath();
+            if (sidecarFilePath) {
+                await removePersistFile(sidecarFilePath);
+            }
+            this.pendingSecretsSidecarPersisted = false;
+        }
+        this.persistedSecretsRevision = Math.max(this.persistedSecretsRevision || 0, revision);
+    }
 
     public async absorbDBToJson() {
         await this.getAllSecrets();
         debug("+++++ LCP secrets absorbDBToJson");
     }
 
-    public async getAllSecrets(): Promise<TLCPSecrets> {
+    private async readAllSecrets(deadline?: number): Promise<TLCPSecrets | undefined> {
         debug("LCP getAllSecrets ...");
 
-        const buff = await tryCatch(async () => {
-            try {
-                return await fs.promises.readFile(lcpHashesFilePath);
-            } catch (e) {
-                // The vault does not exist until the first passphrase is saved.
-                if ((e as NodeJS.ErrnoException).code === "ENOENT") {
-                    return undefined;
+        let pendingSecrets: TLCPSecrets = {};
+        if (!this.pendingSecretsSidecarLoaded) {
+            const loadedPendingSecrets = await this.readPendingSecretsSidecar(deadline);
+            if (!loadedPendingSecrets) {
+                debug("LCP getAllSecrets: unreadable pending secrets sidecar");
+                return undefined;
+            }
+            pendingSecrets = loadedPendingSecrets;
+            this.pendingSecretsSidecarLoaded = true;
+            if (Object.keys(pendingSecrets).length > 0) {
+                this.pendingSecretsSidecarPersisted = true;
+                this.bumpSecretsRevision();
+                const memorySecrets = this.getMemorySecrets();
+                for (const [id, secret] of Object.entries(pendingSecrets)) {
+                    memorySecrets[id] = { ...secret, ...memorySecrets[id] };
                 }
-                throw e;
             }
-        }, "getAllSecrets fs.promises.readFile?");
-        if (buff) {
-            debug("LCP getAllSecrets from JSON", buff.length);
-
-            const str = decryptPersist(buff, CONFIGREPOSITORY_LCP_SECRETS, lcpHashesFilePath);
-            // if (!str) {
-            //     throw new Error("decryptPersist???! CONFIGREPOSITORY_LCP_SECRETS");
-            // }
-            if (!str) {
-                return {};
-            }
-            const json = JSON.parse(str);
-            debug("LCP getAllSecrets: ", json);
-            return json;
         }
 
-        const json: TLCPSecrets = {};
+        const result = await readPersistFile(
+            lcpHashesFilePath,
+            CONFIGREPOSITORY_LCP_SECRETS,
+            isValidLcpSecrets,
+            deadline,
+        );
+        let persistedSecrets: TLCPSecrets;
+        if (result.status === "missing") {
+            persistedSecrets = {};
+        } else if (result.status === "unreadable") {
+            debug("LCP getAllSecrets: unreadable vault");
+            return undefined;
+        } else {
+            persistedSecrets = parseLcpSecrets(result.data);
+        }
+        const json = mergeLcpSecrets(persistedSecrets, pendingSecrets);
+        this.secretsLoadedFromDisk = true;
+        // Seed memory with persisted entries so a later keychain outage can still
+        // serve secrets that were already loaded successfully.
+        const memorySecrets = this.getMemorySecrets();
+        for (const [id, secret] of Object.entries(json)) {
+            memorySecrets[id] = { ...secret, ...memorySecrets[id] };
+        }
+        debug("LCP getAllSecrets: ", json);
         return json;
+    }
+
+    public async flushPendingSecrets(deadline?: number): Promise<void> {
+        if (!this.hasPendingSecretsPersistence()) {
+            return;
+        }
+        await this.enqueueSecretsWrite(async () => {
+            while (this.hasPendingSecretsPersistence()) {
+                // Memory already contains every persisted entry once the vault was
+                // loaded, so shutdown flushes can skip a slow keychain read.
+                const allSecrets = this.secretsLoadedFromDisk
+                    ? this.getMemorySecrets()
+                    : await this.readAllSecrets(deadline);
+                if (!allSecrets) {
+                    await this.persistPendingSecretsSidecarBestEffort("LCP flushPendingSecrets");
+                    throw new Error("LCP secrets vault is unreadable; cannot persist pending secrets");
+                }
+                try {
+                    await this.persistMergedSecrets(allSecrets, "LCP flushPendingSecrets");
+                } catch (e) {
+                    await this.persistPendingSecretsSidecarBestEffort("LCP flushPendingSecrets");
+                    throw e;
+                }
+            }
+        });
+    }
+
+    public async getAllSecrets(): Promise<TLCPSecrets> {
+        const persistedSecrets = await this.readAllSecrets();
+        if (persistedSecrets && this.hasPendingSecretsPersistence()) {
+            try {
+                await this.flushPendingSecrets();
+            } catch (e) {
+                debug("LCP getAllSecrets: failed to persist pending secrets", e);
+            }
+        }
+        return mergeLcpSecrets(persistedSecrets || {}, this.getMemorySecrets());
     }
 
     private async getSecrets(doc: PublicationDocument): Promise<string[]> {
@@ -209,24 +402,32 @@ export class LcpManager {
 
     private async persistSecrets(allSecrets: TLCPSecrets): Promise<void> {
         const str = JSON.stringify(allSecrets);
-        const encrypted = encryptPersist(str, CONFIGREPOSITORY_LCP_SECRETS, lcpHashesFilePath);
-        if (!encrypted) {
-            throw new Error("encryptPersist???! CONFIGREPOSITORY_LCP_SECRETS");
-        }
-        await fs.promises.writeFile(lcpHashesFilePath, encrypted);
+        await writePersistFile(lcpHashesFilePath, CONFIGREPOSITORY_LCP_SECRETS, str);
     }
 
     public async saveGenericSecret(lcpHashedPassphrase: string) {
         debug("LCP saveGenericSecret ...");
 
-        const allSecrets = await this.getAllSecrets();
-        allSecrets[getGenericSecretId(lcpHashedPassphrase)] = {
+        const secretId = getGenericSecretId(lcpHashedPassphrase);
+        const memorySecrets = this.getMemorySecrets();
+        memorySecrets[secretId] = {
             passphrase: lcpHashedPassphrase,
         };
+        this.bumpSecretsRevision();
 
-        debug("LCP saveGenericSecret: ", allSecrets);
-
-        await this.persistSecrets(allSecrets);
+        await this.enqueueSecretsWrite(async () => {
+            const allSecrets = await this.readAllSecrets();
+            if (!allSecrets) {
+                debug("LCP saveGenericSecret: unreadable vault, retaining secret in memory and pending sidecar");
+                await this.persistPendingSecretsSidecarBestEffort("LCP saveGenericSecret");
+                return;
+            }
+            try {
+                await this.persistMergedSecrets(allSecrets, "LCP saveGenericSecret");
+            } catch (e) {
+                debug("LCP saveGenericSecret: failed to persist vault", e);
+            }
+        });
     }
 
     public queueDiscoveredPassphraseAnalytics(doc: PublicationDocument) {
@@ -258,18 +459,34 @@ export class LcpManager {
         //     secret: lcpHashedPassphrase,
         // });
 
-        const allSecrets = await this.getAllSecrets();
-        if (!allSecrets[doc.identifier]) {
-            allSecrets[doc.identifier] = {};
-        }
-        allSecrets[doc.identifier].passphrase = lcpHashedPassphrase;
+        const memorySecrets = this.getMemorySecrets();
+        const secret: { passphrase?: string, provider?: string } = {
+            ...memorySecrets[doc.identifier],
+            passphrase: lcpHashedPassphrase,
+        };
         if (doc.lcp?.provider) {
-            allSecrets[doc.identifier].provider = doc.lcp.provider;
+            secret.provider = doc.lcp.provider;
         }
+        memorySecrets[doc.identifier] = secret;
+        this.bumpSecretsRevision();
 
-        debug("LCP saveSecret: ", allSecrets);
-
-        await this.persistSecrets(allSecrets);
+        await this.enqueueSecretsWrite(async () => {
+            const allSecrets = await this.readAllSecrets();
+            if (!allSecrets) {
+                debug("LCP saveSecret: unreadable vault, retaining secret in memory and pending sidecar");
+                await this.persistPendingSecretsSidecarBestEffort("LCP saveSecret");
+                return;
+            }
+            memorySecrets[doc.identifier] = {
+                ...allSecrets[doc.identifier],
+                ...memorySecrets[doc.identifier],
+            };
+            try {
+                await this.persistMergedSecrets(allSecrets, "LCP saveSecret");
+            } catch (e) {
+                debug("LCP saveSecret: failed to persist vault", e);
+            }
+        });
     }
 
     private async injectLcplIntoZip_(epubPath: string, lcpStr: string) {

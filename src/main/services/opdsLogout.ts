@@ -20,12 +20,21 @@ export function opdsCredentialUrl(value: string): URL {
 }
 
 export async function logoutOpdsCatalog(catalogUrl: string, currentUrl?: string): Promise<void> {
-    const hosts = new Set<string>();
+    const urls: URL[] = [];
     for (const value of [catalogUrl, currentUrl].filter(Boolean)) {
         const url = opdsCredentialUrl(value);
-        if (hosts.has(url.host)) continue;
-        hosts.add(url.host);
-        await removeCookiesFromHost(url.hostname);
-        await deleteAuthenticationToken(url.host);
+        if (urls.some((seen) => seen.host === url.host)) continue;
+        urls.push(url);
+    }
+    let firstFailure: PromiseRejectedResult | undefined;
+    for (const url of urls) {
+        const results = await Promise.allSettled([
+            removeCookiesFromHost(url.hostname),
+            deleteAuthenticationToken(url.host),
+        ]);
+        firstFailure ??= results.find((result): result is PromiseRejectedResult => result.status === "rejected");
+    }
+    if (firstFailure) {
+        throw firstFailure.reason;
     }
 }
