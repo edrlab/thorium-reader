@@ -133,6 +133,7 @@ interface IBaseProps extends TranslatorProps {
     // menuOpen: boolean;
     infoOpen: boolean;
     shortcutEnable: boolean;
+    compactPanels: boolean;
     setShortcutEnable: (v: boolean) => void;
     // settingsOpen: boolean;
     // handleMenuClick: (open?: boolean) => void;
@@ -514,6 +515,8 @@ export class ReaderHeader extends React.Component<IProps, IState> {
         }
 
         const isDockedMode = this.props.readerConfig.readerDockingMode !== "full";
+        const modalPanels = !isDockedMode || this.props.compactPanels;
+        const DockedPanel = this.props.compactPanels ? Dialog.Content : Dialog.DockedContent;
         const isOnSearch = this.props.isOnSearch;
         const isNightMode = this.props.readerConfig.night || this.props.readerConfig.theme === "night";
         const isSepiaMode = this.props.readerConfig.sepia || this.props.readerConfig.theme === "sepia";
@@ -581,7 +584,7 @@ export class ReaderHeader extends React.Component<IProps, IState> {
                                         className={stylesReader.menu_button}
                                         ref={this.infoMenuButtonRef}
                                         /* aria-label={`${__("reader.navigation.infoTitle")} [${textualizeKeyboardShortcut(this.props.keyboardShortcuts.OpenReaderInfo)}]` + ` (${this.props.__("settings.keyboard.list.OpenReaderInfo.name")})` + ` <${this.props.__("settings.keyboard.list.OpenReaderInfo.description")}>`} */
-                                        disabled={(this.props.settingsOpen || this.props.menuOpen || this.props.pdfPrintOpen) && !isDockedMode}
+                                        disabled={(this.props.settingsOpen || this.props.menuOpen || this.props.pdfPrintOpen) && modalPanels}
                                     >
                                         <SVG ariaHidden={true} svg={InfosIcon} />
                                     </button>
@@ -1059,7 +1062,7 @@ export class ReaderHeader extends React.Component<IProps, IState> {
                                         // }
                                     }
                                 }}
-                                modal={!isDockedMode}
+                                modal={modalPanels}
                             >
                                 <Dialog.Trigger
                                     asChild
@@ -1086,7 +1089,8 @@ export class ReaderHeader extends React.Component<IProps, IState> {
                                         </Dialog.Title>
                                     </VisuallyHidden>
                                     {isDockedMode ? (
-                                        <Dialog.DockedContent
+                                        <DockedPanel
+                                            key="docked"
                                             className={containerClassName}
                                             style={{
                                                 borderLeft:
@@ -1108,7 +1112,7 @@ export class ReaderHeader extends React.Component<IProps, IState> {
                                                 // focusNaviguationMenu={this.focusNaviguationMenuButton}
                                                 // handleMenuClick={this.props.handleMenuClick}
                                             />
-                                        </Dialog.DockedContent>
+                                        </DockedPanel>
                                     ) : (
                                         <Dialog.Content
                                             // onFocusOutside={(e) => {
@@ -1173,7 +1177,7 @@ export class ReaderHeader extends React.Component<IProps, IState> {
                                     //     }
                                     // }
                                 }}
-                                modal={!isDockedMode}
+                                modal={modalPanels}
                             >
                                 <Dialog.Trigger
                                     asChild
@@ -1199,7 +1203,8 @@ export class ReaderHeader extends React.Component<IProps, IState> {
                                         </Dialog.Title>
                                     </VisuallyHidden>
                                     {isDockedMode ? (
-                                        <Dialog.DockedContent
+                                        <DockedPanel
+                                            key="docked"
                                             className={containerClassName}
                                             style={{
                                                 borderLeft:
@@ -1218,7 +1223,7 @@ export class ReaderHeader extends React.Component<IProps, IState> {
                                                 {...this.props.ReaderSettingsProps}
                                                 // handleSettingsClick={this.props.handleSettingsClick}
                                             />
-                                        </Dialog.DockedContent>
+                                        </DockedPanel>
                                     ) : (
                                         <Dialog.Content
                                             // onPointerDownOutside={(e) => { e.preventDefault(); console.log("settingsModal onPointerDownOutside"); }}

@@ -16,6 +16,25 @@ test("the library grid and table fit the main area at 400% zoom", async ({ libra
     }
 });
 
+test("a docked navigation panel becomes modal at compact zoom and closes on selection", async ({ app, reader }) => {
+    await expect(reader.locator("webview").first()).toBeVisible();
+    await setAppZoom(app, reader, 1);
+    const navigation = reader.getByRole("button", { name: "Navigation", exact: true });
+    await navigation.press("Enter");
+    await reader.getByRole("button", { name: "Dock panel to the right" }).press("Enter");
+    const region = reader.getByRole("region", { name: "Navigation", exact: true });
+    await expect(region).toBeVisible();
+    await setAppZoom(app, reader, 4);
+    const dialog = reader.getByRole("dialog", { name: "Navigation", exact: true });
+    await expect(dialog).toHaveClass(/popover_dialog_reader/);
+    await dialog.getByText("Preface", { exact: true }).first().click();
+    await expect(dialog).toBeHidden();
+    await expect(reader.locator("#publication_viewport")).toBeInViewport({ ratio: 0.9 });
+    await setAppZoom(app, reader, 1);
+    await navigation.press("Enter");
+    await expect(region).toBeVisible();
+});
+
 for (const zoom of [2, 4] as const) {
     test(`reader toolbar, search and settings reflow at ${zoom * 100}% zoom`, async ({ app, reader }) => {
         await expect(reader.locator("webview").first()).toBeVisible();
@@ -54,7 +73,10 @@ for (const zoom of [2, 4] as const) {
             await expect.poll(fits).toBe(true);
         }
         await reader.getByRole("button", { name: "Dock panel to the right" }).press("Enter");
-        const dock = reader.getByRole("region", { name: "Reader settings" });
+        const dock = reader.getByRole("dialog", { name: "Reader settings" });
+        await expect(dock).toHaveClass(/popover_dialog_reader/);
+        await dock.locator('[data-focus-id="reader-settings-nav"]').press("Shift+Tab");
+        await expect.poll(() => dock.evaluate(el => el.contains(document.activeElement))).toBe(true);
         const toggle = dock.getByRole("switch", { name: "Deactivate text formatting" });
         await toggle.focus();
         await expect.poll(fits).toBe(true);
@@ -63,6 +85,7 @@ for (const zoom of [2, 4] as const) {
         await expect(dock.locator("label:has(#allow-custom)")).toBeInViewport({ ratio: 0.9 });
         await dock.getByRole("button", { name: "Close", exact: true }).press("Enter");
         await expect(dock).toBeHidden();
+        await expect(settings).toBeFocused();
         await expect(viewport).toBeInViewport({ ratio: 0.9 });
 
         await reader.getByRole("button", { name: "Search publication" }).press("Enter");

@@ -24,6 +24,7 @@ import { IReaderRootState } from "readium-desktop/common/redux/states/renderer/r
 
 import { trimNormaliseWhitespaceAndCollapse } from "readium-desktop/common/string";
 import { IReaderMenuProps } from "../options-values";
+import { shouldCloseNavigation } from "../readerPanels";
 import { MiniLocatorExtended } from "readium-desktop/common/redux/states/locatorInitialState";
 
 
@@ -329,7 +330,7 @@ export const GoToPageSection: React.FC<IBaseProps & { totalPages?: number }> = (
 
                 onClick=
                 {(e) => {
-                    const closeNavGotoPage = !dockedMode && !(e.shiftKey && e.altKey);
+                    const closeNavGotoPage = shouldCloseNavigation(dockedMode, e);
                     e.preventDefault();
                     // console.log(goToRef?.current?.value);
                     handleSubmitPage(closeNavGotoPage);

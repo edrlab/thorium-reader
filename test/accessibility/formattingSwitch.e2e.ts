@@ -20,7 +20,10 @@ for (const zoom of [1, 2, 4] as const) {
             await reader.getByRole("button", { name: "Dock panel to the right" }).press("Enter");
         }
 
-        const panel = zoom === 1 ? reader : reader.getByRole("region", { name: "Reader settings" });
+        const panel = reader.getByRole("dialog", { name: "Reader settings" });
+        if (zoom !== 1) {
+            await expect(panel).toHaveClass(/popover_dialog_reader/);
+        }
         const toggle = panel.getByRole("switch", { name: "Deactivate text formatting" });
         await toggle.focus();
         const initial = await toggle.isChecked();

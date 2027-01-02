@@ -145,6 +145,7 @@ import {
 import {
     IReaderMenuProps, IReaderSettingsProps, isDivinaReadingMode,
 } from "./options-values";
+import { COMPACT_PANEL_QUERY } from "./readerPanels";
 
 import { isAudiobookFn } from "readium-desktop/common/isManifestType";
 import * as ArrowRightIcon from "readium-desktop/renderer/assets/icons/baseline-arrow_forward_ios-24px.svg";
@@ -287,6 +288,7 @@ interface IState {
     contentTableOpen: boolean;
     // settingsOpen: boolean;
     shortcutEnable: boolean;
+    compactPanels: boolean;
     landmarksOpen: boolean;
     landmarkTabOpen: number;
     // menuOpen: boolean;
@@ -320,7 +322,15 @@ interface IState {
     printDialogOpen: boolean;
 }
 
+const hasModalPanel = (props: IProps, compactPanels: boolean) =>
+    (props.menuOpen || props.settingsOpen) && (compactPanels || props.readerConfig.readerDockingMode === "full");
+
 class Reader extends React.Component<IProps, IState> {
+
+    private readonly compactPanelQuery = window.matchMedia?.(COMPACT_PANEL_QUERY);
+    private readonly onPanelSizeChange = (event: MediaQueryListEvent) => {
+        this.setState({ compactPanels: event.matches });
+    };
 
     private _ttsOrMoStateTimeout: NodeJS.Timeout | undefined;
 
@@ -409,7 +419,8 @@ class Reader extends React.Component<IProps, IState> {
 
             contentTableOpen: false,
             // settingsOpen: false,
-            shortcutEnable: true,
+            compactPanels: this.compactPanelQuery?.matches ?? false,
+            shortcutEnable: !hasModalPanel(this.props, this.compactPanelQuery?.matches ?? false),
             landmarksOpen: false,
             landmarkTabOpen: 0,
 
@@ -514,6 +525,7 @@ class Reader extends React.Component<IProps, IState> {
     }
 
     public componentDidMount() {
+        this.compactPanelQuery?.addEventListener("change", this.onPanelSizeChange);
         this.stopTrackingPublicationFocus = trackPublicationFocus(this.mainElRef.current, ipcRenderer);
         // navigatorTTSVoicesSetter(this.props.ttsVoices);
 
@@ -781,30 +793,16 @@ class Reader extends React.Component<IProps, IState> {
         this.props.dispatchReaderTSXMountedAndPublicationIntoViewportLoaded();
     }
 
-    public componentDidUpdate(oldProps: IProps, _oldState: IState) {
+    public componentDidUpdate(oldProps: IProps, oldState: IState) {
 
         if (!keyboardShortcutsMatch(oldProps.keyboardShortcuts, this.props.keyboardShortcuts)) {
             console.log("READER RELOAD KEYBOARD SHORTCUTS");
             this.unregisterAllKeyboardListeners();
             this.registerAllKeyboardListeners();
         }
-        if (this.props.readerConfig.readerDockingMode === "full" && oldProps.menuOpen === true && this.props.menuOpen === false) {
-            this.setState({shortcutEnable: true});
-        }
-        if (this.props.readerConfig.readerDockingMode === "full" && oldProps.settingsOpen === true && this.props.settingsOpen === false) {
-            this.setState({shortcutEnable: true});
-        }
-        if (this.props.readerConfig.readerDockingMode === "full" && oldProps.menuOpen === false && this.props.menuOpen === true) {
-            this.setState({shortcutEnable: false});
-        }
-        if (this.props.readerConfig.readerDockingMode === "full" && oldProps.settingsOpen === false && this.props.settingsOpen === true) {
-            this.setState({shortcutEnable: false});
-        }
-        if (oldProps.readerConfig.readerDockingMode !== "full" && this.props.readerConfig.readerDockingMode === "full") {
-            this.setState({shortcutEnable: false});
-        }
-        if (oldProps.readerConfig.readerDockingMode === "full" && this.props.readerConfig.readerDockingMode !== "full") {
-            this.setState({shortcutEnable: true});
+        const modalPanel = hasModalPanel(this.props, this.state.compactPanels);
+        if (modalPanel !== hasModalPanel(oldProps, oldState.compactPanels)) {
+            this.setState({ shortcutEnable: !modalPanel });
         }
         if (oldProps.ttsState !== this.props.ttsState) {
             if (this._ttsOrMoStateTimeout) {
@@ -878,6 +876,7 @@ class Reader extends React.Component<IProps, IState> {
     }
 
     public componentWillUnmount() {
+        this.compactPanelQuery?.removeEventListener("change", this.onPanelSizeChange);
         this.stopTrackingPublicationFocus();
         ipcRenderer.off("accessibility-support-changed", this.accessibilitySupportChanged);
         this.unsubscribePdfAnnotationEvents();
@@ -1210,6 +1209,7 @@ class Reader extends React.Component<IProps, IState> {
                 <ReaderHeader
                         zenModeButtonRef={this.zenModeButtonRef}
                         shortcutEnable={this.state.shortcutEnable}
+                        compactPanels={this.state.compactPanels}
                         setShortcutEnable={(value: boolean) => this.setState({ "shortcutEnable": value })}
                         infoOpen={this.props.infoOpen}
                         // menuOpen={this.props.menuOpen}
