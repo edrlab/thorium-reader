@@ -74,7 +74,7 @@ async function submitPage(value: string) {
     await React.act(async () => host.querySelector<HTMLButtonElement>("form > button").click());
 }
 
-test.skip("TODO #4327: PDF suggestions and validation follow the live page count even with stale metadata and EPUB labels", async () => {
+test("PDF suggestions and validation follow the live page count even with stale metadata and EPUB labels", async () => {
     // React Aria schedules delayed cleanup for its live listbox announcements.
     jest.useFakeTimers({ doNotFake: ["nextTick", "queueMicrotask", "setImmediate"] });
     const publication = {
@@ -103,7 +103,7 @@ test.skip("TODO #4327: PDF suggestions and validation follow the live page count
     expect(handleLinkClick).not.toHaveBeenCalled();
 });
 
-test.skip("TODO #4325: fixed-layout navigation waits for a usable spine when there is no page list", async () => {
+test("fixed-layout navigation waits for a usable spine when there is no page list", async () => {
     const publication = { Metadata: { Rendition: { Layout: "fixed" } }, PageList: [] as object[] };
     await render(publication, false);
     expect(host.querySelector("form")).toBeNull();
