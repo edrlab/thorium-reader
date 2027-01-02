@@ -490,6 +490,7 @@ function keyDownUpEventHandler(ev: KeyboardEvent, keyDown: boolean) {
         elementName,
         key: ev.key,
         metaKey: ev.metaKey,
+        repeat: ev.repeat,
         shiftKey: ev.shiftKey,
     };
     ipcRenderer.sendToHost(keyDown ? R2_EVENT_WEBVIEW_KEYDOWN : R2_EVENT_WEBVIEW_KEYUP, payload);

@@ -96,7 +96,8 @@ class LibraryLayout extends React.Component<IProps, undefined> {
     }
 
     public componentDidUpdate(oldProps: IProps) {
-        if (!keyboardShortcutsMatch(oldProps.keyboardShortcuts, this.props.keyboardShortcuts)) {
+        if (oldProps.keyboardScope !== this.props.keyboardScope ||
+            !keyboardShortcutsMatch(oldProps.keyboardShortcuts, this.props.keyboardShortcuts)) {
             this.unregisterAllKeyboardListeners();
             this.registerAllKeyboardListeners();
         }
@@ -181,7 +182,7 @@ class LibraryLayout extends React.Component<IProps, undefined> {
     }
 
     private registerAllKeyboardListeners() {
-        setAppZoomShortcuts(this.props.keyboardShortcuts);
+        setAppZoomShortcuts(this.props.keyboardShortcuts, this.props.keyboardScope);
         registerKeyboardListener(
             true, // listen for key up (not key down)
             this.props.keyboardShortcuts.FocusMain,
@@ -380,6 +381,7 @@ class LibraryLayout extends React.Component<IProps, undefined> {
 const mapStateToProps = (state: ILibraryRootState, _props: IBaseProps) => ({
     // dialogOpen: state.dialog.open, // unused ?
     keyboardShortcuts: state.keyboard.shortcuts,
+    keyboardScope: state.router.location.pathname.startsWith("/opds") ? "catalogs" as const : "bookshelf" as const,
     location: state.router.location,
     headerLinks: state.opds.browser.header,
     breadcrumb: state.opds.browser.breadcrumb,

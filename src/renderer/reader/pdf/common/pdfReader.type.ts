@@ -7,6 +7,7 @@
 
 import type { IEventPayload_R2_EVENT_WEBVIEW_KEYDOWN, IEventPayload_R2_EVENT_WEBVIEW_KEYUP } from "@r2-navigator-js/electron/common/events";
 import type { IEventBus } from "./eventBus";
+import type { TKeyboardShortcut } from "readium-desktop/utils/keyboard";
 import type {
     TPdfAnnotationCreateSource,
     TPdfAnnotationDraftTransport,
@@ -33,6 +34,7 @@ export type {
 export type IPdfPlayerScale = "page-fit" | "page-width" | number;
 export type IPdfPlayerView = "scrolled"; // | "paginated";
 export type IPdfPlayerColumn = "auto" | "1" | "2";
+export type TPdfZoomShortcut = { shortcut: TKeyboardShortcut; isDefault: boolean };
 
 export interface IPdfPlayerEvent {
     "pageNumber": (pageNumber: number) => any;
@@ -51,6 +53,7 @@ export interface IPdfPlayerEvent {
     "page-next": () => any;
     "page-previous": () => any;
     "ready": () => any;
+    "app-zoom-shortcuts": (bindings: TPdfZoomShortcut[]) => void;
     "start": (pdfPath: string, scale: IPdfPlayerScale, spreadMode: 0 | 1 | 2) => any;
     "copy": (text: string) => any;
     "keydown": (event: IEventPayload_R2_EVENT_WEBVIEW_KEYDOWN) => any;

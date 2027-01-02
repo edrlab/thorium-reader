@@ -9,10 +9,11 @@
 
 import {
     DEBUG_KEYBOARD, defaultKeyboardShortcuts, IKeyboardEvent, keyboardShortcutMatch, keyboardShortcutMatches,
-    TKeyboardShortcut, TKeyboardShortcutsMap,
+    TKeyboardShortcut, TKeyboardShortcutScopeZone, TKeyboardShortcutsMap,
 } from "readium-desktop/common/keyboard";
 
 import { winIpc } from "readium-desktop/common/ipc";
+import { activationKeys, isInputKey, navigationKeys } from "readium-desktop/utils/keyboard";
 import { ObjectKeys } from "readium-desktop/utils/object-keys-values";
 import { ipcRenderer } from "electron";
 
@@ -52,16 +53,14 @@ for (let i = 0; i < 26; i++) {
     const upper = String.fromCharCode(65 + i); // 97 is lowercase "a"
     _keyOptionsAlpha.push(`Key${upper}`);
 }
-const _keyOptionsArrows = ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End"];
-const _keyOptionsEnterReturnSpace = ["Space", "Enter", "Return"];
 
 // const, but can be augmented from client code when new Key codes are "discovered" (platform-specific detection)
 const KEY_CODES = new Set<string>(_keyOptionsNumpads.concat(
     _keyOptionsFunctions,
     _keyOptionsNumbers,
     _keyOptionsAlpha,
-    _keyOptionsArrows,
-    _keyOptionsEnterReturnSpace,
+    navigationKeys,
+    activationKeys,
     ["Backspace", "Delete", "BracketRight", "BracketLeft"],
     ["Slash", "Backslash", "IntlBackslash"],
     ["Period", "Comma", "Quote", "Backquote", "Minus", "Equal", "Semicolon"],
@@ -73,14 +72,19 @@ const KEY_CODES = new Set<string>(_keyOptionsNumpads.concat(
 const _elementNameBlacklist: string[] = [];
 
 const zoomBindings: Array<{ shortcut: TKeyboardShortcut; command: winIpc.AppZoomCommand; isDefault: boolean }> = [];
+const consumedZoomKeys = new Set<string>();
 
-export function setAppZoomShortcuts(shortcuts?: TKeyboardShortcutsMap) {
+export function getAppZoomShortcuts() {
+    return zoomBindings.map(({ shortcut, isDefault }) => ({ shortcut, isDefault }));
+}
+
+export function setAppZoomShortcuts(shortcuts?: TKeyboardShortcutsMap, scope: TKeyboardShortcutScopeZone = "reader") {
     zoomBindings.length = 0;
     if (!shortcuts) {
         return;
     }
     const keypad = { AppZoomIn: "NumpadAdd", AppZoomOut: "NumpadSubtract", AppZoomReset: "Numpad0" };
-    const ids = ObjectKeys(shortcuts);
+    const ids = ObjectKeys(shortcuts).filter(id => defaultKeyboardShortcuts[id].scope.some(zone => zone === scope));
     for (const command of ObjectKeys(keypad)) {
         const shortcut = shortcuts[command];
         const isDefault = keyboardShortcutMatches(shortcut, defaultKeyboardShortcuts[command]);
@@ -108,22 +112,7 @@ const keyDownUpEventHandler = (
     keyDown: boolean,
 ) => {
     const doc = document as TKeyboardDocument;
-    let inputType = elementName === "INPUT" ? elementAttributes.type : undefined;
-    if (!inputType && elementAttributes["data-input-type"]) {
-        inputType = elementAttributes["data-input-type"];
-    }
-    const isArrows = _keyOptionsArrows.includes(ev.code);
-    const isEnterReturnSpace = _keyOptionsEnterReturnSpace.includes(ev.code);
-    const isBlackListed =
-        inputType === "search" ||
-        inputType === "text" ||
-        inputType === "password" ||
-        inputType === "range" && isArrows ||
-        inputType === "radio" && isArrows ||
-        inputType === "checkbox" && isEnterReturnSpace ||
-        inputType === "file" && isEnterReturnSpace ||
-        elementAttributes["contenteditable"] === "true" || // domElement.isContentEditable
-        elementName === "TEXTAREA";
+    const isBlackListed = isInputKey(ev.code, elementName, elementAttributes);
 
     document.documentElement.classList.add("R2_CSS_CLASS__KEYBOARD_INTERACT");
 
@@ -150,17 +139,26 @@ const keyDownUpEventHandler = (
             console.log("blacklist check KEY " +
                 (keyDown ? "DOWN" : "UP"), elementName, JSON.stringify(elementAttributes, null, 2));
         }
-        // Events from EPUB and PDF guests must zoom the host interface, too.
+        // Releasing Shift before 0 must not turn an interface reset into an FXL reset.
+        if (!keyDown && consumedZoomKeys.delete(ev.code)) {
+            return;
+        }
         if (keyDown && !("data-shortcut-capture" in elementAttributes)) {
             const zoom = zoomBindings.find(({ shortcut, isDefault }) =>
                 (!isBlackListed || isDefault) && keyboardShortcutMatch(shortcut, ev));
             if (zoom) {
+                consumedZoomKeys.add(ev.code);
                 if (ev instanceof KeyboardEvent) {
                     ev.preventDefault();
                 }
                 ipcRenderer.send(winIpc.APP_ZOOM_CHANNEL, zoom.command);
                 return;
             }
+            if (ev.repeat && consumedZoomKeys.has(ev.code)) {
+                return;
+            }
+            // A fresh press supersedes a keyup lost during a focus change.
+            consumedZoomKeys.delete(ev.code);
         }
         if (isBlackListed || elementName && _elementNameBlacklist.includes(elementName)) {
             if (DEBUG_KEYBOARD) {
@@ -242,6 +240,7 @@ export function ensureKeyboardListenerIsInstalled() {
         doc._keyModifierAlt = false;
     });
     ipcRenderer.on("window-blur", () => {
+        consumedZoomKeys.clear();
         if (DEBUG_KEYBOARD) {
             console.log("electron window BLUR");
         }

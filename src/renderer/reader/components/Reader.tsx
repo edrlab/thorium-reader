@@ -54,7 +54,7 @@ import SkipLink from "readium-desktop/renderer/common/components/SkipLink";
 import SVG from "readium-desktop/renderer/common/components/SVG";
 import { TOOLTIP_HOVER_DELAY, TOOLTIP_HOVER_DELAY_EXTRA, ToolTippy } from "readium-desktop/renderer/common/components/Tooltippy";
 import {
-    ensureKeyboardListenerIsInstalled, keyDownEventHandler, keyUpEventHandler,
+    ensureKeyboardListenerIsInstalled, getAppZoomShortcuts, keyDownEventHandler, keyUpEventHandler,
     registerKeyboardListener, setAppZoomShortcuts, unregisterKeyboardListener,
 } from "readium-desktop/renderer/common/keyboard";
 import { AnnotationRecovery } from "readium-desktop/renderer/reader/components/AnnotationRecovery";
@@ -341,6 +341,11 @@ class Reader extends React.Component<IProps, IState> {
     private stopTrackingPublicationFocus: () => void;
 
     private currentDivinaPlayer: any;
+    private pdfKeyboardReady = false;
+    private readonly onPdfKeyboardReady = () => {
+        this.pdfKeyboardReady = true;
+        createOrGetPdfEventBus().dispatch("app-zoom-shortcuts", getAppZoomShortcuts());
+    };
 
     // can be get back wwith withTranslator HOC
     // to remove
@@ -879,6 +884,9 @@ class Reader extends React.Component<IProps, IState> {
         this.compactPanelQuery?.removeEventListener("change", this.onPanelSizeChange);
         this.stopTrackingPublicationFocus();
         ipcRenderer.off("accessibility-support-changed", this.accessibilitySupportChanged);
+        if (this.props.isPdf) {
+            createOrGetPdfEventBus().remove(this.onPdfKeyboardReady, "ready");
+        }
         this.unsubscribePdfAnnotationEvents();
 
         // if (this.mainElRef?.current) {
@@ -1479,7 +1487,10 @@ class Reader extends React.Component<IProps, IState> {
     }
 
     private registerAllKeyboardListeners() {
-        setAppZoomShortcuts(this.props.keyboardShortcuts);
+        setAppZoomShortcuts(this.props.keyboardShortcuts, "reader");
+        if (this.pdfKeyboardReady) {
+            createOrGetPdfEventBus().dispatch("app-zoom-shortcuts", getAppZoomShortcuts());
+        }
 
         registerKeyboardListener(
             true, // listen for key down (not key up)
@@ -2738,6 +2749,7 @@ class Reader extends React.Component<IProps, IState> {
                 });
             });
 
+            createOrGetPdfEventBus().subscribe("ready", this.onPdfKeyboardReady);
             createOrGetPdfEventBus().subscribe("keydown", (payload) => {
                 keyDownEventHandler(payload, payload.elementName, payload.elementAttributes);
             });
