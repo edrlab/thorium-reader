@@ -22,7 +22,7 @@ test("follow an EPUB link and return to it through keyboard history", async ({ d
     await expectPositionAnnouncement(reader, "Progression = 3/3");
 });
 
-test.fixme("TODO #4323: Shift-clicking the page arrows jumps between the first and last chapters", async ({ desktop }, info) => {
+test("Shift-clicking the page arrows jumps between the first and last chapters", async ({ desktop }, info) => {
     const file = info.outputPath("arrows.epub");
     await writeSelectionPublication(file, "pageList");
     await desktop.importBook(file);
