@@ -10,9 +10,6 @@ import { app, dialog } from "electron";
 import * as path from "node:path";
 import * as fs from "node:fs";
 import { lockInstance } from "readium-desktop/main/cli/lock";
-import { _APP_NAME, _APP_VERSION } from "readium-desktop/preprocessor-directives";
-import yargs from "yargs";
-// import { hideBin } from "yargs/helpers";
 import { closeProcessLock } from "../di";
 import { EOL } from "node:os";
 import { diMainGet } from "readium-desktop/main/di";
@@ -29,11 +26,8 @@ import { isAcceptedExtension } from "readium-desktop/common/extension";
 import { FORCE_PROD_DB_IN_DEV, USER_DATA_FOLDER } from "readium-desktop/common/constant";
 import { PersistRootState, RootState } from "../redux/states";
 import { appendFileSyncWithRotation } from "readium-desktop/utils/log";
-import {
-    isSharedComputerCliSwitch,
-    SHARED_COMPUTER_CLI_OPTION,
-} from "./options";
 import { findUnsafeCliArg, findUnsafeEnv } from "./cli-args-env-vars-filter";
+import { parseCliArgs, type CliParseResult } from "./parse-args";
 
 // Logger
 const debug = debug_("readium-desktop:cli:process");
@@ -55,7 +49,7 @@ if (gotTheLock) {
 //  the pure-CLI (no GUI) code is executed to report CLI message into process.stdout/stderr,
 //  and then exits.
 //  The second-instance event is still received, but the argv is ignored for the CLI,
-//  as it has already been executed by the "second instance" itself (see Yargs handlers).
+//  as it has already been executed by the "second instance" itself (see CLI dispatch).
 
 // TODO: check electron app.getPath('logs') instead
 // From electron docs: https://www.electronjs.org/docs/latest/api/app#appgetpathname
@@ -78,17 +72,9 @@ let __appStarted = false;
 let __returnCode = 0;
 let __pendingCmd = 0;
 
-interface ISharedComputerCliArgv {
-    sharedComputer?: unknown;
-    [SHARED_COMPUTER_CLI_OPTION]?: unknown;
-}
-
-const sharedComputerCliOptionIsEnabled = (argv: ISharedComputerCliArgv) =>
-    argv.sharedComputer === true || argv[SHARED_COMPUTER_CLI_OPTION] === true;
-
-const createStoreFromDiWithCliSettings = async (argv: ISharedComputerCliArgv): Promise<Store<RootState>> => {
+const createStoreFromDiWithCliSettings = async (sharedComputer: boolean): Promise<Store<RootState>> => {
     const store = await createStoreFromDi();
-    if (sharedComputerCliOptionIsEnabled(argv)) {
+    if (sharedComputer) {
         // The command-line flag is a runtime override: it forces the mode without persisting the lock itself.
         debug("CLI shared computer mode forced");
         store.dispatch(settingsActions.lcpAutoDeleteExpiredPublicationsForced.build(true));
@@ -96,249 +82,208 @@ const createStoreFromDiWithCliSettings = async (argv: ISharedComputerCliArgv): P
     return store;
 };
 
-const isElectronRunnerArg = (arg: string | undefined) =>
-    !!arg && path.basename(arg).toLowerCase().replace(/\.exe$/, "") === "electron";
+const handleOpds = async (command: Extract<CliParseResult, { kind: "opds" }>) => {
 
-// yargs configuration
-const yargsInit = () =>
-    yargs() // hideBin(process.argv)
-        .scriptName(_APP_NAME)
-        .version(_APP_VERSION)
-        .usage("$0 <cmd> [args]")
-        .option(SHARED_COMPUTER_CLI_OPTION, {
-            describe: "force shared computer mode for this session",
-            type: "boolean",
-        })
-        .command("opds <title> <url>",
-            "import opds feed",
-            (y) =>
-                y.positional("title", {
-                    describe: "title opds feed",
-                    type: "string",
-                }).positional("url", {
-                    describe: "url opds feed",
-                    type: "string",
-                }).positional("favorite", {
-                    describe: "favorite opds feed",
-                    type: "boolean",
-                })
-            ,
-            async (argv) => {
+    debug("CLI opds import", command);
 
-                debug("CLI opds import", argv);
+    const store = await createStoreFromDiWithCliSettings(command.sharedComputer);
+    const sagaMiddleware = diMainGet("saga-middleware");
+    __pendingCmd++;
 
-                const store = await createStoreFromDiWithCliSettings(argv);
-                const sagaMiddleware = diMainGet("saga-middleware");
-                __pendingCmd++;
+    try {
+        const { title, url, favorite } = command;
+        const hostname = (new URL(url)).hostname;
+        if (hostname) {
 
-                try {
-                    const { title, url, favorite } = argv;
-                    const hostname = (new URL(url)).hostname;
-                    if (hostname) {
+            const sagaMiddleware = diMainGet("saga-middleware");
+            const opdsApi = diMainGet("opds-api");
 
-                        const sagaMiddleware = diMainGet("saga-middleware");
-                        const opdsApi = diMainGet("opds-api");
+            const feed = await sagaMiddleware.run(opdsApi.addFeed, { title, url, favorite }).toPromise();
+            process.stdout.write("OPDS import done : " + JSON.stringify(feed) + EOL);
 
-                        const feed = await sagaMiddleware.run(opdsApi.addFeed, { title, url, favorite }).toPromise();
-                        process.stdout.write("OPDS import done : " + JSON.stringify(feed) + EOL);
+        } else {
+            process.stderr.write("OPDS URL not valid, exit with code 1" + EOL);
+            __returnCode = 1;
+        }
 
-                    } else {
-                        process.stderr.write("OPDS URL not valid, exit with code 1" + EOL);
-                        __returnCode = 1;
-                    }
+    } catch (e) {
+        debug("CLI OPDS ERROR", e);
+        __returnCode = 1;
+    } finally {
+        __pendingCmd--;
+    }
 
-                } catch (e) {
-                    debug("CLI OPDS ERROR", e);
-                    __returnCode = 1;
-                } finally {
-                    __pendingCmd--;
-                }
+    if (!__appStarted && __pendingCmd <= 0 && !closeProcessLock.isLock) {
 
-                if (!__appStarted && __pendingCmd <= 0 && !closeProcessLock.isLock) {
+        await sagaMiddleware.run(needToPersistFinalState, store.getState() as Partial<PersistRootState>).toPromise();
+        app.exit(__returnCode);
+        return ;
+    }
+};
 
-                    await sagaMiddleware.run(needToPersistFinalState, store.getState() as Partial<PersistRootState>).toPromise();
-                    app.exit(__returnCode);
-                    return ;
-                }
-            },
-        )
-        .command("import <path>",
-            "import epub or lcpl file",
-            (y) =>
-                y.positional("path", {
-                    describe: "absolute, relative or globbing path",
-                    type: "string",
-                    coerce: (arg) => path.resolve(arg),
-                })
-                    .example("import", "\"./myPath/**/*.epub\"")
-                    .example("import", "\"/*.epub\"")
-                    .example("import", "\"myPublication.epub\"")
-            ,
-            async (argv) => {
+const handleImport = async (command: Extract<CliParseResult, { kind: "import" }>) => {
 
-                debug("CLI import publication", argv);
+    debug("CLI import publication", command);
 
-                const store = await createStoreFromDiWithCliSettings(argv);
-                const sagaMiddleware = diMainGet("saga-middleware");
-                __pendingCmd++;
+    const store = await createStoreFromDiWithCliSettings(command.sharedComputer);
+    const sagaMiddleware = diMainGet("saga-middleware");
+    __pendingCmd++;
 
-                try {
+    try {
 
-                    const pathArray = globSync(argv.path, {
-                        absolute: true,
-                        realpath: true,
-                    }) || [];
-                    const filePathArrayResolved = pathArray.length ? pathArray : argv.path;
+        const pathArray = globSync(command.path, {
+            absolute: true,
+            realpath: true,
+        }) || [];
+        const filePathArrayResolved = pathArray.length ? pathArray : command.path;
 
-                    debug(pathArray, argv.path, filePathArrayResolved);
-                    debug("cliImport", filePathArrayResolved);
+        debug(pathArray, command.path, filePathArrayResolved);
+        debug("cliImport", filePathArrayResolved);
 
-                    // import a publication from local path
-                    const filePathArray = Array.isArray(filePathArrayResolved) ? filePathArrayResolved : [filePathArrayResolved];
+        // import a publication from local path
+        const filePathArray = Array.isArray(filePathArrayResolved) ? filePathArrayResolved : [filePathArrayResolved];
 
-                    const pubApi = diMainGet("publication-api");
-                    for (const fp of filePathArray) {
+        const pubApi = diMainGet("publication-api");
+        for (const fp of filePathArray) {
 
-                        const ext = path.extname(fp);
-                        const isPDF = isAcceptedExtension("pdf", ext);
-                        if (isPDF) {
-                            process.stderr.write("import PDF from CLI is not allowed: " + fp + EOL);
-                            __returnCode = 1;
-                            continue;
-                        }
-
-                        debug("cliImport filePath in filePathArray: ", fp);
-                        const pubViews = await sagaMiddleware.run(pubApi.importFromFs, fp, false /* willBeImmediatelyFollowedByOpen */).toPromise<PublicationView[]>();
-                        if (pubViews?.length) {
-                            process.stdout.write("import success: " + fp + EOL);
-                        } else {
-                            process.stderr.write("import failed: " + fp + EOL);
-                            __returnCode = 1;
-                        }
-                    }
-
-                    process.stdout.write("import(s) done." + EOL);
-
-                } catch (e) {
-                    debug("CLI IMPORT ERROR", e);
-                    __returnCode = 1;
-                } finally {
-                    __pendingCmd--;
-                }
-
-                if (!__appStarted && __pendingCmd <= 0 && !closeProcessLock.isLock) {
-
-                    await sagaMiddleware.run(needToPersistFinalState, store.getState() as Partial<PersistRootState>).toPromise();
-                    app.exit(__returnCode);
-                    return ;
-                }
-            },
-        )
-        .command("read <title>",
-            "searches already-imported publications with the provided TITLE, and opens the reader with the first match",
-            (y) =>
-                y.positional("title", {
-                    describe: "title of your publication",
-                    type: "string",
-                })
-            ,
-            async (argv) => {
-
-                debug("CLI read", argv);
-                __appStarted = true;
-                await Promise.all([
-                    createStoreFromDiWithCliSettings(argv).then((store) => store.dispatch(appActions.initRequest.build())),
-                    app.whenReady(),
-                ]);
-
-                if (argv.title) {
-                    const openTitleFromCliChannel = getOpenTitleFromCliChannel();
-                    openTitleFromCliChannel.put(argv.title);
-                }
-            },
-        )
-        .command("$0 [path..]",
-            "import and read an epub or lcpl file. Can also be used to provision and activate a custom profile extension",
-            (y) =>
-                y
-                // .positional("profile", {
-                //     describe: "unique profile identifier (if already loaded) of the custom profile extension",
-                //     type: "string",
-                //     array: false,
-                // })
-                .positional("path", {
-                    describe: "path of your publication, it can be an absolute, relative path",
-                    type: "string",
-                    array: true,
-                    // coerce: (arg) => path.resolve(arg),
-                })
-                    .completion()
-            ,
-            async (argv) => {
-
-                let dump = "#############################################\n";
-                dump += "Default command start parsing:\n";
-                dump += `Date: ${(new Date()).toISOString()}\n`;
-
-                __appStarted = true;
-                await Promise.all([
-                    createStoreFromDiWithCliSettings(argv).then((store) => store.dispatch(appActions.initRequest.build())),
-                    app.whenReady(),
-                ]);
-
-                const { path: pathArgv } = argv;
-                dump += `argv: ${JSON.stringify(argv)}\n`;
-                debug("lauch command", argv);
-
-                if (Array.isArray(pathArgv) ? pathArgv.length > 0 : !!pathArgv) {
-
-                    debug("open arg requested", pathArgv);
-                    dump += `pathArgv found: ${JSON.stringify(pathArgv)}\n`;
-
-                    // pathArgv can be an url with deepLinkInvocation in windows
-                    // https://github.com/oikonomopo/electron-deep-linking-mac-win
-                    //
-                    // handle opds:// thorium:// https:// http://
-                    // to add the feed and open it
-                    const urlOrFilePath = pathArgv[0];
-                    if (isOpenUrl(urlOrFilePath)) {
-                        const url = urlOrFilePath;
-
-                        debug("Need to import/open an URL : ", url);
-                        setOpenUrl(url);
-                        dump += `open the url: ${url}\n`;
-                    } else {
-                        debug("not an url or file path");
-                        dump += `pathArgv[0]="${pathArgv[0]}" is not an url or file path\n`;
-                        // not an URL
-                        const openFileFromCliChannel = getOpenFileFromCliChannel();
-                        const pathArgvArray = Array.isArray(pathArgv) ? pathArgv : [pathArgv];
-                        dump += `pathArgvArray = ${JSON.stringify(pathArgvArray)}\n`;
-                        for (const pathArgvName of pathArgvArray) {
-
-                            const pathArgvNameResolve = path.resolve(pathArgvName);
-                            debug(`Push (${pathArgvNameResolve}) to openFileFromCliChannel`);
-                            dump += `Push (${pathArgvNameResolve}) to openFileFromCliChannel\n`;
-                            openFileFromCliChannel.put(pathArgvNameResolve);
-                        }
-                    }
-
-                } else {
-                    debug("pathArgv not defined");
-                    dump += "pathArgv not defined\n";
-                }
-                dump += "$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$44\n";
-                appendFileSyncWithRotation(appLogs, dump);
-            },
-        )
-        .help()
-        .fail((msg, err) => {
-            if (!app.isReady()) {
-                process.stdout.write(`${msg || ""}${msg ? "" : "\n"}${err || ""}\n`);
-                app.exit(1);
-                return ;
+            const ext = path.extname(fp);
+            const isPDF = isAcceptedExtension("pdf", ext);
+            if (isPDF) {
+                process.stderr.write("import PDF from CLI is not allowed: " + fp + EOL);
+                __returnCode = 1;
+                continue;
             }
-        });
+
+            debug("cliImport filePath in filePathArray: ", fp);
+            const pubViews = await sagaMiddleware.run(pubApi.importFromFs, fp, false /* willBeImmediatelyFollowedByOpen */).toPromise<PublicationView[]>();
+            if (pubViews?.length) {
+                process.stdout.write("import success: " + fp + EOL);
+            } else {
+                process.stderr.write("import failed: " + fp + EOL);
+                __returnCode = 1;
+            }
+        }
+
+        process.stdout.write("import(s) done." + EOL);
+
+    } catch (e) {
+        debug("CLI IMPORT ERROR", e);
+        __returnCode = 1;
+    } finally {
+        __pendingCmd--;
+    }
+
+    if (!__appStarted && __pendingCmd <= 0 && !closeProcessLock.isLock) {
+
+        await sagaMiddleware.run(needToPersistFinalState, store.getState() as Partial<PersistRootState>).toPromise();
+        app.exit(__returnCode);
+        return ;
+    }
+};
+
+const handleRead = async (command: Extract<CliParseResult, { kind: "read" }>) => {
+
+    debug("CLI read", command);
+    __appStarted = true;
+    await Promise.all([
+        createStoreFromDiWithCliSettings(command.sharedComputer).then((store) => store.dispatch(appActions.initRequest.build())),
+        app.whenReady(),
+    ]);
+
+    if (command.title) {
+        const openTitleFromCliChannel = getOpenTitleFromCliChannel();
+        openTitleFromCliChannel.put(command.title);
+    }
+};
+
+const handleDefault = async (command: Extract<CliParseResult, { kind: "default" }>) => {
+
+    let dump = "#############################################\n";
+    dump += "Default command start parsing:\n";
+    dump += `Date: ${(new Date()).toISOString()}\n`;
+
+    __appStarted = true;
+    await Promise.all([
+        createStoreFromDiWithCliSettings(command.sharedComputer).then((store) => store.dispatch(appActions.initRequest.build())),
+        app.whenReady(),
+    ]);
+
+    const pathArgv = command.paths;
+    dump += `argv: ${JSON.stringify(command)}\n`;
+    debug("lauch command", command);
+
+    if (pathArgv.length > 0) {
+
+        debug("open arg requested", pathArgv);
+        dump += `pathArgv found: ${JSON.stringify(pathArgv)}\n`;
+
+        // pathArgv can be an url with deepLinkInvocation in windows
+        // https://github.com/oikonomopo/electron-deep-linking-mac-win
+        //
+        // handle opds:// thorium:// https:// http://
+        // to add the feed and open it
+        const urlOrFilePath = pathArgv[0];
+        if (isOpenUrl(urlOrFilePath)) {
+            const url = urlOrFilePath;
+
+            debug("Need to import/open an URL : ", url);
+            setOpenUrl(url);
+            dump += `open the url: ${url}\n`;
+        } else {
+            debug("not an url or file path");
+            dump += `pathArgv[0]="${pathArgv[0]}" is not an url or file path\n`;
+            // not an URL
+            const openFileFromCliChannel = getOpenFileFromCliChannel();
+            dump += `pathArgvArray = ${JSON.stringify(pathArgv)}\n`;
+            for (const pathArgvName of pathArgv) {
+
+                const pathArgvNameResolve = path.resolve(pathArgvName);
+                debug(`Push (${pathArgvNameResolve}) to openFileFromCliChannel`);
+                dump += `Push (${pathArgvNameResolve}) to openFileFromCliChannel\n`;
+                openFileFromCliChannel.put(pathArgvNameResolve);
+            }
+        }
+
+    } else {
+        debug("pathArgv not defined");
+        dump += "pathArgv not defined\n";
+    }
+    dump += "$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$44\n";
+    appendFileSyncWithRotation(appLogs, dump);
+};
+
+const failCli = (message: string) => {
+    if (!app.isReady()) {
+        process.stdout.write(`${message}\n`);
+        app.exit(1);
+        return ;
+    }
+};
+
+const dispatchCli = async (parsed: CliParseResult): Promise<void> => {
+    switch (parsed.kind) {
+        case "help":
+        case "version":
+        case "completion":
+            process.stdout.write(parsed.output);
+            return process.exit(0);
+        case "error":
+            failCli(parsed.message);
+            return ;
+        case "opds":
+            await handleOpds(parsed);
+            return ;
+        case "import":
+            await handleImport(parsed);
+            return ;
+        case "read":
+            await handleRead(parsed);
+            return ;
+        case "default":
+            await handleDefault(parsed);
+            return ;
+    }
+};
 
 /**
  * main entry of thorium
@@ -386,41 +331,17 @@ export function commandLineMainEntry(
     dump += "Commend Line Parsing start:\n";
     dump += `Date: ${(new Date()).toISOString()}\n`;
 
-    const y = yargsInit();
+    const parsed = parseCliArgs(processArgv, { isPackaged: __TH__IS_PACKAGED__ });
 
-    const argFormated = processArgv
-        .filter((arg) => knownOption(arg) || !arg.startsWith("-"))
-        .slice(!__TH__IS_PACKAGED__ && isElectronRunnerArg(processArgv[0]) ? 2 : 1);
+    debug("processArgv", processArgv, "parsed", parsed);
 
-    debug("processArgv", processArgv, "arg", argFormated);
+    dump += `argvParsed: ${JSON.stringify(parsed)}\n`;
 
-    dump += `argvFormated: ${JSON.stringify(argFormated)}\n`;
-
-    // https://github.com/yargs/yargs/blob/main/docs/typescript.md#typescript-usage-examples
-    // parseSync() only when no command is async/Promise-returning
-    // parse() may return a Promise ... or may not.
-    Promise.resolve(y.parse(argFormated)).then((v) => { debug(v); }).catch((err) => { debug("YARGS ERROR !!!!!", err); });
-    // try {
-    //     void y.parse(argFormated);
-    //     //
-    //     // (async () => {
-    //     //     // const res =
-    //     //     await y.parse(argFormated);
-    //     // })();
-    // } catch (e) {
-    //     debug("YARGS ERROR !!!!!", e);
-    // }
+    Promise.resolve(dispatchCli(parsed)).then((v) => { debug(v); }).catch((err) => { debug("CLI ERROR !!!!!", err); });
 
     dump += "$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$44\n";
     appendFileSyncWithRotation(appLogs, dump);
 }
-
-// arrow function to filter declared option in yargs
-const knownOption = (str: string) => [
-    "--help",
-    "--version",
-].includes(str) || isSharedComputerCliSwitch(str);
-
 
 // Catch all unhandled rejection promise from CLI command
 let __exitPhase = false;

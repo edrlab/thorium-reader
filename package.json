@@ -62,7 +62,7 @@
     "_NOT_NEEDED_rmDupeReactReduxTypes": "rimraf \"./node_modules/@types/react-redux/node_modules/@types/react\"",
     "patch-pdfjs__": "node scripts/patch-pdfjs.mjs",
     "patch-pdfjs": "echo sumPrecisePolyfilWasForElectron41",
-    "build": "npm run patch-pdfjs && cross-env NODE_ENV=production webpack --config webpack.config.js && ncp src/package.json dist/package.json && ncp src/package-lock.json dist/package-lock.json && cd dist && rimraf node_modules && npm ci --ignore-scripts --foreground-scripts --allow-git=root && cd ..",
+    "build": "npm run patch-pdfjs && cross-env NODE_ENV=production webpack --config webpack.config.js && ncp src/package.json dist/package.json",
     "build:prod:windows": "npm run node-gyp-native-node-addon-windows-registry && ncp native-node-addon-windows-registry/build/Release/windows-registry.node external-assets/windows-registry.node && npm run build:prod",
     "build:prod": "npm run lint && npm run build",
     "build:dev:main": "npm run patch-pdfjs && webpack --config webpack.config.main.js",
@@ -289,7 +289,6 @@
       "artifactName": "${productName}-${version}-${arch}.${ext}"
     },
     "files": [
-      "node_modules/",
       "external-assets/",
       "assets/",
       "ReadiumCSS/",
@@ -305,7 +304,6 @@
       "preload.js",
       "main.js",
       "package.json",
-      "package-lock.json",
       "*.js",
       "*.wasm"
     ],
@@ -551,7 +549,6 @@
     "use-sync-external-store": "^1.7.0",
     "validator": "^13.15.35",
     "xpath": "^0.1.0",
-    "yargs": "^18.2.1",
     "yauzl": "^3.4.0",
     "yazl": "^3.3.1"
   },
@@ -592,7 +589,6 @@
     "@types/use-sync-external-store": "^1.7.0",
     "@types/validator": "^13.15.11",
     "@types/xmldom": "^0.1.34",
-    "@types/yargs": "^17.0.35",
     "@types/yauzl": "^3.4.0",
     "@types/yazl": "^3.3.1",
     "@typescript/native": "npm:typescript@^7.1.2",

@@ -34,11 +34,5 @@
   "bugs": {
     "url": "https://github.com/edrlab/readium-desktop/issues"
   },
-  "homepage": "https://github.com/edrlab/readium-desktop",
-  "dependencies": {
-    "yargs": "^18.2.0"
-  },
-  "devDependencies": {
-  },
-  "optionalDependencies": {}
+  "homepage": "https://github.com/edrlab/readium-desktop"
 }
