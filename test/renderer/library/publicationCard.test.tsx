@@ -10,6 +10,7 @@ import type { PublicationView } from "readium-desktop/common/views/publication";
 import { TranslatorContext } from "readium-desktop/renderer/common/translator.context";
 import PublicationCard from "readium-desktop/renderer/library/components/publication/PublicationCard";
 
+jest.mock("electron", () => ({ ipcRenderer: { on: jest.fn() } }));
 jest.mock("readium-desktop/renderer/assets/styles/components/publications.scss", () => ({}));
 jest.mock("readium-desktop/renderer/assets/styles/components/buttons.scss", () => ({}));
 jest.mock("readium-desktop/renderer/assets/styles/components/alert.modals.scss", () => ({}));

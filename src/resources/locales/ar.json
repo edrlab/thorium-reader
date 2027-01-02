@@ -338,10 +338,8 @@
                 "noImportResult": "",
                 "notImported": "",
                 "profileAssetUrl": "",
-                "profileEmpty": "",
                 "profileEntryMissing": "",
-                "profileMissing": "",
-                "profileNotZip": ""
+                "profileMissing": ""
             },
             "failed": "",
             "invalidLicense": "",
@@ -889,6 +887,13 @@
             "noSelectionToast": "لم يتم تحديد شيء",
             "note": "ملاحظة {{- color}}",
             "quickAnnotations": "إنشاء سريع (تخطي المحرِّر)",
+            "recovery": {
+                "conflict": "",
+                "discard": "",
+                "failed": "",
+                "retry": "",
+                "unconfirmed": ""
+            },
             "saveNote": "حفظ",
             "sorting": {
                 "lastcreated": "الأحدث إنشاءً",
@@ -965,6 +970,9 @@
             "annotationTitle": "تعليق توضيحي",
             "backHomeTitle": "عودة إلى رف الكتب",
             "bookmarkTitle": "إشارة مرجعية",
+            "caretBrowsingOff": "",
+            "caretBrowsingOn": "",
+            "caretBrowsingUnavailable": "",
             "currentPage": "الصفحة الحالية: {{- current}}",
             "currentPageTotal": "الصفحة الحالية: {{- current}}/{{- total}}",
             "goTo": "الانتقال إلى",
@@ -983,6 +991,7 @@
             "printDisabled": "الطباعة محظورة",
             "screenNext": "تقدم للأمام",
             "screenPrevious": "تراجع للخلف",
+            "selectedText": "",
             "settingsTitle": "إعدادات القارئ"
         },
         "notes": {
@@ -1378,6 +1387,10 @@
                 "ToggleBookmark": {
                     "description": "إضافة إشارة مرجعية جديدة أو حذف الإشارة الحالية لو كانت محددة",
                     "name": "إضافة/إزالة إشارة مرجعية"
+                },
+                "ToggleCaretBrowsing": {
+                    "description": "",
+                    "name": ""
                 },
                 "ToggleReaderFullscreen": {
                     "description": "في نافذة القارئ، تفعيل وضع ملء الشاشة للنظام أو استعد الوضع العادي للنافذة. لاحظ أن هذا يختلف عن \"وضع zen\" الذي يبسط واجهة المستخدم",

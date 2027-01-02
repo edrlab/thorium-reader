@@ -5,6 +5,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import { once } from "node:events";
 import { tmpdir } from "node:os";
 import * as path from "node:path";
+import { closeTestApp, collectCoverage } from "../../e2e/coverage";
 import type {
     ICustomizationLink, ICustomizationManifest, ICustomizationManifestLinkPropertiesExtension,
 } from "readium-desktop/common/readium/customization/manifest";
@@ -95,6 +96,17 @@ class Publisher {
         await expect(this.page.getByRole("button", { name: "Application Settings" })).toBeVisible();
     }
 
+    async close() {
+        if (!this.app) return;
+        const app = this.app;
+        this.app = undefined;
+        try {
+            if (!this.page?.isClosed()) await collectCoverage(app);
+        } finally {
+            await closeTestApp(app, this.data);
+        }
+    }
+
     async window(kind: "library" | "reader") {
         const suffix = `/index_${kind}.html`;
         let page: Page;
@@ -173,7 +185,14 @@ export const test = base.extend<{ profile: Publisher }>({
             }
         } finally {
             try {
-                await profile.app?.close();
+                await profile.close();
+                if (process.env.THORIUM_E2E_COVERAGE === "1") {
+                    for (const file of fs.readdirSync(profile.data)) {
+                        if (/^e2e-coverage-\d+-\d+\.json$/.test(file)) {
+                            fs.copyFileSync(path.join(profile.data, file), info.outputPath(file));
+                        }
+                    }
+                }
             } finally {
                 profile.server.close();
                 profile.server.closeAllConnections();

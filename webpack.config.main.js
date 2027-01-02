@@ -1,14 +1,7 @@
 const BundleAnalyzerPlugin = require("webpack-bundle-analyzer").BundleAnalyzerPlugin;
 const StatoscopeWebpackPlugin = require('@statoscope/webpack-plugin').default;
 
-const USE_LEGACY_TERSER = false; // https://github.com/edrlab/thorium-reader/commit/0dacd9a2f1aae18cb73b30529e2fa4f9e47c2896#diff-5912f4b420886d38336d6138b9785ecb2ef47f9edc025d1e409cb5cf2ecadd09
-const TerserPlugin =
-    USE_LEGACY_TERSER ?
-        // https://www.npmjs.com/package/terser-webpack-plugin/v/5.5.0
-        require("terser-webpack-plugin") // <= 5.5.0
-        :
-        // https://www.npmjs.com/package//minimizer-webpack-plugin?activeTab=versions
-        require("minimizer-webpack-plugin"); // >= 5.6.0
+const TerserPlugin = require("minimizer-webpack-plugin");
 
 const fs = require("fs");
 const path = require("path");
@@ -21,14 +14,7 @@ const preprocessorDirectives = require("./webpack.config-preprocessor-directives
 const nodeEnv = process.env.NODE_ENV || "development";
 console.log(`MAIN nodeEnv: ${nodeEnv}`);
 
-// https://github.com/edrlab/thorium-reader/issues/1097#issuecomment-643406149
-const useLegacyTypeScriptLoader = process.env.USE_LEGACY_TYPESCRIPT_LOADER ? true : false;
-const ForkTsCheckerWebpackPlugin = require("fork-ts-checker-webpack-plugin");
-ForkTsCheckerWebpackPlugin.prototype[require("util").inspect.custom] = (_depth, _options) => {
-    return "ForkTsCheckerWebpackPlugin";
-};
-const checkTypeScriptSkip =
-    nodeEnv !== "production" ? (process.env.SKIP_CHECK_TYPESCRIPT === "1" ? true : false) : false;
+const checkTypeScriptSkip = nodeEnv !== "production" && process.env.SKIP_CHECK_TYPESCRIPT === "1";
 // let ignorePlugin = new webpack.IgnorePlugin({ resourceRegExp: new RegExp("/(bindings)/") })
 
 const _src = path.resolve(__dirname, "src");
@@ -192,11 +178,12 @@ let config = Object.assign(
             rules: [
                 {
                     test: /\.tsx$/,
-                    loader: useLegacyTypeScriptLoader ? "awesome-typescript-loader" : "ts-loader",
+                    loader: "ts-loader",
                     options: {
                         configFile: "tsconfig_main.json",
-                        transpileOnly: true, // checkTypeScriptSkip
-                        // compiler: "@typescript/native",
+                        compiler: "@typescript/native",
+                        transpileOnly: checkTypeScriptSkip,
+                        compilerOptions: { declaration: false },
                     },
                 },
                 {
@@ -211,11 +198,12 @@ let config = Object.assign(
                             },
                         },
                         {
-                            loader: useLegacyTypeScriptLoader ? "awesome-typescript-loader" : "ts-loader",
+                            loader: "ts-loader",
                             options: {
                                 configFile: "tsconfig_main.json",
-                                transpileOnly: true, // checkTypeScriptSkip
-                                // compiler: "@typescript/native",
+                                compiler: "@typescript/native",
+                                transpileOnly: checkTypeScriptSkip,
+                                compilerOptions: { declaration: false },
                             },
                         },
                     ],
@@ -322,25 +310,6 @@ config.plugins.push(new webpack.IgnorePlugin({ resourceRegExp: /^.\/runtime-fs$/
 
 config.plugins.push(new webpack.IgnorePlugin({ resourceRegExp: /^canvas$/ })); // pdfjs
 
-if (checkTypeScriptSkip) {
-    // const GoTsCheckerWebpackPlugin = require("./scripts/go-ts-checker-webpack-plugin");
-    // config.plugins.push(
-    //     new GoTsCheckerWebpackPlugin({name: "MAIN"}),
-    // );
-} else {
-    config.plugins.push(
-        new ForkTsCheckerWebpackPlugin({
-            typescript: {
-                configFile: "tsconfig_main.json",
-                // typescriptPath: "@typescript/native",
-                typescriptPath: require.resolve("typescript"),
-                // typescriptPath: require.resolve("@typescript/native"),
-                // typescriptPath: "./node_modules/@typescript/native",
-            },
-            // measureCompilationTime: true,
-        }),
-    );
-}
 
 if (nodeEnv !== "production") {
     // Bundle absolute resource paths in the source-map,
@@ -354,18 +323,12 @@ if (nodeEnv !== "production") {
     config.optimization = {
         ...(config.optimization || {}),
         nodeEnv: false,
-        ...(USE_LEGACY_TERSER ? {
-            usedExports: false, // TRUE ==> TypeError: Impl.implementation is not a constructor --- https://github.com/jsdom/jsdom/blob/v26.1.0/lib/jsdom/living/nodes/XMLDocument-impl.js#L4
-        } : {
-            // -----
-            // TRUE in PROD https://webpack.js.org/configuration/optimization/#optimizationusedexports
-            usedExports: false, // TRUE ==> TypeError: Impl.implementation is not a constructor --- https://github.com/jsdom/jsdom/blob/v26.1.0/lib/jsdom/living/nodes/XMLDocument-impl.js#L4
-            // TRUE is DEFAULT https://webpack.js.org/configuration/optimization/#optimizationprovidedexports
-            providedExports: true,
-            // TRUE in PROD https://webpack.js.org/configuration/optimization/#optimizationconcatenatemodules
-            concatenateModules: true,
-            // -----
-        }),
+        // TRUE in PROD https://webpack.js.org/configuration/optimization/#optimizationusedexports
+        usedExports: false, // TRUE ==> TypeError: Impl.implementation is not a constructor --- https://github.com/jsdom/jsdom/blob/v26.1.0/lib/jsdom/living/nodes/XMLDocument-impl.js#L4
+        // TRUE is DEFAULT https://webpack.js.org/configuration/optimization/#optimizationprovidedexports
+        providedExports: true,
+        // TRUE in PROD https://webpack.js.org/configuration/optimization/#optimizationconcatenatemodules
+        concatenateModules: true,
         minimize: true,
         minimizer: [
             // https://github.com/webpack/minimizer-webpack-plugin#minimizeroptions
@@ -373,7 +336,7 @@ if (nodeEnv !== "production") {
                 extractComments: false,
                 exclude: /MathJax/,
                 // parallel: 3,
-                [USE_LEGACY_TERSER ? "terserOptions" : "minimizerOptions"]: {
+                "minimizerOptions": {
                     // sourceMap: nodeEnv !== "production" ? true : false,
                     sourceMap: false,
                     compress: {defaults:false, dead_code:true, booleans: true, passes: 1},

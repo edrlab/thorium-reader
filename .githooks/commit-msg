@@ -1,0 +1,12 @@
+#!/bin/sh
+set -eu
+
+subject=$(git stripspace --strip-comments < "$1" | head -n 1)
+types='build|chore|ci|docs|feat|fix|perf|refactor|revert|style|test'
+
+if ! printf '%s\n' "$subject" | grep -Eq "^($types)(\([^()[:space:]]+\))?!?: [^[:space:]]"; then
+    echo "Expected a Conventional Commit subject: type(scope)!: description" >&2
+    echo "Scope and ! are optional. Examples: fix: handle empty books, feat(reader)!: change defaults" >&2
+    echo "Allowed types: $types" >&2
+    exit 1
+fi

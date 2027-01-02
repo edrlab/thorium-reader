@@ -2,6 +2,7 @@ import * as React from "react";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, jest, test } from "@jest/globals";
 import { JSDOM } from "jsdom";
 import type { Root } from "react-dom/client";
+import { translate } from "readium-desktop/common/services/translator";
 import type { NavigationAnnouncementHandle } from "readium-desktop/renderer/reader/components/NavigationAnnouncement";
 
 let dom: JSDOM;
@@ -72,6 +73,21 @@ async function advance(milliseconds: number) {
 }
 
 const alert = () => host.querySelector("[role=alert]")!;
+
+test("selection updates use one polite region, separate from explicit navigation speech", async () => {
+    const region = host.querySelector('[aria-live="polite"]');
+    await announce("Next screen");
+    const text = "A & B: 1 < 2";
+    const quote = translate("reader.navigation.selectedText", { text });
+    expect(quote).toBe("Selected: " + text);
+    for (const selection of [quote, undefined, quote, "Selected: Prefac", undefined]) {
+        await React.act(async () => root.render(<NavigationAnnouncement ref={announcement} enabled selection={selection} />));
+        expect(host.querySelector('[aria-live="polite"]')).toBe(region);
+        expect(region.textContent).toBe(selection || "");
+    }
+    await advance(400);
+    expect(alert().textContent).toBe("Next screen");
+});
 
 test("announces navigation after 400 ms without creating notification controls or moving focus", async () => {
     const outside = document.createElement("button");

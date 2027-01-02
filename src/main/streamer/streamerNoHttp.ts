@@ -30,7 +30,6 @@ import {
     URL_PARAM_EPUBREADINGSYSTEM, URL_PARAM_IS_IFRAME, URL_PARAM_SECOND_WEBVIEW,
     URL_PARAM_WEBVIEW_SLOT,
 } from "@r2-navigator-js/electron/renderer/common/url-params";
-import { zipHasEntry } from "@r2-shared-js/_utils/zipHasEntry";
 import { Publication as R2Publication } from "@r2-shared-js/models/publication";
 import { Link } from "@r2-shared-js/models/publication-link";
 import {
@@ -58,10 +57,12 @@ import { sqliteTableHasNotesWherePubId } from "../db/sqlite/note";
 import { diMainGet } from "../di";
 import { getNotesFromMainWinState } from "../redux/sagas/note";
 import { profileAssetResponse } from "./profileAssetResponse";
+import { PublicationCache } from "./publicationCache";
 import { transformPublicationStream } from "./transformPublicationStream";
 
 // import { clearSessions } from "@r2-navigator-js/electron/main/sessions";
 import { clearSessions, initPermissions, initProtocols } from "readium-desktop/main/sessions";
+import { findDeclaredLink, resolveZipEntryName } from "readium-desktop/main/streamer/publicationZipEntry";
 
 // import { _USE_HTTP_STREAMER } from "readium-desktop/preprocessor-directives";
 
@@ -703,12 +704,12 @@ const streamProtocolHandler = async (
         debug("streamProtocolHandler pathInZip", pathInZip);
 
         try {
-            pathInZip = path.posix.normalize(pathInZip.replace(/\\/g, "/")).normalize("NFC");
+            pathInZip = path.posix.normalize(pathInZip.replace(/\\/g, "/"));
             if (pathInZip === "." || pathInZip === "./" || pathInZip.startsWith("../") || pathInZip.includes("\0")) {
                 debug("normalized pathInZip ERROR:", pathInZip);
                 pathInZip = "";
             } else {
-                const yzerr = yauzl.validateFileName(pathInZip);
+                const yzerr = yauzl.validateFileName(pathInZip.normalize("NFC"));
                 if (yzerr) {
                     debug("yauzl.validateFileName pathInZip ERROR:", yzerr);
                     pathInZip = "";
@@ -963,10 +964,18 @@ const streamProtocolHandler = async (
                     if (n > MAX_PREFETCH_LINKS) {
                         break;
                     }
-                    const href = absoluteURL(l.Href);
-                    prefetch += "<" + href + ">;" + "rel=prefetch,";
+                    try {
+                        // HrefDecoded is a file path, so "%", "?" and "#" are literal characters (encodeURI() skips the last two)
+                        const href = absoluteURL(encodeURI(l.HrefDecoded).replace(/[?#]/g, encodeURIComponent));
+                        prefetch += "<" + href + ">;" + "rel=prefetch,";
+                    } catch (err) {
+                        // URIError (lone surrogate): the manifest must be served without this optional hint
+                        debug(err);
+                    }
                 }
-                headers.Link = prefetch;
+                if (prefetch) {
+                    headers.Link = prefetch;
+                }
             }
 
             if (isHead) {
@@ -1014,8 +1023,8 @@ const streamProtocolHandler = async (
         }
         const zip = zipInternal.Value as IZip;
 
-        const hasEntry = await zipHasEntry(zip, pathInZip, undefined);
-        if (!hasEntry) {
+        const zipEntryName = await resolveZipEntryName(zip, pathInZip);
+        if (!zipEntryName) {
             const err = "Asset not in zip! " + pathInZip;
             debug(err);
             const buff = Buffer.from("<html><body><p>Internal Server Error</p><p>" + err + "</p></body></html>");
@@ -1030,73 +1039,22 @@ const streamProtocolHandler = async (
             return;
         }
 
+        pathInZip = zipEntryName;
+
         const isDivina = publication.Metadata && publication.Metadata.RDFType &&
             (/http[s]?:\/\/schema\.org\/ComicStory$/.test(publication.Metadata.RDFType) ||
                 /http[s]?:\/\/schema\.org\/VisualNarrative$/.test(publication.Metadata.RDFType));
 
         let link: Link | undefined;
 
-        const findLinkRecursive = (relativePath: string, l: Link): Link | undefined => {
-            if (l.Href === relativePath) {
-                return l;
-            }
-            let found: Link | undefined;
-            if (l.Children) {
-                for (const child of l.Children) {
-                    found = findLinkRecursive(relativePath, child);
-                    if (found) {
-                        return found;
-                    }
-                }
-            }
-            if (l.Alternate) {
-                for (const alt of l.Alternate) {
-                    found = findLinkRecursive(relativePath, alt);
-                    if (found) {
-                        return found;
-                    }
-                }
-            }
-            return undefined;
-        };
-
         if ((publication.Resources || publication.Spine || publication.Links)
             && pathInZip.indexOf("META-INF/") !== 0
             && !pathInZip.endsWith(".opf")) {
 
-            const relativePath = pathInZip;
-
-            if (publication.Resources) {
-                for (const l of publication.Resources) {
-                    link = findLinkRecursive(relativePath, l);
-                    if (link) {
-                        break;
-                    }
-                }
-            }
-            if (!link) {
-                if (publication.Spine) {
-                    for (const l of publication.Spine) {
-                        link = findLinkRecursive(relativePath, l);
-                        if (link) {
-                            break;
-                        }
-                    }
-                }
-            }
-            if (!link) {
-                if (publication.Links) {
-                    for (const l of publication.Links) {
-                        link = findLinkRecursive(relativePath, l);
-                        if (link) {
-                            break;
-                        }
-                    }
-                }
-            }
+            link = findDeclaredLink(publication, zip, pathInZip);
             if (!link &&
                 !isDivina) {
-                const err = "Asset not declared in publication spine/resources! " + relativePath;
+                const err = "Asset not declared in publication spine/resources! " + pathInZip;
                 debug(err);
                 const buff = Buffer.from("<html><body><p>Internal Server Error</p><p>" + err + "</p></body></html>");
                 headers["Content-Length"] = buff.length.toString();
@@ -1856,9 +1814,8 @@ export function initSessions() {
     });
 }
 
-interface IPathPublicationMap { [key: string]: R2Publication; }
 const _publications: string[] = [];
-const _pathPublicationMap: IPathPublicationMap = {};
+const publicationCache = new PublicationCache<R2Publication>(PublicationParsePromise);
 
 export function streamerAddPublications(pubs: string[]): string[] {
     pubs.forEach((pub) => {
@@ -1890,23 +1847,12 @@ export function streamerRemovePublications(pubs: string[]): string[] {
 
 export async function streamerLoadOrGetCachedPublication(filePath: string): Promise<R2Publication> {
 
-    let publication = streamerCachedPublication(filePath);
-    if (!publication) {
-
-        // const fileName = path.basename(pathBase64Str);
-        // const ext = path.extname(fileName).toLowerCase();
-
-        try {
-            publication = await PublicationParsePromise(filePath);
-        } catch (err) {
-            debug(err);
-            return Promise.reject(err);
-        }
-
-        streamerCachePublication(filePath, publication);
+    try {
+        return await publicationCache.load(filePath);
+    } catch (err) {
+        debug(err);
+        throw err;
     }
-    // return Promise.resolve(publication);
-    return publication;
 }
 
 export function streamerIsPublicationCached(filePath: string): boolean {
@@ -1914,33 +1860,18 @@ export function streamerIsPublicationCached(filePath: string): boolean {
 }
 
 export function streamerCachedPublication(filePath: string): R2Publication | undefined {
-    return _pathPublicationMap[filePath];
+    return publicationCache.get(filePath);
 }
 
 export function streamerCachePublication(filePath: string, pub: R2Publication) {
     // TODO: implement LRU caching algorithm? Anything smarter than this will do!
-    if (!streamerIsPublicationCached(filePath)) {
-        _pathPublicationMap[filePath] = pub;
-    }
+    publicationCache.cache(filePath, pub);
 }
 
 export function streamerUncachePublication(filePath: string) {
-    if (streamerIsPublicationCached(filePath)) {
-        const pub = streamerCachedPublication(filePath);
-        if (pub) {
-            pub.freeDestroy();
-        }
-        _pathPublicationMap[filePath] = undefined;
-        delete _pathPublicationMap[filePath];
-    }
+    publicationCache.remove(filePath);
 }
 
 // export function streamerGetPublications(): string[] {
 //     return _publications;
-// }
-
-// export function streamerUncachePublications() {
-//     Object.keys(_pathPublicationMap).forEach((filePath) => {
-//         streamerUncachePublication(filePath);
-//     });
 // }

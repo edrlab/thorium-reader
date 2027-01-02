@@ -323,10 +323,8 @@
                 "noImportResult": "",
                 "notImported": "",
                 "profileAssetUrl": "",
-                "profileEmpty": "",
                 "profileEntryMissing": "",
-                "profileMissing": "",
-                "profileNotZip": ""
+                "profileMissing": ""
             },
             "failed": "",
             "invalidLicense": "",
@@ -871,6 +869,13 @@
             "noSelectionToast": "Sense selecció",
             "note": "",
             "quickAnnotations": "Creació ràpida (omet l'editor)",
+            "recovery": {
+                "conflict": "",
+                "discard": "",
+                "failed": "",
+                "retry": "",
+                "unconfirmed": ""
+            },
             "saveNote": "Desa",
             "sorting": {
                 "lastcreated": "",
@@ -947,6 +952,9 @@
             "annotationTitle": "anotació",
             "backHomeTitle": "Tornar a la biblioteca",
             "bookmarkTitle": "Marcador",
+            "caretBrowsingOff": "",
+            "caretBrowsingOn": "",
+            "caretBrowsingUnavailable": "",
             "currentPage": "Pàgina actual: {{- current}}",
             "currentPageTotal": "Pàgina actual: {{- current}}/{{- total}}",
             "goTo": "Anar a",
@@ -965,6 +973,7 @@
             "printDisabled": "",
             "screenNext": "",
             "screenPrevious": "",
+            "selectedText": "",
             "settingsTitle": "Opcions de configuració"
         },
         "notes": {
@@ -1355,6 +1364,10 @@
                     "name": ""
                 },
                 "ToggleBookmark": {
+                    "description": "",
+                    "name": ""
+                },
+                "ToggleCaretBrowsing": {
                     "description": "",
                     "name": ""
                 },

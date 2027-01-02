@@ -64,5 +64,13 @@ for (const zoom of [2, 4] as const) {
         await dock.getByRole("button", { name: "Close", exact: true }).press("Enter");
         await expect(dock).toBeHidden();
         await expect(viewport).toBeInViewport({ ratio: 0.9 });
+
+        await reader.getByRole("button", { name: "Search publication" }).press("Enter");
+        await expect(search).toBeVisible();
+        await settings.press("Enter");
+        await expect(dock).toHaveClass(/isOnSearch/);
+        await expect(dock).toBeInViewport({ ratio: 0.98 });
+        await toggle.focus();
+        await expect(dock.locator("label:has(#allow-custom)")).toBeInViewport({ ratio: 0.9 });
     });
 }

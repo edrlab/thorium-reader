@@ -1,7 +1,9 @@
-import { expect, test } from "@jest/globals";
+import { expect, jest, test } from "@jest/globals";
 
 import type { INoteState } from "readium-desktop/common/redux/states/renderer/note";
 import { readiumAnnotationSelectorFromNote } from "readium-desktop/renderer/reader/redux/sagas/readiumAnnotation/selector";
+
+jest.mock("electron", () => ({ ipcRenderer: { sendToHost: jest.fn() } }));
 
 test("Readium bookmark export keeps image-only position selectors without a text range", () => {
     const note = {

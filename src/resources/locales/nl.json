@@ -318,10 +318,8 @@
                 "noImportResult": "",
                 "notImported": "",
                 "profileAssetUrl": "",
-                "profileEmpty": "",
                 "profileEntryMissing": "",
-                "profileMissing": "",
-                "profileNotZip": ""
+                "profileMissing": ""
             },
             "failed": "",
             "invalidLicense": "",
@@ -865,6 +863,13 @@
             "noSelectionToast": "Geen selectie",
             "note": "{{- color}} Aantekening",
             "quickAnnotations": "Maak snel (editor overslaan)",
+            "recovery": {
+                "conflict": "",
+                "discard": "",
+                "failed": "",
+                "retry": "",
+                "unconfirmed": ""
+            },
             "saveNote": "Bewaar",
             "sorting": {
                 "lastcreated": "Laatst aangemaakt",
@@ -941,6 +946,9 @@
             "annotationTitle": "Annotatie",
             "backHomeTitle": "terug naar de boekenplank",
             "bookmarkTitle": "Bladwijzer",
+            "caretBrowsingOff": "",
+            "caretBrowsingOn": "",
+            "caretBrowsingUnavailable": "",
             "currentPage": "Huidige pagina: {{- current}}",
             "currentPageTotal": "Huidige pagina: {{- current}}/{{- total}}",
             "goTo": "Ga naar",
@@ -959,6 +967,7 @@
             "printDisabled": "Verboden te printen",
             "screenNext": "Ga vooruit",
             "screenPrevious": "Ga terug",
+            "selectedText": "",
             "settingsTitle": "Reader instellingen"
         },
         "notes": {
@@ -1350,6 +1359,10 @@
                 "ToggleBookmark": {
                     "description": "Voeg een nieuwe bladwijzer toe of verwijder een bestaande als deze momenteel geselecteerd is",
                     "name": "Schakelaar Bladwijzer"
+                },
+                "ToggleCaretBrowsing": {
+                    "description": "",
+                    "name": ""
                 },
                 "ToggleReaderFullscreen": {
                     "description": "In het leesvenster, activeer systeem volledig scherm of herstel normaal venster modus. Merk op dat dit anders is van de 'zen modus' wat het gebruikersinterface versimpelt",

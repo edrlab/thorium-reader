@@ -318,10 +318,8 @@
                 "noImportResult": "",
                 "notImported": "",
                 "profileAssetUrl": "",
-                "profileEmpty": "",
                 "profileEntryMissing": "",
-                "profileMissing": "",
-                "profileNotZip": ""
+                "profileMissing": ""
             },
             "failed": "",
             "invalidLicense": "",
@@ -865,6 +863,13 @@
             "noSelectionToast": "Sen selección",
             "note": "",
             "quickAnnotations": "Creación rápida (omitir editor)",
+            "recovery": {
+                "conflict": "",
+                "discard": "",
+                "failed": "",
+                "retry": "",
+                "unconfirmed": ""
+            },
             "saveNote": "Gardar",
             "sorting": {
                 "lastcreated": "",
@@ -941,6 +946,9 @@
             "annotationTitle": "anotación",
             "backHomeTitle": "Volver á biblioteca",
             "bookmarkTitle": "Marcador",
+            "caretBrowsingOff": "",
+            "caretBrowsingOn": "",
+            "caretBrowsingUnavailable": "",
             "currentPage": "Páxina actual: {{- current}}",
             "currentPageTotal": "Páxina actual: {{- current}}/{{- total}}",
             "goTo": "Ir a",
@@ -959,6 +967,7 @@
             "printDisabled": "",
             "screenNext": "",
             "screenPrevious": "",
+            "selectedText": "",
             "settingsTitle": "Opcións de configuración"
         },
         "notes": {
@@ -1348,6 +1357,10 @@
                     "name": ""
                 },
                 "ToggleBookmark": {
+                    "description": "",
+                    "name": ""
+                },
+                "ToggleCaretBrowsing": {
                     "description": "",
                     "name": ""
                 },

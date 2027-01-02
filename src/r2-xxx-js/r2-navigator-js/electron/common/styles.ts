@@ -2004,9 +2004,9 @@ export const audioCssStyles = `
 }
 
 #${AUDIO_CONTROLS_ID} {
-    padding: 4px 0;
+    padding: 0;
     margin: 0 auto;
-    width: min(500px, 100% - 12px);
+    width: 500px;
 
     display: grid;
     grid-column-gap: 0px;
@@ -2122,6 +2122,8 @@ export const audioCssStyles = `
 
 @media (max-width: 520px), (max-height: 160px) {
     #${AUDIO_CONTROLS_ID} {
+        padding: 4px 0;
+        width: min(500px, 100% - 12px);
         grid-template-columns: repeat(5, minmax(0, 1fr));
         grid-template-rows: auto 24px auto;
     }

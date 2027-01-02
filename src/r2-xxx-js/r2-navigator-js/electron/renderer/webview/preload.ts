@@ -24,7 +24,7 @@ import { READIUM2_ELECTRON_HTTP_PROTOCOL, convertCustomSchemeToHttpUrl } from ".
 import {
     ENABLE_NAVIGATOR_R2_EVENT_IMAGE_CLICK,
     IEventPayload_R2_EVENT_AUDIO_SOUNDTRACK, IEventPayload_R2_EVENT_CAPTIONS,
-    IEventPayload_R2_EVENT_CLIPBOARD_COPY, IEventPayload_R2_EVENT_DEBUG_VISUALS,
+    IEventPayload_R2_EVENT_CLEAR_SELECTION_IF_CURRENT, IEventPayload_R2_EVENT_CLIPBOARD_COPY, IEventPayload_R2_EVENT_DEBUG_VISUALS,
     IEventPayload_R2_EVENT_ENABLE_PAGE_BREAK_MARGIN_INDICATORS,
     IEventPayload_R2_EVENT_FXL_CONFIGURE, IEventPayload_R2_EVENT_HIGHLIGHT_CREATE,
     IEventPayload_R2_EVENT_HIGHLIGHT_DRAW_MARGIN,
@@ -45,9 +45,9 @@ import {
     IEventPayload_R2_EVENT_TTS_SKIP_ENABLE,
     IEventPayload_R2_EVENT_TTS_VOICE,
     IEventPayload_R2_EVENT_WEBVIEW_KEYDOWN, MediaOverlaysStateEnum, R2_EVENT_AUDIO_SOUNDTRACK, R2_EVENT_CAPTIONS,
-    R2_EVENT_CLIPBOARD_COPY, R2_EVENT_DEBUG_VISUALS,
+    R2_EVENT_CLEAR_SELECTION_IF_CURRENT, R2_EVENT_CLIPBOARD_COPY, R2_EVENT_DEBUG_VISUALS,
     R2_EVENT_ENABLE_PAGE_BREAK_MARGIN_INDICATORS,
-    R2_EVENT_FOCUS_READING_LOC,
+    R2_EVENT_CARET_BROWSING, R2_EVENT_FOCUS_READING_LOC,
     R2_EVENT_FXL_CONFIGURE,
     R2_EVENT_HIGHLIGHT_CREATE,
     R2_EVENT_HIGHLIGHT_DRAW_MARGIN,
@@ -111,6 +111,7 @@ import {
     URL_PARAM_SECOND_WEBVIEW, URL_PARAM_WEBVIEW_SLOT,
 } from "../common/url-params";
 import { setupAudioBook } from "./audiobook";
+import { isCaretNavigationKey, isReadingSelectionAnchor, moveReadingCaretByPage, placeReadingCaret, readingCaretRect, revealScrollableSelection } from "./caret-browsing";
 import { INameVersion, setWindowNavigatorEpubReadingSystem } from "./epubReadingSystem";
 import {
     HIGHLIGHT_GROUP_PAGEBREAK, HIGHLIGHT_GROUP_TTS,
@@ -133,7 +134,7 @@ import {
     computeVerticalRTL, getScrollingElement, isRTL, isTwoPageSpread, isVerticalWritingMode,
     readiumCSS,
 } from "./readium-css";
-import { clearCurrentSelection, convertRange, convertRangeInfo, getCurrentSelectionInfo, setSelectionChangeAction } from "./selection";
+import { clearCurrentSelection, convertRange, convertRangeInfo, getCurrentSelectionInfo, matchesReadingSelection, selectionDocumentId, selectionGeneration, setSelectionChangeAction } from "./selection";
 import { ReadiumElectronWebviewWindow } from "./state";
 import { convertTextFragmentToRanges, parseTextFragmentDirective } from "./textFragment";
 
@@ -260,8 +261,10 @@ const CSS_PIXEL_TOLERANCE = 5;
 
 setSelectionChangeAction(win, () => {
     if (DEBUG_TRACE) debug("setSelectionChangeAction: notifyReadingLocationDebounced()...");
-    // CONTEXT: setSelectionChangeAction
-    notifyReadingLocationDebounced(true, false, true); // userInteract assumed (not programmatic)
+    if (win.READIUM2.isFixedLayout) {
+        selectionGeneration(win.getSelection()); // Record the range before the debounced location report.
+    }
+    notifyReadingLocationDebounced(true, caretBrowsing, true);
 });
 
 const TOUCH_SWIPE_DELTA_MIN = 80;
@@ -383,9 +386,90 @@ win.document.addEventListener(
     true,
 );
 
+let caretBrowsing = false;
+let keyboardRange: WeakRef<Range> | undefined;
+const shiftAtCaretKeyDown = new Map<string, boolean>();
+function canMoveReadingCaret() {
+    const active = win.document.activeElement as HTMLElement;
+    return caretBrowsing && !isPopupDialogOpen(win.document) &&
+        !active?.isContentEditable && !elementCapturesKeyboardArrowKeys(active);
+}
+function ensureReadingCaret() {
+    if (canMoveReadingCaret() && !win.document.getSelection()?.rangeCount) {
+        placeReadingCaret(win.document, win.READIUM2);
+    }
+}
+
+// A delayed resize or focus request can still point at the heading where selection
+// started. Use the same moving endpoint as the key handler to avoid jumping back.
+// Fixed-layout pages have independent documents, so there is no shared column grid to scroll.
+function revealReadingCaret(reason: "key" | "resize" | "focus") {
+    if (!canMoveReadingCaret() || !win.document.hasFocus() || win.READIUM2.isFixedLayout ||
+        isVerticalWritingMode()) {
+        return false;
+    }
+    // Only continuous scrolling can adjust scrollTop directly. In paginated mode
+    // snap the moving endpoint to its spread, including the last odd column.
+    if (!isPaginated(win.document)) {
+        return reason !== "key" && revealScrollableSelection(win.document);
+    }
+    const rect = readingCaretRect(win.document);
+    if (!rect) return false;
+    scrollIntoView(win.document.body, rect);
+    return true;
+}
+ipcRenderer.on(R2_EVENT_CARET_BROWSING, (_event, enabled: boolean) => {
+    caretBrowsing = enabled;
+    shiftAtCaretKeyDown.clear();
+    keyboardRange = undefined;
+    ensureReadingCaret();
+});
+
 function keyDownUpEventHandler(ev: KeyboardEvent, keyDown: boolean) {
     if (win.READIUM2.ignorekeyDownUpEvents) {
         return;
+    }
+    // Keep Shift+Arrow in the guest so Chromium extends the selection. Forward
+    // modified shortcuts such as Ctrl+PageDown to the reader for chapter navigation.
+    const caretKey = isCaretNavigationKey(caretBrowsing, ev.code);
+    const caretNavigation = caretKey && !ev.ctrlKey && !ev.metaKey && !ev.altKey;
+    if (caretKey) {
+        if (keyDown && canMoveReadingCaret()) {
+            shiftAtCaretKeyDown.set(ev.code, ev.shiftKey);
+            ensureReadingCaret();
+            if (caretNavigation && !win.READIUM2.isFixedLayout &&
+                (ev.code === "PageUp" || ev.code === "PageDown") &&
+                moveReadingCaretByPage(win.document, {
+                    previous: ev.code === "PageUp", extend: ev.shiftKey,
+                    horizontal: isPaginated(win.document) !== isVerticalWritingMode(), rtl: isRTL(),
+                })) {
+                ev.preventDefault();
+                // Pending focus callbacks still target the element on the page we just left.
+                focusScrollDebounced.clear();
+                handleFocusInDebounced.clear();
+            }
+            // During keydown the selection can still describe the previous line.
+            // Measure after Chromium's default movement and before the next paint.
+            win.requestAnimationFrame(() => revealReadingCaret("key"));
+        } else if (!keyDown && canMoveReadingCaret()) {
+            // Shift may have been released first. Tag the resulting range for the
+            // live region so a later pointer selection does not inherit the announcement.
+            const selection = win.getSelection();
+            keyboardRange = shiftAtCaretKeyDown.get(ev.code) && win.READIUM2.accessibilitySupportEnabled &&
+                selection?.rangeCount === 1 && !selection.isCollapsed ? new WeakRef(selection.getRangeAt(0)) : undefined;
+            shiftAtCaretKeyDown.delete(ev.code);
+            // The next shortcut may precede Chromium's coalesced selectionchange event.
+            notifyReadingLocationDebounced(true, true, true);
+        }
+        // Forward keyup so the reader can recognize a remapped caret toggle.
+        if (keyDown && caretNavigation) {
+            return;
+        }
+    }
+    // A configurable shortcut can reach the reader before the debounced selection (or its removal).
+    if (keyDown && !ev.repeat && !["Alt", "Control", "Meta", "Shift"].includes(ev.key) &&
+        (caretBrowsing || win.getSelection()?.isCollapsed === false || win.READIUM2.locationHashOverrideInfo?.selectionInfo)) {
+        notifyReadingLocationDebounced.flush();
     }
     const elementName = (ev.target && (ev.target as Element).nodeName) ?
         (ev.target as Element).nodeName : "";
@@ -399,6 +483,7 @@ function keyDownUpEventHandler(ev: KeyboardEvent, keyDown: boolean) {
     }
     const payload: IEventPayload_R2_EVENT_WEBVIEW_KEYDOWN = { // same as IEventPayload_R2_EVENT_WEBVIEW_KEYUP
         altKey: ev.altKey,
+        caretNavigation,
         code: ev.code,
         ctrlKey: ev.ctrlKey,
         elementAttributes,
@@ -960,6 +1045,23 @@ function ensureTwoPageSpreadWithOddColumnsIsOffset(scrollOffset: number, maxScro
         } as IEventPayload_R2_EVENT_SHIFT_VIEW_X);
 }
 
+function maxScrollShiftForTarget(target: number, limits: ReturnType<typeof calculateMaxScrollShift>): number {
+    // A two-column viewport advances by whole spreads. Both page turns and caret
+    // movement need the blank column that ResizeObserver can remove during reflow.
+    //
+    //   1000 px viewport       [ col 0 | col 1 ] [ col 2 | pad   ]
+    //   LTR scrollLeft             0 px             1000 px
+    //
+    // Without the pad, the maximum is 1500 - 1000 = 500 px, showing columns 1 and 2.
+    // Restore it before clamping the first scroll. RTL uses the same limit with a negative target.
+    if (Math.abs(target) > limits.maxScrollShift && limits.maxScrollShiftAdjusted > limits.maxScrollShift &&
+        !win.document.getElementById(EXTRA_COLUMN_PAD_ID)) {
+        appendExtraColumnPadIfNecessary(false);
+        return calculateMaxScrollShift().maxScrollShift;
+    }
+    return limits.maxScrollShift;
+}
+
 function onEventPageTurn(payload: IEventPayload_R2_EVENT_PAGE_TURN) {
 
     if (DEBUG_TRACE) debug("onEventPageTurn");
@@ -1017,8 +1119,8 @@ function onEventPageTurn(payload: IEventPayload_R2_EVENT_PAGE_TURN) {
 
     if (!goPREVIOUS) { // goPREVIOUS && isRTL() || !goPREVIOUS && !isRTL()) { // right
 
-        const maxScrollShift = calculateMaxScrollShift().maxScrollShift;
-        const maxScrollShiftTolerated = maxScrollShift - CSS_PIXEL_TOLERANCE;
+        const limits = calculateMaxScrollShift();
+        const maxScrollShiftTolerated = limits.maxScrollShift - CSS_PIXEL_TOLERANCE;
 
         if (isPaged) {
             const unit = isVWM ?
@@ -1052,9 +1154,8 @@ function onEventPageTurn(payload: IEventPayload_R2_EVENT_PAGE_TURN) {
                 //     console.log(`}}}}}}}}}}}}}}}}1 offset!! ${scrollOffsetPotentiallyExcessive} != ${scrollOffsetPotentiallyExcessive_}`);
                 // }
 
-                // if (Math.abs(scrollOffsetPotentiallyExcessive) > maxScrollShift) {
-                //     console.log("onEventPageTurn scrollOffset EXCESS");
-                // }
+                // Restoring padding before the chapter boundary check can consume Next on the last spread.
+                const maxScrollShift = maxScrollShiftForTarget(scrollOffsetPotentiallyExcessive, limits);
                 // tslint:disable-next-line:max-line-length
                 ensureTwoPageSpreadWithOddColumnsIsOffset(scrollOffsetPotentiallyExcessive, maxScrollShift);
 
@@ -1578,6 +1679,9 @@ function getScrollOffsetIntoView(element: HTMLElement, domRect: DOMRect | undefi
     const columnIndex = Math.floor(fullOffset / columnDimension); // 0-based index
     // debug("getScrollOffsetIntoView columnIndex", columnIndex);
 
+    // The caret rect is relative to the viewport. After accounting for the current
+    // scroll and reading direction, columns 0 and 1 share a target in two-page mode.
+    // Crossing into column 2 moves a full viewport, even if the anchor is still in 0.
     const spreadIndex = isTwoPage ? Math.floor(columnIndex / 2) : columnIndex; // 0-based index
     // debug("getScrollOffsetIntoView spreadIndex", spreadIndex);
 
@@ -1604,8 +1708,10 @@ function scrollIntoView(element: HTMLElement, domRect: DOMRect | undefined) {
     if (!win.document || !win.document.documentElement || !win.document.body || !isPaginated(win.document)) {
         return;
     }
-    const maxScrollShift = calculateMaxScrollShift().maxScrollShift;
+    const limits = calculateMaxScrollShift();
     const scrollLeftPotentiallyExcessive = getScrollOffsetIntoView(element, domRect);
+    const maxScrollShift = caretBrowsing ?
+        maxScrollShiftForTarget(scrollLeftPotentiallyExcessive[0], limits) : limits.maxScrollShift;
     // if (Math.abs(scrollLeftPotentiallyExcessive) > maxScrollShift) {
     //     console.log("getScrollOffsetIntoView scrollLeft EXCESS");
     // }
@@ -1630,6 +1736,11 @@ const scrollToHashRaw = (animate: boolean, skipRedraw?: boolean) => {
     if (!skipRedraw) {
         if (DEBUG_TRACE) debug("scrollToHashRaw: recreateAllHighlightsRaw()...");
         recreateAllHighlightsRaw(win);
+        // A delayed layout pass can still point to the selection anchor on another page.
+        if (win.document.getSelection()?.isCollapsed === false && revealReadingCaret("resize")) {
+            notifyReadingLocationDebounced(true, true, true);
+            return;
+        }
     }
 
     // if (win.READIUM2.isFixedLayout) {
@@ -2014,6 +2125,12 @@ function showHideContentMask(doHide: boolean, isFixedLayout: boolean | null) {
 function focusScrollRaw(el: HTMLOrSVGElement, doFocus: boolean, animate: boolean, domRect: DOMRect | undefined, center?: boolean) {
 
     if (DEBUG_TRACE) debug("focusScrollRaw: ", getCssSelector(el as HTMLElement));
+
+    // Both focusin and a delayed reader focus request can still target the anchor.
+    if (isReadingSelectionAnchor(el as HTMLElement) && revealReadingCaret("focus")) {
+        notifyReadingLocationDebounced(true, true, true);
+        return;
+    }
 
     if (
         (!isPaginated(win.document) && !win.READIUM2.isFixedLayout && center) ||
@@ -2968,6 +3085,9 @@ function loaded(forced: boolean) {
         // https://developer.mozilla.org/en-US/docs/Web/API/KeyboardEvent/keyCode
         // https://developer.mozilla.org/en-US/docs/Web/API/KeyboardEvent/code
         // https://developer.mozilla.org/en-US/docs/Web/API/KeyboardEvent/code/code_values
+        if (isCaretNavigationKey(caretBrowsing, ev.code)) {
+            return;
+        }
         if (ev.code === "ArrowLeft" || ev.code === "ArrowRight") {
             if (ev.target && elementCapturesKeyboardArrowKeys(ev.target as Element)) {
                 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -4411,7 +4531,8 @@ const processXYRaw = (x: number, y: number, reverse: boolean, userInteract: bool
             // CONTEXT: processXYRaw()
             notifyReadingLocationDebouncedImmediate(userInteract);
         } else {
-            if (fromViewportScroll && win.READIUM2.accessibilitySupportEnabled) {
+            if (fromViewportScroll && (win.READIUM2.accessibilitySupportEnabled ||
+                (caretBrowsing && win.document.getSelection()?.rangeCount))) {
                 // we don't want to interfere with screen readers when they are moving their internal virtual buffer cursor which causes layout shifts
                 if (DEBUG_TRACE) debug("processXYRaw: scroll-screen-reader + notifyReadingLocationDebounced()...");
                 // CONTEXT: processXYRaw()
@@ -5333,6 +5454,8 @@ const notifyReadingLocationRaw = (userInteract?: boolean, ignoreMediaOverlays?: 
         progressionData.paginationInfo : undefined;
 
     const selInfo = getCurrentSelectionInfo(win, getCssSelector, /* computeCFI, */ computeXPath);
+    const keyboardSelection = !!selInfo && !!keyboardRange && win.document.hasFocus() &&
+        keyboardRange.deref() === win.getSelection().getRangeAt(0);
     // if (IS_DEV) { // && win.READIUM2.DEBUG_VISUALS
     //     if (selInfo) {
     //         createHighlight(win,
@@ -5416,8 +5539,10 @@ const notifyReadingLocationRaw = (userInteract?: boolean, ignoreMediaOverlays?: 
     if (__locEventID >= Number.MAX_SAFE_INTEGER) {
         __locEventID = 0;
     }
+    const generation = selInfo ? selectionGeneration(win.getSelection()) : undefined;
     win.READIUM2.locationHashOverrideInfo = {
         locEventID: ++__locEventID, // 1-based
+        selectionTime: win.READIUM2.isFixedLayout ? generation?.time : undefined,
         audioPlaybackInfo: undefined,
         docInfo: {
             isFixedLayout: win.READIUM2.isFixedLayout,
@@ -5438,7 +5563,9 @@ const notifyReadingLocationRaw = (userInteract?: boolean, ignoreMediaOverlays?: 
         },
         paginationInfo: pinfo,
         secondWebViewHref,
+        locationTime: win.READIUM2.isFixedLayout && !selInfo ? performance.timeOrigin + performance.now() : undefined,
         selectionInfo: selInfo,
+        keyboardSelection,
         selectionIsNew,
         text,
         title: _docTitle,
@@ -5450,8 +5577,13 @@ const notifyReadingLocationRaw = (userInteract?: boolean, ignoreMediaOverlays?: 
     // }
     if (DEBUG_TRACE) debug("notifyReadingLocationRaw: locationHashOverrideInfo", win.READIUM2.locationHashOverrideInfo);
 
-    const payload: IEventPayload_R2_EVENT_READING_LOCATION = win.READIUM2.locationHashOverrideInfo;
-    ipcRenderer.sendToHost(R2_EVENT_READING_LOCATION, payload);
+    // Keep live range IDs out of the locator shared with the clipboard and media overlays.
+    const payload: IEventPayload_R2_EVENT_READING_LOCATION = generation ? {
+        ...win.READIUM2.locationHashOverrideInfo,
+        documentInstanceId: selectionDocumentId,
+        selectionGeneration: generation.id,
+    } : win.READIUM2.locationHashOverrideInfo;
+    ipcRenderer.sendToHost(R2_EVENT_READING_LOCATION, payload, selInfo ? win.location.pathname : undefined);
 
     if (!ignoreMediaOverlays) {
         mediaOverlaysClickRaw(win.READIUM2.locationHashOverride, userInteract ? true : false);
@@ -5469,6 +5601,9 @@ const notifyReadingLocationRaw = (userInteract?: boolean, ignoreMediaOverlays?: 
         // CONTEXT: notifyReadingLocationRaw()
         focusElement(win.READIUM2.locationHashOverride, true /*, focusHost */);
     }
+
+    // The guest can receive F7 before navigation has resolved the reading location.
+    ensureReadingCaret();
 
     if (win.READIUM2.DEBUG_VISUALS) {
         const existings = win.document.querySelectorAll(`*[${readPosCssStylesAttr4}]`);
@@ -5946,14 +6081,23 @@ if (!win.READIUM2.isAudio) {
             }
         });
 
+    // Check and clear in one guest turn. A round trip to ask the host would
+    // let the user replace A between the comparison and removeAllRanges().
+    //
+    //   save A ---> IPC in flight ---> select B ---> compare A to B ---> keep B
+    //   save A ---> scroll (same A) --------------> compare A to A ---> clear A
+    ipcRenderer.on(R2_EVENT_CLEAR_SELECTION_IF_CURRENT, (_event, expected: IEventPayload_R2_EVENT_CLEAR_SELECTION_IF_CURRENT) => {
+        const live = getCurrentSelectionInfo(win, getCssSelector, /* computeCFI, */ computeXPath);
+        if (matchesReadingSelection(expected, win.getSelection(), live)) {
+            const { documentInstanceId, selectionGeneration } = expected;
+            clearCurrentSelection(win, { documentInstanceId, selectionGeneration });
+        }
+    });
+
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     ipcRenderer.on(R2_EVENT_HIGHLIGHT_CREATE, (_event: any, payloadPing: IEventPayload_R2_EVENT_HIGHLIGHT_CREATE, eventID: number) => {
-
-        if (payloadPing.highlightDefinitions &&
-            payloadPing.highlightDefinitions.length === 1 &&
-            payloadPing.highlightDefinitions[0].selectionInfo) {
-            clearCurrentSelection(win);
-        }
+        // Rendering can be replayed after navigation or sync. It never consumes
+        // the live selection, even for one highlight at identical coordinates.
         const highlightDefinitions = !payloadPing.highlightDefinitions ?
             [
                 {
@@ -5966,10 +6110,10 @@ if (!win.READIUM2.isAudio) {
             ] :
             payloadPing.highlightDefinitions;
 
-        const selInfo = getCurrentSelectionInfo(win, getCssSelector, /* computeCFI, */ computeXPath);
-        for (const highlightDefinition of highlightDefinitions) {
-            if (!highlightDefinition.selectionInfo) {
-                highlightDefinition.selectionInfo = selInfo;
+        if (highlightDefinitions.some(definition => !definition.selectionInfo)) {
+            const selInfo = getCurrentSelectionInfo(win, getCssSelector, /* computeCFI, */ computeXPath);
+            for (const highlightDefinition of highlightDefinitions) {
+                highlightDefinition.selectionInfo ??= selInfo;
             }
         }
         const highlights = createHighlights(

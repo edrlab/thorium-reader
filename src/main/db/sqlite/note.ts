@@ -1,11 +1,15 @@
 
 import debug_ from "debug";
+import { isDeepStrictEqual } from "node:util";
 import { getSqliteDatabaseSync } from ".";
+import type { AnnotationSaveResult } from "readium-desktop/common/redux/states/renderer/annotation";
 import { INoteState } from "readium-desktop/common/redux/states/renderer/note";
 import { minimizeLocatorExtended } from "readium-desktop/common/redux/states/locatorInitialState";
 import { JsonStringifySortedKeys } from "readium-desktop/common/utils/json";
 
 const debug = debug_("readium-desktop:main:db:sqlite:note");
+
+const INSERT_NOTE_SQL = "INSERT OR IGNORE INTO notes (pub_id, note_id, note_json) VALUES (?, ?, ?)";
 
 const serializeNote = (note: INoteState): string => JsonStringifySortedKeys(note.locatorExtended ? {
     ...note,
@@ -40,16 +44,19 @@ export const sqliteInitTableNote = () => {
 };
 
 
-export const sqliteTableNoteInsert = (pubId: string, notes: INoteState[]): boolean => {
+export const sqliteTableNoteInsert = (pubId: string, notes: INoteState[], options?: { requireNew: boolean }): boolean => {
 
     const database = getSqliteDatabaseSync();
 
     try {
-        const stm = database.prepare("INSERT OR IGNORE INTO notes (pub_id, note_id, note_json) VALUES (?, ?, ?)");
+        const stm = database.prepare(INSERT_NOTE_SQL);
         debug("SQLITE INSERT STATEMENT:", stm.sourceSQL);
         for (const note of notes) {
             const result = stm.run(pubId, note.uuid, serializeNote(note));
             debug(`TRYING TO INSERT ${note.uuid} from ${pubId} in sqlite notes table, result=`, result);
+            // Migrations tolerate duplicates. An ignored INSERT must never
+            // acknowledge a new annotation and consume the user's selection.
+            if (options?.requireNew && !result.changes) return false;
         }
 
     } catch (e) {
@@ -58,6 +65,45 @@ export const sqliteTableNoteInsert = (pubId: string, notes: INoteState[]): boole
         return false;
     }
     return true;
+};
+
+export const sqliteSaveAnnotation = (pubId: string, note: INoteState, retry: boolean): AnnotationSaveResult => {
+    try {
+        const serialized = serializeNote(note);
+        const lookup = (): AnnotationSaveResult | undefined => {
+            try {
+                // note_id is globally unique, including across publications.
+                const row = getSqliteDatabaseSync().prepare("SELECT pub_id, note_json FROM notes WHERE note_id = ?").get(note.uuid);
+                if (!row) return undefined;
+                if (!retry || row.pub_id !== pubId) return { outcome: "conflict" };
+                if (typeof row.note_json !== "string") return { outcome: "unconfirmed" };
+                if (row.note_json === serialized) return { outcome: "matched", note };
+
+                // Another reader may have generated export selectors since the insert.
+                // Compare persisted representations but return the full submitted locator.
+                const stored: INoteState = JSON.parse(row.note_json);
+                const selector = stored?.readiumAnnotation?.export?.selector;
+                const candidate = note.readiumAnnotation?.export === undefined && Array.isArray(selector) ?
+                    { ...note, readiumAnnotation: { ...note.readiumAnnotation, export: { selector } } } : note;
+                const expected = candidate === note ? serialized : serializeNote(candidate);
+                return isDeepStrictEqual(stored, JSON.parse(expected)) ?
+                    { outcome: "matched", note: candidate } : { outcome: "conflict" };
+            } catch (e) {
+                debug("SQLITE annotation lookup failed", e);
+                return { outcome: "unconfirmed" };
+            }
+        };
+        if (retry) {
+            const existing = lookup();
+            if (existing) return existing;
+        }
+        const result = getSqliteDatabaseSync().prepare(INSERT_NOTE_SQL).run(pubId, note.uuid, serialized);
+        // A competing insert may have claimed this UUID since the lookup.
+        return result.changes ? { outcome: "inserted", note } : lookup() ?? { outcome: "failed" };
+    } catch (e) {
+        debug("SQLITE annotation insert failed", e);
+        return { outcome: "failed" };
+    }
 };
 
 export const sqliteTableNoteInsertOrReplace = (pubId: string, notes: INoteState[]): boolean => {

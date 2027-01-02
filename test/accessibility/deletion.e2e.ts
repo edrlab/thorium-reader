@@ -12,7 +12,11 @@ test.use({
 });
 
 async function openLibrary(app: ElectronApplication, library: Page, reader: Page, info: TestInfo) {
+    // Let the initial EPUB finish opening before tearing down its reader.
+    await expect.poll(() => app.evaluate(({ webContents }) => webContents.getAllWebContents()
+        .some(wc => wc.getType() === "webview" && wc.getURL().includes(".xhtml") && !wc.isLoading()))).toBe(true);
     await reader.getByRole("button", { name: /Close this reading window/ }).click();
+    await expect.poll(() => reader.isClosed()).toBe(true);
     await library.bringToFront();
     const sibling = info.outputPath("moby.epub");
     await copyFile(path.join(__dirname, "../customization/profile/thorium_university_press/publications/moby.epub"), sibling);

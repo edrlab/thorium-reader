@@ -90,6 +90,12 @@ function* hrefChanged(action: readerLocalActionLocatorHrefChanged.TAction) {
 
     const { payload: { href, prevHref, href2, prevHref2 } } = action;
 
+    // Both pages stay mounted when the other webview reports the same spread in reverse order.
+    // Redrawing here can race a pending create that has no mounted reference to remove yet.
+    if (locator?.docInfo?.isFixedLayout && prevHref && href !== prevHref && href === prevHref2 && href2 === prevHref) {
+        return;
+    }
+
     const mounterStateMap = yield* selectTyped((state: IReaderRootState) => state.reader.highlight.mounter);
     // if (!mounterStateMap?.length) {
     //     debug(`hrefChanged (unmountHightlight+mountHighlight) MOUNTER STATE EMPTY -- mounterStateMap: [${JSON.stringify(mounterStateMap, null, 4)}]`);

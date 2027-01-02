@@ -46,7 +46,7 @@ test("Startup recovery", async ({ profile }) => {
     await profile.activate();
     await profile.dismissWelcome();
     await expect(profile.status).toContainText("Up to date");
-    await profile.app.close();
+    await profile.close();
     const abandoned = path.join(profile.folder, randomUUID() + ".part");
     fs.writeFileSync(abandoned, "interrupted transfer");
     fs.utimesSync(abandoned, 1, 1);

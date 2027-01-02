@@ -72,14 +72,18 @@ import { OVERLAY_Z_INDEX, PopoverArrow } from "readium-desktop/renderer/common/c
 import { MySelectProps, Select } from "readium-desktop/renderer/common/components/Select";
 import SVG from "readium-desktop/renderer/common/components/SVG";
 import { TOOLTIP_HOVER_DELAY, ToolTippy } from "readium-desktop/renderer/common/components/Tooltippy";
+import { useDispatch } from "readium-desktop/renderer/common/hooks/useDispatch";
+import { useSelector } from "readium-desktop/renderer/common/hooks/useSelector";
 import { ReaderSettings } from "readium-desktop/renderer/reader/components/ReaderSettings/ReaderSettings";
 import { ReadingAudio } from "readium-desktop/renderer/reader/components/ReadingAudio";
 import { createOrGetPdfEventBus } from "readium-desktop/renderer/reader/pdf/driver";
 import { triggerPdfAnnotation } from "readium-desktop/renderer/reader/pdf/pdfAnnotationHost";
+import { restoreFocusAfterAnnotation } from "readium-desktop/renderer/reader/annotationFocus";
 import { TDispatch } from "readium-desktop/typings/redux";
 import { IPdfPlayerScale, TPdfAnnotationDraftTransport } from "../pdf/common/pdfReader.type";
 import { readerLocalActionAnnotations, readerLocalActionToggleMenu, readerLocalActionToggleSettings } from "../redux/actions";
 import { AnnotationEdit } from "./AnnotationEdit";
+import { AnnotationRecovery } from "./AnnotationRecovery";
 import { PublicationInfoReaderWithRAC, PublicationInfoReaderWithRACContent, PublicationInfoReaderWithRACTrigger } from "./dialog/publicationInfos/PublicationInfo";
 import { BookmarkButton } from "./header/BookmarkButton";
 import HeaderSearch from "./header/HeaderSearch";
@@ -133,8 +137,7 @@ interface IBaseProps extends TranslatorProps {
     // settingsOpen: boolean;
     // handleMenuClick: (open?: boolean) => void;
     // handleSettingsClick: (open?: boolean) => void;
-    fullscreen: boolean;
-    // handleFullscreenClick: () => void;
+    zenModeButtonRef: React.RefObject<HTMLButtonElement>;
 
     handleTTSPlay: () => void;
     handleTTSPause: () => void;
@@ -212,8 +215,6 @@ interface IState {
 export class ReaderHeader extends React.Component<IProps, IState> {
 
 
-    private enableFullscreenRef: React.RefObject<HTMLButtonElement>;
-    private disableFullscreenRef: React.RefObject<HTMLButtonElement>;
     private navigationMenuButtonRef: React.RefObject<HTMLButtonElement>;
     private infoMenuButtonRef: React.RefObject<HTMLButtonElement>;
     private webSpeechVoiceManager: WebSpeechVoiceManager | undefined;
@@ -223,8 +224,6 @@ export class ReaderHeader extends React.Component<IProps, IState> {
 
     constructor(props: IProps) {
         super(props);
-        this.enableFullscreenRef = React.createRef<HTMLButtonElement>();
-        this.disableFullscreenRef = React.createRef<HTMLButtonElement>();
         this.navigationMenuButtonRef = React.createRef<HTMLButtonElement>();
         this.infoMenuButtonRef = React.createRef<HTMLButtonElement>();
 
@@ -311,15 +310,6 @@ export class ReaderHeader extends React.Component<IProps, IState> {
 
         if (oldState.divinaSoundEnabled !== this.state.divinaSoundEnabled) {
             this.props.divinaSoundPlay(this.state.divinaSoundEnabled);
-        }
-
-        if (this.props.fullscreen !== oldProps.fullscreen) {
-            // TODO: why steal focus here? (for example if the fullscreen/zenmode feature is activated via keyboard shortcut instead of button click!)
-            if (this.props.fullscreen && this.disableFullscreenRef?.current) {
-                this.disableFullscreenRef.current.focus();
-            } else if (!this.props.fullscreen && this.enableFullscreenRef?.current) {
-                this.enableFullscreenRef.current.focus();
-            }
         }
 
         if (this.props.infoOpen !== oldProps.infoOpen &&
@@ -539,21 +529,10 @@ export class ReaderHeader extends React.Component<IProps, IState> {
           );
 
         const isAudioBook = isAudiobookFn(this.props.r2Publication);
-        const annotationPopoverOpen = this.props.isPdf
-            ? !!this.props.pdfAnnotationDraft
-            : this.props.isAnnotationModeEnabled;
-        const closeAnnotationPopover = () => {
-            if (this.props.isPdf) {
-                this.props.cancelPdfAnnotation?.();
-            } else {
-                this.props.closeAnnotationEditionMode(this.props.isAnnotationModeEnabledFromKeyboard);
-            }
-        };
 
         return (
             <nav
                 className={classNames(stylesReaderHeader.toolbar_navigation,
-                    // this.props.fullscreen ? stylesReader.main_navigation_fullscreen : undefined,
                     showAudioTTSToolbar || this.props.isDivina ? stylesReader.hasTtsAudio : undefined,
                     (useMO &&
                         this.props.mediaOverlaysState !== MediaOverlaysStateEnum.STOPPED
@@ -1050,8 +1029,6 @@ export class ReaderHeader extends React.Component<IProps, IState> {
 
                         <AnnotationButton
                             readerProps={this.props}
-                            annotationPopoverOpen={annotationPopoverOpen}
-                            closeAnnotationPopover={closeAnnotationPopover}
                             triggerAnnotation={() => this.triggerAnnotation(false)}
                             isAudioBook={isAudioBook}
                             isDockedMode={isDockedMode}
@@ -1092,6 +1069,7 @@ export class ReaderHeader extends React.Component<IProps, IState> {
                                     tooltipkeyboardShortcutsDescriptions={[this.props.__("settings.keyboard.list.FocusReaderNavigation.description"), this.props.__("settings.keyboard.list.FocusReaderNavigationTOC.description"), this.props.__("settings.keyboard.list.FocusReaderGotoPage.description")]}
                                 >
                                     <button
+                                        data-reader-navigation-trigger=""
                                         aria-pressed={this.props.menuOpen}
                                         aria-label={__("reader.navigation.openTableOfContentsTitle")}
                                         className={stylesReader.menu_button}
@@ -1396,8 +1374,7 @@ export class ReaderHeader extends React.Component<IProps, IState> {
                                 onClick={() => {
                                     this.props.ReaderSettingsProps.setZenModeAndFXLZoom(!this.props.ReaderSettingsProps.zenMode, this.props.ReaderSettingsProps.fxlZoomPercent);
                                 }}
-                                ref={this.enableFullscreenRef}
-                                aria-pressed={this.props.fullscreen}
+                                ref={this.props.zenModeButtonRef}
                                 aria-label={__("reader.navigation.ZenModeTitle")}
                             >
                                 <SVG ariaHidden={true} svg={viewMode} />
@@ -1692,9 +1669,6 @@ const mapStateToProps = (state: IReaderRootState, _props: IBaseProps) => {
     return {
         keyboardShortcuts: state.keyboard.shortcuts,
         // notes: state.reader.note,
-        isAnnotationModeEnabled: state.annotation.enable,
-        annotationLocatorExtended: state.annotation.locatorExtended,
-        isAnnotationModeEnabledFromKeyboard: state.annotation.fromKeyboard,
         publicationHasMediaOverlays: state.reader.info.navigator.r2PublicationHasMediaOverlays,
         mediaOverlaysState: state.reader.mediaOverlay.state,
         ttsState: state.reader.tts.state,
@@ -1719,24 +1693,6 @@ const mapDispatchToProps = (dispatch: TDispatch, _props: IBaseProps) => {
         triggerAnnotationBtn: (fromKeyboard: boolean) => {
             dispatch(readerLocalActionAnnotations.trigger.build(fromKeyboard));
         },
-        closeAnnotationEditionMode: (fromKeyboard: boolean) => {
-            dispatch(readerLocalActionAnnotations.enableMode.build(false, undefined,  undefined));
-
-            if (fromKeyboard) {
-                setTimeout(() => {
-                    keyboardFocusRequest(true);
-                }, 200);
-            }
-        },
-        saveAnnotation: (fromKeyboard: boolean, color: IColor, comment: string, drawType: TDrawType, tags: string[]) => {
-            dispatch(readerLocalActionAnnotations.createNote.build(color, comment, drawType, tags));
-
-            if (fromKeyboard) {
-                setTimeout(() => {
-                    keyboardFocusRequest(true);
-                }, 200);
-            }
-        },
         toggleMenu: (data: readerLocalActionToggleMenu.Payload) => {
             dispatch(readerLocalActionToggleMenu.build(data));
         },
@@ -1751,20 +1707,41 @@ export default connect(mapStateToProps, mapDispatchToProps)(withTranslator(Reade
 
 function AnnotationButton({
     readerProps: props,
-    annotationPopoverOpen,
-    closeAnnotationPopover,
     triggerAnnotation,
     isAudioBook,
     isDockedMode,
 }: {
     readerProps: IProps;
-    annotationPopoverOpen: boolean;
-    closeAnnotationPopover: () => void;
     triggerAnnotation: () => void;
     isAudioBook: boolean;
     isDockedMode: boolean;
 }) {
     const { __ } = props;
+    const dispatch = useDispatch();
+    const draft = useSelector((state: IReaderRootState) => state.annotation.draft);
+    const transactionId = draft?.transactionId;
+    const fromKeyboard = draft?.fromKeyboard;
+    const annotationPopoverOpen = props.isPdf ? !!props.pdfAnnotationDraft : !!draft;
+    const closeAnnotationPopover = () => {
+        if (props.isPdf) {
+            props.cancelPdfAnnotation?.();
+        } else if (transactionId) {
+            dispatch(readerLocalActionAnnotations.cancelled(transactionId));
+        }
+    };
+
+    // Restore focus only after a keyboard draft actually closed. A new editor
+    // invalidates its predecessor's timer even if both use the same selection.
+    const keyboardDraft = React.useRef<string>();
+    React.useLayoutEffect(() => {
+        if (transactionId) {
+            keyboardDraft.current = fromKeyboard ? transactionId : undefined;
+        } else if (keyboardDraft.current) {
+            return restoreFocusAfterAnnotation(document, keyboardFocusRequest);
+        }
+        return undefined;
+    }, [transactionId, fromKeyboard]);
+
     const annotationPopoverTriggerRef = React.useRef<HTMLLIElement>(null);
     const selectionRequirementId = React.useId();
     const annotationPopoverState = useOverlayTriggerState({
@@ -1867,7 +1844,11 @@ function AnnotationButton({
                 </Tooltip>*/}
             <Popover
                 triggerRef={annotationPopoverTriggerRef}
-
+                // Electron completes webview.focus() asynchronously. Let the
+                // draft's guarded timer own that transfer so a later toolbar
+                // focus cannot be displaced by the popover's automatic restore.
+                restoreFocus={({ defaultTarget }) => keyboardDraft.current && defaultTarget?.tagName === "WEBVIEW" ?
+                    document.body : defaultTarget}
                 placement="bottom end"
                 offset={props.isOnSearch ? 50 : 18}
                 crossOffset={0}
@@ -1876,30 +1857,20 @@ function AnnotationButton({
             >
                 <PopoverDialog aria-label={__("reader.navigation.annotationTitle")}>
                     <FocusScope autoFocus>
-                        <AnnotationEdit
-                            save={(color: IColor, comment: string, drawType: TDrawType, tags: string[]) => {
-                                if (props.isPdf) {
-                                    props.savePdfAnnotation?.(color, comment, drawType, tags);
-                                } else {
-                                    props.saveAnnotation(
-                                        props.isAnnotationModeEnabledFromKeyboard,
-                                        color,
-                                        comment,
-                                        drawType,
-                                        tags,
-                                    );
-                                }
-                            }}
+                        {(draft || props.isPdf) && <AnnotationEdit
+                            key={transactionId}
+                            transactionId={transactionId}
+                            save={props.savePdfAnnotation}
                             cancel={closeAnnotationPopover}
                             dockedMode={isDockedMode}
                             uuid=""
-                            color={props.readerConfig.annotation_defaultColor}
-                            drawType={props.readerConfig.annotation_defaultDrawType}
-                            tags={[]}
-                            comment=""
-                            locatorExtended={props.isPdf ? undefined : props.annotationLocatorExtended}
-                            selectionText={props.isPdf ? props.pdfAnnotationDraft?.quote : undefined}
-                        />
+                            color={draft?.fields.color ?? props.readerConfig.annotation_defaultColor}
+                            drawType={draft?.fields.drawType ?? props.readerConfig.annotation_defaultDrawType}
+                            tags={draft?.fields.tags ?? []}
+                            comment={draft?.fields.textualValue ?? ""}
+                            selectionText={props.isPdf ? props.pdfAnnotationDraft?.quote : draft?.quote}
+                        />}
+                        {draft && !props.isPdf && <AnnotationRecovery inEditor />}
                         <PopoverArrow style={{ fill: "var(--color-gray-50" }} width={15} height={10} />
                     </FocusScope>
                 </PopoverDialog>

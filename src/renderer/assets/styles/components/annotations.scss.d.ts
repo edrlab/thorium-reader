@@ -12,6 +12,8 @@ export declare const annotation_form_textarea: string;
 export declare const annotation_form_textarea_buttons: string;
 export declare const annotation_form_textarea_container: string;
 export declare const annotation_name: string;
+export declare const annotation_recovery: string;
+export declare const annotation_recovery_overlay: string;
 export declare const annotations_checkbox: string;
 export declare const annotations_filter_actions: string;
 export declare const annotations_filter_button: string;

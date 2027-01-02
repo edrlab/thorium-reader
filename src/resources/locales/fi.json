@@ -318,10 +318,8 @@
                 "noImportResult": "Tuloksena ei yhtään julkaisua.",
                 "notImported": "Julkaisun lisääminen kirjastoon ei onnistunut.",
                 "profileAssetUrl": "Julkaisun URL-osoite on virheellinen: {{- path}}",
-                "profileEmpty": "Mukautetun profiilin ZIP-arkisto on tyhjä.",
                 "profileEntryMissing": "Julkaisua ei löydy mukautetusta profiilista: {{- path}}",
-                "profileMissing": "Mukautettua profiilia ei löytynyt: {{- id}}",
-                "profileNotZip": "Mukautettu profiili ei ole ZIP-arkisto."
+                "profileMissing": "Mukautettua profiilia ei löytynyt: {{- id}}"
             },
             "failed": "Julkaisua \"{{- name}}\" ei voitu tuoda.",
             "invalidLicense": "Julkaisua ”{{- name}}” ei voitu tuoda. Julkaisun lisenssi ei ole voimassa.",
@@ -345,11 +343,11 @@
             "printLimit": "Tämän julkaisun tulostusraja on tullut täyteen.",
             "profileActivationFailed": "Profiilia ei voitu aktivoida. Tarkista profiilipaketti tai ota yhteyttä sen tarjoajaan.",
             "profileBusy": "Käsitellään toista profiilia. Odota, että käsittely valmistuu ja yritä sitten uudelleen.",
-            "profileDeleteFailed": "",
-            "profileOlderVersion": "",
+            "profileDeleteFailed": "Profiilia ei voitu poistaa. Yritä uudelleen.",
+            "profileOlderVersion": "Tästä profiilista on jo asennettu uudempi versio. Thorium aktivoi sitä.",
             "profileProvisionFailed": "Profiilia ei voitu asentaa. Tarkista profiilipaketti tai ota yhteyttä sen toimittajaan.",
             "profileTimeout": "Profiilin asennus aikakatkaistiin. Tarkista yhteytesi ja yritä uudelleen.",
-            "profileVersionConflict": "",
+            "profileVersionConflict": "Profiiliversio on sama, mutta sisältö on erilainen. Thorium säilytti asennetun profiilin. Ota yhteyttä profiilin tarjoajaan.",
             "publicationUnavailable": "Julkaisu ei ole saatavilla. Yritä tuoda se uudelleen.",
             "readingPositionFailed": "Lukukohtaa ei voitu määrittää. Yritä uudelleen.",
             "recoveryPartialFailure": "Palautettu {{- recovered}} julkaisua; {{- failed}} julkaisun palautus ei onnistunut.",
@@ -865,6 +863,13 @@
             "noSelectionToast": "Valitse teksti, jotta voit lisätä muistiinpanon.",
             "note": "{{- color}} Muistiinpano",
             "quickAnnotations": "Pikatila (ohita muokkausikkuna)",
+            "recovery": {
+                "conflict": "",
+                "discard": "",
+                "failed": "",
+                "retry": "",
+                "unconfirmed": ""
+            },
             "saveNote": "Tallenna",
             "sorting": {
                 "lastcreated": "Luotu viimeksi",
@@ -941,6 +946,9 @@
             "annotationTitle": "Muistiinpano",
             "backHomeTitle": "Sulje tämä lukuikkuna (siirry takaisin kirjahyllyyn)",
             "bookmarkTitle": "Kirjanmerkki",
+            "caretBrowsingOff": "",
+            "caretBrowsingOn": "",
+            "caretBrowsingUnavailable": "",
             "currentPage": "Nykyinen sivu: {{- current}}",
             "currentPageTotal": "Nykyinen sivu: {{- current}}/{{- total}}",
             "goTo": "Siirry",
@@ -959,6 +967,7 @@
             "printDisabled": "Tulostus kielletty",
             "screenNext": "Siirry eteenpäin",
             "screenPrevious": "Siirry taaksepäin",
+            "selectedText": "",
             "settingsTitle": "Lukuasetukset"
         },
         "notes": {
@@ -1351,6 +1360,10 @@
                     "description": "Lisää uusi kirjanmerkki tai poista valittuna oleva kirjanmerkki",
                     "name": "Siirrä kirjanmerkkiä"
                 },
+                "ToggleCaretBrowsing": {
+                    "description": "",
+                    "name": ""
+                },
                 "ToggleReaderFullscreen": {
                     "description": "Ota lukunäkymässä käyttöön tai poista käytöstä koko ruudun tila. Huomaa, että toiminto ei ole sama kuin keskittymistila, joka yksinkertaistaa käyttöliittymää",
                     "name": "Muuta koko ruudun tila"
@@ -1391,17 +1404,17 @@
                 "title": "Thorium vanilla"
             },
             "update": {
-                "check": "",
-                "checking": "",
-                "invalid": "",
-                "lastChecked": "",
-                "nextRetry": "",
-                "older": "",
-                "retry": "",
-                "timeout": "",
-                "unavailable": "",
-                "unchanged": "",
-                "updated": ""
+                "check": "Tarkista päivitysten varalta.",
+                "checking": "Tarkistetaan päivityksiä…",
+                "invalid": "Thorium ei pystynyt vahvistamaan päivitystä. Asennettu profiili pidettiin ennallaan.",
+                "lastChecked": "Viimeksi tarkastettu {{- date}}",
+                "nextRetry": "Thorium yrittää uudelleen {{- date}}.",
+                "older": "Asennettu profiili on uudempi kuin saatavilla oleva versio.",
+                "retry": "Yritä uudelleen",
+                "timeout": "Päivityksen tarkistus aikakatkaistiin.",
+                "unavailable": "Päivityksiä ei voitu tarkistaa. Asennettu profiili on edelleen saatavilla.",
+                "unchanged": "Ajan tasalla",
+                "updated": "Profiili päivitetty"
             },
             "version": "Versio: {{- version}}"
         },

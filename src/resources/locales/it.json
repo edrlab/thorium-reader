@@ -323,10 +323,8 @@
                 "noImportResult": "L'importazione non ha prodotto alcuna pubblicazione.",
                 "notImported": "Non è stato possibile aggiungere la pubblicazione alla biblioteca.",
                 "profileAssetUrl": "URL di pubblicazione del profilo non valido: {{- path}}",
-                "profileEmpty": "L'archivio ZIP del profilo personalizzato è vuoto.",
                 "profileEntryMissing": "Pubblicazione non trovata nel profilo personalizzato: {{- path}}",
-                "profileMissing": "Profilo personalizzato non trovato: {{- id}}",
-                "profileNotZip": "Il profilo personalizzato non è un archivio ZIP."
+                "profileMissing": "Profilo personalizzato non trovato: {{- id}}"
             },
             "failed": "Impossibile importare “{{- name}}”.",
             "invalidLicense": "Impossibile importare “{{- name}}”. La licenza della pubblicazione non è valida.",
@@ -350,11 +348,11 @@
             "printLimit": "Il diritto di stampa per questa pubblicazione è scaduto.",
             "profileActivationFailed": "Impossibile attivare questo profilo. Controlla le informazioni del profilo o contatta il suo fornitore.",
             "profileBusy": "Un'altra operazione è in corso sul profilo. Attendi che sia conclusa e riprova.",
-            "profileDeleteFailed": "",
-            "profileOlderVersion": "",
+            "profileDeleteFailed": "Impossibile eliminare questo profilo. Si prega di riprovare.",
+            "profileOlderVersion": "Una nuova versione di questo profilo è già installata. Thorium la sta installando.",
             "profileProvisionFailed": "Impossibile installare questo profilo. Controlla le informazioni del profilo o contatta il suo fornitore.",
             "profileTimeout": "Il tempo per installare il profilo è scaduto. Controlla la tua connessione e riprova.",
-            "profileVersionConflict": "",
+            "profileVersionConflict": "La versione del profilo è la stessa, ma il contenuto è diverso. Thorium manterrà il profilo installato. Si prega di contattare il fornitore del profilo.",
             "publicationUnavailable": "Questa pubblicazione non è disponibile. Prova a reimportarla.",
             "readingPositionFailed": "Impossibile determinare la progressione di lettura. Si prega di riprovare.",
             "recoveryPartialFailure": "Recuperate {{- recovered}} pubblicazioni; {{- failed}} pubblicazioni non possono essere recuperate.",
@@ -395,10 +393,10 @@
         "addMenu": "Aggiungi un catalogo OPDS",
         "breadcrumbRoot": "Cataloghi",
         "browserMenu": {
-            "history": "",
-            "options": "",
-            "profile": "",
-            "wishlist": ""
+            "history": "Cronologia",
+            "options": "Opzioni del catalogo",
+            "profile": "Profilo utente",
+            "wishlist": "Lista dei desideri"
         },
         "color": {
             "blue": "Blu",
@@ -631,10 +629,10 @@
         },
         "legal-considerations": {
             "legal-considerations-exempt": {
-                "compact": "",
-                "descriptive": ""
+                "compact": "Richiede un'esenzione dell'accessibilità in alcune giurisdizioni",
+                "descriptive": "L'editore richiede un'esenzione dai requisiti d'accessibilità in alcune giurisdizioni."
             },
-            "legal-considerations-title": ""
+            "legal-considerations-title": "Considerazioni legali"
         },
         "navigation": {
             "navigation-index": {
@@ -871,6 +869,13 @@
             "noSelectionToast": "Seleziona il testo prima di creare un'annotazione.",
             "note": "Nota {{- color}}",
             "quickAnnotations": "Creazione rapida (salta editor)",
+            "recovery": {
+                "conflict": "",
+                "discard": "",
+                "failed": "",
+                "retry": "",
+                "unconfirmed": ""
+            },
             "saveNote": "Salva",
             "sorting": {
                 "lastcreated": "Ultima creata",
@@ -947,6 +952,9 @@
             "annotationTitle": "Annotazione",
             "backHomeTitle": "Ritorna alla libreria",
             "bookmarkTitle": "Segnalibro",
+            "caretBrowsingOff": "",
+            "caretBrowsingOn": "",
+            "caretBrowsingUnavailable": "",
             "currentPage": "Pagina attuale: {{- current}}",
             "currentPageTotal": "Pagina attuale: {{- current}}/{{- total}}",
             "goTo": "Vai a",
@@ -965,6 +973,7 @@
             "printDisabled": "La stampa non è autorizzata",
             "screenNext": "Vai avanti",
             "screenPrevious": "Vai indietro",
+            "selectedText": "",
             "settingsTitle": "Impostazioni di lettura"
         },
         "notes": {
@@ -1019,7 +1028,7 @@
                 "two": "2 colonne"
             },
             "customFontSelected": "Hai scelto un font personale",
-            "deactivateTextFormatting": "",
+            "deactivateTextFormatting": "Disattiva la formattazione del testo",
             "display": "Visualizzazione",
             "disposition": {
                 "title": "Impaginazione"
@@ -1067,7 +1076,7 @@
             "reduceMotion": "Riduci il movimento",
             "scrolled": "Scrollabile",
             "spacing": "Spaziatura",
-            "spacingCustomButton": "",
+            "spacingCustomButton": "Personalizza le opzioni di spaziatura",
             "spreadModeEven": "Pagine affiancate 'pari' (l'impostazione predefinita è 'dispari')",
             "text": "Testo",
             "theme": {
@@ -1124,7 +1133,7 @@
         "keyboard": {
             "advancedMenu": "Menu delle scorciatoie da tastiera",
             "cancel": "Annulla",
-            "disableTooltips": "",
+            "disableTooltips": "Disattiva i suggerimenti delle scorciatoie da tastiera",
             "disclaimer": "Le impostazioni predefinite dell'applicazione sono state progettate in base alla posizione fisica dei tasti in una tastiera QWERTY",
             "editUserJson": "Modifica il file utente...",
             "exportToHTML": "Esporta in HTML",
@@ -1358,6 +1367,10 @@
                     "description": "Aggiungi un nuovo segnalibro o rimuovi uno esistente, se è attualmente selezionato",
                     "name": "Aggiungi/rimuovi segnalibro"
                 },
+                "ToggleCaretBrowsing": {
+                    "description": "",
+                    "name": ""
+                },
                 "ToggleReaderFullscreen": {
                     "description": "Nella finestra di lettura, attiva la modalità a schermo intero o ripristina la modalità finestra normale. Questa funzione è diversa dalla \"modalità zen\", che semplifica l'interfaccia utente",
                     "name": "Attiva/disattiva schermo intero"
@@ -1398,17 +1411,17 @@
                 "title": "Thorium vanilla"
             },
             "update": {
-                "check": "",
-                "checking": "",
-                "invalid": "",
-                "lastChecked": "",
-                "nextRetry": "",
-                "older": "",
-                "retry": "",
-                "timeout": "",
-                "unavailable": "",
-                "unchanged": "",
-                "updated": ""
+                "check": "Verifica se ci sono aggiornamenti",
+                "checking": "Alla ricerca degli aggiornamenti…",
+                "invalid": "Thorium non ha potuto verificare l'aggiornamento. Il profilo installato non è stato modificato.",
+                "lastChecked": "Ultima verifica il {{- date}}",
+                "nextRetry": "Thorium riproverà nuovamente il {{- date}}.",
+                "older": "Il profilo installato è più recente della versione disponibile.",
+                "retry": "Riprova",
+                "timeout": "Il tempo per la verifica degli aggiornamenti è scaduto.",
+                "unavailable": "Non è stato possibile verificare gli aggiornamenti. Il profilo installato è ancora disponibile.",
+                "unchanged": "Aggiornato",
+                "updated": "Profilo aggiornato"
             },
             "version": "Versione: {{- version}}"
         },

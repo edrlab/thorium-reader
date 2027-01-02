@@ -318,10 +318,8 @@
                 "noImportResult": "",
                 "notImported": "",
                 "profileAssetUrl": "",
-                "profileEmpty": "",
                 "profileEntryMissing": "",
-                "profileMissing": "",
-                "profileNotZip": ""
+                "profileMissing": ""
             },
             "failed": "",
             "invalidLicense": "",
@@ -865,6 +863,13 @@
             "noSelectionToast": "Ekkert valið",
             "note": "Glósa, litur: {{- color}}",
             "quickAnnotations": "Hraðgerð (sleppa ritli)",
+            "recovery": {
+                "conflict": "",
+                "discard": "",
+                "failed": "",
+                "retry": "",
+                "unconfirmed": ""
+            },
             "saveNote": "Vista",
             "sorting": {
                 "lastcreated": "Síðast búið til",
@@ -941,6 +946,9 @@
             "annotationTitle": "Glósa",
             "backHomeTitle": "Loka lestrarglugganum og fara í bókakost",
             "bookmarkTitle": "Bókamerki",
+            "caretBrowsingOff": "",
+            "caretBrowsingOn": "",
+            "caretBrowsingUnavailable": "",
             "currentPage": "Síða: {{- current}}",
             "currentPageTotal": "Síða: {{- current}}/{{- total}}",
             "goTo": "Fara á",
@@ -959,6 +967,7 @@
             "printDisabled": "Prentun er óheimil",
             "screenNext": "Áfram",
             "screenPrevious": "Til baka",
+            "selectedText": "",
             "settingsTitle": "Lestrarstillingar"
         },
         "notes": {
@@ -1350,6 +1359,10 @@
                 "ToggleBookmark": {
                     "description": "Bæta við nýju bókamerki eða fjarlægja núverandi bókamerki ef það er valið",
                     "name": "Setja eða fjarlægja bókamerki"
+                },
+                "ToggleCaretBrowsing": {
+                    "description": "",
+                    "name": ""
                 },
                 "ToggleReaderFullscreen": {
                     "description": "Virkja fullskjá stýrikerfisins eða fara aftur í venjulegan glugga. Þetta er annað en einföld sýn, sem einfaldar viðmótið.",

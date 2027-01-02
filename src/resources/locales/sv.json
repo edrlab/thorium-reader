@@ -318,10 +318,8 @@
                 "noImportResult": "Importen resulterade inte i en bok.",
                 "notImported": "Boken kunde inte läggas till i biblioteket.",
                 "profileAssetUrl": "Ogiltig bok-URL för profilen: {{- path}}",
-                "profileEmpty": "Den anpassade profilens ZIP-arkiv är tomt.",
                 "profileEntryMissing": "Boken hittades inte i den anpassade profilen: {{- path}}",
-                "profileMissing": "Hittade inte den anpassade profilen: {{- id}}",
-                "profileNotZip": "Den anpassade profilen är inte ett ZIP-arkiv."
+                "profileMissing": "Hittade inte den anpassade profilen: {{- id}}"
             },
             "failed": "Kunde inte importera \"{{- name}}\".",
             "invalidLicense": "Kunde inte importera \"{{- name}}\". Bokens licens är ogiltig.",
@@ -345,11 +343,11 @@
             "printLimit": "Den här boken får inte skrivas ut fler gånger.",
             "profileActivationFailed": "Kunde inte aktivera den här profilen. Kontrollera profilens paket eller kontakta den som skapat den.",
             "profileBusy": "Det pågår redan en profiloperation. Vänta på att den blir klar, och försök sedan igen.",
-            "profileDeleteFailed": "",
-            "profileOlderVersion": "",
+            "profileDeleteFailed": "Det gick inte att ta bort den här profilen. Försök igen.",
+            "profileOlderVersion": "En nyare version av den här profilen är redan installerad. Thorium aktiverar den.",
             "profileProvisionFailed": "Kunde inte installera den här profilen. Kontrollera profilens paket eller kontakta den som skapat den.",
             "profileTimeout": "Det tog för lång tid att installera profilen. Kontrollera din uppkoppling och försök igen.",
-            "profileVersionConflict": "",
+            "profileVersionConflict": "Profilversionen är densamma, men innehållet skiljer sig åt. Thorium behöll den installerade profilen. Kontakta profilleverantören.",
             "publicationUnavailable": "Den här boken är inte tillgänglig. Försök importera den igen.",
             "readingPositionFailed": "Kunde inte bestämma din läsposition. Försök igen.",
             "recoveryPartialFailure": "Återskapade {{- recovered}} böcker; {{- failed}} böcker kunde inte återskapas.",
@@ -865,6 +863,13 @@
             "noSelectionToast": "Välj text innan du skapar en markering.",
             "note": "{{- color}} anteckning",
             "quickAnnotations": "Snabbskapa (hoppa över redigeraren)",
+            "recovery": {
+                "conflict": "",
+                "discard": "",
+                "failed": "",
+                "retry": "",
+                "unconfirmed": ""
+            },
             "saveNote": "Spara",
             "sorting": {
                 "lastcreated": "Skapelsedatum",
@@ -941,6 +946,9 @@
             "annotationTitle": "Anteckning",
             "backHomeTitle": "Tillbaka till bokhyllan",
             "bookmarkTitle": "Bokmärke",
+            "caretBrowsingOff": "",
+            "caretBrowsingOn": "",
+            "caretBrowsingUnavailable": "",
             "currentPage": "Aktuell sida: {{- current}}",
             "currentPageTotal": "Aktuell sida: {{- current}}/{{- total}}",
             "goTo": "Gå till",
@@ -959,6 +967,7 @@
             "printDisabled": "Utskrift förbjuden",
             "screenNext": "Nästa sida",
             "screenPrevious": "Föregående sida",
+            "selectedText": "",
             "settingsTitle": "Läsarinställningar"
         },
         "notes": {
@@ -1351,6 +1360,10 @@
                     "description": "Lägg till ett bokmärke eller ta bort det nuvarande om det är markerat",
                     "name": "Lägg till eller ta bort bokmärke"
                 },
+                "ToggleCaretBrowsing": {
+                    "description": "",
+                    "name": ""
+                },
                 "ToggleReaderFullscreen": {
                     "description": "Starta eller avsluta helskärmsläge i läsfönstret. Detta är inte samma sak som \"zenläge\" som förenklar gränssnittet",
                     "name": "Starta eller avsluta helskärmsläge"
@@ -1391,17 +1404,17 @@
                 "title": "Thorium vanilla"
             },
             "update": {
-                "check": "",
-                "checking": "",
-                "invalid": "",
-                "lastChecked": "",
-                "nextRetry": "",
-                "older": "",
-                "retry": "",
-                "timeout": "",
-                "unavailable": "",
-                "unchanged": "",
-                "updated": ""
+                "check": "Sök efter uppdateringar",
+                "checking": "Söker efter uppdateringar…",
+                "invalid": "Thorium kunde inte verifiera uppdateringen. Den installerade profilen är oförändrad.",
+                "lastChecked": "Senast kontrollerad den {{- date}}",
+                "nextRetry": "Thorium kommer att försöka igen den {{- date}}.",
+                "older": "Den installerade profilen är nyare än den tillgängliga versionen.",
+                "retry": "Försök igen",
+                "timeout": "Tidsgränsen för uppdateringskontrollen överskreds.",
+                "unavailable": "Kunde inte söka efter uppdateringar. Den installerade profilen är fortfarande tillgänglig.",
+                "unchanged": "Uppdaterad",
+                "updated": "Profilen uppdaterad"
             },
             "version": "Version: {{- version}}"
         },

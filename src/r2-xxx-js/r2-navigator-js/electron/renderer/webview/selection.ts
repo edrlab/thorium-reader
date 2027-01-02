@@ -6,14 +6,18 @@
 // ==LICENSE-END==
 
 // import { convertRangeToTextFragment } from "./textFragment";
-import { IRangeInfo, ISelectedTextInfo, ISelectionInfo } from "../../common/selection"; // TextFragment
+import { randomUUID } from "node:crypto";
+import { IRangeInfo, ISelectedTextInfo, ISelectionInfo, sameRanges } from "../../common/selection"; // TextFragment
 
 // import { clipboard } from "electron";
 
 import { ReadiumElectronWebviewWindow } from "./state";
 import { ipcRenderer } from "electron";
 
-import { R2_EVENT_READING_LOCATION_CLEAR_SELECTION } from "../../common/events";
+import {
+    IEventPayload_R2_EVENT_CLEAR_SELECTION_IF_CURRENT, IEventPayload_R2_EVENT_READING_LOCATION_CLEAR_SELECTION,
+    R2_EVENT_READING_LOCATION_CLEAR_SELECTION,
+} from "../../common/events";
 
 import { EpubCfiUtils } from "../../common/colibrio-cfi/EpubCfiUtils";
 import { EpubCfiBuilderHelper } from "../../common/colibrio-cfi/builder/EpubCfiBuilderHelper";
@@ -78,6 +82,38 @@ function dumpDebug(
     console.log("$$$$$$$$$$$$$$$$$");
 }
 
+// The preload runs afresh even when the same guest reloads the same href.
+export const selectionDocumentId = randomUUID();
+
+// Key by the native Range so repeated scroll reports reuse its UUID and timestamp.
+// Reselecting the same characters creates a new Range before selectionchange fires.
+// Weak keys keep this cache from retaining old ranges and their DOM nodes.
+//
+// The Range stays in this webview. Its UUID travels to the reader as selectionGeneration.
+// When the UUID returns with conditional cleanup, check the live Range again.
+// Adding timeOrigin lets the reader compare timestamps across fixed-layout guests.
+const generations = new WeakMap<Range, { id: string; time: number }>();
+export function selectionGeneration(selection: Selection | null) {
+    if (!selection || selection.isCollapsed || selection.rangeCount !== 1) return undefined;
+    const range = selection.getRangeAt(0);
+    let generation = generations.get(range);
+    if (!generation) {
+        generation = { id: randomUUID(), time: performance.timeOrigin + performance.now() };
+        generations.set(range, generation);
+    }
+    return generation;
+}
+
+// A Range can move in place, and reselecting identical offsets creates a new
+// Range. Both comparisons matter, even before the next selectionchange report.
+export function matchesReadingSelection(
+    expected: IEventPayload_R2_EVENT_CLEAR_SELECTION_IF_CURRENT, selection: Selection | null, current: ISelectionInfo | undefined,
+): boolean {
+    return expected?.documentInstanceId === selectionDocumentId && !!expected.selectionGeneration &&
+        selectionGeneration(selection)?.id === expected.selectionGeneration &&
+        !!current && sameRanges(expected.rangeInfo, current.rangeInfo);
+}
+
 let _selectionChangeTimeout: number | undefined = undefined;
 let _ignoreSelectionChangeEvent: boolean = false;
 export const setSelectionChangeAction = (win: ReadiumElectronWebviewWindow, func: () => void) => {
@@ -127,7 +163,7 @@ export function temporarilySelectElementToExtractVisibleRange(win: ReadiumElectr
     console.log("selection.focusOffset", selection.focusOffset);
 }
 
-export function clearCurrentSelection(win: ReadiumElectronWebviewWindow) {
+export function clearCurrentSelection(win: ReadiumElectronWebviewWindow, cleared?: IEventPayload_R2_EVENT_READING_LOCATION_CLEAR_SELECTION) {
     const selection = win.getSelection();
     if (!selection) {
         return;
@@ -149,7 +185,11 @@ export function clearCurrentSelection(win: ReadiumElectronWebviewWindow) {
         win.READIUM2.locationHashOverrideInfo.selectionInfo = undefined;
     }
 
-    ipcRenderer.sendToHost(R2_EVENT_READING_LOCATION_CLEAR_SELECTION);
+    if (cleared) {
+        ipcRenderer.sendToHost(R2_EVENT_READING_LOCATION_CLEAR_SELECTION, cleared);
+    } else {
+        ipcRenderer.sendToHost(R2_EVENT_READING_LOCATION_CLEAR_SELECTION);
+    }
 }
 
 const removeJapaneseRuby = (str: string, range: Range): string => {
@@ -329,7 +369,10 @@ export function getCurrentSelectionInfo(
         rangeInfo,
 
         cleanBefore: textInfo.cleanBefore,
-        cleanText: textInfo.cleanText,
+        // Range.toString() can join adjacent blocks. Preserve the rendered word
+        // breaks for display without changing the raw text or offsets used for anchoring.
+        cleanText: cleanText.length > textInfo.cleanText.length &&
+            cleanText.replace(/\s/g, "") === textInfo.cleanText.replace(/\s/g, "") ? cleanText : textInfo.cleanText,
         cleanAfter: textInfo.cleanAfter,
 
         rawBefore: textInfo.rawBefore,

@@ -328,10 +328,8 @@
                 "noImportResult": "Uvoz ni vrnil nobene publikacije.",
                 "notImported": "Publikacije ni bilo mogoče dodati v knjižnico.",
                 "profileAssetUrl": "Neveljaven URL profila publikacije: {{- path}}",
-                "profileEmpty": "Arhiv ZIP s profilom po meri je prazen.",
                 "profileEntryMissing": "Publikacija v profilu po meri ni bila najdena: {{- path}}",
-                "profileMissing": "Profil po meri ni bil najden: {{- id}}",
-                "profileNotZip": "Profil po meri ni arhiv ZIP."
+                "profileMissing": "Profil po meri ni bil najden: {{- id}}"
             },
             "failed": "»{{- name}}« ni bilo mogoče uvoziti.",
             "invalidLicense": "»{{- name}}« ni bilo mogoče uvoziti. Licenca publikacije ni veljavna.",
@@ -877,6 +875,13 @@
             "noSelectionToast": "Preden ustvarite pripis, izberite besedilo.",
             "note": "{{- color}} Opomba",
             "quickAnnotations": "Hitro ustvarjanje (preskoči urejevalnik)",
+            "recovery": {
+                "conflict": "",
+                "discard": "",
+                "failed": "",
+                "retry": "",
+                "unconfirmed": ""
+            },
             "saveNote": "Shrani",
             "sorting": {
                 "lastcreated": "Nazadnje ustvarjeno",
@@ -953,6 +958,9 @@
             "annotationTitle": "Pripis",
             "backHomeTitle": "Zapri to bralno okno (nazaj na knjižno polico)",
             "bookmarkTitle": "Zaznamek",
+            "caretBrowsingOff": "",
+            "caretBrowsingOn": "",
+            "caretBrowsingUnavailable": "",
             "currentPage": "Trenutna stran: {{- current}}",
             "currentPageTotal": "Trenutna stran: {{- current}}/{{- total}}",
             "goTo": "Pojdi na",
@@ -971,6 +979,7 @@
             "printDisabled": "Tiskanje prepovedano",
             "screenNext": "Pojdi naprej",
             "screenPrevious": "Pojdi nazaj",
+            "selectedText": "",
             "settingsTitle": "Nastavitve bralnika"
         },
         "notes": {
@@ -1364,6 +1373,10 @@
                 "ToggleBookmark": {
                     "description": "Dodaj nov zaznamek ali odstrani obstoječega, če je trenutno izbran",
                     "name": "Preklopi zaznamek"
+                },
+                "ToggleCaretBrowsing": {
+                    "description": "",
+                    "name": ""
                 },
                 "ToggleReaderFullscreen": {
                     "description": "V oknu bralnika aktivirajte celozaslonski način sistema ali obnovite običajni način okna. Upoštevajte, da se to razlikuje od »zen načina«, ki poenostavlja uporabniški vmesnik",

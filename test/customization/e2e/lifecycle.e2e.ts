@@ -103,7 +103,7 @@ test("Shutdown during download", async ({ profile }) => {
     pending.write(second.subarray(0, 100));
     await expect.poll(() => fs.readdirSync(profile.folder).some((name) =>
         name.endsWith(".part") && fs.statSync(path.join(profile.folder, name)).size > 0)).toBe(true);
-    await profile.app.close();
+    await profile.close();
     await expect.poll(() => pending.destroyed).toBe(true);
     await profile.assertInstalled(first);
 
