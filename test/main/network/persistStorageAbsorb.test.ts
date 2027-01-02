@@ -1281,6 +1281,50 @@ describe("startup persistence absorb", () => {
         });
     });
 
+    it("does not clear a pending OPDS token deletion when a tokenless login placeholder is stored", async () => {
+        const legacyFilePath = path.join(tempDir, "opds_auth.json");
+        const safeStorageFilePath = path.join(tempDir, "opds_auth.safe.json");
+        const { encryptPersistLegacy, readPersistFile } = await import("readium-desktop/main/fs/persistCrypto");
+        const keyA = `CONFIGREPOSITORY_OPDS_AUTHENTICATION_TOKEN.${Buffer.from("a.example.org").toString("base64")}`;
+        const storageData = JSON.stringify({
+            [keyA]: { accessToken: "old-token", opdsAuthenticationUrl: "https://a.example.org/auth" },
+        });
+        fs.writeFileSync(
+            legacyFilePath,
+            encryptPersistLegacy(storageData, "CONFIGREPOSITORY_OPDS_AUTHENTICATION_TOKEN", legacyFilePath),
+        );
+        fs.writeFileSync(safeStorageFilePath, `safe:${storageData}`);
+
+        jest.resetModules();
+        const diMock = mockPath(legacyFilePath);
+        jest.doMock("../../../src/main/di", () => diMock);
+        jest.doMock("readium-desktop/main/di", () => diMock);
+        jest.doMock("readium-desktop/main/network/fetch", () => ({
+            fetchWithCookie: jest.fn(),
+        }));
+        const {
+            absorbDBToJson,
+            deleteAuthenticationToken,
+            getAuthenticationToken,
+            httpSetAuthenticationToken,
+        } = await import("readium-desktop/main/network/http");
+
+        mockDecryptUnavailable = true;
+        await expect(deleteAuthenticationToken("a.example.org")).rejects.toThrow("unreadable");
+        await httpSetAuthenticationToken({
+            opdsAuthenticationUrl: "https://a.example.org/auth",
+        });
+
+        mockDecryptUnavailable = false;
+        await absorbDBToJson();
+
+        expect(fs.existsSync(legacyFilePath)).toBe(false);
+        const persisted = await readPersistFile(legacyFilePath, "CONFIGREPOSITORY_OPDS_AUTHENTICATION_TOKEN");
+        expect(persisted.status).toBe("ok");
+        expect(JSON.parse(persisted.status === "ok" ? persisted.data : "{}")).toEqual({});
+        await expect(getAuthenticationToken(new URL("https://a.example.org/"))).resolves.toBeUndefined();
+    });
+
     it("removes legacy OPDS auth storage when recovering a pending deletion after quarantine", async () => {
         const legacyFilePath = path.join(tempDir, "opds_auth.json");
         const safeStorageFilePath = path.join(tempDir, "opds_auth.safe.json");

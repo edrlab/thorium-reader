@@ -640,7 +640,7 @@ describe("LcpManager unlock persistence", () => {
         }
     });
 
-    it("keeps an unlocked passphrase in memory when saving the vault fails so a later open succeeds", async () => {
+    it("falls back to the legacy vault when Safe Storage encryption fails so a later open succeeds", async () => {
         const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "thorium-lcp-vault-"));
         mockLcpHashesFilePath = path.join(tempDir, "lcp_hashes.json");
         const safeFilePath = getSafeStorageFilePath(mockLcpHashesFilePath);
@@ -657,7 +657,8 @@ describe("LcpManager unlock persistence", () => {
             await expect(manager.unlockPublication(publicationDocument, "my-passphrase")).resolves.toBeUndefined();
             const passphraseHash = toSha256Hex("my-passphrase");
             expect(tryUserKeys).toHaveBeenCalledWith([passphraseHash]);
-            expect(fs.readFileSync(safeFilePath, "utf8")).toBe("{}");
+            expect(fs.existsSync(safeFilePath)).toBe(false);
+            expect(fs.existsSync(mockLcpHashesFilePath)).toBe(true);
 
             mockSafeStorageEncryptError = undefined;
             tryUserKeys.mockClear();

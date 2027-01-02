@@ -315,7 +315,9 @@ export const httpSetAuthenticationToken =
         // do not risk showing plaintext access/refresh tokens in console / command line shell
         debug("SET opds authentication credentials for", host); // data
 
-        pendingTokenDeletions.delete(id);
+        if (hasStoredAuthenticationToken(data)) {
+            pendingTokenDeletions.delete(id);
+        }
         const res = authenticationToken[id] = data;
         bumpTokenRevision(id);
         authenticationTokenRevision++;

@@ -614,17 +614,6 @@ const readFileIfExists = async (filePath: string): Promise<Buffer | undefined> =
     }
 };
 
-const getFileMtimeMsIfExists = async (filePath: string): Promise<number | undefined> => {
-    try {
-        return (await fs.promises.stat(filePath)).mtimeMs;
-    } catch (e) {
-        if ((e as NodeJS.ErrnoException).code === "ENOENT") {
-            return undefined;
-        }
-        throw e;
-    }
-};
-
 const isValidJson = (data: string): boolean => {
     try {
         JSON.parse(data);
@@ -691,91 +680,9 @@ const readPersistFileUnsafe = async (
     }
 
     if (safeEncrypted !== undefined) {
-        // Writes fall back to the legacy file when Safe Storage is unavailable, and
-        // older Thorium versions may write the legacy file after migration. A newer
-        // legacy file therefore takes precedence until it can be migrated again.
-        let safeMtimeMs: number | undefined;
-        let legacyMtimeMs: number | undefined;
-        try {
-            [safeMtimeMs, legacyMtimeMs] = await Promise.all([
-                getFileMtimeMsIfExists(safeStorageFilePath),
-                getFileMtimeMsIfExists(legacyFilePath),
-            ]);
-        } catch (e) {
-            debug("readPersistFile: failed to stat persistence files", e);
-            return { status: "unreadable" };
-        }
-        const legacyMtimeIsNewer = legacyMtimeMs !== undefined
-            && (safeMtimeMs === undefined || legacyMtimeMs > safeMtimeMs);
-        const mtimesEqual = safeMtimeMs !== undefined
-            && legacyMtimeMs !== undefined
-            && legacyMtimeMs === safeMtimeMs;
-        if (legacyMtimeIsNewer) {
-            let legacyEncrypted: Buffer | undefined;
-            try {
-                legacyEncrypted = await readFileIfExists(legacyFilePath);
-            } catch (e) {
-                debug("readPersistFile: failed to read", legacyFilePath, e);
-                return { status: "unreadable" };
-            }
-            if (legacyEncrypted !== undefined && legacyEncrypted.length > 0) {
-                await restrictLegacyFilePermissions(legacyFilePath);
-                const legacyDecrypted = decryptPersistLegacy(legacyEncrypted, prefix, legacyFilePath);
-                if (legacyDecrypted && isValidData(legacyDecrypted)) {
-                    const migrated = await encryptPersistSafe(legacyDecrypted);
-                    if (migrated) {
-                        try {
-                            await writeFileAtomic(safeStorageFilePath, migrated);
-                            debug("readPersistFile: migrated newer legacy", legacyFilePath, "to", safeStorageFilePath);
-                            await retireLegacyPersistFileBestEffort(legacyFilePath, "readPersistFile: retire migrated legacy");
-                        } catch (e) {
-                            debug("readPersistFile: migration write failed", safeStorageFilePath, e);
-                        }
-                    }
-                    return { status: "ok", data: legacyDecrypted };
-                }
-                debug("readPersistFile: newer legacy file failed to decrypt or validate", legacyFilePath);
-                try {
-                    await removeLegacyPersistFile(legacyFilePath, "readPersistFile: remove corrupt legacy");
-                } catch (e) {
-                    debug("readPersistFile: failed to remove corrupt legacy file", legacyFilePath, e);
-                    return { status: "unreadable" };
-                }
-            }
-            // Fall through to the safe file when the newer legacy file vanished or was corrupt.
-        } else if (mtimesEqual) {
-            // Equal mtimes are ambiguous: compare the decrypted payloads and fail
-            // closed when they diverge instead of letting the stale file win.
-            let legacyEncrypted: Buffer | undefined;
-            try {
-                legacyEncrypted = await readFileIfExists(legacyFilePath);
-            } catch (e) {
-                debug("readPersistFile: failed to read", legacyFilePath, e);
-                return { status: "unreadable" };
-            }
-            if (legacyEncrypted !== undefined && legacyEncrypted.length > 0) {
-                const legacyDecrypted = decryptPersistLegacy(legacyEncrypted, prefix, legacyFilePath);
-                if (legacyDecrypted && isValidData(legacyDecrypted)) {
-                    const safeDecrypted = await decryptPersistSafe(safeEncrypted);
-                    if (safeDecrypted.status === "unavailable") {
-                        debug("readPersistFile: safe storage unavailable while comparing equal mtimes", safeStorageFilePath);
-                        return { status: "unreadable" };
-                    }
-                    if (safeDecrypted.status === "ok" && isValidData(safeDecrypted.data)
-                        && safeDecrypted.data !== legacyDecrypted) {
-                        debug("readPersistFile: ambiguous equal-mtime persistence files", legacyFilePath, safeStorageFilePath);
-                        return { status: "unreadable" };
-                    }
-                }
-            }
-            // Fall through to the safe file when the payloads agree or the safe
-            // file is the only readable one.
-        }
-    }
-
-    if (safeEncrypted !== undefined) {
-        // Once present, the safe storage file is authoritative unless superseded by
-        // a newer legacy file: never fall back to stale legacy data if it cannot be read.
+        // Once present, the safe storage file is authoritative: never fall back to
+        // retained legacy data (including writes made by older Thorium versions)
+        // or let it override newer safe state.
         const decrypted = await decryptPersistSafe(safeEncrypted);
         if (decrypted.status === "unavailable") {
             debug("readPersistFile: safe storage unavailable", safeStorageFilePath);
@@ -877,15 +784,24 @@ const writePersistFileUnsafe = async (
         return "safe";
     }
     // When Safe Storage is unavailable, keep writing the legacy format with
-    // owner-only permissions so credentials are not lost. A newer legacy file
-    // takes precedence on read and is migrated back on the next successful write.
-    // This also covers the case where a safe file already exists but cannot be
-    // encrypted to (e.g. the OS keyring is temporarily locked or unavailable).
+    // owner-only permissions so credentials are not lost, and discard any stale
+    // safe file since it would otherwise remain authoritative. The legacy file
+    // migrates back to safe storage on the next successful read or write.
     const legacyEncrypted = encryptPersistLegacy(plainText, prefix, legacyFilePath);
     if (!legacyEncrypted) {
         throw new Error(`encryptPersistLegacy???! ${prefix}`);
     }
     await writeFileAtomic(legacyFilePath, legacyEncrypted);
+    try {
+        await retryTransientFileOperation(
+            "writePersistFile: remove stale safe",
+            safeStorageFilePath,
+            () => fs.promises.rm(safeStorageFilePath, { force: true }),
+        );
+    } catch (e) {
+        debug("writePersistFile: failed to remove stale safe file", safeStorageFilePath, e);
+        throw e;
+    }
     if (cleanupRemnants) {
         await cleanupPersistFileRemnantsUnsafe(legacyFilePath, true);
     }
@@ -909,25 +825,11 @@ const removeQuarantinedPersistFiles = async (filePaths: string[]): Promise<void>
 
 const cleanupPersistFileRemnantsUnsafe = async (legacyFilePath: string, preserveLegacyFilePath: boolean): Promise<void> => {
     if (!preserveLegacyFilePath) {
-        let preserveNewerLegacyFile = false;
-        try {
-            const [legacyMtimeMs, safeMtimeMs] = await Promise.all([
-                getFileMtimeMsIfExists(legacyFilePath),
-                getFileMtimeMsIfExists(getSafeStorageFilePath(legacyFilePath)),
-            ]);
-            preserveNewerLegacyFile = legacyMtimeMs !== undefined
-                && safeMtimeMs !== undefined
-                && legacyMtimeMs > safeMtimeMs;
-        } catch (e) {
-            debug("cleanupPersistFileRemnants: failed to stat persistence files", e);
-        }
-        if (!preserveNewerLegacyFile) {
-            await retryTransientFileOperation(
-                "cleanupPersistFileRemnants: remove legacy",
-                legacyFilePath,
-                () => fs.promises.rm(legacyFilePath, { force: true }),
-            );
-        }
+        await retryTransientFileOperation(
+            "cleanupPersistFileRemnants: remove legacy",
+            legacyFilePath,
+            () => fs.promises.rm(legacyFilePath, { force: true }),
+        );
     }
     const legacyBackupFilePath = getLegacyBackupFilePath(legacyFilePath);
     await retryTransientFileOperation(
