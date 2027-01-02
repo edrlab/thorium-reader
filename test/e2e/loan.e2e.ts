@@ -68,7 +68,7 @@ test("the library distinguishes upcoming, active and expired loans and allows ca
                 if (api.methodId === "findAll") {
                     payload = payload.map(display);
                 } else if (api.methodId === "get" && api.requestId === "PUBINFO_READER_AND_LIB_REQUEST_ID") {
-                    // Hold the license refresh until the test releases it.
+                    // The dialog loads a cached book first. Refresh the active loan during confirmation.
                     const checked = cached.delete(payload.identifier);
                     if (!checked) cached.add(payload.identifier);
                     if (payload.documentTitle === "columns") {
@@ -123,24 +123,18 @@ test("the library distinguishes upcoming, active and expired loans and allows ca
             await expect(read).toBeEnabled();
             await expect(details).toContainText("Copied characters: 37 / 400");
             await expect(details).toContainText("Printed pages: 2 / 8 [1,3]");
-            await test.step.skip("TODO #4316: a license refresh keeps an open renewal confirmation mounted", async () => {
-                await details.getByRole("button", { name: "Renew", exact: true }).click();
-                const confirm = library.getByRole("alertdialog", { name: "Renew/extend loan?" });
-                await expect(confirm).toContainText(title);
-                await releaseRefresh.evaluate(release => release());
-                await expect(library.getByText("38 / 400", { exact: true })).toBeVisible();
-                await expect(confirm).toBeVisible();
-                await confirm.getByRole("button", { name: "Cancel" }).click();
-                await expect(confirm).toBeHidden();
-            });
-            await releaseRefresh.evaluate(release => release());
-            await expect(details).toContainText("Copied characters: 38 / 400");
             for (const [action, prompt] of [["Renew", "Renew/extend loan?"], ["Return", "Return publication?"]]) {
                 await details.getByRole("button", { name: action, exact: true }).click();
                 const confirm = library.getByRole("alertdialog", { name: prompt });
                 await expect(confirm).toContainText(title);
+                if (action === "Renew") {
+                    await releaseRefresh.evaluate(release => release());
+                    await expect(library.getByText("38 / 400", { exact: true })).toBeVisible();
+                    await expect(confirm).toBeVisible();
+                }
                 await confirm.getByRole("button", { name: "Cancel" }).click();
                 await expect(confirm).toBeHidden();
+                await expect(details).toContainText("Copied characters: 38 / 400");
             }
         } else {
             await expect(details.getByRole("button", { name: /^(Renew|Return)$/ })).toHaveCount(0);
