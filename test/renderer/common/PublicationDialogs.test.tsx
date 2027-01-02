@@ -168,7 +168,7 @@ test("showing and hiding the passphrase preserves the entered value without unlo
     expect(attempts()).toHaveLength(0);
 });
 
-test.skip("TODO #4317: a rejected passphrase reopens masked and focused, and retry submits only the replacement", async () => {
+test("a rejected passphrase reopens masked and focused, and retry submits only the replacement", async () => {
     const { input: initial, attempts } = await showPrompt(prompt());
     await enterPassphrase(initial, "first attempt");
     await click(document.querySelector("button[type=\"submit\"]"));
@@ -216,7 +216,7 @@ test("help tolerates an unavailable browser and retries without losing the enter
     expect(attempts()).toHaveLength(0);
 });
 
-test.skip("TODO #4317: Cancel closes the passphrase dialog without submitting the form", async () => {
+test("Cancel closes the passphrase dialog without submitting the form", async () => {
     const { input, attempts } = await showPrompt(prompt("Invalid passphrase"));
     await enterPassphrase(input, "unfinished entry");
     await click(Array.from(document.querySelectorAll("form button")).find(button => button.textContent === "Cancel"));

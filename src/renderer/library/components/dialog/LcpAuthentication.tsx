@@ -106,7 +106,8 @@ export class LCPAuthentication extends React.Component<IProps, IState> {
                     <form className={stylesModals.modal_dialog_body}
                     onSubmit={(e) => {
                         e.preventDefault();
-                        this.submit();
+                        this.props.unlockPublication(this.props.publicationView.identifier, this.state.password);
+                        this.props.closeDialog();
                     }}
                     >
                         <p>
@@ -183,13 +184,11 @@ export class LCPAuthentication extends React.Component<IProps, IState> {
                         </details>
                         <div className={stylesModals.modal_dialog_footer}>
                             <Dialog.Close asChild>
-                                <button className={stylesButtons.button_secondary_blue}>{__("dialog.cancel")}</button>
+                                <button type="button" className={stylesButtons.button_secondary_blue}>{__("dialog.cancel")}</button>
                             </Dialog.Close>
-                            <Dialog.Close asChild>
-                                <button type="submit" className={stylesButtons.button_primary_blue} onClick={this.submit}>
-                                    <SVG ariaHidden svg={LockIcon} />
-                                    {__("library.lcp.open")}</button>
-                            </Dialog.Close>
+                            <button type="submit" className={stylesButtons.button_primary_blue}>
+                                <SVG ariaHidden svg={LockIcon} />
+                                {__("library.lcp.open")}</button>
                         </div>
                     </form>
                 </Dialog.Content>
@@ -201,12 +200,6 @@ export class LCPAuthentication extends React.Component<IProps, IState> {
         this.setState({ password: e.target.value });
     };
 
-    private submit = () => {
-        // if (!this.state.password) {
-        //     return;
-        // }
-        this.props.unlockPublication(this.props.publicationView.identifier, this.state.password);
-    };
 }
 
 const mapStateToProps = (state: ILibraryRootState, _props: IBaseProps) => ({
