@@ -70,8 +70,7 @@ async function confirmImport(app: ElectronApplication, confirm: Locator, choice:
         else await button.press("Enter");
         await expect(confirm).toBeHidden();
         const states = () => decisions.evaluate(observer => observer.states);
-        await expect.poll(states).toContain(choice);
-        return (await states())[0] === "abort";
+        await expect.poll(states).toEqual([choice]);
     } finally {
         await decisions.evaluate(observer => { observer.stop(); });
         await decisions.dispose();
@@ -204,9 +203,8 @@ test("bookmarks follow their chapters and support editing, filtering and selecti
     await deleteNotes(reader, panel, "bookmarks");
     await expect(cards).toHaveCount(0);
     const confirm = await importNotes(desktop.app, reader, file);
-    const aborted = await confirmImport(desktop.app, confirm, "importAll", "click");
-    await test.step("Restore the exported bookmark", async step => {
-        step.skip(aborted, "TODO #4315: the dialog sent abort before importing the bookmark");
+    await confirmImport(desktop.app, confirm, "importAll", "click");
+    await test.step("Restore the exported bookmark", async () => {
         await expect(cards).toHaveCount(1);
         await expect(cards).toContainText("Opening remarks");
     });
@@ -282,7 +280,6 @@ test("annotations retain quote, style and tags through export, import and confli
             target: { source: expect.stringMatching(/pr01\.xhtml$/), selector: expect.arrayContaining([expect.objectContaining({ exact: "Preface" })]) },
         }],
     });
-    // Use the original note to exercise conflict detection even if reimport is aborted.
     const existing = exported.items[0];
     exported.items.push({
         ...existing, id: "urn:uuid:" + randomUUID(),
@@ -295,9 +292,8 @@ test("annotations retain quote, style and tags through export, import and confli
     await writeFile(conflictFile, JSON.stringify(exported));
     const conflict = await importNotes(desktop.app, reader, conflictFile);
     await expect(conflict).toContainText("1 older note");
-    const conflictAborted = await confirmImport(desktop.app, conflict, "importNoConflict", "Enter");
-    await test.step("Import only the new observation", async step => {
-        step.skip(conflictAborted, "TODO #4315: the dialog sent abort before importing conflict-free notes");
+    await confirmImport(desktop.app, conflict, "importNoConflict", "Enter");
+    await test.step("Import only the new observation", async () => {
         await expect(cards).toHaveCount(2);
         await expect(panel).toContainText("A second observation");
     });
@@ -313,9 +309,8 @@ test("annotations retain quote, style and tags through export, import and confli
     await expect(confirm).toBeHidden();
     await expect(cards).toHaveCount(0);
     await importNotes(desktop.app, reader, file);
-    const aborted = await confirmImport(desktop.app, confirm, "importAll", "click");
-    await test.step("Restore the quote, text and tag", async step => {
-        step.skip(aborted, "TODO #4315: the dialog sent abort before restoring the annotation");
+    await confirmImport(desktop.app, confirm, "importAll", "click");
+    await test.step("Restore the quote, text and tag", async () => {
         await expect(cards).toContainText("Final review");
         await expect(cards).toContainText("Preface");
         await expect(cards).toContainText("Important");
@@ -361,13 +356,12 @@ test("imported annotations and bookmarks paginate separately and bulk deletion r
     await openNotes(reader, "Annotations");
     const confirm = await importNotes(desktop.app, reader, file);
     await expect(confirm).toContainText("14 notes");
-    const aborted = await confirmImport(desktop.app, confirm, "importAll", "click");
+    await confirmImport(desktop.app, confirm, "importAll", "click");
     for (const name of ["Annotations", "Bookmarks"] as const) {
         await reader.getByRole("tab", { name, exact: true }).click();
         const panel = reader.getByRole("tabpanel", { name });
         await expect(panel).toBeVisible();
-        await test.step(`Paginate, sort, filter and delete imported ${name}`, async step => {
-            step.skip(aborted, "TODO #4315: the dialog sent abort before importing the reading group");
+        await test.step(`Paginate, sort, filter and delete imported ${name}`, async () => {
             const cards = panel.locator("ol > li");
             const pages = panel.getByRole("combobox", { name: "Page" });
             await expect(cards).toHaveCount(5);
@@ -419,9 +413,8 @@ test("a library import can be exported before opening the book and read from bot
     await menu.click();
     const confirm = await importNotes(app, library, await readingGroup());
     await expect(confirm).toContainText("14 notes");
-    const aborted = await confirmImport(app, confirm, "importAll", "Enter");
-    await test.step("Export the notes imported from the library", async step => {
-        step.skip(aborted, "TODO #4315: the dialog sent abort before importing the library notes");
+    await confirmImport(app, confirm, "importAll", "Enter");
+    await test.step("Export the notes imported from the library", async () => {
         await expect(library.getByRole("alert").filter({ hasText: "Import completed successfully." })).toBeVisible();
         const file = await exportNotes(app, library, "Book notes", "annotation", true);
         const { items, title } = JSON.parse(await readFile(file, "utf8"));
@@ -439,8 +432,7 @@ test("a library import can be exported before opening the book and read from bot
         if (name === "Annotations") await reader.getByRole("tab", { name, exact: true }).click();
         const panel = reader.getByRole("tabpanel", { name });
         await expect(panel).toBeVisible();
-        await test.step(`Show imported ${name} in the reader`, async step => {
-            step.skip(aborted, "TODO #4315: the dialog sent abort before importing the library notes");
+        await test.step(`Show imported ${name} in the reader`, async () => {
             await expect(panel).toContainText("Reading stop 7");
         });
     }

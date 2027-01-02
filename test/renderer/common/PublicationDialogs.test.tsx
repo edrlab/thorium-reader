@@ -103,11 +103,11 @@ async function showNoteImport(owner: string) {
     return dispatch;
 }
 
-test.skip.each([
+test.each([
     ["Import all notes", "importAll"],
     ["Import only conflict-free notes", "importNoConflict"],
     ["Cancel", "abort"],
-] as const)("TODO #4315: %s closes the import prompt with exactly one decision, even on unmount", async (label, decision) => {
+] as const)("%s closes the import prompt with exactly one decision, even on unmount", async (label, decision) => {
     const dispatch = await showNoteImport("reader");
     const dialog = document.querySelector("[role=alertdialog]");
     expect(dialog.textContent).toContain("Conflict(s): 1 newer note");
@@ -125,7 +125,7 @@ test("the owning window displays import conflicts and aborts an undecided import
     expect(store.getState().importAnnotations.open).toBe(false);
 });
 
-test.skip("TODO #4315: unmounting another window leaves the import prompt open", async () => {
+test("unmounting another window leaves the import prompt open", async () => {
     const dispatch = await showNoteImport("other");
     expect(document.querySelector("[role=alertdialog]")).toBeNull();
     await render(<></>);
