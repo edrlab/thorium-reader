@@ -24,7 +24,7 @@ import { IReaderStateReader } from "readium-desktop/common/redux/states/renderer
 import { settingsKeepLibraryWindowInBackgroundOnReaderCloseIsEnabled } from "readium-desktop/common/redux/states/settings";
 import { sqliteTableSelectAllNotesWherePubId } from "readium-desktop/main/db/sqlite/note";
 import { deleteReaderWindowInDi, diMainGet, getLibraryWindowFromDi } from "readium-desktop/main/di";
-import { streamerActions, winActions } from "readium-desktop/main/redux/actions";
+import { winActions } from "readium-desktop/main/redux/actions";
 import { debounceOpdsProgression } from "readium-desktop/main/redux/sagas/opdsProgression";
 import { RootState } from "readium-desktop/main/redux/states";
 import { getOpdsProgression } from "readium-desktop/main/services/opdsProgression";
@@ -396,7 +396,6 @@ export function* winClose(windowIdentifier: string, publicationIdentifier: strin
         __readerWithSamePubIdGotTheLockMap.delete(publicationIdentifier);
     }
     yield put(winActions.session.unregisterReader.build(windowIdentifier));
-    yield put(streamerActions.publicationCloseRequest.build(publicationIdentifier));
 
     // readers in session updated
     const readers = yield* selectTyped((state: RootState) => state.win.session.reader);

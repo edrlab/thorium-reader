@@ -8,10 +8,10 @@
 import debug_ from "debug";
 import { takeSpawnEvery } from "readium-desktop/common/redux/sagas/takeSpawnEvery";
 import { error } from "readium-desktop/main/tools/error";
-import { winActions } from "readium-desktop/main/redux/actions";
+import { streamerActions, winActions } from "readium-desktop/main/redux/actions";
 import { eventChannel, Task, buffers } from "redux-saga";
 // eslint-disable-next-line local-rules/typed-redux-saga-use-typed-effects
-import { cancel, debounce, fork, put, take, call  } from "redux-saga/effects";
+import { cancel, debounce, delay, fork, join, put, race, take, call  } from "redux-saga/effects";
 import { diMainGet } from "readium-desktop/main/di";
 import { winClose } from "../reader";
 import { closeProcessLock } from "readium-desktop/main/di";
@@ -49,7 +49,17 @@ function* readerClosureManagement(action: winActions.session.registerReader.TAct
     // cancel moveAndResizeObserver
     yield cancel(moveOrResizeTask);
 
-    yield* persistReaderWindowState(readerWindow, windowIdentifier, publicationIdentifier);
+    // A slow disk must not hold back the release of the publication.
+    const saveTask: Task = yield fork(persistReaderWindowState, readerWindow, windowIdentifier, publicationIdentifier);
+    yield race([
+        join(saveTask),
+        delay(100),
+    ]);
+
+    yield put(streamerActions.publicationCloseRequest.build(publicationIdentifier));
+
+    // The app can quit once no reader is left in the session, so wait for the save.
+    yield join(saveTask);
 
     debug("event close requested -> emit unregisterReader and closed");
     // yield put(winActions.reader.closed.build(windowIdentifier, publicationIdentifier));

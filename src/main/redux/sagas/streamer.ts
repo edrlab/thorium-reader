@@ -77,8 +77,10 @@ function* stopRequest(): SagaIterator {
 function* publicationCloseRequest(action: streamerActions.publicationCloseRequest.TAction) {
 
     const pubId = action.payload.publicationIdentifier;
-    // will decrement on streamerActions.publicationCloseSuccess.build (see below)
 
+    // Decrements state.streamer.openPublicationCounter before the path lookup,
+    // which can fail or overlap with another close.
+    yield put(streamerActions.publicationCloseSuccess.build(pubId));
 
     // TODO: Why is an external counter needed here when we already control
     // the opened reader with the same pubId?
@@ -88,13 +90,21 @@ function* publicationCloseRequest(action: streamerActions.publicationCloseReques
 
     // const streamer = _USE_HTTP_STREAMER ? yield* callTyped(() => diMainGet("streamer")) : undefined;
 
-    const pubStorage = yield* callTyped(() => diMainGet("publication-storage"));
+    if (!Object.keys(counter).length) {
+        debug("STREAMER SHUTDOWN");
+        yield put(streamerActions.stopRequest.build());
+    }
 
-    let wasKilled = false;
-    if (!counter.hasOwnProperty(pubId) || counter[pubId] <= 1) {
-        wasKilled = true;
-
+    if (!counter[pubId]) {
+        const pubStorage = yield* callTyped(() => diMainGet("publication-storage"));
         const epubPath = yield* callTyped(() => pubStorage.getPublicationEpubPath(pubId));
+
+        // The publication may have been opened again during the lookup.
+        const reopened = yield* selectTyped((s: RootState) => s.streamer.openPublicationCounter[pubId]);
+        if (reopened) {
+            return;
+        }
+
         debug(`EPUB ZIP CLEANUP: ${epubPath}`);
         // if (_USE_HTTP_STREAMER) {
         //     streamer.removePublications([epubPath]);
@@ -103,19 +113,6 @@ function* publicationCloseRequest(action: streamerActions.publicationCloseReques
         // }
         streamerRemovePublications([epubPath]);
     }
-
-    const pubIds = Object.keys(counter);
-    let l = pubIds.length;
-    if (wasKilled && pubIds.includes(pubId)) {
-        l--;
-    }
-    if (l <= 0) {
-        debug("STREAMER SHUTDOWN");
-        yield put(streamerActions.stopRequest.build());
-    }
-
-    // will decrement state.streamer.openPublicationCounter
-    yield put(streamerActions.publicationCloseSuccess.build(pubId));
 }
 
 // TODO: No need for specific streamer actions to control this; manage it via the reader open/close logic instead.
