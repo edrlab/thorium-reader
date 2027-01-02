@@ -113,6 +113,11 @@ const TTS_VOICE_FILTER_OPTIONS = {
     removeDuplicates: true,
 };
 
+// Keep the open zoom list mounted when reading position updates re-render the header.
+const FxlZoomSelect = React.forwardRef<HTMLButtonElement, MySelectProps<{ id: number, value: number, name: string }>>(
+    (props, forwardedRef) => <Select {...props} refButEl={forwardedRef} />,
+);
+FxlZoomSelect.displayName = "FxlZoomSelect";
 
 // function throttle(callback: (...args: any) => void, limit: number) {
 //     let waiting = false;
@@ -475,9 +480,6 @@ export class ReaderHeader extends React.Component<IProps, IState> {
 
         const SelectTts = React.forwardRef<HTMLButtonElement, MySelectProps<{ default: boolean, lang: string, localService: boolean, name: string, voiceURI: string}>>((props, forwardedRef) => <Select refButEl={forwardedRef} {...props}></Select>);
         SelectTts.displayName = "ComboBox";
-
-        const SelectRef = React.forwardRef<HTMLButtonElement, MySelectProps<{ id: number, value: number, name: string }>>((props, forwardedRef) => <Select refButEl={forwardedRef} {...props}></Select>);
-        SelectRef.displayName = "ComboBox";
 
         const fxlOptions = [
             {
@@ -1336,7 +1338,7 @@ export class ReaderHeader extends React.Component<IProps, IState> {
 
                                     <TooltipTrigger delay={TOOLTIP_HOVER_DELAY} closeDelay={0} trigger="hover">
                                     <Focusable>
-                                    <SelectRef
+                                    <FxlZoomSelect
                                         id="buttonFXLZoom"
                                         aria-label={__("reader.settings.pdfZoom.title")}
                                         items={fxlOptions}
@@ -1351,7 +1353,7 @@ export class ReaderHeader extends React.Component<IProps, IState> {
                                         }}
                                     >
                                         {item => <ComboBoxItem>{item.name}</ComboBoxItem>}
-                                    </SelectRef>
+                                    </FxlZoomSelect>
                                     </Focusable>
                                     <ToolTippy
                                         immediate={true}
