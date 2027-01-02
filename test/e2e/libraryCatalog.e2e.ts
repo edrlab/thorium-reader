@@ -402,7 +402,7 @@ test.fixme("TODO #4319: a favorite toggle requests the catalog list only once", 
     expect(await requests.jsonValue()).toEqual(["setFeedFavorite", "findAllFeeds"]);
 });
 
-test.fixme("TODO #4318: reopening the feed editor discards cancelled edits and shows the saved favorite", async ({ desktop, catalog }) => {
+test("reopening the feed editor discards cancelled edits and shows the saved favorite", async ({ desktop, catalog }) => {
     const { library } = desktop;
     const link = await addCatalog(library, catalog.url);
     const card = library.getByRole("listitem").filter({ has: link });
