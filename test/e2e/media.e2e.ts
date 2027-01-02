@@ -235,7 +235,7 @@ test("audiobook controls pause, seek and adjust playback speed in the publicatio
     await expect.poll(state).toMatchObject({ time: 8 });
 });
 
-test.fixme("TODO #4313: bookmarks use the latest seek position while the audiobook is paused", async ({ publication }) => {
+test("bookmarks use the latest seek position while the audiobook is paused", async ({ publication }) => {
     const reader = await publication("audiobook");
     const state = await seekPausedAudiobook(reader);
     await checkPosition(reader, /50% \[.*04 \/ .*08\]/);
